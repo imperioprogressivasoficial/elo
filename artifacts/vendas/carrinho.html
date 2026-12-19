@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     <div class="card">
       <div id="lines"></div>
       <div class="tot"><span>Total hoje</span><b id="total">R$&nbsp;49,90</b></div>
-      <p class="note">Pulseira inclusa + 1º mês. O cartão físico é pago uma vez. Depois, R$&nbsp;49,90 por mês por criança.</p>
+      <p class="note">Pulseira inclusa + 1º mês. O cartão de documentos é pago uma vez. Depois, R$&nbsp;49,90 por mês por criança.</p>
       <div class="err" id="err" role="alert"></div>
       <button class="pay" id="pay" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Ir para o pagamento</button>
       <p class="safe">Pix ou cartão · pagamento pela InfinitePay</p>
@@ -179,7 +179,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
         <div class="seg">${SIZES.map(s => `<button type="button" class="${it.size === s ? 'on' : ''}" data-size="${i}:${s}" aria-pressed="${it.size === s}">${s}&nbsp;mm</button>`).join('')}</div>
         <div class="addon ${it.card ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${!!it.card}" data-card="${i}">
           <span class="mini" style="background:linear-gradient(135deg,${hex(it.color)},${shade(hex(it.color))})"><svg aria-hidden="true"><use href="#elo-sym"/></svg><u></u><em></em></span>
-          <span class="tx"><b>Cartão físico com chip</b><small>Vai na mochila. Mesmo chip e QR da pulseira.</small></span>
+          <span class="tx"><b>Cartão de documentos</b><small>Fica com você. O QR abre os documentos só com o seu PIN.</small></span>
           <span class="pr">+&nbsp;${money(CARD)}</span><span class="tg" aria-hidden="true"></span>
         </div>
         <p class="free"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>Cartão no celular: <b>grátis</b> no app</span></p>
@@ -187,7 +187,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     renderSummary();
   }
   function renderSummary() {
-    $('lines').innerHTML = state.items.map(it => `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>Pulseira ${label(it.color)} · ${it.size}&nbsp;mm + 1º mês</small></span><b>${money(PRICE)}</b></div>` + (it.card ? `<div class="line"><i class="cd" style="background:linear-gradient(135deg,${hex(it.color)},${shade(hex(it.color))})"></i><span><b style="font-weight:600">Cartão físico</b><small>${esc(it.childName || 'Criança')} · com chip</small></span><b>${money(CARD)}</b></div>` : '')).join('');
+    $('lines').innerHTML = state.items.map(it => `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>Pulseira ${label(it.color)} · ${it.size}&nbsp;mm + 1º mês</small></span><b>${money(PRICE)}</b></div>` + (it.card ? `<div class="line"><i class="cd" style="background:linear-gradient(135deg,${hex(it.color)},${shade(hex(it.color))})"></i><span><b style="font-weight:600">Cartão de documentos</b><small>${esc(it.childName || 'Criança')} · com chip</small></span><b>${money(CARD)}</b></div>` : '')).join('');
     const t = money(PRICE * state.items.length + CARD * state.items.filter(it => it.card).length);
     $('total').textContent = t; $('total2').textContent = t;
   }

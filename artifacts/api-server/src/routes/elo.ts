@@ -209,7 +209,7 @@ const NOTIFY_GROUP: Record<string, string> = {
 };
 export const NOTIFY_KEYS = ["van", "band", "missed", "access", "routine", "push"] as const;
 
-async function addNotification(userId: number, title: string, message: string, type: string, eventKey?: string) {
+export async function addNotification(userId: number, title: string, message: string, type: string, eventKey?: string) {
   const family = await familyUserIds(userId);
   const group = NOTIFY_GROUP[type];
   const people = await db.select({ id: usersTable.id, prefs: usersTable.notifyPrefs }).from(usersTable).where(inArray(usersTable.id, family));
@@ -797,7 +797,7 @@ router.post("/children/:childId/documents", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Criança não encontrada" });
     return;
   }
-  const [document] = await db.insert(childDocumentsTable).values({ childId: params.data.childId, ...parsed.data, forTransport: req.body?.forTransport === true, forSchool: req.body?.forSchool === true }).returning();
+  const [document] = await db.insert(childDocumentsTable).values({ childId: params.data.childId, ...parsed.data, forTransport: req.body?.forTransport === true, forSchool: req.body?.forSchool === true, onCard: req.body?.onCard === true }).returning();
   const child = await ownedChild(params.data.childId, userId);
   await addNotification(userId, "Documento adicionado", `${document.name} foi salvo nos documentos de ${child?.preferredName || child?.name || "a criança"}.`, "document");
   res.status(201).json({ ...document, url: objectUrl(document.objectPath) });
@@ -813,9 +813,10 @@ router.patch("/children/:childId/documents/:documentId", async (req, res): Promi
     res.status(404).json({ error: "Documento não encontrado" });
     return;
   }
-  const set: { forTransport?: boolean; forSchool?: boolean } = {};
+  const set: { forTransport?: boolean; forSchool?: boolean; onCard?: boolean } = {};
   if (typeof req.body?.forTransport === "boolean") set.forTransport = req.body.forTransport;
   if (typeof req.body?.forSchool === "boolean") set.forSchool = req.body.forSchool;
+  if (typeof req.body?.onCard === "boolean") set.onCard = req.body.onCard;
   if (!Object.keys(set).length) {
     res.status(400).json({ error: "Nada para alterar" });
     return;
@@ -828,7 +829,7 @@ router.patch("/children/:childId/documents/:documentId", async (req, res): Promi
   res.json({ ...document, url: objectUrl(document.objectPath) });
 });
 
-async function sendDocument(req: Request, res: Response, document: typeof childDocumentsTable.$inferSelect): Promise<void> {
+export async function sendDocument(req: Request, res: Response, document: typeof childDocumentsTable.$inferSelect): Promise<void> {
   try {
     const object = await objectStorage.openObjectEntity(document.objectPath);
     res.setHeader("Content-Type", object.contentType);

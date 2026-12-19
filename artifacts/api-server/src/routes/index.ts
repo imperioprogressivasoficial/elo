@@ -4,6 +4,7 @@ import eloRouter from "./elo";
 import storageRouter from "./storage";
 import casaRouter, { caregiverGuard } from "./casa";
 import lojaRouter from "./loja";
+import cartaoDocsRouter from "./cartao-docs";
 
 const router: IRouter = Router();
 
@@ -12,6 +13,7 @@ router.use(caregiverGuard);
 router.use(eloRouter);
 router.use(casaRouter);
 router.use(lojaRouter);
+router.use(cartaoDocsRouter);
 router.use(storageRouter);
 
 export default router;

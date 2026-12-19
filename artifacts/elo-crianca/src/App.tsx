@@ -9,6 +9,7 @@ import {
 import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Share } from '@workspace/api-client-react';
 import { bahiaToday, Face, LiveMap, TrajetoView, kidName, kmText, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
 import { BandTapPage, DriverPage } from '@/driver';
+import { DocCardPage } from '@/docs-card';
 import { ChildDocs, type Doc, type SharedDoc } from '@/documentos';
 import { AccountPage, BandCard } from '@/conta';
 import { SchoolExit } from '@/escola';
@@ -535,7 +536,7 @@ function TrajetoPage() { return <AppShell bare><TrajetoView /></AppShell>; }
 function Router() {
   const [location] = useLocation();
   return <ErrorBoundary resetKey={location}><Switch>
-    <Route path="/" component={HomePage} /><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/casa">{() => <CasaPage AppShell={AppShell} />}</Route><Route path="/trajeto" component={TrajetoPage} /><Route path="/rastreio" component={TrajetoPage} /><Route path="/demonstracao" component={DemoPage} /><Route path="/motorista/:code" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos" component={PeoplePage} /><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil" component={ProfilePage} /><Route path="/configuracoes">{() => <AccountPage AppShell={AppShell} />}</Route><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
+    <Route path="/" component={HomePage} /><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/casa">{() => <CasaPage AppShell={AppShell} />}</Route><Route path="/trajeto" component={TrajetoPage} /><Route path="/rastreio" component={TrajetoPage} /><Route path="/demonstracao" component={DemoPage} /><Route path="/motorista/:code" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos" component={PeoplePage} /><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil" component={ProfilePage} /><Route path="/configuracoes">{() => <AccountPage AppShell={AppShell} />}</Route><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
   </Switch></ErrorBoundary>;
 }
 

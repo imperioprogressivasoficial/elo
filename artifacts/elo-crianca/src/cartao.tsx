@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import QRCode from 'qrcode';
-import { ArrowLeft, Backpack, Check, Nfc } from 'lucide-react';
+import { ArrowLeft, Check, CreditCard, Lock, Nfc } from 'lucide-react';
 import { api, Face } from '@/trajeto';
 
 type Card = { childId: number; name: string; code: string; color: string; url: string; people: string[]; photoUrl: string | null; size: string | null; wallet: { apple: boolean; google: boolean } };
@@ -65,12 +65,20 @@ type Addr = { name: string; phone: string; email: string; cep: string; street: s
 const EMPTY: Addr = { name: '', phone: '', email: '', cep: '', street: '', number: '', complement: '', neighborhood: '', city: '', state: '' };
 const ADDR_KEY = 'elo.entrega';
 
-/** Cartão físico com chip (R$ 19,90, pago uma vez): vai na mochila da criança, com o mesmo código da pulseira. */
+type DocCard = { cardCode: string | null; hasPin: boolean; locked: boolean; documents: { id: number; name: string; onCard: boolean }[] };
+
+/** Cartão de documentos (R$ 19,90, pago uma vez): fica com os pais. O QR abre os documentos marcados só com o PIN. */
 function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<Addr>(() => ({ ...EMPTY, ...JSON.parse(localStorage.getItem(ADDR_KEY) || '{}') }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [dc, setDc] = useState<DocCard | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinMsg, setPinMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [editPin, setEditPin] = useState(false);
+  const load = () => api<DocCard>(`/children/${card.childId}/doc-card`).then(setDc).catch(() => {});
+  useEffect(() => { load(); }, [card.childId]);
   useEffect(() => {
     if (!open) return;
     api<Me>('/auth/me').then(u => setF(v => ({ ...v, name: v.name || u.name, phone: v.phone || u.phone, email: v.email || u.email }))).catch(() => {});
@@ -85,6 +93,16 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
       if (!a.erro) setF(x => ({ ...x, street: x.street || a.logradouro || '', neighborhood: x.neighborhood || a.bairro || '', city: a.localidade || x.city, state: a.uf || x.state }));
     } catch { /* sem internet: preenche à mão */ }
   };
+  const savePin = async () => {
+    setPinMsg(null);
+    try { await api(`/children/${card.childId}/doc-pin`, { method: 'PUT', body: JSON.stringify({ pin }) }); setPin(''); setEditPin(false); setPinMsg({ ok: true, text: 'PIN salvo. Guarde só com você.' }); load(); }
+    catch (e) { setPinMsg({ ok: false, text: (e as Error).message }); }
+  };
+  const toggleDoc = async (id: number, onCard: boolean) => {
+    setDc(d => d && { ...d, documents: d.documents.map(x => x.id === id ? { ...x, onCard } : x) });
+    try { await api(`/children/${card.childId}/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ onCard }) }); }
+    catch { load(); }
+  };
   const order = async () => {
     setBusy(true); setError('');
     try {
@@ -93,21 +111,47 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
       window.location.href = r.checkoutUrl || `/vendas/pedido?c=${r.code}&novo=1`;
     } catch (e) { setError((e as Error).message); setBusy(false); }
   };
+  const onCard = dc?.documents.filter(d => d.onCard).length ?? 0;
 
   return <section className="mt-10" data-testid="physical-card">
-    <div className="flex items-center gap-4 rounded-[24px] bg-card p-4 shadow-[0_1px_2px_rgba(11,31,30,.05),0_16px_34px_-26px_rgba(11,31,30,.5)]">
+    <h2 className="font-display text-[22px] font-bold leading-tight">Cartão de documentos</h2>
+    <p className="mt-1 text-[14.5px] text-muted-foreground">Fica com você. O QR abre os documentos de {card.name} só com o seu PIN. Saia sem pasta de documentos.</p>
+    <div className="mt-4 flex items-center gap-4 rounded-[24px] bg-card p-4 shadow-[0_1px_2px_rgba(11,31,30,.05),0_16px_34px_-26px_rgba(11,31,30,.5)]">
       <div className="kid-card relative !rounded-[10px] !p-0 h-[58px] w-[92px] shrink-0 -rotate-6" style={{ ['--kc' as string]: card.color }} data-dark={dark ? '1' : '0'} aria-hidden="true">
         <span className="absolute left-2 top-1.5 text-[8px] font-bold tracking-wide opacity-90">ELO</span>
         <span className="absolute bottom-2 left-2 h-[11px] w-[15px] rounded-[2px] bg-gradient-to-br from-[#f6dd8b] to-[#c9a64a]" />
-        <span className="absolute bottom-2 right-2 grid h-[22px] w-[22px] place-items-center rounded-[4px] bg-white"><Nfc size={14} color="#0b1f1e" /></span>
+        <span className="absolute bottom-2 right-2 grid h-[22px] w-[22px] place-items-center rounded-[4px] bg-white"><Lock size={13} color="#0b1f1e" /></span>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-bold leading-tight">Cartão físico com chip</p>
-        <p className="mt-0.5 text-[13.5px] leading-snug text-muted-foreground">Vai na mochila de {card.name}. Mesmo chip e QR da pulseira.</p>
-        <p className="mt-1 text-[15px] font-bold">R$&nbsp;19,90 <span className="text-[12.5px] font-medium text-muted-foreground">pago uma vez</span></p>
+        <p className="text-[16px] font-bold leading-tight">{dc?.cardCode ? 'Cartão ativo' : 'Cartão físico com chip'}</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{dc?.cardCode ? <>Código <span className="font-data tracking-[.12em]">{dc.cardCode}</span> · {onCard} {onCard === 1 ? 'documento' : 'documentos'} no cartão</> : 'Mesmo tamanho de um cartão de banco.'}</p>
+        {!dc?.cardCode && <p className="mt-1 text-[15px] font-bold">R$&nbsp;19,90 <span className="text-[12.5px] font-medium text-muted-foreground">pago uma vez</span></p>}
       </div>
     </div>
-    {!open && <button onClick={() => setOpen(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background" data-testid="button-order-card"><Backpack size={18} />Pedir cartão físico</button>}
+
+    {dc && <div className="mt-3 rounded-[24px] bg-card p-4" data-testid="doc-card-setup">
+      <div className="flex items-center justify-between gap-3">
+        <div><p className="text-[15px] font-bold">PIN do cartão</p><p className="text-[13px] text-muted-foreground">{dc.locked ? 'Bloqueado por tentativas erradas' : dc.hasPin ? 'Definido. Só quem tem o PIN abre.' : '6 números. Sem PIN, o cartão não abre nada.'}</p></div>
+        {dc.hasPin && !editPin && <button onClick={() => setEditPin(true)} className="shrink-0 rounded-full border border-border px-3.5 py-1.5 text-[13.5px] font-semibold">Trocar</button>}
+      </div>
+      {(!dc.hasPin || editPin) && <div className="mt-3 flex gap-2">
+        <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" type="password" autoComplete="new-password" placeholder="••••••" aria-label="Novo PIN de 6 números"
+          className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2.5 text-center font-data text-[20px] tracking-[.4em] outline-none focus:border-primary" data-testid="input-doc-pin-new" />
+        <button onClick={savePin} disabled={pin.length !== 6} className="rounded-xl bg-foreground px-4 text-[15px] font-bold text-background disabled:opacity-40" data-testid="button-save-pin">Salvar</button>
+      </div>}
+      {pinMsg && <p className={`mt-2 text-[13px] font-semibold ${pinMsg.ok ? 'text-[#0f8f80]' : 'text-destructive'}`}>{pinMsg.text}</p>}
+
+      <p className="mt-5 text-[15px] font-bold">Documentos no cartão</p>
+      {dc.documents.length ? <div className="mt-2 divide-y divide-border">{dc.documents.map(d =>
+        <label key={d.id} className="flex cursor-pointer items-center gap-3 py-2.5">
+          <span className="min-w-0 flex-1 truncate text-[15px]">{d.name}</span>
+          <input type="checkbox" checked={d.onCard} onChange={e => toggleDoc(d.id, e.target.checked)} className="peer sr-only" data-testid={`toggle-doc-${d.id}`} />
+          <span className="relative h-[26px] w-[44px] shrink-0 rounded-full bg-muted transition-colors after:absolute after:left-[3px] after:top-[3px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#1b8a80] peer-checked:after:translate-x-[18px] peer-focus-visible:ring-2 peer-focus-visible:ring-primary" aria-hidden="true" />
+        </label>)}</div>
+        : <p className="mt-1 text-[13.5px] text-muted-foreground">Nenhum documento salvo ainda. <Link href={`/criancas/${card.childId}`} className="font-semibold text-[#0f8f80]">Adicionar RG, certidão, vacina, plano de saúde</Link></p>}
+    </div>}
+
+    {!open && <button onClick={() => setOpen(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background" data-testid="button-order-card"><CreditCard size={18} />{dc?.cardCode ? 'Pedir outro cartão · R$\u00a019,90' : 'Pedir cartão físico · R$\u00a019,90'}</button>}
     {open && <div className="mt-4 rounded-[24px] bg-card p-4">
       <p className="text-[15px] font-bold">Para onde enviamos?</p>
       <div className="mt-2 grid grid-cols-2 gap-x-3">
@@ -120,7 +164,7 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
       </div>
       {error && <p className="mt-3 text-[13.5px] font-semibold text-destructive">{error}</p>}
       <button onClick={order} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background disabled:opacity-60" data-testid="button-pay-card"><Check size={18} />{busy ? 'Enviando…' : 'Ir para o pagamento · R$\u00a019,90'}</button>
-      <p className="mt-2 text-center text-[12.5px] text-muted-foreground">Pix ou cartão pela InfinitePay. Se trocar a pulseira, o cartão antigo deixa de valer.</p>
+      <p className="mt-2 text-center text-[12.5px] text-muted-foreground">Pix ou cartão pela InfinitePay. {dc?.cardCode ? 'Sai com o mesmo QR. Perdeu o antigo? Troque o PIN.' : ''}</p>
     </div>}
   </section>;
 }

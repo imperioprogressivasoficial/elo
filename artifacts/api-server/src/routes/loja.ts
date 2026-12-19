@@ -1,14 +1,15 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { desc, eq } from "drizzle-orm";
-import { childrenTable, db, ordersTable, settingsTable, usersTable } from "@workspace/db";
+import { db, ordersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { newBandCode, ownedChild, ownerId } from "./elo";
+import { ensureCardCode } from "./cartao-docs";
 
 /**
  * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
- * Preço: R$ 49,90 por criança (pulseira inclusa + 1º mês) e R$ 19,90 por cartão físico com chip (opcional, vai com a criança).
- * O cartão físico é gravado com o mesmo código da pulseira; o cartão no celular é grátis no app. A InfiniteTag fica no banco (elo_settings),
+ * Preço: R$ 49,90 por criança (pulseira inclusa + 1º mês) e R$ 19,90 por cartão de documentos (opcional, fica com os pais).
+ * O cartão tem código próprio (QR → /d/CÓDIGO) e abre os documentos só com o PIN dos pais; o cartão no celular é grátis no app. A InfiniteTag fica no banco (elo_settings),
  * configurada pela página de pedidos; sem ela o pedido é salvo e o pagamento é combinado depois.
  */
 const router: IRouter = Router();
@@ -68,7 +69,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
 
 function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
-type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean };
+type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string };
 
 /** Dados de entrega, iguais no carrinho e no pedido de cartão pelo app. */
 function readCustomer(b: Record<string, unknown>) {
@@ -103,7 +104,7 @@ async function createOrder(req: Request, customer: ReturnType<typeof readCustome
     webhook_url: `${origin(req)}/api/loja/infinitepay/webhook`,
     items: [
       ...bands.map((i) => ({ description: `Pulseira ELO ${i.color} ${i.size} mm + 1º mês (${i.childName})`, price: PRICE_CENTS, quantity: 1 })),
-      ...(cards ? [{ description: "Cartão físico ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
+      ...(cards ? [{ description: "Cartão de documentos ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
     ],
     customer: { name: customer.customerName, email: customer.email, phone_number: `+${digits.startsWith("55") ? digits : `55${digits}`}` },
     address: { cep: customer.cep, street: customer.street, number: customer.number, neighborhood: customer.neighborhood, city: customer.city, state: customer.state, complement: customer.complement },
@@ -126,7 +127,7 @@ router.post("/loja/pedidos", async (req, res): Promise<void> => {
   const rawItems = Array.isArray(b.items) ? b.items.slice(0, 10) : [];
   const items: Item[] = rawItems.map((i: Record<string, unknown>) => ({
     childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true,
-  }));
+  })).map((i: Item) => (i.card ? { ...i, cardCode: newBandCode() } : i));
   if (!items.length) { res.status(400).json({ error: "O carrinho está vazio." }); return; }
   if (items.some((i) => i.childName.length < 2 || !(COLORS as readonly string[]).includes(i.color) || !(SIZES as readonly string[]).includes(i.size))) {
     res.status(400).json({ error: "Confira o nome, a cor e o tamanho de cada pulseira." }); return;
@@ -136,7 +137,7 @@ router.post("/loja/pedidos", async (req, res): Promise<void> => {
   res.status(201).json(await createOrder(req, customer, items));
 });
 
-/** Cartão físico pedido pelo app: grava o mesmo código da pulseira da criança. Só os pais pedem. */
+/** Cartão de documentos pedido pelo app: já sai com o código do cartão da criança. Só os pais pedem. */
 router.post("/loja/cartao", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
@@ -145,10 +146,9 @@ router.post("/loja/cartao", async (req, res): Promise<void> => {
   if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
   const { customer, error } = readCustomer(req.body ?? {});
   if (error) { res.status(400).json({ error }); return; }
-  let bandCode = child.bandCode;
-  if (!bandCode) { bandCode = newBandCode(); await db.update(childrenTable).set({ bandCode }).where(eq(childrenTable.id, child.id)); }
+  const cardCode = await ensureCardCode(child);
   const color = (COLORS as readonly string[]).includes(child.bandColor ?? "") ? child.bandColor! : "tiffany";
-  res.status(201).json(await createOrder(req, customer, [{ childName: child.preferredName || child.name, color, size: "", bandCode, card: true, onlyCard: true }]));
+  res.status(201).json(await createOrder(req, customer, [{ childName: child.preferredName || child.name, color, size: "", bandCode: child.bandCode ?? "", card: true, onlyCard: true, cardCode }]));
 });
 
 router.get("/loja/pedidos/:code", async (req, res): Promise<void> => {

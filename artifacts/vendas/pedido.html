@@ -107,7 +107,7 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
     const sub = {
       pending: o.checkoutUrl ? 'Falta só o pagamento. Pix ou cartão.' : 'Recebemos seu pedido. Vamos chamar no seu celular para combinar o pagamento.',
       paid: 'Agora vamos gravar o chip NFC com o código da criança.',
-      production: 'A pulseira e o cartão estão sendo gravados e conferidos.',
+      production: 'Os chips estão sendo gravados e conferidos.',
       shipped: o.trackingCode ? 'Use o código de rastreio abaixo para acompanhar a entrega.' : 'A pulseira já saiu para entrega.',
       delivered: 'Crie a conta no app e encoste o celular na pulseira para vincular.',
       canceled: 'Este pedido foi cancelado.',
@@ -122,7 +122,7 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
         <small>Pedido de ${esc(o.firstName)}</small><b>${esc(o.statusLabel)}</b><p>${esc(sub)}</p></div>
       ${o.status === 'pending' && o.checkoutUrl ? `<a class="btn tf" href="${esc(o.checkoutUrl)}">Pagar agora · ${money(o.totalCents)}</a>` : ''}
       ${steps}
-      <div class="card"><p class="h3">Itens</p>${o.items.map(it => `<div class="line"><i style="background:${HEX[it.color] || '#3fd8d4'}"></i><span><b style="font-weight:600">${esc(it.childName)}</b><small>${it.onlyCard ? 'Cartão físico com chip' : `Pulseira ${NAME[it.color] || it.color} · ${esc(it.size)}&nbsp;mm${it.card ? ' + cartão físico' : ''}`}</small></span></div>`).join('')}
+      <div class="card"><p class="h3">Itens</p>${o.items.map(it => `<div class="line"><i style="background:${HEX[it.color] || '#3fd8d4'}"></i><span><b style="font-weight:600">${esc(it.childName)}</b><small>${it.onlyCard ? 'Cartão de documentos' : `Pulseira ${NAME[it.color] || it.color} · ${esc(it.size)}&nbsp;mm${it.card ? ' + cartão de documentos' : ''}`}</small></span></div>`).join('')}
         <div class="line"><span>Total</span><b>${money(o.totalCents)}</b></div>
         <p class="muted" style="margin-top:6px">Entrega em ${esc(o.city)}/${esc(o.state)}${o.receiptUrl ? ` · <a href="${esc(o.receiptUrl)}" target="_blank" rel="noopener">Comprovante</a>` : ''}</p></div>
       ${o.status !== 'pending' && o.status !== 'canceled' ? `<div class="card"><p class="h3">Enquanto a pulseira chega</p><p class="muted">Crie sua conta no app ELO e cadastre os filhos. Quando a pulseira chegar, é só encostar o celular nela para vincular.</p><a class="btn" href="/cadastro">Criar conta no app</a></div>` : ''}

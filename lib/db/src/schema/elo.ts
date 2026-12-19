@@ -101,6 +101,12 @@ export const childrenTable = pgTable("elo_children", {
   /** Cor e tamanho da pulseira escolhidos pelos pais (amarelo, verde, preto, azul, vermelho, tiffany · 180, 202, 210 mm). */
   bandColor: text("band_color"),
   bandSize: text("band_size"),
+  /** Cartão físico de documentos (fica com os pais): código próprio, diferente da pulseira. O QR leva a /d/CÓDIGO. */
+  cardCode: text("card_code"),
+  /** PIN de 6 dígitos (scrypt) que abre os documentos marcados "no cartão". Sem PIN, o cartão não mostra nada. */
+  docPinHash: text("doc_pin_hash"),
+  cardFails: integer("card_fails").notNull().default(0),
+  cardLockedUntil: timestamp("card_locked_until", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -216,6 +222,8 @@ export const childDocumentsTable = pgTable("elo_child_documents", {
   forTransport: boolean("for_transport").notNull().default(false),
   /** A escola pode abrir pelo acesso que os pais criam para ela. */
   forSchool: boolean("for_school").notNull().default(false),
+  /** Abre pelo cartão físico de documentos, depois do PIN. */
+  onCard: boolean("on_card").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -265,7 +273,7 @@ export const ordersTable = pgTable("elo_orders", {
   neighborhood: text("neighborhood").notNull(),
   city: text("city").notNull(),
   state: text("state").notNull(),
-  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean }[]>().notNull(),
+  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean; cardCode?: string }[]>().notNull(),
   totalCents: integer("total_cents").notNull(),
   checkoutUrl: text("checkout_url"),
   checkoutData: jsonb("checkout_data"),

@@ -72,8 +72,8 @@ a{color:inherit}
   }
 
   function csv() {
-    const rows = [['pedido', 'situacao', 'crianca', 'cor', 'tamanho_mm', 'cartao_fisico', 'codigo_chip', 'link_nfc', 'cliente', 'cidade']];
-    data.orders.filter(o => o.status === 'paid' || o.status === 'production').forEach(o => o.items.forEach(it => rows.push([o.code, ST[o.status], it.childName, it.color, it.onlyCard ? '' : it.size, it.onlyCard ? 'so cartao' : it.card ? 'sim' : 'nao', it.bandCode, `${location.origin}/p/${it.bandCode}`, o.customerName, `${o.city}/${o.state}`])));
+    const rows = [['pedido', 'situacao', 'crianca', 'cor', 'tamanho_mm', 'codigo_pulseira', 'link_pulseira', 'cartao_documentos', 'codigo_cartao', 'link_cartao', 'cliente', 'cidade']];
+    data.orders.filter(o => o.status === 'paid' || o.status === 'production').forEach(o => o.items.forEach(it => rows.push([o.code, ST[o.status], it.childName, it.color, it.onlyCard ? '' : it.size, it.onlyCard ? '' : it.bandCode, it.onlyCard ? '' : `${location.origin}/p/${it.bandCode}`, it.onlyCard ? 'so cartao' : it.card ? 'sim' : 'nao', it.cardCode || '', it.cardCode ? `${location.origin}/d/${it.cardCode}` : '', o.customerName, `${o.city}/${o.state}`])));
     const text = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
@@ -97,7 +97,7 @@ a{color:inherit}
           <p style="margin-top:8px;font-weight:600">${esc(o.customerName)}</p><p class="mut"><a href="https://wa.me/${o.phone.replace(/\D/g, '').replace(/^(?!55)/, '55')}" target="_blank" rel="noopener">${esc(o.phone)}</a> · ${esc(o.email)}</p>
           <p class="mut">${esc(o.street)}, ${esc(o.number)}${o.complement ? ` – ${esc(o.complement)}` : ''} · ${esc(o.neighborhood)} · ${esc(o.city)}/${esc(o.state)} · CEP ${esc(o.cep)}</p>
           <p class="mut" style="margin-top:6px"><a href="pedido?c=${o.code}" target="_blank" rel="noopener">Página de rastreio ›</a></p></div>
-        <div>${o.items.map(it => `<div class="it"><i style="background:${HEX[it.color] || '#ccc'}"></i><span>${esc(it.childName)} · ${it.color.charAt(0).toUpperCase() + it.color.slice(1)} ${it.onlyCard ? ' · <b>só cartão físico</b>' : ` · ${it.size}&nbsp;mm${it.card ? ' · <b>+ cartão físico</b>' : ''}`}</span><code>${it.bandCode}</code></div>`).join('')}</div>
+        <div>${o.items.map(it => `<div class="it"><i style="background:${HEX[it.color] || '#ccc'}"></i><span>${esc(it.childName)} · ${it.color.charAt(0).toUpperCase() + it.color.slice(1)} ${it.onlyCard ? ' · <b>só cartão de documentos</b>' : ` · ${it.size}&nbsp;mm${it.card ? ' · <b>+ cartão de documentos</b>' : ''}`}</span>${it.onlyCard ? '' : `<code title="Pulseira">${it.bandCode}</code>`}${it.cardCode ? `<code title="Cartão">C·${it.cardCode}</code>` : ''}</div>`).join('')}</div>
         <div><select data-st>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <input data-trk placeholder="Código de rastreio" value="${esc(o.trackingCode || '')}" style="width:100%;margin-top:8px">
           <button class="save" data-save>Salvar</button><p class="msg" data-msg></p></div>
