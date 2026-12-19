@@ -3,596 +3,279 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ELO — A pulseira que mostra o caminho do seu filho até a escola</title>
-<meta name="description" content="Pulseira com QR Code para vans e transporte escolar. O motorista bipa no embarque e no desembarque e os pais acompanham o trajeto e o histórico do filho pelo app. O motorista não paga.">
-<meta name="theme-color" content="#0b1c28">
-<meta property="og:type" content="website">
-<meta property="og:title" content="ELO — Saiba onde seu filho está em cada trecho do caminho da escola">
-<meta property="og:description" content="Pulseira com QR Code + app para os pais. O app do motorista é gratuito.">
-<meta property="og:image" content="img/motorista.jpg">
+<title>ELO — Saiba onde seu filho está</title>
+<meta name="description" content="Pulseira com QR Code para vans escolares. O motorista bipa, os pais acompanham no app. O motorista não paga.">
+<meta name="theme-color" content="#81d8d0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{
-  --ink:#15354c; --violet:#2abba5; --teal:#58bce4; --sun:#2abba5; --sun2:#229684;
-  --bg:#f3f8fc; --muted:#617989; --line:#d6e4eb; --r:26px;
-}
+:root{--tf:#81d8d0;--tf-d:#4fbfb5;--tf-l:#e9f8f6;--ink:#0b1f1e;--mut:#4d6b68;--r:28px}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:80px}
-body{font-family:'DM Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-img{max-width:100%;display:block}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;color:var(--ink);background:#fff;line-height:1.45;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}
-.wrap{width:min(1180px,92vw);margin:0 auto}
-h1,h2,h3{font-weight:800;font-family:'Montserrat','DM Sans',sans-serif;line-height:1.08;letter-spacing:-.01em}
-h2{font-size:clamp(2rem,4.2vw,3.3rem);margin-bottom:.55em}
-.eyebrow{display:inline-block;font-weight:800;font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;color:var(--violet);margin-bottom:1rem}
-.sub{color:var(--muted);font-size:1.15rem;max-width:58ch}
+.wrap{width:min(1080px,90vw);margin:0 auto}
+h1,h2{letter-spacing:-.035em;line-height:1.03;font-weight:700}
+h1{font-size:clamp(2.8rem,7.5vw,6rem)}
+h2{font-size:clamp(2.2rem,5.2vw,4rem)}
+.sub{font-size:clamp(1.1rem,2vw,1.45rem);color:var(--mut);max-width:30ch;margin-top:1.2rem;letter-spacing:-.01em}
 .center{text-align:center}.center .sub{margin-inline:auto}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:1.05rem;padding:1.05rem 1.8rem;border-radius:999px;text-decoration:none;transition:transform .25s,box-shadow .25s,background .25s}
-.btn-sun{background:linear-gradient(135deg,var(--sun),var(--sun2));color:#ffffff;box-shadow:0 14px 34px -10px rgba(42,187,165,.75)}
-.btn-sun:hover{transform:translateY(-3px);box-shadow:0 22px 40px -10px rgba(42,187,165,.85)}
-.btn-ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(6px)}
-.btn-ghost:hover{background:rgba(255,255,255,.2)}
-.btn-ink{background:var(--ink);color:#fff}.btn-ink:hover{transform:translateY(-3px)}
-.reveal{opacity:0;transform:translateY(36px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
-.reveal.in{opacity:1;transform:none}
-.d1{transition-delay:.12s}.d2{transition-delay:.24s}.d3{transition-delay:.36s}
-section{padding:112px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:1.05rem;padding:.95rem 1.8rem;border-radius:999px;text-decoration:none;transition:transform .3s,background .3s,opacity .3s}
+.btn-ink{background:var(--ink);color:#fff}.btn-ink:hover{transform:scale(1.04)}
+.btn-link{color:var(--ink);padding:.95rem .4rem}.btn-link:hover{opacity:.6}
+.btn-link::after{content:" ›"}
+.reveal{opacity:0;transform:translateY(40px);transition:opacity 1s cubic-bezier(.2,.7,.2,1),transform 1s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}.d1{transition-delay:.12s}.d2{transition-delay:.24s}
+section{padding:140px 0}
 
-/* NAV */
-nav{position:fixed;inset:0 0 auto 0;z-index:60;transition:background .3s,box-shadow .3s}
-nav.solid{background:rgba(11,28,40,.93);backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,0,0,.2)}
-nav .wrap{display:flex;align-items:center;justify-content:space-between;height:74px}
-.logo{display:flex;align-items:center;gap:.65rem;color:#fff;text-decoration:none;font-family:'Montserrat',sans-serif}
+nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,backdrop-filter .3s}
+nav.solid{background:rgba(255,255,255,.78);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 1px 0 rgba(0,0,0,.06)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:800;letter-spacing:.01em;text-transform:uppercase;font-size:1rem}
+.logo svg{width:44px;height:24px}
+nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 
-.nav-links{display:flex;gap:2rem;color:rgba(255,255,255,.85);font-weight:600;font-size:.95rem}
-.nav-links a{text-decoration:none}.nav-links a:hover{color:#fff}
-.nav-cta{padding:.7rem 1.3rem;font-size:.95rem}
-@media(max-width:900px){.nav-links{display:none}}
+.hero{background:var(--tf);min-height:100vh;padding:130px 0 80px;display:grid;place-items:center;text-align:center;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;width:900px;height:900px;border-radius:50%;left:50%;top:48%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 65%);pointer-events:none}
+.hero .wrap{position:relative}
+.hero .sub{color:#145a55;max-width:26ch;margin-inline:auto}
+.cta{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
+.band{width:min(560px,86vw);margin:3.5rem auto 0;display:block;filter:drop-shadow(0 40px 30px rgba(8,70,65,.35));animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-14px) rotate(-1deg)}}
 
-/* HERO */
-.hero{position:relative;min-height:100vh;color:#fff;padding:136px 0 110px;overflow:hidden;background:
-  radial-gradient(900px 620px at 88% 8%,rgba(42,187,165,.6),transparent 60%),
-  radial-gradient(760px 520px at 0% 100%,rgba(88,188,228,.38),transparent 60%),
-  linear-gradient(160deg,#0b1c28 0%,#112a3c 55%,#225b77 100%)}
-.hero::before{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Ccircle cx='2' cy='2' r='1.2' fill='white' fill-opacity='.07'/%3E%3C/svg%3E");pointer-events:none}
-.hero::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:90px;background:var(--bg);clip-path:ellipse(75% 100% at 50% 100%)}
-.hero .wrap{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:4rem;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);font-weight:600;font-size:.86rem;margin-bottom:1.5rem}
-.pill i{width:9px;height:9px;border-radius:50%;background:var(--teal);animation:pulse 1.8s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(88,188,228,.8)}70%{box-shadow:0 0 0 12px rgba(88,188,228,0)}100%{box-shadow:0 0 0 0 rgba(88,188,228,0)}}
-.hero h1{font-size:clamp(2.5rem,5vw,4.2rem);margin-bottom:1.3rem}
-.hero h1 em{font-style:normal;background:linear-gradient(120deg,var(--sun),#c9f3ea);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{font-size:1.22rem;color:rgba(255,255,255,.84);max-width:36ch;margin-bottom:2rem}
-.cta{display:flex;flex-wrap:wrap;gap:1rem}
-.trust{margin-top:2.2rem;display:flex;flex-wrap:wrap;gap:.7rem 1.6rem;color:rgba(255,255,255,.82);font-size:.92rem;font-weight:600}
-.trust span{display:flex;align-items:center;gap:.5rem}
-.trust span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sun)}
-.photo{position:relative}
-.photo .frame{border-radius:38px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 90px -30px rgba(0,0,0,.7);transform:rotate(2deg);border:6px solid rgba(255,255,255,.14)}
-.photo .frame img{width:100%;height:100%;object-fit:cover;animation:slow 16s ease-in-out infinite alternate}
-@keyframes slow{from{transform:scale(1.03)}to{transform:scale(1.12) translate(-1%,-1%)}}
-.notif{position:absolute;left:-40px;bottom:64px;width:290px;background:rgba(255,255,255,.97);color:var(--ink);border-radius:20px;padding:.9rem 1rem;display:flex;gap:.8rem;align-items:center;box-shadow:0 26px 54px -18px rgba(0,0,0,.55);transition:opacity .5s,transform .5s}
-.notif .ic{flex:0 0 42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--violet),var(--teal));display:grid;place-items:center}
-.notif .ic svg{width:24px;height:24px}
-.notif b{display:block;font-size:.92rem}.notif small{color:var(--muted);font-weight:500;font-size:.8rem}
-.notif.out{opacity:0;transform:translateY(14px)}
-.tag2{position:absolute;right:-16px;top:44px;background:var(--sun);color:#ffffff;font-weight:800;border-radius:18px;padding:.8rem 1.1rem;font-size:.88rem;box-shadow:0 20px 40px -16px rgba(0,0,0,.5);animation:bob 5s ease-in-out infinite;transform:rotate(3deg)}
-@keyframes bob{50%{transform:translateY(-12px) rotate(3deg)}}
-@media(max-width:940px){.hero .wrap{grid-template-columns:1fr;gap:3rem}.notif{left:10px;width:260px}.tag2{right:8px}.photo{max-width:440px;margin:0 auto}}
-
-/* FAIXA */
-.strip{background:var(--ink);color:#fff;padding:0;overflow:hidden}
-.marq{display:flex;width:max-content;animation:marq 38s linear infinite;padding:1.3rem 0}
-.marq span{font-family:'Montserrat',sans-serif;font-weight:600;font-size:1.35rem;padding:0 2.2rem;display:flex;align-items:center;gap:2.2rem;white-space:nowrap}
-.marq span::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--sun)}
-@keyframes marq{to{transform:translateX(-50%)}}
-
-/* DOR + COMPARATIVO */
-.dor .grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:4.5rem;align-items:center}
-.dor .ph{border-radius:34px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 40px 70px -30px rgba(21,53,76,.5);position:relative}
-.dor .ph img{width:100%;height:100%;object-fit:cover}
-.dor blockquote{font-family:'Montserrat',sans-serif;font-size:clamp(1.5rem,2.8vw,2.15rem);line-height:1.25;border-left:5px solid var(--sun);padding-left:1.3rem;margin:1.4rem 0 2rem}
-.vs{display:grid;grid-template-columns:1fr 1fr;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:0 30px 60px -36px rgba(21,53,76,.4)}
-.vs>div{padding:1.5rem 1.4rem}
-.vs h4{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:1rem}
-.vs .no{background:#fff5f3}.vs .no h4{color:#c0392b}
-.vs .yes{background:linear-gradient(160deg,#d9f2ed,#e3f3fb)}.vs .yes h4{color:var(--violet)}
-.vs li{list-style:none;display:flex;gap:.7rem;font-size:.95rem;font-weight:600;margin-bottom:.85rem}
-.vs li::before{flex:0 0 20px;height:20px;border-radius:7px;display:grid;place-items:center;font-size:.75rem;font-weight:800;color:#fff;margin-top:2px}
-.vs .no li{color:#6b4a45}.vs .no li::before{content:"×";background:#e0584a}
-.vs .yes li::before{content:"✓";background:linear-gradient(135deg,var(--violet),var(--teal))}
-@media(max-width:900px){.dor .grid{grid-template-columns:1fr}.dor .ph{max-width:440px;margin:0 auto}.vs{grid-template-columns:1fr}}
-
-/* DEMO */
-.demo{background:linear-gradient(170deg,#0b1c28,#1f425c 60%,#225b77);color:#fff;overflow:hidden}
-.demo .sub{color:rgba(255,255,255,.78)}.demo .eyebrow{color:var(--sun)}
-.stage{margin-top:3.2rem;display:grid;grid-template-columns:.9fr 1fr 1fr;gap:2rem;align-items:center}
-.col-label{text-align:center;font-weight:700;font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.65);margin-bottom:1rem}
-.bandbox{display:grid;gap:1.4rem;justify-items:center}
-.bandbox .wrist{width:min(300px,90%);filter:drop-shadow(0 26px 24px rgba(0,0,0,.45))}
-.bipbtn{position:relative;font-size:1.05rem}
-.bipbtn::before{content:"";position:absolute;inset:-6px;border-radius:999px;border:2px solid var(--sun);animation:ping 1.8s infinite}
-.bipbtn.done::before{display:none}
-@keyframes ping{to{transform:scale(1.18);opacity:0}}
-.hint{font-size:.85rem;color:rgba(255,255,255,.6);text-align:center}
-.phone{width:min(290px,100%);margin:0 auto;border-radius:42px;background:#0b0f1f;padding:11px;box-shadow:0 50px 90px -30px rgba(0,0,0,.75),inset 0 0 0 2px #2b3358;position:relative}
-.screen{border-radius:32px;background:#f3f8fc;color:var(--ink);overflow:hidden;height:540px;position:relative}
-.scr-head{padding:1rem 1.1rem .75rem;background:#fff;display:flex;justify-content:space-between;align-items:center;font-size:.95rem}
-.chip{font-size:.68rem;font-weight:800;padding:.3rem .6rem;border-radius:999px;background:#d9f2ed;color:#229684}
-.map{height:210px;position:relative;background:#dcedf5;overflow:hidden}
+.demo{background:#fff}
+.stage{margin-top:5rem;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5rem;align-items:center}
+.lbl{text-align:center;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1.2rem;letter-spacing:.02em}
+.bandbox{display:grid;gap:1.6rem;justify-items:center}
+.bandbox svg{width:min(260px,90%)}
+.hint{font-size:.85rem;color:var(--mut);text-align:center}
+.phone{width:min(270px,100%);margin:0 auto;border-radius:44px;background:#111;padding:9px;box-shadow:0 40px 70px -30px rgba(8,70,65,.5)}
+.screen{border-radius:36px;background:#f6fbfa;overflow:hidden;height:500px;position:relative}
+.head{padding:1.05rem 1.1rem .7rem;background:#fff;display:flex;justify-content:space-between;align-items:center;font-size:.9rem;font-weight:700}
+.chip{font-size:.65rem;font-weight:700;padding:.28rem .6rem;border-radius:999px;background:var(--tf-l);color:#1b8a80}
+.map{height:200px;position:relative;background:#e6f3f1;overflow:hidden}
 .map svg{position:absolute;inset:0;width:100%;height:100%}
-.van{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;offset-path:path("M20 190 C 60 190, 75 135, 120 130 S 175 90, 215 62 S 245 30, 270 24");offset-rotate:0deg;offset-distance:0%;transition:offset-distance 1.8s cubic-bezier(.5,0,.3,1)}
-.van span{position:absolute;inset:0;border-radius:50%;background:var(--sun);border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.35)}
-.van span::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid var(--sun);animation:ring 1.8s infinite}
+.van{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;offset-path:path("M20 190 C 60 190, 75 135, 120 130 S 175 90, 215 62 S 245 30, 270 24");offset-distance:0%;transition:offset-distance 1.8s cubic-bezier(.5,0,.3,1)}
+.van span{position:absolute;inset:0;border-radius:50%;background:var(--ink);border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.3)}
+.van span::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--tf-d);animation:ring 1.8s infinite}
 @keyframes ring{to{transform:scale(1.7);opacity:0}}
-.tl{padding:.9rem 1.1rem;display:grid;gap:.7rem;align-content:start}
-.tl h4{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.ev{display:grid;grid-template-columns:46px 1fr;gap:.6rem;font-size:.82rem;font-weight:700;animation:ev .6s cubic-bezier(.2,.8,.2,1)}
-@keyframes ev{from{opacity:0;transform:translateY(-14px)}}
-.ev time{color:var(--violet);font-weight:800;font-size:.78rem}
-.ev small{display:block;color:var(--muted);font-weight:500}
-.empty{color:var(--muted);font-size:.85rem;font-weight:500}
-.toast{position:absolute;left:10px;right:10px;top:10px;z-index:5;background:#15354c;color:#fff;border-radius:18px;padding:.75rem .9rem;display:flex;gap:.7rem;align-items:center;font-size:.82rem;transform:translateY(-130%);transition:transform .5s cubic-bezier(.2,.9,.3,1.2);box-shadow:0 18px 30px -12px rgba(0,0,0,.6)}
-.toast.show{transform:none}
-.toast .ic{flex:0 0 34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--violet),var(--teal));display:grid;place-items:center}
-.toast .ic svg{width:19px;height:19px}
-.toast b{display:block}.toast small{color:#a9c7d6}
-.dscreen{background:#112a3c;color:#fff;padding:1rem;display:grid;gap:.7rem;align-content:start}
-.dscreen .trip{display:flex;justify-content:space-between;align-items:center;font-weight:700}
-.on{font-size:.66rem;font-weight:800;padding:.3rem .6rem;border-radius:999px;background:rgba(88,188,228,.18);color:#7fe9d6}
-.kid{display:grid;grid-template-columns:38px 1fr auto;gap:.7rem;align-items:center;background:#1f425c;border-radius:15px;padding:.65rem .75rem;font-size:.84rem;font-weight:700;transition:background .4s}
-.kid.hl{background:#12495a;box-shadow:inset 0 0 0 2px var(--teal)}
-.kid .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--violet),var(--teal));display:grid;place-items:center;font-weight:800}
-.kid small{display:block;color:#8fb3c4;font-weight:500;font-size:.74rem}
-.tg{font-size:.66rem;padding:.3rem .55rem;border-radius:999px;font-weight:800;background:#225b77;color:#a9c7d6;transition:all .4s}
-.tg.on2{background:var(--teal);color:#15354c}
-.scanbox{margin-top:.3rem;border-radius:16px;padding:1.1rem;text-align:center;font-weight:800;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#ffffff;position:relative;overflow:hidden;transition:background .3s}
-.scanbox.ok{background:linear-gradient(135deg,#58bce4,#58bce4);color:#15354c}
-.scanbox::after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:shine 2.6s infinite}
-@keyframes shine{to{left:110%}}
-.laser{position:absolute;left:0;right:0;height:3px;background:var(--sun);box-shadow:0 0 18px var(--sun);top:0;opacity:0}
+.tl{padding:.9rem 1.1rem}
+.tl h4{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:.7rem}
+.ev{display:grid;grid-template-columns:46px 1fr;gap:.6rem;font-size:.82rem;font-weight:600;margin-bottom:.6rem;animation:ev .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes ev{from{opacity:0;transform:translateY(-12px)}}
+.ev time{color:#1b8a80;font-weight:700}
+.ev small{display:block;color:var(--mut);font-weight:400}
+.empty{color:var(--mut);font-size:.82rem}
+.toast{position:absolute;left:10px;right:10px;top:10px;z-index:5;background:var(--ink);color:#fff;border-radius:18px;padding:.7rem .9rem;font-size:.8rem;transform:translateY(-130%);transition:transform .5s cubic-bezier(.2,.9,.3,1.2)}
+.toast.show{transform:none}.toast b{display:block}.toast small{color:var(--tf)}
+.dscreen{background:#10211f;color:#fff;padding:1rem;display:grid;gap:.65rem;align-content:start}
+.dscreen .trip{display:flex;justify-content:space-between;font-weight:700;font-size:.9rem}
+.on{font-size:.62rem;font-weight:700;padding:.28rem .55rem;border-radius:999px;background:rgba(129,216,208,.18);color:var(--tf)}
+.kid{display:grid;grid-template-columns:34px 1fr auto;gap:.65rem;align-items:center;background:#1a312f;border-radius:14px;padding:.6rem .7rem;font-size:.82rem;font-weight:600;transition:box-shadow .4s}
+.kid.hl{box-shadow:inset 0 0 0 2px var(--tf)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--tf);color:var(--ink);display:grid;place-items:center;font-weight:700}
+.kid small{display:block;color:#8fb5b0;font-weight:400;font-size:.72rem}
+.tg{font-size:.62rem;padding:.28rem .5rem;border-radius:999px;font-weight:700;background:#2a4744;color:#a6c9c4;transition:all .4s}
+.tg.on2{background:var(--tf);color:var(--ink)}
+.scanbox{margin-top:.2rem;border-radius:16px;padding:1.1rem;text-align:center;font-weight:700;font-size:.9rem;background:#fff;color:var(--ink);transition:background .3s}
+.scanbox.ok{background:var(--tf)}
+.laser{position:absolute;left:0;right:0;height:2px;background:var(--tf);box-shadow:0 0 16px var(--tf);top:0;opacity:0}
 .scanning .laser{opacity:1;animation:laser .9s ease-in-out}
 @keyframes laser{from{top:0}50%{top:100%}to{top:0}}
-.note{margin-top:1.8rem;font-size:.82rem;color:rgba(255,255,255,.55);text-align:center}
-@media(max-width:1000px){.stage{grid-template-columns:1fr;gap:3.2rem}}
+.note{margin-top:2.5rem;font-size:.8rem;color:var(--mut);text-align:center}
+@media(max-width:960px){.stage{grid-template-columns:1fr;gap:3.5rem}}
 
-/* COMO FUNCIONA */
-.how{background:#fff}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6rem;margin-top:3.6rem}
-.step{position:relative;border-radius:var(--r);overflow:hidden;background:#fff;border:1px solid var(--line);transition:transform .35s,box-shadow .35s}
-.step:hover{transform:translateY(-8px);box-shadow:0 30px 60px -28px rgba(42,187,165,.45)}
-.step .im{aspect-ratio:4/3;overflow:hidden}
-.step .im img{width:100%;height:100%;object-fit:cover;transition:transform .8s}
-.step:hover .im img{transform:scale(1.07)}
-.step .bd{padding:1.8rem 1.8rem 2rem;position:relative}
-.step .n{position:absolute;top:-26px;left:1.8rem;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-family:'Montserrat',sans-serif;font-size:1.6rem;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--violet),var(--teal));box-shadow:0 14px 26px -10px rgba(42,187,165,.7)}
-.step h3{font-size:1.45rem;margin:.6rem 0 .5rem}.step p{color:var(--muted)}
-@media(max-width:900px){.steps{grid-template-columns:1fr}}
+.three{background:var(--tf-l)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-top:4.5rem;text-align:left}
+.card{background:#fff;border-radius:var(--r);padding:2.6rem 2rem 2.8rem;min-height:300px;display:flex;flex-direction:column;justify-content:flex-end;transition:transform .5s}
+.card:hover{transform:translateY(-6px)}
+.card h3{font-size:1.9rem;letter-spacing:-.03em;line-height:1.1;font-weight:700}
+.card p{color:var(--mut);margin-top:.7rem;font-size:1.05rem}
+.card .g{width:56px;height:56px;margin-bottom:auto}
+@media(max-width:860px){.cols{grid-template-columns:1fr}.card{min-height:240px}}
 
-/* BENTO */
-.bento{margin-top:3.2rem;display:grid;grid-template-columns:repeat(6,1fr);gap:1.2rem}
-.bx{grid-column:span 2;border-radius:var(--r);padding:2rem;background:#fff;border:1px solid var(--line);position:relative;overflow:hidden;transition:transform .35s,box-shadow .35s}
-.bx:hover{transform:translateY(-6px);box-shadow:0 26px 50px -30px rgba(21,53,76,.5)}
-.bx.w3{grid-column:span 3}.bx.w4{grid-column:span 4}
-.bx h3{font-size:1.35rem;margin:.9rem 0 .45rem}.bx p{color:var(--muted);font-size:.97rem}
-.bx.dark{background:linear-gradient(150deg,#0b1c28,#225b77);color:#fff;border:0}.bx.dark p{color:rgba(255,255,255,.75)}
-.bx.sun{background:linear-gradient(150deg,var(--sun),var(--sun2));border:0;color:#ffffff}.bx.sun p{color:#e9fbf7}
-.ico{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--violet),var(--teal))}
-.ico svg{width:26px;height:26px}
-.bx.sun .ico{background:#ffffff}
-.mini{margin-top:1.2rem;display:flex;gap:.5rem;flex-wrap:wrap}
-.mini span{font-size:.74rem;font-weight:800;padding:.35rem .7rem;border-radius:999px;background:rgba(255,255,255,.14)}
-@media(max-width:900px){.bento{grid-template-columns:1fr}.bx,.bx.w3,.bx.w4{grid-column:auto}}
+.free{background:var(--tf);text-align:center}
+.free .sub{color:#145a55;margin-inline:auto}
+.free h2{max-width:12ch;margin-inline:auto}
 
-/* PULSEIRA */
-.band{background:#fff}
-.band .grid{display:grid;grid-template-columns:1fr 1fr;gap:4.5rem;align-items:center}
-.pgal{position:relative}
-.pgal .big{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 40px 80px -34px rgba(21,53,76,.55)}
-.pgal .big img{width:100%;height:100%;object-fit:cover}
-.pgal .card{position:absolute;right:-26px;bottom:-30px;width:250px;background:radial-gradient(circle at 50% 30%,#fff,#e3f3fb);border-radius:26px;padding:1rem;border:1px solid var(--line);box-shadow:0 30px 50px -24px rgba(21,53,76,.55)}
-.pgal .card svg{width:100%}
-.facts{display:grid;gap:1rem;margin-top:1.8rem}
-.fact{padding:1.1rem 1.3rem;border-radius:18px;background:var(--bg);border:1px solid var(--line)}
-.fact b{display:block;margin-bottom:.15rem}.fact span{color:var(--muted);font-size:.95rem}
-@media(max-width:900px){.band .grid{grid-template-columns:1fr}.pgal{max-width:440px;margin:0 auto 2rem}.pgal .card{right:-6px}}
-
-/* EMPRESAS */
-.biz{background:linear-gradient(160deg,#0b1c28,#1f425c);color:#fff}
-.biz .sub{color:rgba(255,255,255,.78)}.biz .eyebrow{color:var(--sun)}
-.biz .grid{display:grid;grid-template-columns:1fr 1fr;gap:4.5rem;align-items:center}
-.biz .ph{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 90px -30px rgba(0,0,0,.7);border:6px solid rgba(255,255,255,.1)}
-.biz .ph img{width:100%;height:100%;object-fit:cover}
-.free-badge{display:inline-flex;align-items:center;gap:.8rem;background:rgba(42,187,165,.14);border:1px solid rgba(42,187,165,.5);color:#c9f3ea;font-weight:800;padding:.85rem 1.3rem;border-radius:18px;margin:1.4rem 0 1.8rem}
-.free-badge b{color:var(--sun);font-size:1.25rem;font-family:'Montserrat',sans-serif}
-.bsteps{display:grid;gap:1rem;margin-bottom:2rem}
-.bs{display:grid;grid-template-columns:44px 1fr;gap:1rem;align-items:start;padding:1rem 1.2rem;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
-.bs i{font-style:normal;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:'Montserrat',sans-serif;font-weight:700;font-size:1.3rem;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#ffffff}
-.bs b{display:block}.bs span{color:rgba(255,255,255,.72);font-size:.95rem}
-@media(max-width:900px){.biz .grid{grid-template-columns:1fr}.biz .ph{max-width:440px;margin:0 auto}}
-
-/* PARA QUEM */
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem;margin-top:3rem;text-align:left}
-.c{padding:2.2rem;border-radius:var(--r);background:#fff;border:1px solid var(--line);transition:transform .35s,box-shadow .35s}
-.c:hover{transform:translateY(-8px);box-shadow:0 30px 60px -32px rgba(42,187,165,.5)}
-.c .bar{width:46px;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--sun),var(--sun2));margin-bottom:1.3rem}
-.c h3{font-size:1.5rem;margin-bottom:.6rem}.c p{color:var(--muted)}
-@media(max-width:900px){.cards{grid-template-columns:1fr}}
-
-/* FAQ */
-.faq{background:#fff}
-details{border-bottom:1px solid var(--line);padding:1.3rem 0;max-width:840px;margin:0 auto}
-summary{cursor:pointer;font-weight:700;font-size:1.12rem;list-style:none;display:flex;justify-content:space-between;gap:1rem}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"+";font-size:1.6rem;line-height:1;color:var(--violet);transition:transform .3s}
-details[open] summary::after{transform:rotate(45deg)}
-details p{color:var(--muted);margin-top:.8rem}
-
-/* FINAL */
-.final{position:relative;color:#fff;background:
-  radial-gradient(700px 400px at 15% 0%,rgba(42,187,165,.28),transparent 60%),
-  radial-gradient(760px 520px at 95% 100%,rgba(42,187,165,.65),transparent 60%),
-  linear-gradient(160deg,#0b1c28,#1f425c)}
-.final .grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
-.final h2{max-width:14ch}
-.final .sub{color:rgba(255,255,255,.8)}
-.final ul{list-style:none;margin-top:1.8rem;display:grid;gap:.8rem}
-.final li{display:flex;gap:.8rem;font-weight:600}
-.final li::before{content:"✓";flex:0 0 24px;height:24px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,var(--teal),#b0dff2);color:#15354c;font-weight:800;font-size:.8rem;margin-top:2px}
-.formcard{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(10px);border-radius:30px;padding:2.2rem}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;background:rgba(255,255,255,.1);padding:.35rem;border-radius:999px;margin-bottom:1.5rem}
-.tabs button{font:inherit;font-weight:700;font-size:.92rem;border:0;cursor:pointer;padding:.75rem .5rem;border-radius:999px;background:transparent;color:rgba(255,255,255,.8);transition:all .3s}
-.tabs button.on{background:#fff;color:var(--ink)}
+.contact{background:#fff}
+.formcard{max-width:520px;margin:3.5rem auto 0;background:var(--tf-l);border-radius:32px;padding:2.2rem;text-align:left}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;background:rgba(11,31,30,.07);padding:.3rem;border-radius:999px;margin-bottom:1.4rem}
+.tabs button{font:inherit;font-weight:600;font-size:.9rem;border:0;cursor:pointer;padding:.7rem .4rem;border-radius:999px;background:transparent;color:var(--mut);transition:all .3s}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 form{display:grid;gap:.9rem}
-label{font-weight:600;font-size:.86rem;color:rgba(255,255,255,.88)}
-input{width:100%;margin-top:.35rem;font:inherit;padding:1rem 1.1rem;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;outline:none}
-input::placeholder{color:rgba(255,255,255,.5)}
-input:focus{border-color:var(--sun);background:rgba(255,255,255,.16)}
-form .btn{margin-top:.5rem}
-.msg{font-size:.9rem;text-align:center;color:#c9f3ea;min-height:1.3em}
-.fine{font-size:.78rem;color:rgba(255,255,255,.55);text-align:center}
-@media(max-width:900px){.final .grid{grid-template-columns:1fr}.final h2{max-width:none}}
-footer{background:#08141c;color:rgba(255,255,255,.55);padding:2.4rem 0 5rem;font-size:.9rem}
-footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}
-
-/* BARRA FIXA MOBILE */
-.sticky{position:fixed;left:0;right:0;bottom:0;z-index:70;padding:.8rem 1rem calc(.8rem + env(safe-area-inset-bottom));background:rgba(11,28,40,.96);backdrop-filter:blur(10px);display:none;transform:translateY(110%);transition:transform .4s;gap:.8rem;align-items:center;justify-content:space-between;color:#fff;font-weight:700;font-size:.9rem}
-.sticky.show{transform:none}
-.sticky .btn{padding:.8rem 1.2rem;font-size:.95rem;white-space:nowrap}
-@media(max-width:700px){.sticky{display:flex}}
+label{font-weight:600;font-size:.85rem;color:var(--mut)}
+input{width:100%;margin-top:.35rem;font:inherit;padding:1rem 1.1rem;border-radius:14px;border:1px solid transparent;background:#fff;color:var(--ink);outline:none;transition:border .3s}
+input:focus{border-color:var(--tf-d)}
+form .btn{margin-top:.4rem}
+.msg{font-size:.9rem;text-align:center;min-height:1.3em;color:#1b8a80;font-weight:600}
+footer{padding:2.2rem 0 5rem;font-size:.8rem;color:var(--mut);text-align:center;border-top:1px solid #eee}
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));background:rgba(255,255,255,.85);backdrop-filter:saturate(180%) blur(20px);display:none;justify-content:space-between;align-items:center;font-weight:700;transform:translateY(110%);transition:transform .4s}
+.sticky.show{transform:none}.sticky .btn{padding:.7rem 1.3rem;font-size:.95rem}
+@media(max-width:700px){.sticky{display:flex}section{padding:96px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 </style>
 </head>
 <body>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.5L4.5 16h15L18 12.5V9a6 6 0 0 0-6-6Z" fill="#fff"/><path d="M10 19a2 2 0 0 0 4 0" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
-    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" fill="#fff"/><circle cx="12" cy="9.5" r="2.6" fill="#2abba5"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="2.2" fill="none"/><path d="M12 7v5.2l3.4 2" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
-    <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM19 14h1v6h-6v-1h5z" fill="#fff"/></symbol>
-    <symbol id="i-kids" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2" fill="#fff"/><circle cx="16.5" cy="9.5" r="2.6" fill="#fff" fill-opacity=".8"/><path d="M2.5 19c.4-3.4 2.6-5.2 5.5-5.2s5.1 1.8 5.5 5.2zM14 19c.2-2.6 1.7-4 3.7-4 2 0 3.5 1.4 3.8 4z" fill="#fff"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="#fff"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="#fff" stroke-width="2.2" fill="none"/></symbol>
-    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V4.5h7.7l9.3 9.3a1.8 1.8 0 0 1 0 2.6l-5.2 5.1a1.8 1.8 0 0 1-2.6 0z" fill="#fff"/><circle cx="8" cy="9" r="1.7" fill="#2abba5"/></symbol>
-    <symbol id="i-free" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.2 1.2 6L12 16.5 6.7 19.5l1.2-6L3.4 9.3l6-.7z" fill="#2abba5"/></symbol>
-  </defs>
-</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="s1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b4f0ea"/><stop offset=".55" stop-color="#78d4cb"/><stop offset="1" stop-color="#3ea99e"/></linearGradient>
+<linearGradient id="s2" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#000" stop-opacity=".2"/><stop offset=".2" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
+<linearGradient id="s3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2f9187"/><stop offset="1" stop-color="#5fc3b9"/></linearGradient>
+<symbol id="bandsym" viewBox="0 0 560 330">
+<path d="M52 150 A228 92 0 0 1 508 150 L486 150 A206 70 0 0 0 74 150 Z" fill="url(#s3)"/>
+<path fill-rule="evenodd" fill="url(#s1)" d="M40 160 A240 125 0 0 0 520 160 A240 125 0 0 0 40 160 Z M64 150 A216 92 0 0 1 496 150 A216 92 0 0 1 64 150 Z"/>
+<path fill-rule="evenodd" fill="url(#s2)" d="M40 160 A240 125 0 0 0 520 160 A240 125 0 0 0 40 160 Z M64 150 A216 92 0 0 1 496 150 A216 92 0 0 1 64 150 Z"/>
+<path d="M70 190 A215 105 0 0 0 490 190" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round" fill="none"/>
+<rect x="210" y="178" width="140" height="140" rx="28" fill="#fff"/>
+<g class="qrg" transform="translate(225 193) scale(.67)"></g>
+</symbol></defs></svg>
 
 <nav id="nav"><div class="wrap">
-  <a class="logo" href="#top" aria-label="ELO">
-    <svg viewBox="0 0 54 36" fill="none" style="width:50px;height:34px"><circle cx="15" cy="18" r="13" stroke="#b0dff2" stroke-width="3"/><circle cx="39" cy="18" r="13" stroke="#2abba5" stroke-width="3"/></svg>
-    <span style="font-weight:800;text-transform:uppercase;letter-spacing:.02em;font-size:1.15rem">ELO Criança</span>
+  <a class="logo" href="#top" aria-label="ELO Criança">
+    <svg viewBox="0 0 64 34" fill="none"><circle cx="16" cy="17" r="13" stroke="#0b1f1e" stroke-width="3.4"/><circle cx="48" cy="17" r="13" stroke="#0b1f1e" stroke-width="3.4"/><path d="M28.5 15 Q32 11.5 35.5 15" stroke="#0b1f1e" stroke-width="3.4" stroke-linecap="round"/></svg>
+    ELO Criança
   </a>
-  <div class="nav-links"><a href="#demo">Teste o bip</a><a href="#como">Como funciona</a><a href="#empresas">Para empresas</a><a href="#faq">Dúvidas</a></div>
-  <a class="btn btn-sun nav-cta" href="#contato">Quero o ELO</a>
+  <a class="btn btn-ink" href="#contato">Quero o ELO</a>
 </div></nav>
 
-<header class="hero" id="top">
-  <div class="wrap">
-    <div>
-      <div class="pill reveal"><i></i> Vans escolares · Transporte escolar · Viagens escolares</div>
-      <h1 class="reveal d1">Saiba onde seu filho está <em>em cada trecho</em> do caminho da escola.</h1>
-      <p class="lead reveal d2">Uma pulseira com QR Code, um bip do motorista e você acompanha o trajeto e o histórico de horários pelo celular.</p>
-      <div class="cta reveal d3">
-        <a class="btn btn-sun" href="#contato">Quero a pulseira para meu filho</a>
-        <a class="btn btn-ghost" href="#demo">Simular um bip agora</a>
-      </div>
-      <div class="trust reveal d3"><span>Motorista não paga</span><span>Pulseira com a marca da sua empresa</span><span>Histórico completo</span></div>
-    </div>
-    <div class="photo reveal d2">
-      <div class="frame"><img src="img/motorista.jpg" alt="Motorista de van escolar bipando com o celular a pulseira de QR Code no pulso de um menino" width="1100" height="1375"></div>
-      <div class="notif" id="notif"><div class="ic"><svg><use href="#i-bell"/></svg></div><div><b id="nt">Lucas embarcou na van</b><small id="ns">07:12 · bip do motorista</small></div></div>
-      <div class="tag2">Aviso na hora do bip</div>
-    </div>
+<header class="hero" id="top"><div class="wrap center">
+  <h1 class="reveal">Saiba onde seu<br>filho está.</h1>
+  <p class="sub reveal d1">Uma pulseira com QR Code. O motorista bipa, você acompanha no app.</p>
+  <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
+  <svg class="band reveal d2" viewBox="0 0 560 330" aria-label="Pulseira ELO Criança em azul Tiffany"><use href="#bandsym"/></svg>
+</div></header>
+
+<section class="demo" id="demo"><div class="wrap">
+  <div class="center">
+    <h2 class="reveal">Bipou.<br>Você soube.</h2>
+    <p class="sub reveal d1">Aperte o botão e veja o que o motorista e os pais enxergam.</p>
   </div>
-</header>
-
-<div class="strip" aria-hidden="true"><div class="marq">
-  <span>Vans escolares</span><span>Transporte escolar</span><span>Viagens escolares</span><span>Excursões</span><span>Passeios de estudo</span><span>Vans escolares</span><span>Transporte escolar</span><span>Viagens escolares</span><span>Excursões</span><span>Passeios de estudo</span>
-  <span>Vans escolares</span><span>Transporte escolar</span><span>Viagens escolares</span><span>Excursões</span><span>Passeios de estudo</span><span>Vans escolares</span><span>Transporte escolar</span><span>Viagens escolares</span><span>Excursões</span><span>Passeios de estudo</span>
-</div></div>
-
-<section class="dor">
-  <div class="wrap grid">
-    <div class="ph reveal"><img src="img/pai.jpg" alt="Pai sorrindo aliviado ao olhar o celular no trabalho" width="1100" height="1375" loading="lazy"></div>
-    <div>
-      <span class="eyebrow reveal">O que ninguém conta</span>
-      <h2 class="reveal d1">O trajeto é curto. A preocupação, não.</h2>
-      <blockquote class="reveal d2">“Já entrou na van? Já chegou na escola? Por que ainda não chegou em casa?”</blockquote>
-      <div class="vs reveal d3">
-        <div class="no"><h4>Sem o ELO</h4><ul><li>Mensagem para o motorista no meio da rota</li><li>Dúvida a cada atraso</li><li>Ninguém lembra o horário exato</li><li>Grupo de mensagens lotado</li></ul></div>
-        <div class="yes"><h4>Com o ELO</h4><ul><li>Aviso no celular a cada bip</li><li>Van no mapa durante o trajeto</li><li>Histórico com dia e horário de tudo</li><li>Tudo em um só app</li></ul></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="demo" id="demo">
-  <div class="wrap">
-    <div class="center">
-      <span class="eyebrow reveal">Teste na prática</span>
-      <h2 class="reveal d1">Aperte o botão e veja o que o pai recebe.</h2>
-      <p class="sub reveal d2">Simule o bip do motorista na pulseira. A pulseira, o celular do motorista e o celular dos pais respondem juntos.</p>
-    </div>
-    <div class="stage reveal d2">
-      <div class="bandbox">
-        <div class="col-label">1 · A pulseira</div>
-        <svg class="wrist" viewBox="0 0 440 300" fill="none" aria-label="Pulseira ELO">
-          <defs>
-            <linearGradient id="strap" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2abba5"/><stop offset="1" stop-color="#58bce4"/></linearGradient>
-            <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-          </defs>
-          <path d="M-10 118 Q220 14 450 118 L450 188 Q220 84 -10 188 Z" fill="url(#strap)"/>
-          <path d="M-10 118 Q220 14 450 118 L450 142 Q220 38 -10 142 Z" fill="url(#gloss)"/>
-          <rect x="136" y="58" width="168" height="168" rx="28" fill="#fff"/>
-          <g class="qrg" transform="translate(158 80)"></g>
-          <text x="220" y="262" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="700" font-size="26" fill="#fff">ELO</text>
-        </svg>
-        <button class="btn btn-sun bipbtn" id="bip">Bipar pulseira</button>
-        <div class="hint" id="hint">Passo 1 de 4: embarque na van</div>
-      </div>
-      <div>
-        <div class="col-label">2 · Celular do motorista</div>
-        <div class="phone"><div class="screen dscreen" id="dscreen">
-          <div class="laser"></div>
-          <div class="trip"><span>Rota da manhã</span><span class="on">EM ROTA</span></div>
-          <div class="kid" id="k1"><div class="av">L</div><div>Lucas<small id="k1s">Aguardando embarque</small></div><span class="tg" id="k1t">AGUARDANDO</span></div>
-          <div class="kid"><div class="av">M</div><div>Maria<small>Embarcou 07:18</small></div><span class="tg on2">NA VAN</span></div>
-          <div class="kid"><div class="av">P</div><div>Pedro<small>Próxima parada</small></div><span class="tg">AGUARDANDO</span></div>
-          <div class="scanbox" id="sbox">Aproximar o celular da pulseira</div>
-        </div></div>
-      </div>
-      <div>
-        <div class="col-label">3 · Celular dos pais</div>
-        <div class="phone"><div class="screen">
-          <div class="toast" id="toast"><div class="ic"><svg><use href="#i-bell"/></svg></div><div><b id="tb">Lucas embarcou na van</b><small id="ts">07:12</small></div></div>
-          <div class="scr-head"><b>Lucas · Van do trajeto</b><span class="chip">● Ao vivo</span></div>
-          <div class="map">
-            <svg viewBox="0 0 300 210" preserveAspectRatio="none">
-              <rect width="300" height="210" fill="#dcedf5"/>
-              <path d="M0 170 L300 100 M60 0 L100 210 M200 0 L170 210 M0 50 L300 36" stroke="#fff" stroke-width="12" fill="none"/>
-              <path d="M20 190 C 60 190, 75 135, 120 130 S 175 90, 215 62 S 245 30, 270 24" stroke="#2abba5" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 9" fill="none"/>
-              <circle cx="20" cy="190" r="8" fill="#229684" stroke="#fff" stroke-width="3"/>
-              <circle cx="270" cy="24" r="9" fill="#58bce4" stroke="#fff" stroke-width="3"/>
-            </svg>
-            <div class="van" id="van"><span></span></div>
-          </div>
-          <div class="tl"><h4>Histórico de hoje</h4><div id="tl"><div class="empty">Nenhum registro ainda. Aperte “Bipar pulseira”.</div></div></div>
-        </div></div>
-      </div>
-    </div>
-    <p class="note">Demonstração ilustrativa com dados de exemplo.</p>
-  </div>
-</section>
-
-<section class="how" id="como">
-  <div class="wrap center">
-    <span class="eyebrow reveal">Como funciona</span>
-    <h2 class="reveal d1">Três passos. Sem complicação.</h2>
-    <p class="sub reveal d2">A criança só precisa usar a pulseira. O resto acontece sozinho.</p>
-    <div class="steps" style="text-align:left">
-      <div class="step reveal"><div class="im"><img src="img/pulso.jpg" alt="Pulseira com QR Code no pulso de uma criança de uniforme" loading="lazy"></div><div class="bd"><div class="n">1</div><h3>A pulseira</h3><p>Seu filho usa uma pulseira com QR Code e a marca da escola ou da empresa de transporte. Leve e confortável para o dia a dia.</p></div></div>
-      <div class="step reveal d1"><div class="im"><img src="img/motorista.jpg" alt="Motorista aproximando o celular da pulseira de uma criança" loading="lazy" style="object-position:50% 70%"></div><div class="bd"><div class="n">2</div><h3>O bip</h3><p>No embarque e no desembarque o motorista aproxima o celular da pulseira. Um toque e o horário fica registrado.</p></div></div>
-      <div class="step reveal d2"><div class="im"><img src="img/mae.jpg" alt="Mãe acompanhando o trajeto do filho no celular" loading="lazy" style="object-position:50% 30%"></div><div class="bd"><div class="n">3</div><h3>O app dos pais</h3><p>Você acompanha a van no mapa, recebe o aviso na hora e consulta o histórico completo do seu filho.</p></div></div>
-    </div>
-  </div>
-</section>
-
-<section style="background:var(--bg)">
-  <div class="wrap center">
-    <span class="eyebrow reveal">Tudo no mesmo app</span>
-    <h2 class="reveal d1">Feito para dar tranquilidade de verdade.</h2>
-    <div class="bento" style="text-align:left">
-      <div class="bx w4 dark reveal"><div class="ico"><svg><use href="#i-pin"/></svg></div><h3>Van no mapa, em tempo real</h3><p>O celular do motorista leva a localização da van até os pais durante o trajeto, como num app de corrida.</p><div class="mini"><span>Ida</span><span>Volta</span><span>Viagens escolares</span></div></div>
-      <div class="bx reveal d1"><div class="ico"><svg><use href="#i-bell"/></svg></div><h3>Aviso a cada bip</h3><p>Embarcou, desembarcou. Você sabe no mesmo instante.</p></div>
-      <div class="bx reveal"><div class="ico"><svg><use href="#i-clock"/></svg></div><h3>Histórico completo</h3><p>Dia, horário e trecho de cada viagem guardados para consulta.</p></div>
-      <div class="bx reveal d1"><div class="ico"><svg><use href="#i-kids"/></svg></div><h3>Mais de um filho</h3><p>Todos os filhos no mesmo app, cada um com a sua pulseira.</p></div>
-      <div class="bx reveal d2"><div class="ico"><svg><use href="#i-lock"/></svg></div><h3>Sem dados na pulseira</h3><p>O QR guarda só um código. As informações ficam protegidas no app.</p></div>
-      <div class="bx w3 sun reveal"><div class="ico"><svg><use href="#i-free"/></svg></div><h3>Motorista não paga</h3><p>O app do motorista é gratuito. Quem assina são as famílias.</p></div>
-      <div class="bx w3 reveal d1"><div class="ico"><svg><use href="#i-tag"/></svg></div><h3>Pulseira com a sua marca</h3><p>Empresas de transporte e escolas podem personalizar as pulseiras com o logotipo.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="band">
-  <div class="wrap grid">
-    <div class="pgal reveal">
-      <div class="big"><img src="img/pulso.jpg" alt="Criança usando a pulseira ELO com QR Code, van escolar ao fundo" loading="lazy"></div>
-      <div class="card">
-        <svg viewBox="0 0 440 300" fill="none" aria-hidden="true">
-          <defs><linearGradient id="strap2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2abba5"/><stop offset="1" stop-color="#58bce4"/></linearGradient></defs>
-          <path d="M-10 118 Q220 14 450 118 L450 188 Q220 84 -10 188 Z" fill="url(#strap2)"/>
-          <rect x="136" y="58" width="168" height="168" rx="28" fill="#fff" stroke="#d6e4eb" stroke-width="3"/>
-          <g class="qrg" transform="translate(158 80)"></g>
-          <text x="220" y="262" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="700" font-size="28" fill="#15354c">ELO</text>
-        </svg>
-      </div>
+  <div class="stage reveal d1">
+    <div class="bandbox">
+      <div class="lbl">A pulseira</div>
+      <svg viewBox="0 0 560 330" aria-hidden="true"><use href="#bandsym"/></svg>
+      <button class="btn btn-ink" id="bip">Bipar pulseira</button>
+      <div class="hint" id="hint">Embarque na van</div>
     </div>
     <div>
-      <span class="eyebrow reveal">A pulseira</span>
-      <h2 class="reveal d1">Com QR Code. Com a sua marca.</h2>
-      <p class="sub reveal d2">Cada criança tem uma pulseira única. Para empresas de transporte e escolas, ela leva o seu logotipo.</p>
-      <div class="facts reveal d3">
-        <div class="fact"><b>QR Code individual</b><span>Cada pulseira identifica uma criança e uma só.</span></div>
-        <div class="fact"><b>Logomarca personalizada</b><span>Sua empresa ou escola aparece em cada pulseira.</span></div>
-        <div class="fact"><b>Leve e confortável</b><span>Feita para o uso diário, no uniforme e na mochila.</span></div>
-      </div>
+      <div class="lbl">Celular do motorista</div>
+      <div class="phone"><div class="screen dscreen" id="dscreen">
+        <div class="laser"></div>
+        <div class="trip"><span>Rota da manhã</span><span class="on">EM ROTA</span></div>
+        <div class="kid" id="k1"><div class="av">L</div><div>Lucas<small id="k1s">Aguardando</small></div><span class="tg" id="k1t">AGUARDANDO</span></div>
+        <div class="kid"><div class="av">M</div><div>Maria<small>Embarcou 07:18</small></div><span class="tg on2">NA VAN</span></div>
+        <div class="kid"><div class="av">P</div><div>Pedro<small>Próxima parada</small></div><span class="tg">AGUARDANDO</span></div>
+        <div class="scanbox" id="sbox">Aproximar da pulseira</div>
+      </div></div>
     </div>
-  </div>
-</section>
-
-<section class="biz" id="empresas">
-  <div class="wrap grid">
     <div>
-      <span class="eyebrow reveal">Para empresas de transporte e motoristas</span>
-      <h2 class="reveal d1">Um diferencial para a sua van. Sem custo para você.</h2>
-      <p class="sub reveal d2">Pais confiam mais em quem mostra o que acontece no trajeto. Com o ELO você oferece isso e não paga nada pelo app.</p>
-      <div class="free-badge reveal d2"><b>R$ 0</b> para o motorista usar o app</div>
-      <div class="bsteps reveal d3">
-        <div class="bs"><i>1</i><div><b>Cadastre sua rota</b><span>Informe as crianças e os trechos da van.</span></div></div>
-        <div class="bs"><i>2</i><div><b>Receba pulseiras com a sua marca</b><span>Cada criança com um QR Code individual.</span></div></div>
-        <div class="bs"><i>3</i><div><b>Convide os pais</b><span>Eles assinam o app e acompanham tudo. Você só bipa.</span></div></div>
-      </div>
-      <a class="btn btn-sun reveal d3" href="#contato" data-perfil="empresa">Quero o ELO na minha van</a>
-    </div>
-    <div class="ph reveal d2"><img src="img/motorista2.jpg" alt="Motorista de van escolar recebendo as crianças com o celular na mão" loading="lazy"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap center">
-    <span class="eyebrow reveal">Para quem é o ELO</span>
-    <h2 class="reveal d1">Feito para quem leva crianças.</h2>
-    <p class="sub reveal d2">Se existe criança a caminho da escola ou de uma viagem, existe lugar para o ELO.</p>
-    <div class="cards">
-      <div class="c reveal"><div class="bar"></div><h3>Vans escolares</h3><p>O dia a dia da ida e da volta, com registro de cada embarque e desembarque.</p></div>
-      <div class="c reveal d1"><div class="bar"></div><h3>Transporte escolar</h3><p>Ônibus e frotas que atendem várias escolas e precisam de controle e transparência com as famílias.</p></div>
-      <div class="c reveal d2"><div class="bar"></div><h3>Viagens escolares</h3><p>Excursões, passeios e viagens de estudo: os pais acompanham do embarque ao retorno.</p></div>
+      <div class="lbl">Celular dos pais</div>
+      <div class="phone"><div class="screen">
+        <div class="toast" id="toast"><b id="tb">Lucas embarcou na van</b><small id="ts">07:12</small></div>
+        <div class="head"><span>Lucas</span><span class="chip">Ao vivo</span></div>
+        <div class="map">
+          <svg viewBox="0 0 300 210" preserveAspectRatio="none">
+            <rect width="300" height="210" fill="#e6f3f1"/>
+            <path d="M0 170 L300 100 M60 0 L100 210 M200 0 L170 210 M0 50 L300 36" stroke="#fff" stroke-width="12" fill="none"/>
+            <path d="M20 190 C 60 190, 75 135, 120 130 S 175 90, 215 62 S 245 30, 270 24" stroke="#4fbfb5" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9" fill="none"/>
+            <circle cx="20" cy="190" r="8" fill="#0b1f1e" stroke="#fff" stroke-width="3"/>
+            <circle cx="270" cy="24" r="9" fill="#81d8d0" stroke="#fff" stroke-width="3"/>
+          </svg>
+          <div class="van" id="van"><span></span></div>
+        </div>
+        <div class="tl"><h4>Hoje</h4><div id="tl"><div class="empty">Nenhum registro ainda.</div></div></div>
+      </div></div>
     </div>
   </div>
-</section>
+  <p class="note">Demonstração com dados de exemplo.</p>
+</div></section>
 
-<section class="faq" id="faq">
-  <div class="wrap">
-    <div class="center"><span class="eyebrow">Dúvidas frequentes</span><h2>Perguntas que os pais fazem.</h2></div>
-    <details><summary>O motorista precisa pagar alguma coisa?</summary><p>Não. O app do motorista é gratuito. Quem assina o ELO são os pais.</p></details>
-    <details><summary>Como o motorista registra o embarque?</summary><p>Ele aproxima o celular do QR Code da pulseira, no embarque e no desembarque. O horário fica registrado e os pais acompanham pelo app.</p></details>
-    <details><summary>O que eu consigo ver no app?</summary><p>A van no mapa durante o trajeto, os avisos de embarque e desembarque e o histórico completo do seu filho, com dias e horários.</p></details>
-    <details><summary>A pulseira guarda os dados do meu filho?</summary><p>Não. O QR Code guarda apenas um código de identificação. As informações ficam protegidas no app.</p></details>
-    <details><summary>Tenho mais de um filho. Funciona?</summary><p>Funciona. Cada filho tem a sua pulseira e todos aparecem no mesmo app.</p></details>
-    <details><summary>Minha empresa de transporte ou minha escola pode colocar a logomarca?</summary><p>Pode. As pulseiras podem ser personalizadas com a marca da empresa ou da escola.</p></details>
-    <details><summary>Serve para viagens escolares?</summary><p>Serve. O ELO foi pensado para vans, transporte escolar e viagens escolares.</p></details>
+<section class="three"><div class="wrap center">
+  <h2 class="reveal">Simples assim.</h2>
+  <div class="cols">
+    <div class="card reveal"><svg class="g" viewBox="0 0 56 56" fill="none"><rect x="6" y="6" width="44" height="44" rx="12" stroke="#0b1f1e" stroke-width="3"/><path d="M16 16h10v10H16zM30 16h10v10H30zM16 30h10v10H16zM32 32h8v8h-8z" fill="#81d8d0" stroke="#0b1f1e" stroke-width="2.4" stroke-linejoin="round"/></svg><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança, com a marca da sua empresa.</p></div>
+    <div class="card reveal d1"><svg class="g" viewBox="0 0 56 56" fill="none"><path d="M28 50S10 34 10 22a18 18 0 0 1 36 0c0 12-18 28-18 28Z" stroke="#0b1f1e" stroke-width="3" stroke-linejoin="round"/><circle cx="28" cy="22" r="6" fill="#81d8d0" stroke="#0b1f1e" stroke-width="3"/></svg><h3>Van no mapa,<br>ao vivo.</h3><p>Como num app de corrida.</p></div>
+    <div class="card reveal d2"><svg class="g" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="21" stroke="#0b1f1e" stroke-width="3"/><path d="M28 15v14l9 5" stroke="#0b1f1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="28" r="4" fill="#81d8d0"/></svg><h3>Histórico<br>completo.</h3><p>Dia e horário de cada embarque.</p></div>
   </div>
-</section>
+</div></section>
 
-<section class="final" id="contato">
-  <div class="wrap grid">
-    <div>
-      <span class="eyebrow" style="color:var(--sun)">Vamos conversar</span>
-      <h2 class="reveal">Mais tranquilidade no caminho da escola.</h2>
-      <p class="sub reveal d1">Deixe seus dados e nossa equipe chama você no WhatsApp.</p>
-      <ul class="reveal d2"><li>Pais: acompanhe o trajeto e o histórico do seu filho</li><li>Empresas e motoristas: app gratuito e pulseiras com a sua marca</li><li>Escolas: mais transparência com as famílias</li></ul>
-    </div>
-    <div class="formcard reveal d2">
-      <div class="tabs" id="tabs"><button type="button" class="on" data-p="Pai, mãe ou responsável">Sou pai ou mãe</button><button type="button" data-p="Motorista ou empresa de transporte escolar">Sou motorista ou empresa</button></div>
-      <form id="lead" novalidate>
-        <label>Seu nome<input name="nome" placeholder="Como podemos te chamar?" required autocomplete="name"></label>
-        <label>Seu WhatsApp<input name="tel" inputmode="tel" placeholder="(71) 90000-0000" required autocomplete="tel"></label>
-        <label id="lbl-extra">Nome da escola do seu filho<input name="extra" placeholder="Em qual escola ele estuda?"></label>
-        <button class="btn btn-sun" type="submit">Quero conhecer o ELO</button>
-        <div class="msg" id="msg" role="status"></div>
-        <div class="fine">Usamos seus dados apenas para falar sobre o ELO.</div>
-      </form>
-    </div>
+<section class="free"><div class="wrap">
+  <h2 class="reveal">O motorista<br>não paga.</h2>
+  <p class="sub reveal d1">O app dele é gratuito. Só os pais assinam.</p>
+  <div class="cta reveal d2"><a class="btn btn-ink" href="#contato" data-perfil="empresa">Quero na minha van</a></div>
+</div></section>
+
+<section class="contact" id="contato"><div class="wrap center">
+  <h2 class="reveal">Vamos conversar.</h2>
+  <p class="sub reveal d1">Deixe seu WhatsApp. A gente chama você.</p>
+  <div class="formcard reveal d1">
+    <div class="tabs" id="tabs"><button type="button" class="on" data-p="Pai, mãe ou responsável">Sou pai ou mãe</button><button type="button" data-p="Motorista ou empresa de transporte escolar">Sou motorista ou empresa</button></div>
+    <form id="lead" novalidate>
+      <label>Seu nome<input name="nome" placeholder="Como podemos te chamar?" autocomplete="name"></label>
+      <label>WhatsApp<input name="tel" inputmode="tel" placeholder="(71) 90000-0000" autocomplete="tel"></label>
+      <button class="btn btn-ink" type="submit">Enviar</button>
+      <div class="msg" id="msg" role="status"></div>
+    </form>
   </div>
-</section>
+</div></section>
 
-<footer><div class="wrap"><span>© ELO · Pulseira inteligente para o transporte escolar</span><span>Feito para dar tranquilidade às famílias.</span></div></footer>
-
-<div class="sticky" id="sticky"><span>Pulseira ELO</span><a class="btn btn-sun" href="#contato">Quero o ELO</a></div>
+<footer>© ELO Criança</footer>
+<div class="sticky" id="sticky"><span>ELO Criança</span><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
 
 <script>
-// WhatsApp da equipe (somente dígitos com DDI, ex.: 5571900000000). Quando preenchido, o formulário abre a conversa.
+// WhatsApp da equipe (só dígitos com DDI, ex.: 5571900000000). Vazio = mostra só a mensagem de obrigado.
 const WHATSAPP = "";
 
-// Nav + barra fixa
 const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');
 const onScroll=()=>{nav.classList.toggle('solid',scrollY>40);sticky.classList.toggle('show',scrollY>700)};onScroll();addEventListener('scroll',onScroll,{passive:true});
-
-// Reveal
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 
-// QR decorativo
-(function(){
-  const n=21,s=6.2;let out='',seed=11;
+(function(){ // QR decorativo
+  const n=21,s=6.9;let out='',seed=11;
   const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
   const fin=(x,y)=>{const f=(ox,oy)=>{const dx=x-ox,dy=y-oy;if(dx<0||dy<0||dx>6||dy>6)return null;return dx==0||dx==6||dy==0||dy==6||(dx>=2&&dx<=4&&dy>=2&&dy<=4)};return f(0,0)??f(n-7,0)??f(0,n-7)};
   const near=(x,y)=>x<8&&y<8||x>=n-8&&y<8||x<8&&y>=n-8;
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const f=fin(x,y);let on=f!==null?f:(near(x,y)?false:rnd()>.52);
-    if(on)out+=`<rect x="${x*s}" y="${y*s}" width="${s+.4}" height="${s+.4}" fill="#15354c"/>`;
-  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=fin(x,y);const on=f!==null?f:(near(x,y)?false:rnd()>.52);if(on)out+=`<rect x="${x*s}" y="${y*s}" width="${s+.4}" height="${s+.4}" fill="#0b1f1e"/>`}
   document.querySelectorAll('.qrg').forEach(g=>g.innerHTML=out);
 })();
 
-// Notificações do hero
-(function(){
-  const msgs=[["Lucas embarcou na van","07:12 · bip do motorista"],["Lucas chegou à escola","07:41 · desembarque registrado"],["Lucas embarcou na van","13:05 · volta para casa"],["Lucas chegou em casa","13:31 · desembarque registrado"]];
-  let i=0;const el=document.getElementById('notif'),t=document.getElementById('nt'),s=document.getElementById('ns');
-  setInterval(()=>{el.classList.add('out');setTimeout(()=>{i=(i+1)%msgs.length;t.textContent=msgs[i][0];s.textContent=msgs[i][1];el.classList.remove('out')},500)},3800);
-})();
-
-// Simulação do bip
-(function(){
+(function(){ // demo do bip
   const steps=[
-    {tag:'NA VAN',sub:'Embarcou 07:12',ev:['07:12','Embarcou na van','Bip do motorista'],toast:['Lucas embarcou na van','07:12'],pos:'30%',hint:'Passo 2 de 4: chegada na escola',next:'Bipar: chegada na escola',on:true},
-    {tag:'NA ESCOLA',sub:'Desembarcou 07:41',ev:['07:41','Chegou à escola','Desembarque registrado'],toast:['Lucas chegou à escola','07:41'],pos:'100%',hint:'Passo 3 de 4: volta para casa',next:'Bipar: volta para casa',on:true},
-    {tag:'NA VAN',sub:'Embarcou 13:05',ev:['13:05','Embarcou na van','Volta para casa'],toast:['Lucas embarcou na van','13:05'],pos:'60%',hint:'Passo 4 de 4: chegada em casa',next:'Bipar: chegada em casa',on:true},
-    {tag:'EM CASA',sub:'Desembarcou 13:31',ev:['13:31','Chegou em casa','Desembarque registrado'],toast:['Lucas chegou em casa','13:31'],pos:'0%',hint:'Pronto! Toque para reiniciar',next:'Reiniciar demonstração',on:true}
+    {tag:'NA VAN',sub:'Embarcou 07:12',ev:['07:12','Embarcou na van','Bip do motorista'],toast:['Lucas embarcou na van','07:12'],pos:'30%',hint:'Chegada na escola',next:'Bipar: escola'},
+    {tag:'NA ESCOLA',sub:'Desembarcou 07:41',ev:['07:41','Chegou à escola','Desembarque'],toast:['Lucas chegou à escola','07:41'],pos:'100%',hint:'Volta para casa',next:'Bipar: volta'},
+    {tag:'NA VAN',sub:'Embarcou 13:05',ev:['13:05','Embarcou na van','Volta para casa'],toast:['Lucas embarcou na van','13:05'],pos:'60%',hint:'Chegada em casa',next:'Bipar: casa'},
+    {tag:'EM CASA',sub:'Desembarcou 13:31',ev:['13:31','Chegou em casa','Desembarque'],toast:['Lucas chegou em casa','13:31'],pos:'0%',hint:'Toque para reiniciar',next:'Reiniciar'}
   ];
-  let i=0,busy=false,toastT;
-  const $=id=>document.getElementById(id);
-  const btn=$('bip'),tl=$('tl'),van=$('van'),toast=$('toast'),sbox=$('sbox'),dscreen=$('dscreen');
-  function reset(){i=0;tl.innerHTML='<div class="empty">Nenhum registro ainda. Aperte “Bipar pulseira”.</div>';van.style.offsetDistance='0%';$('k1s').textContent='Aguardando embarque';const t=$('k1t');t.textContent='AGUARDANDO';t.className='tg';$('k1').classList.remove('hl');$('hint').textContent='Passo 1 de 4: embarque na van';btn.textContent='Bipar pulseira';btn.classList.remove('done');sbox.textContent='Aproximar o celular da pulseira';sbox.classList.remove('ok')}
+  let i=0,busy=false,tt;const $=id=>document.getElementById(id);
+  const btn=$('bip'),tl=$('tl'),van=$('van'),toast=$('toast'),sbox=$('sbox'),ds=$('dscreen');
+  function reset(){i=0;tl.innerHTML='<div class="empty">Nenhum registro ainda.</div>';van.style.offsetDistance='0%';$('k1s').textContent='Aguardando';const t=$('k1t');t.textContent='AGUARDANDO';t.className='tg';$('k1').classList.remove('hl');$('hint').textContent='Embarque na van';btn.textContent='Bipar pulseira'}
   btn.addEventListener('click',()=>{
-    if(busy)return;
-    if(i>=steps.length){reset();return}
-    busy=true;const st=steps[i];
-    dscreen.classList.add('scanning');sbox.textContent='Lendo pulseira…';
+    if(busy)return;if(i>=steps.length){reset();return}
+    busy=true;const st=steps[i];ds.classList.add('scanning');sbox.textContent='Lendo…';
     setTimeout(()=>{
-      dscreen.classList.remove('scanning');
-      sbox.textContent='Lucas registrado ✓ '+st.ev[0];sbox.classList.add('ok');
+      ds.classList.remove('scanning');sbox.textContent='Lucas registrado '+st.ev[0];sbox.classList.add('ok');
       const t=$('k1t');t.textContent=st.tag;t.className='tg on2';$('k1s').textContent=st.sub;$('k1').classList.add('hl');
-      van.style.offsetDistance=st.pos;
-      if(i===0)tl.innerHTML='';
+      van.style.offsetDistance=st.pos;if(i===0)tl.innerHTML='';
       const d=document.createElement('div');d.className='ev';d.innerHTML=`<time>${st.ev[0]}</time><div>${st.ev[1]}<small>${st.ev[2]}</small></div>`;tl.prepend(d);
-      $('tb').textContent=st.toast[0];$('ts').textContent=st.toast[1]+' · agora';
-      toast.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('show'),3200);
-      $('hint').textContent=st.hint;btn.textContent=st.next;
-      i++;if(i>=steps.length)btn.classList.add('done');
-      setTimeout(()=>{sbox.classList.remove('ok');sbox.textContent='Aproximar o celular da pulseira';busy=false},1400);
-    },950);
+      $('tb').textContent=st.toast[0];$('ts').textContent=st.toast[1]+' · agora';toast.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('show'),3000);
+      $('hint').textContent=st.hint;btn.textContent=st.next;i++;
+      setTimeout(()=>{sbox.classList.remove('ok');sbox.textContent='Aproximar da pulseira';busy=false},1400);
+    },900);
   });
 })();
 
-// Formulário
-(function(){
-  const tabs=document.getElementById('tabs'),lbl=document.getElementById('lbl-extra'),extra=lbl.querySelector('input');
-  let perfil=tabs.querySelector('.on').dataset.p;
-  const set=p=>{perfil=p;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-    const emp=p.startsWith('Motorista');lbl.firstChild.textContent=emp?'Nome da empresa de transporte':'Nome da escola do seu filho';extra.placeholder=emp?'Como se chama sua empresa ou van?':'Em qual escola ele estuda?'};
+(function(){ // formulário
+  const tabs=document.getElementById('tabs');let perfil=tabs.querySelector('.on').dataset.p;
+  const set=p=>{perfil=p;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p))};
   tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(b.dataset.p)});
   document.querySelectorAll('[data-perfil="empresa"]').forEach(a=>a.addEventListener('click',()=>set('Motorista ou empresa de transporte escolar')));
   document.getElementById('lead').addEventListener('submit',e=>{
-    e.preventDefault();
-    const f=new FormData(e.target),nome=(f.get('nome')||'').trim(),tel=(f.get('tel')||'').replace(/\D/g,''),ex=(f.get('extra')||'').trim(),msg=document.getElementById('msg');
+    e.preventDefault();const f=new FormData(e.target),nome=(f.get('nome')||'').trim(),tel=(f.get('tel')||'').replace(/\D/g,''),msg=document.getElementById('msg');
     if(!nome||tel.length<10){msg.textContent='Preencha seu nome e um WhatsApp válido.';return}
     if(!WHATSAPP){msg.textContent='Obrigado, '+nome+'! Em breve entraremos em contato.';return}
-    const t=`Olá! Sou ${nome} (${perfil}${ex?' · '+ex:''}) e quero conhecer o ELO. Meu WhatsApp: ${tel}`;
-    location.href=`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t)}`;
+    location.href=`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Olá! Sou ${nome} (${perfil}) e quero conhecer o ELO. WhatsApp: ${tel}`)}`;
   });
 })();
 </script>
