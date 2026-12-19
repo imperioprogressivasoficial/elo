@@ -639,9 +639,9 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 </div></section>
 
 <section class="free"><div class="wrap">
-  <h2 class="reveal">O transporte<br>não paga.</h2>
-  <p class="sub reveal d1">Van ou ônibus escolar: o app da empresa é gratuito.</p>
-  <div class="cta reveal d2"><a class="btn btn-ink" href="empresas.html"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero no meu transporte</a></div>
+  <h2 class="reveal">Indicou,<br>ganhou.</h2>
+  <p class="sub reveal d1">Motorista ou escola: 50% da mensalidade de cada família que entrar pelo seu código.</p>
+  <div class="cta reveal d2"><a class="btn btn-ink" href="empresas.html#ganhe"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero ganhar com o ELO</a></div>
 </div></section>
 
 <section class="contact" id="contato"><div class="wrap center">
@@ -725,5 +725,6 @@ var i=0,t=el.querySelector('.bt'),h=el.querySelector('.bh'),ic=el.querySelector(
 function next(){el.classList.add('swap');setTimeout(function(){i=(i+1)%st.length;el.setAttribute('data-s',st[i][0]);t.textContent=st[i][1];ic.innerHTML=st[i][3];h.textContent='· '+st[i][2];el.classList.remove('swap');},260);setTimeout(next,i===st.length-2?3600:2400);}
 (function wait(){if(w&&w.classList.contains('in'))setTimeout(next,4200);else setTimeout(wait,300);})();})();
 </script>
+<script>(function(){var r=new URLSearchParams(location.search).get("ref");if(r&&/^[A-Za-z0-9]{6}$/.test(r))localStorage.setItem("elo.ref",r.toUpperCase());})();</script>
 </body>
 </html>

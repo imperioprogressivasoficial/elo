@@ -5,6 +5,7 @@ import { db, ordersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { newBandCode, ownedChild, ownerId } from "./elo";
 import { ensureCardCode } from "./cartao-docs";
+import { referralPartnerId } from "./parceiros";
 
 /**
  * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
@@ -50,7 +51,7 @@ function adminKey() {
   const secret = process.env.SESSION_SECRET;
   return secret ? createHmac("sha256", secret).update("elo-admin-pedidos").digest("hex").slice(0, 24) : null;
 }
-function isAdmin(req: Request) {
+export function isAdmin(req: Request) {
   const expected = adminKey();
   const given = String(req.headers["x-admin-key"] ?? "");
   if (!expected || given.length !== expected.length) return false;
@@ -74,7 +75,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
   };
 }
 
-function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
+export function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
 type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string };
 
@@ -95,14 +96,14 @@ function readCustomer(b: Record<string, unknown>) {
 }
 
 /** Salva o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
-async function createOrder(req: Request, customer: ReturnType<typeof readCustomer>["customer"], items: Item[]) {
+async function createOrder(req: Request, customer: ReturnType<typeof readCustomer>["customer"], items: Item[], partnerId: number | null = null) {
   const code = newOrderCode();
   const bands = items.filter((i) => !i.onlyCard);
   const cards = items.filter((i) => i.card).length;
   const extras = bands.filter((i) => i.extra).length;
   const planCents = (i: Item) => PLANS[i.plan ?? "anual"].cents;
   const totalCents = bands.reduce((n, i) => n + planCents(i), 0) + CARD_CENTS * cards + EXTRA_CENTS * extras;
-  const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, history: [{ status: "pending", at: nowIso() }] }).returning();
+  const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }] }).returning();
 
   const handle = await setting("infinitepay_handle");
   if (!handle) return { code, checkoutUrl: null };
@@ -145,7 +146,7 @@ router.post("/loja/pedidos", async (req, res): Promise<void> => {
   }
   const { customer, error } = readCustomer(b);
   if (error) { res.status(400).json({ error }); return; }
-  res.status(201).json(await createOrder(req, customer, items));
+  res.status(201).json(await createOrder(req, customer, items, await referralPartnerId(b.ref, customer.email)));
 });
 
 /** Cartão de documentos pedido pelo app: já sai com o código do cartão da criança. Só os pais pedem. */

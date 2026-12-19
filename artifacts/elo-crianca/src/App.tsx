@@ -15,6 +15,8 @@ import { AccountPage, BandCard } from '@/conta';
 import { SchoolExit } from '@/escola';
 import { ChildCardPage } from '@/cartao';
 import { CasaPage } from '@/casa';
+import { IndiquePage } from '@/indique';
+import { HandCoins } from 'lucide-react';
 import { OnboardingFlow } from '@/onboarding';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -262,15 +264,16 @@ function MenuPage() {
     { href: '/casa', icon: IconCasa, title: 'Casa', text: 'Rotina, agenda e tarefas de quem cuida', tile: 'tile-amber' },
     { href: '/criancas', icon: IconHeart, title: 'Crianças', text: 'Perfil e dados de cada criança', tile: 'tile-coral' },
     { href: '/pessoas', icon: IconPeople, title: 'Pessoas', text: 'Quem acompanha o rastreio', tile: 'tile-blue' },
+    { href: '/indique', icon: HandCoins, title: 'Indique e ganhe', text: 'Desconto no seu plano a cada família', tile: 'tile-teal' },
     { href: '/configuracoes', icon: IconUser, title: 'Conta e notificações', text: 'Seus dados, avisos no celular e senha', tile: 'tile-ink' },
     { href: '/notificacoes', icon: IconBell, title: 'Notificações', text: 'Avisos de cada leitura da pulseira', tile: 'tile-red' },
     { href: '/acessos', icon: IconLink, title: 'Links temporários', text: 'Acessos com prazo e permissões', tile: 'tile-teal' },
     { href: '/termos', icon: IconDoc, title: 'Termos de uso', text: 'Como o ELO funciona', tile: 'tile-gray' },
     { href: '/privacidade', icon: IconShield, title: 'Privacidade', text: 'Proteção dos seus dados', tile: 'tile-gray' },
   ];
-  const hidden = caregiver ? ['/pessoas', '/acessos'] : [];
+  const hidden = caregiver ? ['/pessoas', '/acessos', '/indique'] : [];
   const items = all.filter(item => !hidden.includes(item.href));
-  const groups = caregiver ? [items.slice(0, 2), items.slice(2, 4), items.slice(4)] : [items.slice(0, 3), items.slice(3, 6), items.slice(6)];
+  const groups = caregiver ? [items.slice(0, 2), items.slice(2, 4), items.slice(4)] : [items.slice(0, 3), items.slice(3, 4), items.slice(4, 7), items.slice(7)];
   return <AppShell><div className="stagger"><PageHeader title="Menu" /><div className="max-w-2xl space-y-6">{groups.map((group, gi) => <div key={gi} className="group-ios">{group.map(item => { const Icon = item.icon; return <button key={item.href} onClick={() => setLocation(item.href)} className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-foreground/[.04]" data-testid={`menu-${item.title.toLowerCase().replaceAll(' ', '-')}`}><span className={`tile ${item.tile}`}><Icon size={19} strokeWidth={2} /></span><span className="min-w-0 flex-1"><strong className="block text-[16px] font-semibold">{item.title}</strong><small className="block truncate text-[13px] text-muted-foreground">{item.text}</small></span><ChevronRight size={18} className="text-foreground/30" /></button>; })}</div>)}</div></div></AppShell>;
 }
 
@@ -536,7 +539,7 @@ function TrajetoPage() { return <AppShell bare><TrajetoView /></AppShell>; }
 function Router() {
   const [location] = useLocation();
   return <ErrorBoundary resetKey={location}><Switch>
-    <Route path="/" component={HomePage} /><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/casa">{() => <CasaPage AppShell={AppShell} />}</Route><Route path="/trajeto" component={TrajetoPage} /><Route path="/rastreio" component={TrajetoPage} /><Route path="/demonstracao" component={DemoPage} /><Route path="/motorista/:code" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos" component={PeoplePage} /><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil" component={ProfilePage} /><Route path="/configuracoes">{() => <AccountPage AppShell={AppShell} />}</Route><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
+    <Route path="/" component={HomePage} /><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/casa">{() => <CasaPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <IndiquePage AppShell={AppShell} />}</Route><Route path="/trajeto" component={TrajetoPage} /><Route path="/rastreio" component={TrajetoPage} /><Route path="/demonstracao" component={DemoPage} /><Route path="/motorista/:code" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos" component={PeoplePage} /><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil" component={ProfilePage} /><Route path="/configuracoes">{() => <AccountPage AppShell={AppShell} />}</Route><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
   </Switch></ErrorBoundary>;
 }
 

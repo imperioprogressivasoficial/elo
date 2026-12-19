@@ -56,6 +56,10 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
 .tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px}
 .tot b{font-size:1.9rem;letter-spacing:-.03em}
 .note{color:var(--mut);font-size:.9rem;margin-top:6px}
+.ref{margin:2px 0 14px}.ref summary{list-style:none;cursor:pointer;font-size:.88rem;font-weight:600;color:var(--mut)}.ref summary::-webkit-details-marker{display:none}
+.ref summary::after{content:" ›";}.ref[open] summary::after{content:""}
+.ref .rin{display:flex;gap:8px;margin-top:8px}.ref input{text-transform:uppercase;letter-spacing:.14em;font-weight:600}
+.ref .rok{font-size:.86rem;margin-top:8px;color:#0f8f80;font-weight:600}.ref .rok.bad{color:#c0261a}
 .pay{width:100%;margin-top:18px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:700;font-size:1.08rem;padding:1.05rem;cursor:pointer;transition:transform .2s,opacity .2s;display:flex;align-items:center;justify-content:center;gap:.55rem}
 .pay:hover{transform:scale(1.02)}.pay:disabled{opacity:.5;cursor:default;transform:none}
 .safe{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:12px;color:var(--mut);font-size:.85rem}
@@ -156,6 +160,10 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     <h2>Resumo</h2>
     <div class="card">
       <div id="lines"></div>
+      <details class="ref" id="ref"><summary>Tem um código de indicação?</summary>
+        <div class="rin"><input id="refCode" maxlength="6" placeholder="Ex.: K7M2QX" autocomplete="off" aria-label="Código de indicação"></div>
+        <p class="rok" id="refOk" hidden></p>
+      </details>
       <div class="tot"><span>Total hoje</span><b id="total">R$&nbsp;179,90</b></div>
       <p class="note" id="note"></p>
       <div class="err" id="err" role="alert"></div>
@@ -261,7 +269,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     const err = $('err'); err.classList.remove('show');
     const missing = state.items.findIndex(it => (it.childName || '').trim().length < 2);
     if (missing >= 0) { $('kid' + missing).focus(); err.textContent = 'Escreva o nome de cada criança.'; err.classList.add('show'); return; }
-    const body = { plan: state.plan, items: state.items, ...Object.fromEntries(fields.map(f => [f, $(f).value.trim()])) };
+    const body = { plan: state.plan, items: state.items, ref: state.ref || undefined, ...Object.fromEntries(fields.map(f => [f, $(f).value.trim()])) };
     [$('pay'), $('pay2')].forEach(b => { b.disabled = true; });
     $('pay').lastChild.textContent = 'Criando o pedido…';
     try {
@@ -279,6 +287,25 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     }
   }
   $('pay').onclick = pay; $('pay2').onclick = pay;
+
+  // Indique e Ganhe: o código vem do link (?ref=) ou é digitado. O preço é o mesmo com ou sem código.
+  const KINDS = { motorista: 'seu motorista', escola: 'sua escola', pai: 'uma família amiga' };
+  const refIn = $('refCode'), refOk = $('refOk');
+  async function checkRef(code) {
+    code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    refIn.value = code;
+    if (code.length !== 6) { state.ref = ''; refOk.hidden = true; save(); return; }
+    try {
+      const r = await fetch('/api/parceiros/codigo/' + code); const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      state.ref = d.code; localStorage.setItem('elo.ref', d.code);
+      refOk.className = 'rok'; refOk.textContent = 'Indicado por ' + d.name + ' (' + KINDS[d.kind] + ').';
+    } catch (e) { state.ref = ''; refOk.className = 'rok bad'; refOk.textContent = e.message || 'Código não encontrado.'; }
+    refOk.hidden = false; save();
+  }
+  refIn.addEventListener('input', () => { if (refIn.value.replace(/[^a-z0-9]/gi, '').length === 6) checkRef(refIn.value); else { refOk.hidden = true; state.ref = ''; save(); } });
+  const startRef = params.get('ref') || state.ref || localStorage.getItem('elo.ref');
+  if (startRef) { $('ref').open = true; checkRef(startRef); }
   renderItems();
 })();
 </script>

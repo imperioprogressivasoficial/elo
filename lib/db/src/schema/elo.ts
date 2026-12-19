@@ -282,10 +282,45 @@ export const ordersTable = pgTable("elo_orders", {
   receiptUrl: text("receipt_url"),
   paidAt: timestamp("paid_at", { withTimezone: true }),
   trackingCode: text("tracking_code"),
+  /** Quem indicou (Indique e Ganhe): motorista, escola ou pai. O pai paga o mesmo preço com ou sem código. */
+  partnerId: integer("partner_id"),
   history: jsonb("history").$type<{ status: string; at: string; note?: string }[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Indique e Ganhe: motoristas, escolas e pais com código próprio. Quem indica fica com sharePct% da mensalidade (sem adesão,
+ * cartão ou pulseira extra) das famílias que entraram pelo código, mês a mês. Motorista e escola recebem por Pix; o pai ganha
+ * crédito no próprio plano. O motorista paga monthlyFeeCents de mensalidade pelo app, descontada dos ganhos.
+ * token abre o extrato pelo link (sem login), como o link do motorista.
+ */
+export const partnersTable = pgTable("elo_partners", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  token: text("token").notNull(),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  company: text("company"),
+  phone: text("phone").notNull().default(""),
+  pixKey: text("pix_key"),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  sharePct: integer("share_pct").notNull().default(50),
+  monthlyFeeCents: integer("monthly_fee_cents").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Acerto de um mês com o parceiro: Pix pago (ou crédito aplicado, no caso do pai). Um registro por parceiro e mês. */
+export const partnerPayoutsTable = pgTable("elo_partner_payouts", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => partnersTable.id, { onDelete: "cascade" }),
+  month: text("month").notNull(),
+  cents: integer("cents").notNull(),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("elo_partner_payouts_month").on(t.partnerId, t.month)]);
 
 export const insertUserSchema = createInsertSchema(usersTable);
 export type User = typeof usersTable.$inferSelect;

@@ -540,7 +540,7 @@ router.post("/auth/profile/photo", async (req, res): Promise<void> => {
   res.json(publicUser(user));
 });
 
-const DEMO_DOMAIN = "@demo.elocrianca.app";
+export const DEMO_DOMAIN = "@demo.elocrianca.app";
 const demoSeeds = new Map<string, number[]>();
 
 /**
@@ -1388,7 +1388,7 @@ export function brTime(date = new Date()): { date: string; time: string } {
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
   return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
 }
-async function vanByCode(raw: unknown) {
+export async function vanByCode(raw: unknown) {
   const code = String(raw ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) return undefined;
   const [van] = await db.select().from(vansTable).where(eq(vansTable.code, code));

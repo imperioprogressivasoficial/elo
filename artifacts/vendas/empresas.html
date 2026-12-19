@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Para vans e ônibus escolares: pulseira com NFC registra cada embarque e desembarque, e os pais acompanham o trajeto ao vivo no app. Gratuito para a empresa.">
+<meta name="description" content="Para vans e ônibus escolares: pulseira com NFC registra cada embarque e desembarque, e os pais acompanham o trajeto ao vivo no app. Ganhe 50% da mensalidade de cada família que indicar.">
 <meta name="theme-color" content="#81d8d0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -122,7 +122,7 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .steps p{color:var(--mut);margin-top:.5rem;font-size:1.08rem;max-width:34ch;text-wrap:pretty}
 @media(max-width:900px){.steps .grid{grid-template-columns:1fr;gap:3.5rem;margin-top:3.5rem}.steps .pic{max-width:460px;width:100%;margin:0 auto;aspect-ratio:1/1}.steps li{grid-template-columns:3.8rem 1fr}.num{font-size:2.4rem}}
 
-/* custo zero */
+/* indique e ganhe */
 .price{background:var(--ink);color:#fff;position:relative;overflow:hidden}
 .price::before{content:"";position:absolute;width:1000px;height:1000px;left:50%;top:-55%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(129,216,208,.26),rgba(129,216,208,0) 62%);pointer-events:none}
 .price .wrap{position:relative}
@@ -136,7 +136,10 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .plan .val{font-size:clamp(3rem,6vw,4.4rem);font-weight:700;letter-spacing:-.045em;line-height:1;margin-top:1.4rem;white-space:nowrap}
 .plan .val span{font-size:.36em;letter-spacing:-.01em;font-weight:600;color:#a8cfca;margin-left:.3rem}
 .plan p{margin-top:1.1rem;color:#d6ecea;font-size:1.05rem}
-@media(max-width:760px){.plans{grid-template-columns:1fr;margin-top:3.5rem}}
+.plans3{grid-template-columns:repeat(3,1fr);max-width:1100px}.plans3 .val{font-size:clamp(2.6rem,4.6vw,3.6rem)}
+.price .pnote{color:#a8cfca;font-size:.95rem;margin:2.2rem auto 0;max-width:60ch}.price .cta{justify-content:center;margin-top:2rem}
+@media(max-width:760px){.plans,.plans3{grid-template-columns:1fr;margin-top:3.5rem}}
+@media(min-width:761px) and (max-width:1000px){.plans3{grid-template-columns:1fr 1fr}}
 
 /* por que */
 .why{background:#fff}
@@ -323,7 +326,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <h1 class="reveal d1">Seu transporte<br>mais seguro.</h1>
     <p class="sub reveal d2">A pulseira com NFC registra cada embarque e desembarque. Os pais acompanham o trajeto ao vivo no app.</p>
     <div class="cta reveal d2"><a class="btn btn-ink" href="#contato"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero no meu transporte</a><a class="btn btn-link" href="#como">Como começa</a></div>
-    <p class="free-note reveal d3"><b></b>Gratuito para a empresa</p>
+    <p class="free-note reveal d3"><b></b>Ganhe 50% de cada família que indicar</p>
   </div>
   <div class="shot reveal d1">
     <div class="ph"><img src="img/motorista2.jpg?v=5" alt="Monitora do transporte escolar acompanhando o embarque das crianças na van" width="1100" height="1375"></div>
@@ -368,8 +371,8 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <div class="obs reveal d1"><span class="eye"><svg aria-hidden="true"><use href="#elo-sym"/></svg></span><p>O app observa<small>cada leitura, cada trajeto</small></p></div>
   <div class="lanes reveal d2">
     <span class="run" aria-hidden="true"></span>
-    <div class="lane"><span class="dot">1</span><h3>Escola</h3><p>Encosta o celular na pulseira e registra a saída. Abre os documentos que os pais autorizaram.</p><span class="tag">Grátis</span></div>
-    <div class="lane"><span class="dot">2</span><h3>Transporte</h3><p>Bipa a pulseira por NFC no embarque e no desembarque. Abre a liberação do colégio quando precisa.</p><span class="tag">Grátis</span></div>
+    <div class="lane"><span class="dot">1</span><h3>Escola</h3><p>Encosta o celular na pulseira e registra a saída. Abre os documentos que os pais autorizaram.</p><span class="tag">Ganha 50%</span></div>
+    <div class="lane"><span class="dot">2</span><h3>Transporte</h3><p>Bipa a pulseira por NFC no embarque e no desembarque. Abre a liberação do colégio quando precisa.</p><span class="tag">Ganha 50%</span></div>
     <div class="lane pay"><span class="dot">3</span><h3>Pais</h3><p>Vinculam a pulseira com um toque, acompanham ao vivo e levam o cartão da criança no celular.</p><span class="tag">Só os pais pagam · R$&nbsp;49,90/mês</span></div>
   </div>
 </div></section>
@@ -417,14 +420,17 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   </div>
 </div></section>
 
-<section class="price"><div class="wrap center">
-  <p class="eyebrow reveal">Quanto custa</p>
-  <h2 class="reveal d1"><span class="grad">Custo zero</span><br>para a empresa.</h2>
-  <p class="sub reveal d2">O app do transporte é gratuito. Só os pais assinam.</p>
-  <div class="plans">
-    <div class="plan hl reveal"><p class="who">Empresa de transporte</p><p class="val grad">R$&nbsp;0</p><p>App gratuito. Sem mensalidade, sem custo.</p></div>
-    <div class="plan reveal d1"><p class="who">Pais</p><p class="val">R$&nbsp;14,99<span>por mês</span></p><p>No plano anual. A pulseira vai de presente.</p></div>
+<section class="price" id="ganhe"><div class="wrap center">
+  <p class="eyebrow reveal">Indique e ganhe</p>
+  <h2 class="reveal d1">Metade da mensalidade<br><span class="grad">é sua.</span></h2>
+  <p class="sub reveal d2">Cada família que assina pelo seu código rende 50% da mensalidade para você, todo mês, enquanto ela continuar.</p>
+  <div class="plans plans3">
+    <div class="plan hl reveal"><p class="who">Motorista</p><p class="val grad">50%<span>por família</span></p><p>App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos. Com 10 crianças no plano mensal, o app já se paga.</p></div>
+    <div class="plan reveal d1"><p class="who">Escola</p><p class="val">50%<span>por família</span></p><p>Das famílias que entram pelo código da escola. Sem mensalidade.</p></div>
+    <div class="plan reveal d2"><p class="who">Pais</p><p class="val">R$&nbsp;14,99<span>por mês</span></p><p>No plano anual. A pulseira vai de presente. Indicou, ganha desconto no próprio plano.</p></div>
   </div>
+  <p class="pnote reveal d2">Pagamento por Pix, todo mês. O motorista ganha pela criança que bipa no mês. Ninguém ganha sobre o que outra pessoa indicou.</p>
+  <div class="cta reveal d2"><a class="btn btn-tf" href="parceiro"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero meu código</a></div>
 </div></section>
 
 <section class="why"><div class="wrap">
@@ -473,7 +479,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   </div>
   <div class="bottom"><span>© 2026 ELO Criança. Todos os direitos reservados.</span><span>Só os pais assinam. Escola e transporte não pagam.</span></div>
 </div></footer>
-<div class="sticky" id="sticky"><span>ELO Criança<small>App gratuito</small></span><a class="btn btn-ink" href="#contato"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero no meu transporte</a></div>
+<div class="sticky" id="sticky"><span>ELO Criança<small>Indique e ganhe 50%</small></span><a class="btn btn-ink" href="#contato"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero no meu transporte</a></div>
 
 <script>
 const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');
@@ -514,5 +520,6 @@ if(matchMedia('(max-width:960px)').matches){const mid=st.querySelector('.mid')||
 <script>
 document.querySelectorAll('.vstage video').forEach(v=>{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){v.play().catch(()=>{})}else v.pause()}),{threshold:.2});io.observe(v)});
 </script>
+<script>(function(){var r=new URLSearchParams(location.search).get("ref");if(r&&/^[A-Za-z0-9]{6}$/.test(r))localStorage.setItem("elo.ref",r.toUpperCase());})();</script>
 </body>
 </html>
