@@ -10,11 +10,11 @@ export const navItems = [
   { href: '/menu', label: 'Menu', icon: IconMenu, test: 'menu' },
 ];
 
-export function Logo({ light = false, animateMark = false }: { light?: boolean; animateMark?: boolean }) {
-  return <Link href="/" className="flex items-center gap-2.5" data-testid="link-logo" aria-label="ELO Criança">
+export function Logo({ light = false, animateMark = false, label = 'Criança', href = '/' }: { light?: boolean; animateMark?: boolean; label?: string; href?: string }) {
+  return <Link href={href} className="flex items-center gap-2.5" data-testid="link-logo" aria-label={`ELO ${label}`}>
     <EloSymbol className={`h-[26px] w-auto text-[#04C6BF] ${animateMark ? 'login-logo-mark' : ''}`} />
     <EloWordmark className={`h-[19px] w-auto ${light ? 'text-white' : 'text-[#04C6BF]'}`} />
-    <span className={`brand-font text-[15px] font-bold leading-none ${light ? 'text-white/80' : 'text-foreground/70'}`}>Criança</span>
+    <span className={`brand-font text-[15px] font-bold leading-none ${light ? 'text-white/80' : 'text-foreground/70'}`}>{label}</span>
   </Link>;
 }
 

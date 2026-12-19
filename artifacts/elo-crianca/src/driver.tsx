@@ -115,6 +115,7 @@ export function DriverPage() {
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const flashTimer = useRef<number | null>(null);
 
+  useEffect(() => { const prev = document.title; document.title = 'ELO Transporte'; return () => { document.title = prev; }; }, []);
   const load = useCallback(() => api<{ van: Van; children: DriverKid[] }>(`/driver/${code}`).then(setInfo).catch(e => setError((e as Error).message)), [code]);
   useEffect(() => { load(); const t = window.setInterval(load, 15_000); return () => window.clearInterval(t); }, [load]);
 
@@ -175,7 +176,7 @@ export function DriverPage() {
 
   return <div className="min-h-[100dvh] bg-background px-5 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground">
     <div className="mx-auto max-w-md space-y-5">
-      <div className="flex items-center justify-between"><Logo />{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</div>
+      <div className="flex items-center justify-between"><Logo label="Transporte" href={`/motorista/${code}`} />{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</div>
       {error && !info && <Card><p className="font-semibold">Link inválido</p><p className="mt-1 text-sm text-muted-foreground">{error}. Peça um novo link à empresa de transporte.</p></Card>}
       {info && <>
         <div className="flex items-center gap-3.5">
