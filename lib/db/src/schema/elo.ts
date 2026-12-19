@@ -22,7 +22,25 @@ export const usersTable = pgTable("elo_users", {
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("family"),
   photoUrl: text("photo_url"),
+  /** O que a pessoa quer receber: van, band, missed, access, routine, push. Ausente = ligado. */
+  notifyPrefs: jsonb("notify_prefs").$type<Record<string, boolean>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Celulares que aceitaram receber avisos (Web Push). */
+export const pushSubscriptionsTable = pgTable("elo_push_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Configurações do servidor guardadas no banco (ex.: chaves VAPID geradas no primeiro uso). */
+export const settingsTable = pgTable("elo_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
 });
 
 export const sessionsTable = pgTable("elo_sessions", {

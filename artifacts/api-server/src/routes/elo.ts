@@ -12,6 +12,7 @@ import {
   lte,
   isNull,
   or,
+  sql,
 } from "drizzle-orm";
 import {
   accessLogsTable,
@@ -29,6 +30,7 @@ import {
   sessionsTable,
   sharesTable,
   usersTable,
+  pushSubscriptionsTable,
   vansTable,
 } from "@workspace/db";
 import { DEMO_ROUTE } from "./demo-route";
@@ -95,6 +97,7 @@ import {
   verifyPassword,
 } from "../lib/auth";
 import { objectStorage } from "./storage";
+import { sendPush, vapidPublicKey } from "../lib/push";
 
 const router: IRouter = Router();
 const OTP_TTL_MS = 5 * 60 * 1000;
@@ -196,8 +199,20 @@ async function addLog(shareId: number, eventType: string, actor: string, descrip
   await db.insert(accessLogsTable).values({ shareId, eventType, actor, description, metadata });
 }
 
+/** Grupo de preferência de cada tipo de aviso. "security" e conta sempre chegam. */
+const NOTIFY_GROUP: Record<string, string> = {
+  van: "van", trip: "band", missed: "missed",
+  access: "access", share: "access", confirmation: "access", incident: "access", document: "access",
+  reminder: "routine", routine: "routine",
+};
+export const NOTIFY_KEYS = ["van", "band", "missed", "access", "routine", "push"] as const;
+
 async function addNotification(userId: number, title: string, message: string, type: string, eventKey?: string) {
-  const recipients = await familyUserIds(userId);
+  const family = await familyUserIds(userId);
+  const group = NOTIFY_GROUP[type];
+  const people = await db.select({ id: usersTable.id, prefs: usersTable.notifyPrefs }).from(usersTable).where(inArray(usersTable.id, family));
+  const prefsOf = new Map(people.map((person) => [person.id, person.prefs ?? {}]));
+  const recipients = family.filter((id) => !group || prefsOf.get(id)?.[group] !== false);
   await Promise.all(recipients.map(async (recipientId) => {
     const duplicate = await db.select({ id: notificationsTable.id })
       .from(notificationsTable)
@@ -214,6 +229,10 @@ async function addNotification(userId: number, title: string, message: string, t
       .limit(1);
     if (duplicate.length) return;
     await db.insert(notificationsTable).values({ userId: recipientId, eventKey: eventKey ?? null, title, message, type });
+    if (prefsOf.get(recipientId)?.push !== false) {
+      const url = type === "van" || type === "trip" || type === "missed" ? "/trajeto" : "/notificacoes";
+      sendPush(recipientId, { title, body: message, url, tag: eventKey ?? type }).catch(() => {});
+    }
   }));
 }
 
@@ -1512,8 +1531,8 @@ async function lastBandEvents(ids: number[]) {
 /** Só fotos públicas (as do demo) vão para a tela do motorista; as fotos enviadas pelos pais são privadas. */
 const driverPhoto = (url: string | null) => (url && url.startsWith("/demo/") ? url : null);
 
-async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual") {
-  const { date, time } = brTime();
+async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual", at?: Date) {
+  const { date, time } = brTime(at);
   const label = child.preferredName || child.name;
   const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
   await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? "Pulseira bipada pelo motorista" : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar" });
@@ -1597,7 +1616,10 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
     return;
   }
   const type = previous?.type === "board" ? "alight" : "board";
-  const time = await recordBandEvent(child, type, "band");
+  // Leitura feita sem internet: o app do motorista guarda o horário e envia depois.
+  const sentAt = typeof req.body?.at === "string" ? new Date(req.body.at) : null;
+  const at = sentAt && !Number.isNaN(sentAt.getTime()) && sentAt.getTime() <= Date.now() + 60_000 && Date.now() - sentAt.getTime() < 12 * 3600_000 ? sentAt : undefined;
+  const time = await recordBandEvent(child, type, "band", at);
   res.status(201).json({ ok: true, repeated: false, type, time, childId: child.id, name, photoUrl: driverPhoto(child.photoUrl) });
 });
 
@@ -1667,6 +1689,7 @@ router.post("/driver/:code/location", async (req, res): Promise<void> => {
   const trail = [...previous, ...(await roadSegment(previous.at(-1) ?? null, [lat, lng]))].slice(-TRAIL_MAX);
   await db.update(vansTable).set({ lat, lng, heading: num(req.body?.heading), speed: num(req.body?.speed), locationAt: new Date(), trail }).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
+  tripAlerts(van, [lat, lng], num(req.body?.speed), stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
 });
 
 router.post("/leads", async (req, res): Promise<void> => {
@@ -1707,6 +1730,165 @@ router.post("/driver/:code/events", async (req, res): Promise<void> => {
   }
   const time = await recordBandEvent(child, type, "manual");
   res.status(201).json({ ok: true, time });
+});
+
+/* ---------- Avisos inteligentes do trajeto ---------- */
+/** Criança em que a van chegou perto do ponto de busca sem embarcar: chave → quando passou. */
+const nearStop = new Map<string, number>();
+
+async function tripAlerts(van: typeof vansTable.$inferSelect, pos: Point, speed: number | null, newTrip: boolean) {
+  if (van.isDemo) return;
+  const { date, time } = brTime();
+  const period = Number(time.slice(0, 2)) < 12 ? "manha" : "tarde";
+  const kids = await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id));
+  if (!kids.length) return;
+  for (const [key, at] of nearStop) if (Date.now() - at > 6 * 3600_000) nearStop.delete(key);
+  const last = await lastBandEvents(kids.map((kid) => kid.id));
+  const kmh = Math.min(70, Math.max(12, speed && speed > 0 ? speed * 3.6 : 25));
+  for (const kid of kids) {
+    const label = kid.preferredName || kid.name;
+    if (newTrip) {
+      await addNotification(kid.familyId, `A van de ${label} saiu`, `${van.driverName} começou o trajeto às ${time}. Acompanhe ao vivo.`, "van", `saiu:${van.id}:${kid.id}:${date}:${period}`);
+    }
+    const ev = last.get(kid.id);
+    const now = ev && (Number(ev.time.slice(0, 2)) < 12 ? "manha" : "tarde") === period ? ev.type : null;
+    if (now === "alight") continue;
+    const pickup = now !== "board";
+    const dest = pickup ? (period === "manha" ? "home" : "school") : (period === "manha" ? "school" : "home");
+    const lat = dest === "home" ? kid.homeLat : kid.schoolLat;
+    const lng = dest === "home" ? kid.homeLng : kid.schoolLng;
+    if (lat == null || lng == null) continue;
+    const d = meters(pos, [lat, lng]);
+    const eta = Math.max(1, Math.round(((d * 1.3) / 1000 / kmh) * 60));
+    if (d > 250 && (eta <= 5 || d <= 1200)) {
+      const [title, message] = pickup
+        ? dest === "home"
+          ? [`A van está chegando para buscar ${label}`, `${van.driverName} chega em cerca de ${eta} min. Deixe ${label} pronto.`]
+          : [`A van está chegando na escola`, `${van.driverName} chega em cerca de ${eta} min para buscar ${label}.`]
+        : [`${label} está chegando ${dest === "home" ? "em casa" : "na escola"}`, `Cerca de ${eta} min, com ${van.driverName}.`];
+      await addNotification(kid.familyId, title, message, "van", `chegando:${kid.id}:${date}:${period}:${pickup ? "busca" : "entrega"}`);
+    }
+    // A van passou pelo ponto e a pulseira não foi lida: avisa a família.
+    const key = `${kid.id}:${date}:${period}`;
+    if (!pickup) { nearStop.delete(key); continue; }
+    if (d <= 150) nearStop.set(key, Date.now());
+    else if (nearStop.has(key) && d >= 500) {
+      nearStop.delete(key);
+      await addNotification(kid.familyId, `A van passou e ${label} não embarcou`, `${van.driverName} passou pelo ponto${dest === "school" ? " na escola" : ""} às ${time} sem leitura da pulseira.`, "missed", `naoembarcou:${key}`);
+    }
+  }
+}
+
+/* ---------- Configurações de conta ---------- */
+const prefsWithDefaults = (prefs: Record<string, boolean> | null | undefined) =>
+  Object.fromEntries(NOTIFY_KEYS.map((key) => [key, prefs?.[key] !== false])) as Record<(typeof NOTIFY_KEYS)[number], boolean>;
+
+router.patch("/auth/profile", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : undefined);
+  const name = text(req.body?.name, 80);
+  const phone = text(req.body?.phone, 30);
+  const email = text(req.body?.email, 160)?.toLowerCase();
+  const set: Partial<typeof usersTable.$inferInsert> = {};
+  if (name !== undefined) { if (name.length < 2) { res.status(400).json({ error: "Informe seu nome" }); return; } set.name = name; }
+  if (phone !== undefined) { if (phone.replace(/\D/g, "").length < 10) { res.status(400).json({ error: "Telefone inválido" }); return; } set.phone = phone; }
+  if (email !== undefined) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { res.status(400).json({ error: "E-mail inválido" }); return; }
+    const [other] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
+    if (other && other.id !== userId) { res.status(409).json({ error: "Este e-mail já está em uso" }); return; }
+    set.email = email;
+  }
+  if (!Object.keys(set).length) { res.status(400).json({ error: "Nada para alterar" }); return; }
+  const [user] = await db.update(usersTable).set(set).where(eq(usersTable.id, userId)).returning();
+  res.json(publicUser(user));
+});
+
+router.post("/auth/password", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const current = String(req.body?.current ?? "");
+  const next = String(req.body?.next ?? "");
+  const user = await getUser(userId);
+  if (!user || !verifyPassword(current, user.passwordHash)) { res.status(400).json({ error: "Senha atual incorreta" }); return; }
+  if (next.length < 6) { res.status(400).json({ error: "A nova senha precisa ter ao menos 6 caracteres" }); return; }
+  await db.update(usersTable).set({ passwordHash: hashPassword(next) }).where(eq(usersTable.id, userId));
+  await addNotification(userId, "Senha alterada", "A senha da sua conta foi alterada.", "security");
+  res.json({ ok: true });
+});
+
+router.get("/auth/notify-prefs", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const user = await getUser(userId);
+  const [{ count: devices }] = await db.select({ count: sql<number>`count(*)::int` }).from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, userId));
+  res.json({ prefs: prefsWithDefaults(user?.notifyPrefs), devices, pushKey: await vapidPublicKey().catch(() => null) });
+});
+
+router.put("/auth/notify-prefs", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const user = await getUser(userId);
+  const next = { ...(user?.notifyPrefs ?? {}) };
+  for (const key of NOTIFY_KEYS) if (typeof req.body?.[key] === "boolean") next[key] = req.body[key];
+  await db.update(usersTable).set({ notifyPrefs: next }).where(eq(usersTable.id, userId));
+  res.json({ prefs: prefsWithDefaults(next) });
+});
+
+router.post("/push/subscribe", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const endpoint = typeof req.body?.endpoint === "string" ? req.body.endpoint : "";
+  const p256dh = typeof req.body?.keys?.p256dh === "string" ? req.body.keys.p256dh : "";
+  const auth = typeof req.body?.keys?.auth === "string" ? req.body.keys.auth : "";
+  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth) { res.status(400).json({ error: "Inscrição inválida" }); return; }
+  await db.insert(pushSubscriptionsTable).values({ userId, endpoint, p256dh, auth })
+    .onConflictDoUpdate({ target: pushSubscriptionsTable.endpoint, set: { userId, p256dh, auth } });
+  res.status(201).json({ ok: true });
+});
+
+router.post("/push/unsubscribe", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const endpoint = typeof req.body?.endpoint === "string" ? req.body.endpoint : "";
+  await db.delete(pushSubscriptionsTable).where(and(eq(pushSubscriptionsTable.userId, userId), eq(pushSubscriptionsTable.endpoint, endpoint)));
+  res.json({ ok: true });
+});
+
+router.post("/push/test", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  await sendPush(userId, { title: "Avisos ligados", body: "É assim que o ELO avisa você no celular.", url: "/notificacoes", tag: "teste" });
+  res.json({ ok: true });
+});
+
+/** Excluir conta: o titular leva a família toda (crianças, acessos, documentos); um membro sai só ele. */
+router.delete("/auth/account", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const user = await getUser(userId);
+  if (!user || !verifyPassword(String(req.body?.password ?? ""), user.passwordHash)) { res.status(400).json({ error: "Senha incorreta" }); return; }
+  if (!user.familyOwnerId) {
+    const docs = await db.select({ objectPath: childDocumentsTable.objectPath }).from(childDocumentsTable)
+      .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id)).where(eq(childrenTable.familyId, userId));
+    await db.delete(usersTable).where(eq(usersTable.familyOwnerId, userId));
+    for (const doc of docs) await objectStorage.deleteObjectEntity(doc.objectPath).catch(() => {});
+  }
+  await destroySession(req, res);
+  await db.delete(usersTable).where(eq(usersTable.id, userId));
+  res.sendStatus(204);
+});
+
+/* ---------- Pulseira: ver o código e trocar se perder ---------- */
+router.get("/children/:childId/band", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  let code = child.bandCode;
+  if (!code) { code = newBandCode(); await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id)); }
+  res.json({ code });
+});
+
+router.post("/children/:childId/band/replace", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  const code = newBandCode();
+  await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id));
+  await addNotification(userId, "Pulseira bloqueada", `A pulseira antiga de ${child.preferredName || child.name} não vale mais. O novo código é ${code}.`, "security");
+  res.json({ code });
 });
 
 export default router;

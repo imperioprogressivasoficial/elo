@@ -664,6 +664,7 @@ h1, h2 { font-family: var(--app-font-serif); }
 .scan-flash .face-avatar { box-shadow: 0 0 0 4px rgba(255, 255, 255, .9), 0 16px 30px -10px rgba(0, 0, 0, .5); }
 .scan-flash-board { background: radial-gradient(120% 90% at 50% 0%, rgba(47, 227, 205, .95), rgba(10, 143, 131, .96)); }
 .scan-flash-alight { background: radial-gradient(120% 90% at 50% 0%, rgba(90, 110, 130, .95), rgba(28, 38, 48, .96)); }
+.scan-flash-saved { background: radial-gradient(120% 90% at 50% 0%, rgba(255, 196, 77, .96), rgba(196, 120, 10, .96)); }
 .scan-flash-error { background: radial-gradient(120% 90% at 50% 0%, rgba(255, 99, 88, .95), rgba(190, 40, 40, .96)); }
 .scan-check { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: #fff; color: #0a8f83; box-shadow: 0 4px 10px rgba(0, 0, 0, .25); animation: checkPop .45s .15s cubic-bezier(.2, .9, .3, 1.5) both; }
 .scan-flash-alight .scan-check { color: #28323c; }

@@ -10,7 +10,7 @@ import { DocsSheet, type SharedDoc } from '@/documentos';
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
 type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[] };
 type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
-type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string };
+type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string } | { kind: 'saved'; time: string };
 
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
@@ -129,6 +129,37 @@ export function DriverPage() {
 
   const applyEvent = (childId: number, event: BandEvent) => setInfo(prev => prev && { ...prev, children: prev.children.map(kid => (kid.id === childId ? { ...kid, last: event } : kid)) });
 
+  // Sem internet: a leitura fica guardada no celular, com o horário, e sobe quando a conexão volta.
+  const queueKey = `elo.fila.${code}`;
+  const readQueue = (): { code: string; at: string }[] => { try { return JSON.parse(localStorage.getItem(queueKey) || '[]'); } catch { return []; } };
+  const [pending, setPending] = useState(() => readQueue().length);
+  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const flushing = useRef(false);
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      let queue = readQueue();
+      while (queue.length) {
+        const item = queue[0];
+        try { await api(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify(item) }); }
+        catch (e) { if (e instanceof TypeError) break; /* erro da pulseira: descarta */ }
+        queue = queue.slice(1);
+        localStorage.setItem(queueKey, JSON.stringify(queue));
+        setPending(queue.length);
+      }
+      if (!queue.length) load();
+    } finally { flushing.current = false; }
+  }, [code]);
+  useEffect(() => {
+    const on = () => { setOffline(false); flush(); };
+    const off = () => setOffline(true);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    const t = window.setInterval(() => { if (navigator.onLine && readQueue().length) flush(); }, 20_000);
+    flush();
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); window.clearInterval(t); };
+  }, [flush]);
+
   const scan = useCallback(async (text: string) => {
     try {
       const result = await api<ScanResult>(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify({ code: text }) });
@@ -136,6 +167,15 @@ export function DriverPage() {
       applyEvent(result.childId, { type: result.type, time: result.time });
       show({ kind: 'ok', result });
     } catch (e) {
+      if (e instanceof TypeError || !navigator.onLine) {
+        const at = new Date();
+        const queue = [...readQueue(), { code: text, at: at.toISOString() }];
+        localStorage.setItem(queueKey, JSON.stringify(queue));
+        setPending(queue.length); setOffline(true);
+        beep(true);
+        show({ kind: 'saved', time: at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) });
+        return;
+      }
       beep(false);
       show({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
     }
@@ -186,6 +226,10 @@ export function DriverPage() {
           <div className="min-w-0"><h1 className="truncate font-display text-[26px] font-bold leading-tight">Olá, {info.van.driverName}.</h1><p className="text-[14.5px] text-muted-foreground"><b className="text-foreground">{onboard} de {kids.length}</b> a bordo agora</p></div>
         </div>
 
+        {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[18px] bg-[#fff4dc] px-4 py-3 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner">
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} />
+          <p className="text-[14px] font-semibold">{offline ? 'Sem internet. Pode continuar bipando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p>
+        </div>}
         <button onClick={sharing ? stopTrip : startTrip} className={`trip-btn flex w-full items-center gap-3 rounded-[22px] px-5 py-4 text-left ${sharing ? 'trip-btn-on' : ''}`} data-testid="button-toggle-share">
           <span className={`h-3 w-3 shrink-0 rounded-full ${sharing ? 'live-dot bg-[#30d158]' : 'bg-white/70'}`} />
           <span className="min-w-0 flex-1"><strong className="block text-[17px] font-semibold">{sharing ? 'Trajeto em andamento' : 'Iniciar trajeto'}</strong><small className="block truncate text-[13px] opacity-80">{sharing ? status : 'Os pais passam a ver o veículo no mapa'}</small></span>
@@ -205,6 +249,7 @@ export function DriverPage() {
               <strong>{flash.result.repeated ? `${flash.result.name} já registrado` : `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}`}</strong>
               <small>{flash.result.repeated ? `Leitura das ${flash.result.time}` : `${flash.result.time} · os pais já foram avisados`}</small>
             </div>}
+            {flash?.kind === 'saved' && <div className="scan-flash scan-flash-saved" data-testid="scan-saved"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><Check size={30} strokeWidth={3} /></span><strong>Leitura guardada · {flash.time}</strong><small>Sem internet. Envia sozinha quando a conexão voltar.</small></div>}
             {flash?.kind === 'error' && <div className="scan-flash scan-flash-error" data-testid="scan-error"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><X size={30} strokeWidth={3} /></span><strong>{flash.message}</strong><small>Confira a pulseira e bipe de novo</small></div>}
           </div>
           {camera.error && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error}</p>}
