@@ -413,13 +413,14 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .bandwrap-drop.in .dsh{animation:dshIn .6s ease-out var(--sh) forwards}
 @keyframes dfloat{50%{transform:translateY(-4%)}}
 @keyframes dshIn{to{opacity:1}}
-.bandwrap-drop .bip{left:50%;top:-12%;z-index:9}
+.bandwrap-drop{padding-bottom:2.2rem;margin-top:1.2rem!important}
+.bandwrap-drop .bip{left:50%;top:auto;bottom:0;z-index:9}
 @media(max-width:700px){
   .drops{aspect-ratio:390/190}
   .drop{width:23%}
   .d-amarelo{--x:13%;--x0:32%}.d-verde{--x:27.8%;--x0:39.2%}.d-preto{--x:42.6%;--x0:46.4%}
   .d-azul{--x:57.4%;--x0:53.6%}.d-vermelho{--x:72.2%;--x0:60.8%}.d-tiffany{--x:87%;--x0:68%}
-  .bandwrap-drop .bip{top:-18%}
+  .bandwrap-drop{padding-bottom:1.6rem;margin-top:2rem!important}.bandwrap-drop .bip{top:auto;bottom:0}
 }
 
 /* Selo de status ao vivo: vai atualizando */
@@ -484,7 +485,6 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <h1 class="reveal">Saiba onde seu<br>filho está.</h1>
   <p class="sub reveal d1">Transporte, escola e passeios. Cada leitura da pulseira registrada e o rastreio ao vivo no app.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
-  <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
   <div class="bandwrap bandwrap-drop reveal d2" role="img" aria-label="Pulseiras ELO de silicone com chip NFC e QR Code nas 6 cores: amarela, verde, preta, azul, vermelha e Tiffany">
     <div class="drops">
       <span class="drop d-amarelo"><span class="dfl"><img src="img/cores/pulseira-amarelo.webp?v=1" width="419" height="600" alt="" fetchpriority="high" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
