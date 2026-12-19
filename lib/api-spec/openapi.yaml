@@ -1,0 +1,1334 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API do ELO Criança
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Sessão do responsável
+  - name: dashboard
+    description: Visão geral da família
+  - name: children
+    description: Perfis das crianças
+  - name: care
+    description: Cuidados e informações essenciais
+  - name: routine
+    description: Rotina e lembretes
+  - name: shares
+    description: Acessos compartilhados
+  - name: access
+    description: Área segura do receptor
+  - name: notifications
+    description: Notificações internas
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Retorna o responsável da sessão atual
+      responses:
+        "200":
+          description: Sessão ativa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Sessão ausente
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Cria uma conta de responsável
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Conta criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "400":
+          description: Dados inválidos
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Inicia uma sessão de responsável
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Sessão iniciada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: Credenciais inválidas
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Encerra a sessão atual
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "204":
+          description: Sessão encerrada
+  /auth/profile/photo:
+    post:
+      operationId: updateProfilePhoto
+      tags: [auth]
+      summary: Atualiza a foto do responsável
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadObjectInput"
+      responses:
+        "200":
+          description: Perfil atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+  /family/members:
+    get:
+      operationId: listFamilyMembers
+      tags: [family]
+      summary: Lista os responsáveis com conta no círculo
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "200":
+          description: Membros do círculo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FamilyMember" }
+    post:
+      operationId: createFamilyMember
+      tags: [family]
+      summary: Cria um acesso com conta para um responsável
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FamilyMemberInput" }
+      responses:
+        "201":
+          description: Membro criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FamilyMember" }
+  /family/members/{memberId}:
+    parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema: { type: integer }
+    patch:
+      operationId: updateFamilyMember
+      tags: [family]
+      summary: Atualiza um responsável do círculo
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FamilyMemberUpdate" }
+      responses:
+        "200":
+          description: Membro atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FamilyMember" }
+    delete:
+      operationId: deleteFamilyMember
+      tags: [family]
+      summary: Remove um responsável do círculo
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "204": { description: Membro removido }
+  /demo/seed:
+    post:
+      operationId: seedDemo
+      tags: [auth]
+      summary: Carrega ou restaura os dados fictícios do modo demonstração
+      responses:
+        "200":
+          description: Dados demo prontos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Retorna o resumo da família e atividade recente
+      responses:
+        "200":
+          description: Resumo do dashboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /children:
+    get:
+      operationId: listChildren
+      tags: [children]
+      summary: Lista as crianças do responsável
+      responses:
+        "200":
+          description: Crianças
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Child"
+    post:
+      operationId: createChild
+      tags: [children]
+      summary: Cria um perfil de criança
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildInput"
+      responses:
+        "201":
+          description: Criança criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+  /children/{childId}:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    get:
+      operationId: getChild
+      tags: [children]
+      summary: Retorna o perfil completo da criança
+      responses:
+        "200":
+          description: Perfil da criança
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildDetail"
+        "404":
+          description: Não encontrado
+    patch:
+      operationId: updateChild
+      tags: [children]
+      summary: Atualiza o perfil da criança
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildUpdate"
+      responses:
+        "200":
+          description: Criança atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+    delete:
+      operationId: deleteChild
+      tags: [children]
+      summary: Remove o perfil da criança
+      responses:
+        "204":
+          description: Criança removida
+  /children/{childId}/photo:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    post:
+      operationId: updateChildPhoto
+      tags: [children]
+      summary: Atualiza a foto da criança
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadObjectInput"
+      responses:
+        "200":
+          description: Criança atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+  /children/{childId}/documents:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    get:
+      operationId: listChildDocuments
+      tags: [children]
+      summary: Lista os documentos da criança
+      responses:
+        "200":
+          description: Documentos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChildDocument"
+    post:
+      operationId: createChildDocument
+      tags: [children]
+      summary: Salva um documento enviado para a criança
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildDocumentInput"
+      responses:
+        "201":
+          description: Documento criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildDocument"
+  /children/{childId}/documents/{documentId}:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+      - $ref: "#/components/parameters/DocumentId"
+    delete:
+      operationId: deleteChildDocument
+      tags: [children]
+      summary: Remove um documento da criança
+      responses:
+        "204":
+          description: Documento removido
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Gera URL para upload direto do arquivo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: URL assinada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+  /children/{childId}/contacts:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    get:
+      operationId: listContacts
+      tags: [children]
+      summary: Lista contatos de emergência
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "200":
+          description: Contatos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Contact" }
+    post:
+      operationId: createContact
+      tags: [children]
+      summary: Adiciona contato de emergência
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactInput"
+      responses:
+        "201":
+          description: Contato criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+  /contacts/{contactId}:
+    parameters:
+      - $ref: "#/components/parameters/ContactId"
+    patch:
+      operationId: updateContact
+      tags: [children]
+      summary: Atualiza contato de emergência
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContactUpdate" }
+      responses:
+        "200":
+          description: Contato atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contact" }
+    delete:
+      operationId: deleteContact
+      tags: [children]
+      summary: Remove contato de emergência
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "204": { description: Contato removido }
+  /children/{childId}/care:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    get:
+      operationId: listCare
+      tags: [care]
+      summary: Lista informações de cuidado
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "200":
+          description: Cuidados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Care" }
+    post:
+      operationId: createCare
+      tags: [care]
+      summary: Adiciona uma informação de cuidado
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareInput"
+      responses:
+        "201":
+          description: Cuidado criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Care"
+  /care/{careId}:
+    parameters:
+      - $ref: "#/components/parameters/CareId"
+    patch:
+      operationId: updateCare
+      tags: [care]
+      summary: Atualiza informação de cuidado
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CareUpdate" }
+      responses:
+        "200":
+          description: Cuidado atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Care" }
+    delete:
+      operationId: deleteCare
+      tags: [care]
+      summary: Remove informação de cuidado
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "204": { description: Cuidado removido }
+  /children/{childId}/routines:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    get:
+      operationId: listRoutines
+      tags: [routine]
+      summary: Lista a rotina da criança
+      responses:
+        "200":
+          description: Rotina
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Routine"
+    post:
+      operationId: createRoutine
+      tags: [routine]
+      summary: Cria item de rotina
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineInput"
+      responses:
+        "201":
+          description: Rotina criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+  /children/{childId}/reminders:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+    get:
+      operationId: listReminders
+      tags: [routine]
+      summary: Lista lembretes da criança
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "200":
+          description: Lembretes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Reminder" }
+    post:
+      operationId: createReminder
+      tags: [routine]
+      summary: Cria lembrete
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderInput"
+      responses:
+        "201":
+          description: Lembrete criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+  /reminders:
+    get:
+      operationId: listFamilyReminders
+      tags: [routine]
+      summary: Lista os lembretes futuros de todo o círculo
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "200":
+          description: Lembretes do círculo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FamilyReminder"
+  /reminders/{reminderId}:
+    parameters:
+      - $ref: "#/components/parameters/ReminderId"
+    patch:
+      operationId: updateReminder
+      tags: [routine]
+      summary: Atualiza lembrete
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReminderUpdate" }
+      responses:
+        "200":
+          description: Lembrete atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reminder" }
+    delete:
+      operationId: deleteReminder
+      tags: [routine]
+      summary: Remove lembrete
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "204": { description: Lembrete removido }
+  /routines/{routineId}:
+    parameters:
+      - $ref: "#/components/parameters/RoutineId"
+    patch:
+      operationId: updateRoutine
+      tags: [routine]
+      summary: Atualiza rotina
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineUpdate"
+      responses:
+        "200":
+          description: Rotina atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+    delete:
+      operationId: deleteRoutine
+      tags: [routine]
+      summary: Remove rotina
+      responses:
+        "204":
+          description: Rotina removida
+  /shares:
+    get:
+      operationId: listShares
+      tags: [shares]
+      summary: Lista acessos compartilhados
+      responses:
+        "200":
+          description: Acessos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Share"
+    post:
+      operationId: createShare
+      tags: [shares]
+      summary: Cria um acesso com permissões granulares
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareInput"
+      responses:
+        "201":
+          description: Acesso criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareCreated"
+  /shares/{shareId}:
+    parameters:
+      - $ref: "#/components/parameters/ShareId"
+    get:
+      operationId: getShare
+      tags: [shares]
+      summary: Retorna detalhes do acesso
+      responses:
+        "200":
+          description: Acesso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+  /shares/{shareId}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/ShareId"
+    post:
+      operationId: revokeShare
+      tags: [shares]
+      summary: Revoga acesso imediatamente
+      responses:
+        "200":
+          description: Acesso revogado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+  /shares/{shareId}/regenerate-link:
+    parameters:
+      - $ref: "#/components/parameters/ShareId"
+    post:
+      operationId: regenerateShareLink
+      tags: [shares]
+      summary: Regenera o link de acesso e invalida a verificação anterior
+      security: [{ bearerAuth: [] }, { sessionCookie: [] }]
+      responses:
+        "200":
+          description: Novo link de acesso criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareCreated"
+        "404":
+          description: Acesso não encontrado
+  /shares/{shareId}/logs:
+    parameters:
+      - $ref: "#/components/parameters/ShareId"
+    get:
+      operationId: listShareLogs
+      tags: [shares]
+      summary: Lista o histórico do acesso
+      responses:
+        "200":
+          description: Eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+  /access/{token}:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    get:
+      operationId: getAccess
+      tags: [access]
+      summary: Valida link e retorna contexto não sensível
+      responses:
+        "200":
+          description: Acesso disponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessState"
+        "410":
+          description: Acesso expirado ou revogado
+  /access/{token}/request-otp:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    post:
+      operationId: requestOtp
+      tags: [access]
+      summary: Solicita código temporário de verificação
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpRequest"
+      responses:
+        "200":
+          description: OTP enviado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpResponse"
+  /access/{token}/verify-otp:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    post:
+      operationId: verifyOtp
+      tags: [access]
+      summary: Confirma telefone do receptor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpVerify"
+      responses:
+        "200":
+          description: Telefone confirmado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPayload"
+        "401":
+          description: OTP inválido
+  /access/{token}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    post:
+      operationId: confirmAccess
+      tags: [access]
+      summary: Confirma leitura do acesso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmInput"
+      responses:
+        "200":
+          description: Confirmação registrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+  /access/{token}/incident:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    post:
+      operationId: reportIncident
+      tags: [access]
+      summary: Comunica uma ocorrência ao responsável
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentInput"
+      responses:
+        "201":
+          description: Ocorrência registrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: Lista notificações internas
+      responses:
+        "200":
+          description: Notificações
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+  /notifications/{notificationId}/read:
+    parameters:
+      - $ref: "#/components/parameters/NotificationId"
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Marca notificação como lida
+      responses:
+        "204":
+          description: Notificação lida
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Marca todas as notificações como lidas
+      responses:
+        "204":
+          description: Notificações lidas
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque-session-token
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: elo_session
+  parameters:
+    ChildId:
+      name: childId
+      in: path
+      required: true
+      schema:
+        type: integer
+    RoutineId:
+      name: routineId
+      in: path
+      required: true
+      schema:
+        type: integer
+    ContactId:
+      name: contactId
+      in: path
+      required: true
+      schema:
+        type: integer
+    CareId:
+      name: careId
+      in: path
+      required: true
+      schema:
+        type: integer
+    ReminderId:
+      name: reminderId
+      in: path
+      required: true
+      schema:
+        type: integer
+    ShareId:
+      name: shareId
+      in: path
+      required: true
+      schema:
+        type: integer
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        type: integer
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: integer
+    Token:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        relationship: { type: string }
+        role: { type: string }
+        photoUrl: { type: ["string", "null"] }
+      required: [id, name, email, phone, relationship, role, photoUrl]
+    FamilyMember:
+      allOf:
+        - $ref: "#/components/schemas/User"
+      description: Responsável com acesso autenticado ao círculo
+    FamilyMemberInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        email: { type: string, format: email }
+        phone: { type: string, minLength: 8 }
+        relationship: { type: string, enum: [Mãe, Pai, Avó/Avô, Tutor(a), Outro responsável] }
+        password: { type: string, minLength: 6 }
+      required: [name, email, phone, relationship, password]
+    FamilyMemberUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        phone: { type: string, minLength: 8 }
+        relationship: { type: string, enum: [Mãe, Pai, Avó/Avô, Tutor(a), Outro responsável] }
+    AuthSession:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        token: { type: string, description: Token de sessão para Authorization Bearer }
+      required: [user, token]
+    RegisterInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        email: { type: string, format: email }
+        phone: { type: string, minLength: 8 }
+        relationship: { type: string, enum: [Mãe, Pai, Avó/Avô, Tutor(a), Outro responsável] }
+        password: { type: string, minLength: 6 }
+        termsAccepted: { type: boolean }
+      required: [name, email, phone, relationship, password, termsAccepted]
+    LoginInput:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+      required: [email, password]
+    Child:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        preferredName: { type: ["string", "null"] }
+        birthDate: { type: ["string", "null"], format: date }
+        photoUrl: { type: ["string", "null"] }
+        allergies: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        status: { type: string }
+        nextEvent: { type: ["string", "null"] }
+        accent: { type: string }
+      required: [id, name, preferredName, birthDate, photoUrl, allergies, notes, status, nextEvent, accent]
+    ChildInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        preferredName: { type: string }
+        birthDate: { type: string, format: date }
+        photoUrl: { type: string }
+        allergies: { type: string }
+        notes: { type: string }
+      required: [name, birthDate]
+    ChildUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        preferredName: { type: string }
+        birthDate: { type: string, format: date }
+        allergies: { type: string }
+        notes: { type: string }
+    ChildDetail:
+      allOf:
+        - $ref: "#/components/schemas/Child"
+        - type: object
+          properties:
+            contacts:
+              type: array
+              items: { $ref: "#/components/schemas/Contact" }
+            care:
+              type: array
+              items: { $ref: "#/components/schemas/Care" }
+            routines:
+              type: array
+              items: { $ref: "#/components/schemas/Routine" }
+            reminders:
+              type: array
+              items: { $ref: "#/components/schemas/Reminder" }
+            authorizedPeople:
+              type: array
+              items: { $ref: "#/components/schemas/AuthorizedPerson" }
+            documents:
+              type: array
+              items: { $ref: "#/components/schemas/ChildDocument" }
+          required: [contacts, care, routines, reminders, authorizedPeople, documents]
+    UploadObjectInput:
+      type: object
+      properties:
+        objectPath: { type: string, minLength: 10 }
+      required: [objectPath]
+    UploadUrlRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        size: { type: integer, minimum: 1 }
+        contentType: { type: string, minLength: 1 }
+      required: [name, size, contentType]
+    UploadUrlResponse:
+      type: object
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string }
+        metadata: { $ref: "#/components/schemas/UploadUrlRequest" }
+      required: [uploadURL, objectPath, metadata]
+    ChildDocument:
+      type: object
+      properties:
+        id: { type: integer }
+        childId: { type: integer }
+        name: { type: string }
+        objectPath: { type: string }
+        contentType: { type: string }
+        size: { type: integer }
+        createdAt: { type: string, format: date-time }
+        url: { type: string }
+      required: [id, childId, name, objectPath, contentType, size, createdAt, url]
+    ChildDocumentInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        objectPath: { type: string, minLength: 10 }
+        contentType: { type: string, minLength: 1 }
+        size: { type: integer, minimum: 1 }
+      required: [name, objectPath, contentType, size]
+    Contact:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        relationship: { type: string }
+        phone: { type: string }
+        notes: { type: ["string", "null"] }
+      required: [id, name, relationship, phone, notes]
+    ContactInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        relationship: { type: string, minLength: 2 }
+        phone: { type: string, minLength: 8 }
+        notes: { type: string }
+      required: [name, relationship, phone]
+    ContactUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 2 }
+        relationship: { type: string, minLength: 2 }
+        phone: { type: string, minLength: 8 }
+        notes: { type: string }
+    Care:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        time: { type: ["string", "null"] }
+        active: { type: boolean }
+      required: [id, title, description, category, time, active]
+    CareInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string, minLength: 2 }
+        category: { type: string }
+        time: { type: string }
+      required: [title, description, category]
+    CareUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string, minLength: 2 }
+        category: { type: string }
+        time: { type: string }
+        active: { type: boolean }
+    Routine:
+      type: object
+      properties:
+        id: { type: integer }
+        childId: { type: integer }
+        responsibleUserId: { type: ["integer", "null"] }
+        responsibleName: { type: ["string", "null"] }
+        title: { type: string }
+        description: { type: string }
+        date: { type: string, format: date }
+        time: { type: string }
+        category: { type: string }
+        status: { type: string }
+        place: { type: ["string", "null"] }
+      required: [id, childId, responsibleUserId, responsibleName, title, description, date, time, category, status, place]
+    RoutineInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string }
+        date: { type: string, format: date }
+        time: { type: string }
+        category: { type: string }
+        place: { type: string }
+        responsibleUserId: { type: integer }
+      required: [title, date, time, category]
+    RoutineUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string }
+        date: { type: string, format: date }
+        time: { type: string }
+        category: { type: string }
+        status: { type: string }
+        place: { type: string }
+        responsibleUserId: { type: ["integer", "null"] }
+    Reminder:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        scheduledAt: { type: string, format: date-time }
+        repeat: { type: ["string", "null"] }
+        status: { type: string }
+      required: [id, title, description, scheduledAt, repeat, status]
+    FamilyReminder:
+      type: object
+      properties:
+        id: { type: integer }
+        childId: { type: integer }
+        childName: { type: string }
+        title: { type: string }
+        description: { type: string }
+        scheduledAt: { type: string, format: date-time }
+        repeat: { type: ["string", "null"] }
+        status: { type: string }
+      required: [id, childId, childName, title, description, scheduledAt, repeat, status]
+    ReminderInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string }
+        scheduledAt: { type: string, format: date-time }
+        repeat: { type: string }
+      required: [title, scheduledAt]
+    ReminderUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 2 }
+        description: { type: string }
+        scheduledAt: { type: string, format: date-time }
+        repeat: { type: string }
+        status: { type: string }
+    Share:
+      type: object
+      properties:
+        id: { type: integer }
+        childId: { type: integer }
+        childName: { type: string }
+        recipientName: { type: string }
+        recipientPhone: { type: string }
+        recipientType: { type: string }
+        purpose: { type: string }
+        permissions:
+          type: array
+          items: { type: string }
+        validUntil: { type: ["string", "null"], format: date-time }
+        status: { type: string }
+        lastAccess: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        link: { type: ["string", "null"] }
+      required: [id, childId, childName, recipientName, recipientPhone, recipientType, purpose, permissions, validUntil, status, lastAccess, createdAt, link]
+    ShareInput:
+      type: object
+      properties:
+        childId: { type: integer }
+        recipientName: { type: string, minLength: 2 }
+        recipientPhone: { type: string, minLength: 8 }
+        recipientType: { type: string }
+        purpose: { type: string, minLength: 2 }
+        permissions:
+          type: array
+          items: { type: string }
+          minItems: 1
+        validUntil: { type: ["string", "null"], format: date-time }
+      required: [childId, recipientName, recipientPhone, recipientType, purpose, permissions]
+    ShareCreated:
+      allOf:
+        - $ref: "#/components/schemas/Share"
+    AuthorizedPerson:
+      type: object
+      properties:
+        name: { type: string }
+        role: { type: string }
+        status: { type: string }
+        validUntil: { type: ["string", "null"], format: date-time }
+      required: [name, role, status, validUntil]
+    AuditLog:
+      type: object
+      properties:
+        id: { type: integer }
+        eventType: { type: string }
+        actor: { type: string }
+        description: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, eventType, actor, description, createdAt]
+    Dashboard:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        familyMembers:
+          type: array
+          items: { $ref: "#/components/schemas/User" }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/Child" }
+        today:
+          type: array
+          items: { $ref: "#/components/schemas/Routine" }
+        activeShares: { type: integer }
+        pendingCount: { type: integer }
+        recentActivity:
+          type: array
+          items: { $ref: "#/components/schemas/AuditLog" }
+      required: [user, familyMembers, children, today, activeShares, pendingCount, recentActivity]
+    AccessState:
+      type: object
+      properties:
+        status: { type: string }
+        recipientName: { type: string }
+        childName: { type: string }
+        sharedBy: { type: string }
+        purpose: { type: string }
+        validUntil: { type: ["string", "null"], format: date-time }
+        phoneRequired: { type: boolean }
+      required: [status, recipientName, childName, sharedBy, purpose, validUntil, phoneRequired]
+    OtpRequest:
+      type: object
+      properties:
+        phone: { type: string, minLength: 8 }
+      required: [phone]
+    OtpResponse:
+      type: object
+      properties:
+        message: { type: string }
+        developmentCode: { type: string }
+      required: [message]
+    OtpVerify:
+      type: object
+      properties:
+        phone: { type: string, minLength: 8 }
+        code: { type: string, minLength: 6, maxLength: 6 }
+      required: [phone, code]
+    AccessPayload:
+      type: object
+      properties:
+        status: { type: string }
+        childName: { type: string }
+        sharedBy: { type: string }
+        recipientName: { type: string }
+        purpose: { type: string }
+        validUntil: { type: ["string", "null"], format: date-time }
+        permissions:
+          type: array
+          items: { type: string }
+        contacts:
+          type: array
+          items: { $ref: "#/components/schemas/Contact" }
+        care:
+          type: array
+          items: { $ref: "#/components/schemas/Care" }
+        routines:
+          type: array
+          items: { $ref: "#/components/schemas/Routine" }
+        authorizedPeople:
+          type: array
+          items: { $ref: "#/components/schemas/AuthorizedPerson" }
+        confirmed: { type: boolean }
+      required: [status, childName, sharedBy, recipientName, purpose, validUntil, permissions, contacts, care, routines, authorizedPeople, confirmed]
+    ConfirmInput:
+      type: object
+      properties:
+        relatedItemId: { type: ["integer", "null"] }
+      required: []
+    IncidentInput:
+      type: object
+      properties:
+        message: { type: string, minLength: 2 }
+      required: [message]
+    Confirmation:
+      type: object
+      properties:
+        id: { type: integer }
+        message: { type: string }
+        confirmedAt: { type: string, format: date-time }
+      required: [id, message, confirmedAt]
+    Notification:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        message: { type: string }
+        type: { type: string }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+      required: [id, title, message, type, read, createdAt]

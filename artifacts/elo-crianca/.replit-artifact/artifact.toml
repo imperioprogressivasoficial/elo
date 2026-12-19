@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "ELO Criança"
+description = "Aplicativo web responsivo que centraliza informações essenciais da criança e permite compartilhá-las com pessoas específicas, pelo tempo necessário e com rastreabilidade."
+version = "1.0.0"
+id = "artifacts/elo-crianca"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18470
+
+[services.development]
+run = "pnpm --filter @workspace/elo-crianca run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/elo-crianca", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/elo-crianca/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18470"
+BASE_PATH = "/"

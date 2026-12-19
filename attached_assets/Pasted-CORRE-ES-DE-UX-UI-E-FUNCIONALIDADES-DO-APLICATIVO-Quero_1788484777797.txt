@@ -1,0 +1,281 @@
+CORREÇÕES DE UX/UI E FUNCIONALIDADES DO APLICATIVO
+
+Quero que você faça uma revisão completa dessas partes do aplicativo e implemente as correções abaixo. O objetivo é deixar o produto com aparência de aplicativo real, profissional e intuitivo, eliminando elementos que fazem parecer uma interface gerada por IA ou um protótipo.
+
+1. MEU CÍRCULO
+
+Existe uma área chamada “Meu Círculo”, onde atualmente aparecem algumas pessoas da família.
+
+Quando o usuário clicar em Meu Círculo, não deve simplesmente abrir ou expandir os dados na mesma tela.
+
+Deve abrir uma tela/página própria do Meu Círculo, onde o usuário possa:
+
+* Visualizar todas as pessoas que fazem parte do círculo familiar;
+* Adicionar novas pessoas;
+* Editar pessoas;
+* Definir o vínculo/grau de parentesco;
+* Gerenciar quem participa daquele círculo;
+* Acessar as informações de cada pessoa.
+
+A ideia é que “Meu Círculo” seja uma funcionalidade completa e não apenas um card dentro da tela inicial.
+
+⸻
+
+2. BOM DIA / BOA NOITE AUTOMÁTICO
+
+O aplicativo deve identificar automaticamente o horário atual do dispositivo.
+
+De acordo com o horário do celular, apresentar uma saudação adequada:
+
+* Durante o dia: “Bom dia”;
+* Durante a noite: “Boa noite”.
+
+Não quero horário fixo configurado manualmente.
+
+O aplicativo deve utilizar o horário/localidade do dispositivo do usuário para determinar a saudação.
+
+Também considerar a mudança automática conforme o horário passa, sem necessidade de o usuário configurar isso.
+
+⸻
+
+3. REMOVER “AGENDA DA FAMÍLIA” DA HOME
+
+Na tela inicial, remover o bloco/atalho “Agenda da Família”.
+
+A Home deve ficar mais limpa e objetiva.
+
+Manter como foco principal:
+
+Atenção de hoje
+
+E dentro dessa área trabalhar informações como:
+
+* Crianças;
+* Rotinas;
+* Alertas;
+* Pendências ou outras informações realmente importantes para aquele dia.
+
+Não quero que a Home fique cheia de funcionalidades e atalhos.
+
+⸻
+
+4. ROTINA DA CRIANÇA — VINCULAR RESPONSÁVEL
+
+Ao criar uma rotina para uma criança, deve existir a possibilidade de vincular uma pessoa responsável por aquela tarefa/rotina.
+
+Exemplo:
+
+Escovar os dentes — responsável: Mãe
+
+Ou:
+
+Levar para escola — responsável: Pai
+
+Ou qualquer outra pessoa cadastrada no círculo.
+
+Essa pessoa deve ser selecionável a partir das pessoas cadastradas no aplicativo.
+
+A ideia é que uma rotina não fique apenas vinculada à criança, mas também possa ter um responsável pela execução.
+
+⸻
+
+5. CORRIGIR BUG DA AGENDA COMPLETA
+
+Ao abrir a agenda completa, existe um bug relacionado à exibição das pessoas.
+
+Corrigir esse comportamento.
+
+Verificar principalmente:
+
+* Carregamento das pessoas;
+* Exibição dos nomes;
+* Associação das pessoas aos eventos/rotinas;
+* Responsáveis;
+* Layout;
+* Navegação;
+* Dados duplicados ou quebrados.
+
+A agenda precisa funcionar corretamente tanto no mobile quanto em telas maiores.
+
+⸻
+
+6. PESSOAS — DUAS FORMAS DE ACESSO
+
+Na área Pessoas, quero duas formas distintas de adicionar alguém ao sistema.
+
+Opção 1 — Criar acesso
+
+O usuário pode criar uma pessoa dentro do aplicativo e gerar um acesso para ela.
+
+Essa pessoa terá:
+
+* Cadastro;
+* Login;
+* Senha/acesso;
+* Permissões conforme o papel dela no círculo.
+
+Opção 2 — Convidar por link
+
+Também deve existir uma opção para enviar um link de convite.
+
+Exemplo:
+
+“Convidar por link”
+
+O usuário envia esse link para um familiar ou outra pessoa.
+
+Ao acessar o link, a pessoa poderá entrar no fluxo de convite e realizar o cadastro/acesso.
+
+Essas duas opções precisam ficar claramente separadas na UX.
+
+⸻
+
+7. REMOVER “VOCÊ MANTÉM UM CONTROLE COM O VÍDEO PARA ACESSAR PELO LINK”
+
+Na área de Pessoas existe atualmente um bloco com uma mensagem semelhante a:
+
+“Você mantém um controle com o vídeo para acessar pelo link.”
+
+Remover completamente essa seção.
+
+Ela não agrega valor à experiência e deixa a interface confusa.
+
+⸻
+
+8. MENU — TRANSFORMAR EM SIDEBAR/MENU DE OPÇÕES
+
+Atualmente várias funcionalidades da família estão sendo colocadas diretamente em uma mesma tela como atalhos.
+
+Não quero essa abordagem.
+
+O Menu deve funcionar como uma estrutura de navegação real, semelhante a um sidebar/menu de aplicativo.
+
+Dentro do Menu, organizar todas as funcionalidades secundárias.
+
+Por exemplo:
+
+* Pessoas;
+* Meu Círculo;
+* Notificar alguém;
+* Configurações;
+* Convites;
+* Permissões;
+* Outras funcionalidades secundárias.
+
+O usuário deve clicar em uma opção e então abrir a respectiva funcionalidade em uma tela própria.
+
+IMPORTANTE
+
+Não colocar dezenas de funcionalidades diretamente na Home ou em uma única tela.
+
+Isso deixa o produto visualmente poluído e passa uma sensação de protótipo.
+
+Quero uma arquitetura de navegação mais próxima de um aplicativo real.
+
+⸻
+
+9. NAVEGAÇÃO PRINCIPAL
+
+A navegação inferior do aplicativo deve permanecer simples:
+
+Início | Crianças | Rotina | Pessoas | Menu
+
+Cada uma dessas abas deve ter uma função clara.
+
+Não transformar cada tela em um painel cheio de explicações.
+
+⸻
+
+10. REMOVER TEXTOS QUE EXPLICAM DEMAIS A INTERFACE
+
+Esse é um ponto muito importante.
+
+Quero remover elementos que fazem o aplicativo parecer uma interface criada por IA.
+
+Exemplo atual:
+
+Quando clico em Crianças, aparece algo como:
+
+“Perfil e essenciais para ajudar com mais rapidez”
+
+Não quero esse tipo de texto explicativo genérico.
+
+O usuário já deve entender o que fazer através do próprio design.
+
+Quero UX intuitivo.
+
+Em vez de ficar explicando:
+
+“Aqui você encontra os recursos essenciais para…”
+
+Simplesmente mostrar:
+
+Crianças
+
+* Adicionar criança
+
+[Foto] João
+8 anos
+
+[Foto] Maria
+5 anos
+
+O design deve ensinar o usuário através da interface, e não através de textos artificiais explicando cada funcionalidade.
+
+⸻
+
+11. PRINCÍPIO GERAL DE UX/UI
+
+Faça uma revisão geral de todas as telas seguindo este princípio:
+
+“Parecer um aplicativo real, não uma demonstração de IA.”
+
+Evitar:
+
+* Textos explicativos desnecessários;
+* Cards demais;
+* Funcionalidades amontoadas;
+* Descrições óbvias;
+* Frases genéricas de IA;
+* Seções que explicam o que o usuário já consegue entender visualmente;
+* Excesso de atalhos;
+* Interfaces muito carregadas.
+
+Priorizar:
+
+* Hierarquia visual;
+* Espaçamento;
+* Navegação intuitiva;
+* Poucos elementos por tela;
+* Ações claras;
+* Botões objetivos;
+* Ícones quando fizer sentido;
+* Telas específicas para funcionalidades específicas;
+* Fluxos simples;
+* Experiência mobile-first.
+
+O usuário deve conseguir olhar para a tela e entender naturalmente o que pode fazer, sem precisar ler uma explicação sobre a própria interface.
+
+⸻
+
+12. REVISÃO FINAL
+
+Depois de implementar essas mudanças, faça uma revisão completa do aplicativo.
+
+Verifique:
+
+1. Todas as telas estão funcionando;
+2. Não existem funcionalidades duplicadas;
+3. Não existem blocos desnecessários na Home;
+4. O Menu concentra corretamente as funcionalidades secundárias;
+5. Meu Círculo possui uma tela própria;
+6. Pessoas possui as duas formas de acesso;
+7. Rotinas podem ter responsáveis vinculados;
+8. A agenda completa não apresenta o bug atual;
+9. A saudação utiliza o horário real do dispositivo;
+10. A interface não contém textos genéricos explicando funcionalidades óbvias;
+11. O aplicativo continua responsivo;
+12. A experiência mobile está priorizada;
+13. A navegação parece a de um produto comercial real.
+
+Não faça apenas alterações visuais superficiais. Revise a arquitetura das telas e a experiência de navegação para que o aplicativo realmente fique mais profissional e natural.

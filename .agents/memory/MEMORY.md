@@ -1,0 +1,1 @@
+- [Expo notifications](expo-notifications.md) — alarmes são locais; push remoto não é garantido e o Expo Go tem limitações próprias.

@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/elo-crianca-mobile/"
+title = "ELO Criança Mobile"
+description = "Aplicativo mobile do ELO Criança para iOS e Android, com navegação nativa, perfis de crianças, cuidados, rotina, documentos e acessos familiares."
+version = "1.0.0"
+id = "artifacts/elo-crianca-mobile"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/elo-crianca-mobile/" ]
+localPort = 24895
+
+[services.development]
+run = "pnpm --filter @workspace/elo-crianca-mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/elo-crianca-mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/elo-crianca-mobile", "run", "serve" ]
+
+[services.env]
+PORT = "24895"
+BASE_PATH = "/elo-crianca-mobile/"

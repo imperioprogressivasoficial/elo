@@ -1,0 +1,164 @@
+import {
+  boolean,
+  date,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+export const usersTable = pgTable("elo_users", {
+  id: serial("id").primaryKey(),
+  familyOwnerId: integer("family_owner_id"),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone").notNull(),
+  relationship: text("relationship").notNull().default("Outro responsável"),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("family"),
+  photoUrl: text("photo_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessionsTable = pgTable("elo_sessions", {
+  id: text("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const childrenTable = pgTable("elo_children", {
+  id: serial("id").primaryKey(),
+  familyId: integer("family_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  preferredName: text("preferred_name"),
+  birthDate: date("birth_date", { mode: "string" }),
+  photoUrl: text("photo_url"),
+  allergies: text("allergies"),
+  notes: text("notes"),
+  accent: text("accent").notNull().default("sage"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const contactsTable = pgTable("elo_contacts", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  relationship: text("relationship").notNull(),
+  phone: text("phone").notNull(),
+  notes: text("notes"),
+});
+
+export const careTable = pgTable("elo_care", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  time: text("time"),
+  active: boolean("active").notNull().default(true),
+});
+
+export const routinesTable = pgTable("elo_routines", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  responsibleUserId: integer("responsible_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  date: date("date", { mode: "string" }).notNull(),
+  time: text("time").notNull(),
+  category: text("category").notNull(),
+  status: text("status").notNull().default("pending"),
+  place: text("place"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const remindersTable = pgTable("elo_reminders", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+  repeat: text("repeat"),
+  status: text("status").notNull().default("pending"),
+});
+
+export const sharesTable = pgTable("elo_shares", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  ownerId: integer("owner_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  recipientName: text("recipient_name").notNull(),
+  recipientPhone: text("recipient_phone").notNull(),
+  recipientType: text("recipient_type").notNull(),
+  purpose: text("purpose").notNull(),
+  validFrom: timestamp("valid_from", { withTimezone: true }).notNull().defaultNow(),
+  validUntil: timestamp("valid_until", { withTimezone: true }),
+  status: text("status").notNull().default("active"),
+  tokenHash: text("token_hash").notNull().unique(),
+  otpCode: text("otp_code"),
+  otpExpiresAt: timestamp("otp_expires_at", { withTimezone: true }),
+  otpAttempts: integer("otp_attempts").notNull().default(0),
+  verifiedPhone: text("verified_phone"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastAccess: timestamp("last_access", { withTimezone: true }),
+});
+
+export const permissionsTable = pgTable("elo_permissions", {
+  id: serial("id").primaryKey(),
+  shareId: integer("share_id").notNull().references(() => sharesTable.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  allowed: boolean("allowed").notNull().default(true),
+});
+
+export const accessLogsTable = pgTable("elo_access_logs", {
+  id: serial("id").primaryKey(),
+  shareId: integer("share_id").notNull().references(() => sharesTable.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
+  actor: text("actor").notNull(),
+  description: text("description").notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const confirmationsTable = pgTable("elo_confirmations", {
+  id: serial("id").primaryKey(),
+  shareId: integer("share_id").notNull().references(() => sharesTable.id, { onDelete: "cascade" }),
+  relatedItemId: integer("related_item_id"),
+  recipientPhone: text("recipient_phone").notNull(),
+  type: text("type").notNull(),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notificationsTable = pgTable("elo_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  eventKey: text("event_key"),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  type: text("type").notNull(),
+  read: boolean("read").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const childDocumentsTable = pgTable("elo_child_documents", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  objectPath: text("object_path").notNull().unique(),
+  contentType: text("content_type").notNull(),
+  size: integer("size").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(usersTable);
+export type User = typeof usersTable.$inferSelect;
+export type Child = typeof childrenTable.$inferSelect;
+export type ChildDocument = typeof childDocumentsTable.$inferSelect;
+export type Share = typeof sharesTable.$inferSelect;
+export type AccessLog = typeof accessLogsTable.$inferSelect;
+export type Notification = typeof notificationsTable.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
