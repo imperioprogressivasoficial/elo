@@ -72,8 +72,8 @@ a{color:inherit}
   }
 
   function csv() {
-    const rows = [['pedido', 'situacao', 'crianca', 'cor', 'tamanho_mm', 'codigo_pulseira', 'link_nfc', 'cliente', 'cidade']];
-    data.orders.filter(o => o.status === 'paid' || o.status === 'production').forEach(o => o.items.forEach(it => rows.push([o.code, ST[o.status], it.childName, it.color, it.size, it.bandCode, `${location.origin}/p/${it.bandCode}`, o.customerName, `${o.city}/${o.state}`])));
+    const rows = [['pedido', 'situacao', 'crianca', 'cor', 'tamanho_mm', 'cartao_fisico', 'codigo_chip', 'link_nfc', 'cliente', 'cidade']];
+    data.orders.filter(o => o.status === 'paid' || o.status === 'production').forEach(o => o.items.forEach(it => rows.push([o.code, ST[o.status], it.childName, it.color, it.onlyCard ? '' : it.size, it.onlyCard ? 'so cartao' : it.card ? 'sim' : 'nao', it.bandCode, `${location.origin}/p/${it.bandCode}`, o.customerName, `${o.city}/${o.state}`])));
     const text = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
@@ -90,14 +90,14 @@ a{color:inherit}
     app.innerHTML = `
       <div class="card"><div class="row"><b>InfiniteTag</b><input id="tag" placeholder="sua_infinitetag (sem $)" value="${esc(data.infinitepayHandle || '')}" style="flex:1;min-width:200px"><button id="tagsave">Salvar</button></div>
         <p class="mut" style="margin-top:8px">${data.infinitepayHandle ? 'Pagamento ligado: o carrinho abre o checkout da InfinitePay (Pix ou cartão).' : 'Sem InfiniteTag: os pedidos ficam salvos e o pagamento é combinado com o cliente.'}</p><p class="msg" id="tagmsg"></p></div>
-      <div class="stats"><div><b>${os.length}</b><small>pedidos</small></div><div><b>${paid.length}</b><small>pagos</small></div><div><b>${paid.reduce((n, o) => n + o.items.length, 0)}</b><small>pulseiras pagas</small></div><div><b>${money(paid.reduce((n, o) => n + o.totalCents, 0))}</b><small>recebido (1º mês)</small></div></div>
+      <div class="stats"><div><b>${os.length}</b><small>pedidos</small></div><div><b>${paid.length}</b><small>pagos</small></div><div><b>${paid.reduce((n, o) => n + o.items.filter(i => !i.onlyCard).length, 0)}</b><small>pulseiras pagas · ${paid.reduce((n, o) => n + o.items.filter(i => i.card).length, 0)} cartões</small></div><div><b>${money(paid.reduce((n, o) => n + o.totalCents, 0))}</b><small>recebido (1º mês)</small></div></div>
       <div class="tabs">${[['all', 'Todos'], ...Object.entries(ST)].map(([k, v]) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${v} ${k === 'all' ? os.length : os.filter(o => o.status === k).length}</button>`).join('')}</div>
       ${list.length ? list.map(o => `<div class="card o" data-code="${o.code}">
         <div><h3><code>${o.code}</code><span class="pill ${o.status}">${ST[o.status] || o.status}</span></h3><p class="mut">${when(o.createdAt)} · ${money(o.totalCents)}${o.captureMethod ? ` · ${o.captureMethod === 'pix' ? 'Pix' : 'Cartão'}` : ''}</p>
           <p style="margin-top:8px;font-weight:600">${esc(o.customerName)}</p><p class="mut"><a href="https://wa.me/${o.phone.replace(/\D/g, '').replace(/^(?!55)/, '55')}" target="_blank" rel="noopener">${esc(o.phone)}</a> · ${esc(o.email)}</p>
           <p class="mut">${esc(o.street)}, ${esc(o.number)}${o.complement ? ` – ${esc(o.complement)}` : ''} · ${esc(o.neighborhood)} · ${esc(o.city)}/${esc(o.state)} · CEP ${esc(o.cep)}</p>
           <p class="mut" style="margin-top:6px"><a href="pedido?c=${o.code}" target="_blank" rel="noopener">Página de rastreio ›</a></p></div>
-        <div>${o.items.map(it => `<div class="it"><i style="background:${HEX[it.color] || '#ccc'}"></i><span>${esc(it.childName)} · ${it.color.charAt(0).toUpperCase() + it.color.slice(1)} · ${it.size}&nbsp;mm</span><code>${it.bandCode}</code></div>`).join('')}</div>
+        <div>${o.items.map(it => `<div class="it"><i style="background:${HEX[it.color] || '#ccc'}"></i><span>${esc(it.childName)} · ${it.color.charAt(0).toUpperCase() + it.color.slice(1)} ${it.onlyCard ? ' · <b>só cartão físico</b>' : ` · ${it.size}&nbsp;mm${it.card ? ' · <b>+ cartão físico</b>' : ''}`}</span><code>${it.bandCode}</code></div>`).join('')}</div>
         <div><select data-st>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <input data-trk placeholder="Código de rastreio" value="${esc(o.trackingCode || '')}" style="width:100%;margin-top:8px">
           <button class="save" data-save>Salvar</button><p class="msg" data-msg></p></div>

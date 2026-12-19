@@ -158,7 +158,7 @@ function isExpired(validUntil: Date | null): boolean {
   return validUntil !== null && validUntil.getTime() <= Date.now();
 }
 
-async function ownerId(req: Request, res: Response): Promise<number | null> {
+export async function ownerId(req: Request, res: Response): Promise<number | null> {
   const userId = await getSessionUserId(req);
   if (!userId) {
     res.status(401).json({ error: "Sessão necessária" });
@@ -167,7 +167,7 @@ async function ownerId(req: Request, res: Response): Promise<number | null> {
   return userId;
 }
 
-async function ownedChild(childId: number, userId: number) {
+export async function ownedChild(childId: number, userId: number) {
   const rootId = await familyOwnerId(userId);
   const [child] = await db
     .select()

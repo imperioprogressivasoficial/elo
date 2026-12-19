@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import QRCode from 'qrcode';
-import { ArrowLeft, Nfc } from 'lucide-react';
+import { ArrowLeft, Backpack, Check, Nfc } from 'lucide-react';
 import { api, Face } from '@/trajeto';
 
 type Card = { childId: number; name: string; code: string; color: string; url: string; people: string[]; photoUrl: string | null; size: string | null; wallet: { apple: boolean; google: boolean } };
@@ -54,6 +54,73 @@ export function ChildCardPage({ AppShell }: { AppShell: (p: { children: React.Re
         {error && <p className="text-[13.5px] font-semibold text-destructive">{error}</p>}
         <p className="pt-1 text-center text-[12.5px] text-muted-foreground">Aumente o brilho da tela para o motorista ler mais rápido.</p>
       </div>}
+      {card && <PhysicalCard card={card} dark={dark} />}
     </div>
   </AppShell>;
+}
+
+type Me = { name: string; phone: string; email: string };
+const FIELDS: [keyof Addr, string, string?][] = [['name', 'Nome completo'], ['phone', 'Celular com DDD', 'tel'], ['email', 'E-mail', 'email'], ['cep', 'CEP', 'numeric'], ['street', 'Rua'], ['number', 'Número'], ['complement', 'Complemento (opcional)'], ['neighborhood', 'Bairro'], ['city', 'Cidade'], ['state', 'UF']];
+type Addr = { name: string; phone: string; email: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string };
+const EMPTY: Addr = { name: '', phone: '', email: '', cep: '', street: '', number: '', complement: '', neighborhood: '', city: '', state: '' };
+const ADDR_KEY = 'elo.entrega';
+
+/** Cartão físico com chip (R$ 19,90, pago uma vez): vai na mochila da criança, com o mesmo código da pulseira. */
+function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState<Addr>(() => ({ ...EMPTY, ...JSON.parse(localStorage.getItem(ADDR_KEY) || '{}') }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    api<Me>('/auth/me').then(u => setF(v => ({ ...v, name: v.name || u.name, phone: v.phone || u.phone, email: v.email || u.email }))).catch(() => {});
+  }, [open]);
+  const set = (k: keyof Addr, v: string) => setF(x => ({ ...x, [k]: v }));
+  const cep = async (v: string) => {
+    set('cep', v);
+    const d = v.replace(/\D/g, '');
+    if (d.length !== 8) return;
+    try {
+      const a = await (await fetch(`https://viacep.com.br/ws/${d}/json/`)).json();
+      if (!a.erro) setF(x => ({ ...x, street: x.street || a.logradouro || '', neighborhood: x.neighborhood || a.bairro || '', city: a.localidade || x.city, state: a.uf || x.state }));
+    } catch { /* sem internet: preenche à mão */ }
+  };
+  const order = async () => {
+    setBusy(true); setError('');
+    try {
+      localStorage.setItem(ADDR_KEY, JSON.stringify({ ...f, name: '', phone: '', email: '' }));
+      const r = await api<{ code: string; checkoutUrl: string | null }>('/loja/cartao', { method: 'POST', body: JSON.stringify({ childId: card.childId, ...f }) });
+      window.location.href = r.checkoutUrl || `/vendas/pedido?c=${r.code}&novo=1`;
+    } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+
+  return <section className="mt-10" data-testid="physical-card">
+    <div className="flex items-center gap-4 rounded-[24px] bg-card p-4 shadow-[0_1px_2px_rgba(11,31,30,.05),0_16px_34px_-26px_rgba(11,31,30,.5)]">
+      <div className="kid-card relative !rounded-[10px] !p-0 h-[58px] w-[92px] shrink-0 -rotate-6" style={{ ['--kc' as string]: card.color }} data-dark={dark ? '1' : '0'} aria-hidden="true">
+        <span className="absolute left-2 top-1.5 text-[8px] font-bold tracking-wide opacity-90">ELO</span>
+        <span className="absolute bottom-2 left-2 h-[11px] w-[15px] rounded-[2px] bg-gradient-to-br from-[#f6dd8b] to-[#c9a64a]" />
+        <span className="absolute bottom-2 right-2 grid h-[22px] w-[22px] place-items-center rounded-[4px] bg-white"><Nfc size={14} color="#0b1f1e" /></span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] font-bold leading-tight">Cartão físico com chip</p>
+        <p className="mt-0.5 text-[13.5px] leading-snug text-muted-foreground">Vai na mochila de {card.name}. Mesmo chip e QR da pulseira.</p>
+        <p className="mt-1 text-[15px] font-bold">R$&nbsp;19,90 <span className="text-[12.5px] font-medium text-muted-foreground">pago uma vez</span></p>
+      </div>
+    </div>
+    {!open && <button onClick={() => setOpen(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background" data-testid="button-order-card"><Backpack size={18} />Pedir cartão físico</button>}
+    {open && <div className="mt-4 rounded-[24px] bg-card p-4">
+      <p className="text-[15px] font-bold">Para onde enviamos?</p>
+      <div className="mt-2 grid grid-cols-2 gap-x-3">
+        {FIELDS.map(([k, label, mode]) => <label key={k} className={`mt-3 block ${['name', 'email', 'street', 'complement'].includes(k) ? 'col-span-2' : ''}`}>
+          <span className="text-[12.5px] font-semibold text-muted-foreground">{label}</span>
+          <input value={f[k]} onChange={e => k === 'cep' ? cep(e.target.value) : set(k, k === 'state' ? e.target.value.toUpperCase().slice(0, 2) : e.target.value)}
+            inputMode={mode === 'numeric' ? 'numeric' : mode === 'tel' ? 'tel' : undefined} type={mode === 'email' ? 'email' : 'text'}
+            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-[16px] outline-none focus:border-primary" data-testid={`input-card-${k}`} />
+        </label>)}
+      </div>
+      {error && <p className="mt-3 text-[13.5px] font-semibold text-destructive">{error}</p>}
+      <button onClick={order} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background disabled:opacity-60" data-testid="button-pay-card"><Check size={18} />{busy ? 'Enviando…' : 'Ir para o pagamento · R$\u00a019,90'}</button>
+      <p className="mt-2 text-center text-[12.5px] text-muted-foreground">Pix ou cartão pela InfinitePay. Se trocar a pulseira, o cartão antigo deixa de valer.</p>
+    </div>}
+  </section>;
 }

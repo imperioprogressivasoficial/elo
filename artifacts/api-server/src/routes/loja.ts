@@ -1,23 +1,25 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { desc, eq } from "drizzle-orm";
-import { db, ordersTable, settingsTable } from "@workspace/db";
+import { childrenTable, db, ordersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
-import { newBandCode } from "./elo";
+import { newBandCode, ownedChild, ownerId } from "./elo";
 
 /**
  * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
- * Preço: R$ 49,90 por criança (pulseira inclusa + 1º mês). A InfiniteTag fica no banco (elo_settings),
+ * Preço: R$ 49,90 por criança (pulseira inclusa + 1º mês) e R$ 19,90 por cartão físico com chip (opcional, vai com a criança).
+ * O cartão físico é gravado com o mesmo código da pulseira; o cartão no celular é grátis no app. A InfiniteTag fica no banco (elo_settings),
  * configurada pela página de pedidos; sem ela o pedido é salvo e o pagamento é combinado depois.
  */
 const router: IRouter = Router();
 
 export const PRICE_CENTS = 4990;
+export const CARD_CENTS = 1990;
 const COLORS = ["amarelo", "verde", "preto", "azul", "vermelho", "tiffany"] as const;
 const SIZES = ["180", "202", "210"] as const;
 const STATUS = ["pending", "paid", "production", "shipped", "delivered", "canceled"] as const;
 const STATUS_LABEL: Record<string, string> = {
-  pending: "Aguardando pagamento", paid: "Pagamento aprovado", production: "Gravando o chip da pulseira",
+  pending: "Aguardando pagamento", paid: "Pagamento aprovado", production: "Gravando o chip",
   shipped: "A caminho", delivered: "Entregue", canceled: "Cancelado",
 };
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -57,7 +59,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
   return {
     code: o.code, status: o.status, statusLabel: STATUS_LABEL[o.status] ?? o.status,
     firstName: o.customerName.split(" ")[0], city: o.city, state: o.state,
-    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size })),
+    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard })),
     totalCents: o.totalCents, checkoutUrl: o.status === "pending" ? o.checkoutUrl : null,
     receiptUrl: o.receiptUrl, trackingCode: o.trackingCode, captureMethod: o.captureMethod,
     history: o.history, createdAt: o.createdAt, paidAt: o.paidAt,
@@ -66,40 +68,43 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
 
 function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
-router.post("/loja/pedidos", async (req, res): Promise<void> => {
-  const b = req.body ?? {};
-  const rawItems = Array.isArray(b.items) ? b.items.slice(0, 10) : [];
-  const items = rawItems.map((i: Record<string, unknown>) => ({
-    childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(),
-  }));
-  if (!items.length) { res.status(400).json({ error: "O carrinho está vazio." }); return; }
-  if (items.some((i: { childName: string; color: string; size: string }) => i.childName.length < 2 || !(COLORS as readonly string[]).includes(i.color) || !(SIZES as readonly string[]).includes(i.size))) {
-    res.status(400).json({ error: "Confira o nome, a cor e o tamanho de cada pulseira." }); return;
-  }
+type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean };
+
+/** Dados de entrega, iguais no carrinho e no pedido de cartão pelo app. */
+function readCustomer(b: Record<string, unknown>) {
   const customer = {
     customerName: clean(b.name, 80), phone: clean(b.phone, 20).replace(/[^\d+]/g, ""), email: clean(b.email, 120).toLowerCase(),
     cep: clean(b.cep, 9).replace(/\D/g, ""), street: clean(b.street), number: clean(b.number, 20), complement: clean(b.complement),
     neighborhood: clean(b.neighborhood), city: clean(b.city, 80), state: clean(b.state, 2).toUpperCase(),
   };
-  const missing = customer.customerName.split(" ").filter(Boolean).length < 2 ? "Informe nome e sobrenome."
+  const error = customer.customerName.split(" ").filter(Boolean).length < 2 ? "Informe nome e sobrenome."
     : customer.phone.replace(/\D/g, "").length < 10 ? "Informe o celular com DDD."
     : !/^\S+@\S+\.\S+$/.test(customer.email) ? "Informe um e-mail válido."
     : customer.cep.length !== 8 ? "Informe o CEP."
     : !customer.street || !customer.number || !customer.neighborhood || !customer.city || customer.state.length !== 2 ? "Complete o endereço de entrega."
     : null;
-  if (missing) { res.status(400).json({ error: missing }); return; }
+  return { customer, error };
+}
+
+/** Salva o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
+async function createOrder(req: Request, customer: ReturnType<typeof readCustomer>["customer"], items: Item[]) {
   const code = newOrderCode();
-  const totalCents = PRICE_CENTS * items.length;
+  const bands = items.filter((i) => !i.onlyCard);
+  const cards = items.filter((i) => i.card).length;
+  const totalCents = PRICE_CENTS * bands.length + CARD_CENTS * cards;
   const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, history: [{ status: "pending", at: nowIso() }] }).returning();
 
   const handle = await setting("infinitepay_handle");
-  if (!handle) { res.status(201).json({ code, checkoutUrl: null }); return; }
+  if (!handle) return { code, checkoutUrl: null };
   const digits = customer.phone.replace(/\D/g, "");
   const payload = {
     handle, order_nsu: code,
     redirect_url: `${origin(req)}/vendas/pedido?c=${code}`,
     webhook_url: `${origin(req)}/api/loja/infinitepay/webhook`,
-    items: items.map((i: { childName: string; color: string; size: string }) => ({ description: `Pulseira ELO ${i.color} ${i.size} mm + 1º mês (${i.childName})`, price: PRICE_CENTS, quantity: 1 })),
+    items: [
+      ...bands.map((i) => ({ description: `Pulseira ELO ${i.color} ${i.size} mm + 1º mês (${i.childName})`, price: PRICE_CENTS, quantity: 1 })),
+      ...(cards ? [{ description: "Cartão físico ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
+    ],
     customer: { name: customer.customerName, email: customer.email, phone_number: `+${digits.startsWith("55") ? digits : `55${digits}`}` },
     address: { cep: customer.cep, street: customer.street, number: customer.number, neighborhood: customer.neighborhood, city: customer.city, state: customer.state, complement: customer.complement },
   };
@@ -109,11 +114,41 @@ router.post("/loja/pedidos", async (req, res): Promise<void> => {
     const url = [data.url, data.link, data.checkout_url, (data.data as Record<string, unknown> | undefined)?.url].find((v) => typeof v === "string" && v.startsWith("http")) as string | undefined;
     await db.update(ordersTable).set({ checkoutData: data, checkoutUrl: url ?? null, updatedAt: new Date() }).where(eq(ordersTable.id, order.id));
     if (!r.ok || !url) logger.warn({ status: r.status, code }, "InfinitePay não devolveu o link");
-    res.status(201).json({ code, checkoutUrl: url ?? null });
+    return { code, checkoutUrl: url ?? null };
   } catch (err) {
     logger.warn({ err, code }, "InfinitePay fora do ar");
-    res.status(201).json({ code, checkoutUrl: null });
+    return { code, checkoutUrl: null };
   }
+}
+
+router.post("/loja/pedidos", async (req, res): Promise<void> => {
+  const b = req.body ?? {};
+  const rawItems = Array.isArray(b.items) ? b.items.slice(0, 10) : [];
+  const items: Item[] = rawItems.map((i: Record<string, unknown>) => ({
+    childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true,
+  }));
+  if (!items.length) { res.status(400).json({ error: "O carrinho está vazio." }); return; }
+  if (items.some((i) => i.childName.length < 2 || !(COLORS as readonly string[]).includes(i.color) || !(SIZES as readonly string[]).includes(i.size))) {
+    res.status(400).json({ error: "Confira o nome, a cor e o tamanho de cada pulseira." }); return;
+  }
+  const { customer, error } = readCustomer(b);
+  if (error) { res.status(400).json({ error }); return; }
+  res.status(201).json(await createOrder(req, customer, items));
+});
+
+/** Cartão físico pedido pelo app: grava o mesmo código da pulseira da criança. Só os pais pedem. */
+router.post("/loja/cartao", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+  if (!user || user.role === "caregiver") { res.status(403).json({ error: "Só os pais pedem o cartão." }); return; }
+  const child = await ownedChild(Number(req.body?.childId), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  const { customer, error } = readCustomer(req.body ?? {});
+  if (error) { res.status(400).json({ error }); return; }
+  let bandCode = child.bandCode;
+  if (!bandCode) { bandCode = newBandCode(); await db.update(childrenTable).set({ bandCode }).where(eq(childrenTable.id, child.id)); }
+  const color = (COLORS as readonly string[]).includes(child.bandColor ?? "") ? child.bandColor! : "tiffany";
+  res.status(201).json(await createOrder(req, customer, [{ childName: child.preferredName || child.name, color, size: "", bandCode, card: true, onlyCard: true }]));
 });
 
 router.get("/loja/pedidos/:code", async (req, res): Promise<void> => {

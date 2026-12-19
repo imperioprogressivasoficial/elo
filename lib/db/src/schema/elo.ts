@@ -265,7 +265,7 @@ export const ordersTable = pgTable("elo_orders", {
   neighborhood: text("neighborhood").notNull(),
   city: text("city").notNull(),
   state: text("state").notNull(),
-  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string }[]>().notNull(),
+  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean }[]>().notNull(),
   totalCents: integer("total_cents").notNull(),
   checkoutUrl: text("checkout_url"),
   checkoutData: jsonb("checkout_data"),
