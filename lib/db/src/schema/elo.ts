@@ -35,6 +35,9 @@ export const vansTable = pgTable("elo_vans", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
   driverName: text("driver_name").notNull(),
+  driverPhotoUrl: text("driver_photo_url"),
+  /** Veículo de demonstração: a posição é calculada pelo servidor ao longo de um trajeto real. */
+  isDemo: boolean("is_demo").notNull().default(false),
   createdBy: integer("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   lat: doublePrecision("lat"),
   lng: doublePrecision("lng"),
@@ -42,6 +45,18 @@ export const vansTable = pgTable("elo_vans", {
   speed: doublePrecision("speed"),
   locationAt: timestamp("location_at", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Contatos deixados nas páginas de vendas (pais e empresas de transporte). */
+export const leadsTable = pgTable("elo_leads", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  profile: text("profile").notNull(),
+  company: text("company"),
+  vehicles: text("vehicles"),
+  source: text("source").notNull().default("vendas"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -56,6 +71,12 @@ export const childrenTable = pgTable("elo_children", {
   notes: text("notes"),
   accent: text("accent").notNull().default("sage"),
   vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  homeLat: doublePrecision("home_lat"),
+  homeLng: doublePrecision("home_lng"),
+  homeLabel: text("home_label"),
+  schoolLat: doublePrecision("school_lat"),
+  schoolLng: doublePrecision("school_lng"),
+  schoolLabel: text("school_label"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

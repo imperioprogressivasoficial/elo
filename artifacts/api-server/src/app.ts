@@ -76,6 +76,7 @@ const vendasDir = process.env.VENDAS_DIR ? path.resolve(process.env.VENDAS_DIR) 
 if (vendasDir && existsSync(vendasDir)) {
   // HTML sempre revalidado, para cada publicação aparecer na hora.
   app.use("/vendas", express.static(vendasDir, {
+    extensions: ["html"],
     setHeaders(res, file) {
       res.setHeader("Cache-Control", file.endsWith(".html") ? "no-cache" : "public, max-age=600");
     },

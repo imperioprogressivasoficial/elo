@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
+import { IconBand, ReadIcon, readSentence } from '@/components/icons';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 
-export type Van = { code: string; driverName: string; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
+export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
 export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string };
 export type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
+export type Place = { lat: number; lng: number; label: string };
+export type Places = { home: Place | null; school: Place | null };
+export type TripRoute = { kind: 'plan' | 'live'; to: 'home' | 'school'; pickup?: boolean; coords: [number, number][]; distance: number };
+type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null };
 
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) || '';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
@@ -49,17 +54,21 @@ export function Face({ kid, size = 52 }: { kid?: Kid; size?: number }) {
 export function useChildVan(childId: number | null) {
   const [van, setVan] = useState<Van | null | undefined>(undefined);
   const [events, setEvents] = useState<Routine[]>([]);
+  const [places, setPlaces] = useState<Places>({ home: null, school: null });
+  const [route, setRoute] = useState<TripRoute | null>(null);
   const load = useCallback(async () => {
     if (!childId) return;
     try {
-      const [v, r] = await Promise.all([api<{ van: Van | null }>(`/children/${childId}/van`), api<Routine[]>(`/children/${childId}/routines`)]);
+      const [v, r] = await Promise.all([api<{ van: Van | null; places?: Places; route?: TripRoute | null }>(`/children/${childId}/van`), api<Routine[]>(`/children/${childId}/routines`)]);
       setVan(v.van);
+      setPlaces(prev => (JSON.stringify(prev) === JSON.stringify(v.places ?? { home: null, school: null }) ? prev : v.places ?? { home: null, school: null }));
+      setRoute(prev => (JSON.stringify(prev) === JSON.stringify(v.route ?? null) ? prev : v.route ?? null));
       const today = bahiaToday();
       setEvents(r.filter(item => item.date?.slice(0, 10) === today && item.category === 'transport').sort((a, b) => b.time.localeCompare(a.time)));
     } catch { /* mantém o último estado */ }
   }, [childId]);
-  useEffect(() => { setVan(undefined); setEvents([]); load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
-  return { van, events, reload: load };
+  useEffect(() => { setVan(undefined); setEvents([]); setPlaces({ home: null, school: null }); setRoute(null); load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
+  return { van, events, places, route, reload: load };
 }
 
 export function useNow(step = 1000) {
@@ -73,13 +82,20 @@ export function tripStatus(van: Van | null | undefined, events: Routine[], kid: 
   const live = van?.locationAt ? now - new Date(van.locationAt).getTime() < 60_000 : false;
   const last = events[0];
   const onboard = !!last?.title.startsWith('Embarcou');
-  const headline = last ? (onboard ? `${name} está a bordo` : `${name} desembarcou às ${last.time}`) : live ? 'O transporte está a caminho' : van?.locationAt ? 'Sem sinal do transporte agora' : 'O transporte ainda não saiu';
+  const headline = last ? (onboard ? `${name} está a bordo` : `${readSentence(name, last.title)} às ${last.time}`) : live ? 'O transporte está a caminho' : van?.locationAt ? 'Sem sinal do transporte agora' : 'O transporte ainda não saiu';
   const kmh = van?.speed != null && van.speed > 0.5 ? Math.round(van.speed * 3.6) : 0;
   return { live, onboard, headline, kmh, last };
 }
 
 /* ------------------------------- Mapas ------------------------------- */
-type MapApi = { update: (van: Van, kid?: Kid) => void; recenter: () => void; resize: () => void; destroy: () => void };
+type MapApi = { update: (state: MapState) => void; recenter: () => void; resize: () => void; destroy: () => void };
+
+const HOME_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5h4v5"/></svg>';
+const SCHOOL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5 12 4l10 5.5-10 5.5z"/><path d="M6 12v5c3 2.2 9 2.2 12 0v-5"/></svg>';
+/** Alfinete de casa ou escola, no estilo dos pontos de partida e chegada dos apps de mobilidade. */
+function pinHtml(kind: 'home' | 'school', active: boolean) {
+  return `<div class="pin ${active ? 'pin-on' : ''}"><span>${kind === 'home' ? HOME_SVG : SCHOOL_SVG}</span><em>${kind === 'home' ? 'Casa' : 'Escola'}</em></div>`;
+}
 type Opts = { onDrag: () => void; inset: () => number; interactive: boolean };
 
 let googleLoading: Promise<any> | null = null;
@@ -113,8 +129,8 @@ function googleMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   return loadGoogle().then(g => {
     const map = new g.maps.Map(el, { center: { lat: SALVADOR[1], lng: SALVADOR[0] }, zoom: 15, disableDefaultUI: true, gestureHandling: o.interactive ? 'greedy' : 'none', styles: GOOGLE_STYLE, clickableIcons: false, keyboardShortcuts: false });
     new g.maps.TrafficLayer().setMap(map);
-    const casing = new g.maps.Polyline({ map, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 9 });
-    const line = new g.maps.Polyline({ map, strokeColor: '#0b1f1e', strokeOpacity: 1, strokeWeight: 5 });
+    const casing = new g.maps.Polyline({ map, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 9, zIndex: 3 });
+    const line = new g.maps.Polyline({ map, strokeColor: '#16a394', strokeOpacity: 1, strokeWeight: 5, zIndex: 4 });
     class Face extends g.maps.OverlayView {
       el = document.createElement('div');
       pos: any = null;
@@ -125,23 +141,69 @@ function googleMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     }
     const face: any = new Face();
     face.setMap(map);
+    const pins = { home: new Face() as any, school: new Face() as any };
+    for (const pin of Object.values(pins)) { pin.el.className = 'pin-marker'; pin.setMap(map); }
+    const planCasing = new g.maps.Polyline({ map, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 9, zIndex: 1 });
+    const planLine = new g.maps.Polyline({ map, strokeColor: '#0b1f1e', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 });
     let follow = true; let first = true; let last: any = null;
     map.addListener('dragstart', () => { follow = false; o.onDrag(); });
     const focus = () => { if (!last) return; map.panTo(last); map.panBy(0, o.inset() / 2); };
     return {
-      update(van, kid) {
-        if (van.lat == null || van.lng == null) return;
-        last = new g.maps.LatLng(van.lat, van.lng);
-        face.el.innerHTML = faceHtml(kid); face.pos = last; face.draw();
-        const path = (van.trail ?? []).map(([lat, lng]) => ({ lat, lng }));
+      update({ van, kid, places, route }) {
+        for (const kind of ['home', 'school'] as const) {
+          const place = places?.[kind];
+          pins[kind].el.innerHTML = place ? pinHtml(kind, route?.to === kind) : '';
+          pins[kind].pos = place ? new g.maps.LatLng(place.lat, place.lng) : null; pins[kind].draw();
+        }
+        const plan = (route?.coords ?? []).map(([lat, lng]) => ({ lat, lng }));
+        planCasing.setPath(plan); planLine.setPath(plan);
+        planLine.setOptions({ strokeOpacity: route?.kind === 'plan' ? 0.45 : 1 });
+        const end = van?.trail?.at(-1);
+        if (van && (end || (van.lat != null && van.lng != null))) {
+          last = end ? new g.maps.LatLng(end[0], end[1]) : new g.maps.LatLng(van.lat, van.lng);
+          face.el.innerHTML = faceHtml(kid); face.pos = last; face.draw();
+        } else { last = null; face.el.innerHTML = ''; }
+        const path = (van?.trail ?? []).map(([lat, lng]) => ({ lat, lng }));
         casing.setPath(path); line.setPath(path);
-        if (first) { map.setZoom(16); first = false; focus(); } else if (follow) focus();
+        if (first || follow) {
+          const bounds = new g.maps.LatLngBounds();
+          let n = 0;
+          const add = (p: any) => { bounds.extend(p); n++; };
+          if (last) add(last);
+          plan.forEach(add);
+          if (!last) for (const kind of ['home', 'school'] as const) { const place = places?.[kind]; if (place) add({ lat: place.lat, lng: place.lng }); }
+          if (n > 1) map.fitBounds(bounds, { top: 90, bottom: o.inset() + 20, left: 50, right: 50 });
+          else if (last) focus();
+          first = false;
+        }
       },
       recenter() { follow = true; map.setZoom(16); focus(); },
       resize() { focus(); },
-      destroy() { face.setMap(null); line.setMap(null); casing.setMap(null); },
+      destroy() { face.setMap(null); line.setMap(null); casing.setMap(null); planLine.setMap(null); planCasing.setMap(null); pins.home.setMap(null); pins.school.setMap(null); },
     };
   });
+}
+
+type LL = [number, number];
+
+/** Distância em metros entre dois pontos [lng, lat]. */
+function meters(a: LL, b: LL) {
+  const x = (b[0] - a[0]) * Math.cos(((a[1] + b[1]) / 2) * Math.PI / 180);
+  return Math.hypot(x, b[1] - a[1]) * 111320;
+}
+
+/** Trecho da rota entre a posição atual do marcador e o fim do trajeto; null quando é melhor saltar. */
+function pathAhead(coords: LL[], from: LL): { base: number; path: LL[] } | null {
+  let base = -1; let best = Infinity;
+  for (let i = Math.max(0, coords.length - 800); i < coords.length; i++) {
+    const d = meters(coords[i], from);
+    if (d < best) { best = d; base = i; }
+  }
+  if (base < 0 || best > 150 || base === coords.length - 1) return null;
+  const path = [from, ...coords.slice(base + 1)];
+  let total = 0;
+  for (let i = 1; i < path.length; i++) total += meters(path[i - 1], path[i]);
+  return total > 3000 ? null : { base, path };
 }
 
 /** Mapa vetorial OpenFreeMap (sem chave), desenhado com MapLibre. */
@@ -151,56 +213,119 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   const map = new ml.Map({ container: el, style: MAP_STYLE, center: SALVADOR, zoom: 14.6, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, interactive: o.interactive, fadeDuration: 0 });
   map.touchZoomRotate?.disableRotation();
   map.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
-  map.once('idle', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+  // Créditos do mapa recolhidos no botão “i” (o MapLibre abre expandido em telas largas).
+  const tuck = () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+  map.once('idle', tuck); setTimeout(tuck, 1200); setTimeout(tuck, 3500);
   await new Promise<void>(resolve => (map.loaded() ? resolve() : map.once('load', () => resolve())));
   // Tons mais limpos, no estilo dos apps de mobilidade.
   for (const [id, prop, value] of [['background', 'background-color', '#eef1f3'], ['water', 'fill-color', '#cfe2ea']] as const) {
     try { if (map.getLayer(id)) map.setPaintProperty(id, prop, value); } catch { /* estilo pode mudar */ }
   }
-  map.addSource('trail', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } });
+  const empty = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as const;
+  // Caminho que falta (escuro) e caminho já percorrido (verde-água), ambos pelas ruas.
+  map.addSource('plan', { type: 'geojson', data: empty as never });
+  map.addLayer({ id: 'plan-casing', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10 } });
+  map.addLayer({ id: 'plan-line', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0b1f1e', 'line-width': 5 } });
+  map.addSource('trail', { type: 'geojson', data: empty as never });
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10 } });
-  map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0b1f1e', 'line-width': 5 } });
+  map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
+  const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
+  const pins = { home: new ml.Marker({ element: pinNodes.home, anchor: 'bottom' }), school: new ml.Marker({ element: pinNodes.school, anchor: 'bottom' }) };
+  const pinOn = { home: false, school: false };
   const node = document.createElement('div');
   node.className = 'face-ml';
   const marker = new ml.Marker({ element: node, anchor: 'center' });
   let added = false; let follow = true; let html = '';
-  let cur: [number, number] | null = null; let raf = 0;
+  let cur: LL | null = null; let raf = 0;
   map.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) { follow = false; o.onDrag(); } });
-  const focus = (target: [number, number], duration = 1400) => map.easeTo({ center: target, padding: { top: 90, bottom: o.inset(), left: 0, right: 0 }, duration, zoom: Math.max(map.getZoom(), 15.6) });
-  const glide = (from: [number, number], to: [number, number]) => {
+  const focus = (target: LL, duration = 1400) => {
+    const ch = map.getContainer().clientHeight;
+    if (ch < 80 || !Number.isFinite(target[0]) || !Number.isFinite(target[1])) return;
+    map.easeTo({ center: target, padding: { top: Math.min(90, ch * 0.2), bottom: Math.min(o.inset(), Math.max(0, ch * 0.8 - 90)), left: 0, right: 0 }, duration, zoom: Math.max(map.getZoom(), 15.6) });
+  };
+  const draw = (coords: LL[]) => (map.getSource('trail') as { setData: (d: unknown) => void } | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } });
+  // O rostinho anda pela própria rota (pelas ruas) e a linha cresce junto, sem atalhos em linha reta.
+  const glide = (coords: LL[]) => {
     cancelAnimationFrame(raf);
-    const start = performance.now(); const span = 3600;
+    const target = coords[coords.length - 1];
+    const ahead = cur ? pathAhead(coords, cur) : null;
+    if (!ahead) { cur = target; marker.setLngLat(target); draw(coords); return; }
+    const { base, path } = ahead;
+    const lengths = [0];
+    for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + meters(path[i - 1], path[i]));
+    const total = lengths[lengths.length - 1];
+    const start = performance.now(); const span = 3800;
     const step = (t: number) => {
-      const k = Math.min(1, (t - start) / span);
-      cur = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+      const goal = total * Math.min(1, (t - start) / span);
+      let i = 1;
+      while (i < path.length - 1 && lengths[i] < goal) i++;
+      const seg = lengths[i] - lengths[i - 1];
+      const f = seg > 0 ? Math.min(1, Math.max(0, (goal - lengths[i - 1]) / seg)) : 1;
+      cur = [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * f, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f];
       marker.setLngLat(cur);
-      if (k < 1) raf = requestAnimationFrame(step);
+      draw([...coords.slice(0, base + 1), ...path.slice(1, i), cur]);
+      if (goal < total) raf = requestAnimationFrame(step); else draw(coords);
     };
     raf = requestAnimationFrame(step);
   };
+  let route: TripRoute | null | undefined = null;
+  let first = true;
+  const frame = (pts: LL[], duration: number) => {
+    if (pts.length < 2) { if (pts[0]) focus(pts[0], duration); return; }
+    let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
+    for (const [x, y] of pts) { w = Math.min(w, x); e = Math.max(e, x); so = Math.min(so, y); n = Math.max(n, y); }
+    const { clientWidth: cw, clientHeight: ch } = map.getContainer();
+    if (cw < 80 || ch < 80) return;
+    // Margens que cabem no mapa: em telas pequenas o painel não pode “esmagar” o enquadramento.
+    const top = Math.min(100, ch * 0.2); const bottom = Math.min(o.inset() + 30, Math.max(0, ch - top - 60)); const side = Math.min(72, cw * 0.16);
+    if (ch - top - bottom < 160) { focus(pts[0], duration); return; }
+    try { map.fitBounds([[w, so], [e, n]], { padding: { top, bottom, left: side, right: side }, maxZoom: 16.4, duration }); } catch { focus([(w + e) / 2, (so + n) / 2], duration); }
+  };
+  const view = (duration: number) => {
+    const ahead: LL[] = (route?.kind === 'live' ? route.coords : []).map(([lat, lng]) => [lng, lat]);
+    if (cur && ahead.length) return frame([cur, ...ahead], duration);
+    if (cur) return focus(cur, duration);
+    const pts: LL[] = (route?.coords ?? []).map(([lat, lng]) => [lng, lat]);
+    for (const kind of ['home', 'school'] as const) if (pinOn[kind]) { const p = pins[kind].getLngLat(); pts.push([p.lng, p.lat]); }
+    frame(pts, duration);
+  };
   return {
-    update(van, kid) {
-      const source = map.getSource('trail') as { setData: (d: unknown) => void } | undefined;
-      source?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (van.trail ?? []).map(([lat, lng]) => [lng, lat]) } });
-      if (van.lat == null || van.lng == null) return;
-      const next: [number, number] = [van.lng, van.lat];
+    update({ van, kid, places, route: next }) {
+      route = next;
+      for (const kind of ['home', 'school'] as const) {
+        const place = places?.[kind];
+        if (place) {
+          pinNodes[kind].innerHTML = pinHtml(kind, next?.to === kind && next.kind === 'live');
+          pins[kind].setLngLat([place.lng, place.lat]);
+          if (!pinOn[kind]) { pins[kind].addTo(map); pinOn[kind] = true; }
+        } else if (pinOn[kind]) { pins[kind].remove(); pinOn[kind] = false; }
+      }
+      (map.getSource('plan') as { setData: (d: unknown) => void } | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (next?.coords ?? []).map(([lat, lng]) => [lng, lat]) } });
+      map.setPaintProperty('plan-line', 'line-opacity', next?.kind === 'plan' ? 0.35 : 1);
+      map.setPaintProperty('plan-casing', 'line-opacity', next?.kind === 'plan' ? 0.6 : 1);
+      const coords: LL[] = (van?.trail ?? []).map(([lat, lng]) => [lng, lat]);
+      if (!coords.length && van?.lat != null && van.lng != null) coords.push([van.lng, van.lat]);
+      if (!coords.length) { if (first) { view(0); first = false; } else if (follow) view(1200); return; }
+      const end = coords[coords.length - 1];
       const face = faceHtml(kid);
       if (face !== html) { node.innerHTML = face; html = face; }
-      if (!added) { marker.setLngLat(next).addTo(map); added = true; cur = next; map.jumpTo({ center: next, zoom: 15.8, padding: { top: 90, bottom: o.inset(), left: 0, right: 0 } }); return; }
-      if (cur && (cur[0] !== next[0] || cur[1] !== next[1])) glide(cur, next);
-      if (follow) focus(next, 3600);
+      if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
+      if (cur && meters(cur, end) > 0.5) glide(coords); else draw(coords);
+      if (follow) {
+        const ahead: LL[] = (next?.kind === 'live' ? next.coords : []).map(([lat, lng]) => [lng, lat]);
+        if (ahead.length) frame([end, ...ahead], 3600); else focus(end, 3600);
+      }
     },
-    recenter() { follow = true; if (cur) focus(cur, 900); },
-    resize() { map.resize(); if (follow && cur) focus(cur, 600); },
+    recenter() { follow = true; view(900); },
+    resize() { map.resize(); if (follow) view(600); },
     destroy() { cancelAnimationFrame(raf); map.remove(); },
   };
 }
-
-export function LiveMap({ van, kid, inset = 0, interactive = true, onAway, controls }: { van: Van | null; kid?: Kid; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> }) {
+export function LiveMap({ van, kid, places, route, inset = 0, interactive = true, onAway, controls }: { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> }) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<MapApi | null>(null);
-  const latest = useRef({ van, kid, inset });
-  latest.current = { van, kid, inset };
+  const latest = useRef({ van, kid, places, route, inset });
+  latest.current = { van, kid, places, route, inset };
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -208,13 +333,13 @@ export function LiveMap({ van, kid, inset = 0, interactive = true, onAway, contr
     let cancelled = false;
     const el = box.current;
     const opts: Opts = { onDrag: () => onAway?.(true), inset: () => latest.current.inset, interactive };
-    const done = (m: MapApi) => { if (cancelled) { m.destroy(); return; } handle.current = m; setReady(true); if (latest.current.van) m.update(latest.current.van, latest.current.kid); };
+    const done = (m: MapApi) => { if (cancelled) { m.destroy(); return; } handle.current = m; setReady(true); m.update(latest.current); };
     const fallback = () => vectorMap(el, opts).then(done).catch(() => undefined);
     if (GOOGLE_KEY) googleMap(el, opts).then(done).catch(fallback); else fallback();
     return () => { cancelled = true; handle.current?.destroy(); handle.current = null; };
   }, [interactive]);
 
-  useEffect(() => { if (van) handle.current?.update(van, kid); }, [van, kid, ready]);
+  useEffect(() => { handle.current?.update({ van, kid, places, route }); }, [van, kid, places, route, ready]);
   useEffect(() => { handle.current?.resize(); }, [inset]);
   useEffect(() => {
     const r = () => handle.current?.resize();
@@ -227,13 +352,71 @@ export function LiveMap({ van, kid, inset = 0, interactive = true, onAway, contr
 }
 
 /* ------------------------------ Trajeto ------------------------------ */
+const kmText = (m: number) => (m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+
+/** Distância que falta, pela rota, até casa ou escola. */
+export function routeLabel(route: TripRoute | null | undefined, name: string) {
+  if (!route || route.kind !== 'live') return '';
+  const place = route.to === 'school' ? 'a escola' : 'casa';
+  return route.pickup ? `${kmText(route.distance)} até buscar ${name || 'a criança'}` : `${kmText(route.distance)} até ${place}`;
+}
+
+type Hit = { label: string; full: string; lat: number; lng: number };
+
+/** Casa e escola da criança: aparecem no mapa e definem o caminho do transporte. */
+function PlacesEditor({ childId, places, onSaved }: { childId: number; places: Places; onSaved: () => void }) {
+  const [editing, setEditing] = useState<'home' | 'school' | null>(null);
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!editing || q.trim().length < 4) { setHits([]); return; }
+    const t = setTimeout(async () => {
+      try { setHits(await api<Hit[]>(`/geocode?q=${encodeURIComponent(q.trim())}`)); setMsg(''); } catch (e) { setMsg((e as Error).message); }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [q, editing]);
+  const save = async (kind: 'home' | 'school', lat: number, lng: number, label: string) => {
+    setBusy(true); setMsg('');
+    try { await api(`/children/${childId}/places`, { method: 'PUT', body: JSON.stringify({ kind, lat, lng, label }) }); setEditing(null); setQ(''); setHits([]); onSaved(); }
+    catch (e) { setMsg((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const here = () => {
+    if (!navigator.geolocation) { setMsg('Este aparelho não tem localização'); return; }
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(p => save('home', p.coords.latitude, p.coords.longitude, 'Minha casa'), () => { setBusy(false); setMsg('Permita o acesso à localização'); }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  const row = (kind: 'home' | 'school') => {
+    const place = places[kind];
+    return <div className="flex items-center gap-3 py-2.5">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${kind === 'home' ? 'bg-foreground' : 'bg-[#16a394]'}`} dangerouslySetInnerHTML={{ __html: kind === 'home' ? HOME_SVG : SCHOOL_SVG }} />
+      <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">{kind === 'home' ? 'Casa' : 'Escola'}</p><p className="truncate text-[13px] text-muted-foreground">{place ? place.label : 'Toque em definir para mostrar no mapa'}</p></div>
+      <button onClick={() => { setEditing(editing === kind ? null : kind); setQ(''); setHits([]); setMsg(''); }} className="shrink-0 rounded-full bg-foreground/[.07] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-place-${kind}`}>{editing === kind ? 'Fechar' : place ? 'Alterar' : 'Definir'}</button>
+    </div>;
+  };
+  return <div className="divide-y divide-foreground/10" data-testid="places-editor">
+    {row('home')}
+    {editing === 'home' && search()}
+    {row('school')}
+    {editing === 'school' && search()}
+    {msg && <p className="pt-2 text-[13px] text-destructive">{msg}</p>}
+  </div>;
+  function search() {
+    return <div className="space-y-2 pb-3 pt-1">
+      <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={editing === 'home' ? 'Rua e número, bairro' : 'Nome ou endereço da escola'} className="w-full rounded-2xl bg-foreground/[.06] px-4 py-3 text-[15px] outline-none focus:ring-2 focus:ring-primary/40" data-testid="input-place-search" />
+      {editing === 'home' && <button onClick={here} disabled={busy} className="flex w-full items-center gap-2 rounded-2xl px-1 py-2 text-left text-[14px] font-semibold text-[#0f7f72] disabled:opacity-40"><LocateFixed size={16} />Usar minha localização atual</button>}
+      {hits.map(hit => <button key={`${hit.lat},${hit.lng}`} onClick={() => save(editing!, hit.lat, hit.lng, hit.label)} disabled={busy} className="block w-full rounded-2xl px-1 py-2 text-left disabled:opacity-40" data-testid="button-place-hit"><span className="block text-[14px] font-semibold">{hit.label}</span><span className="block truncate text-[12px] text-muted-foreground">{hit.full}</span></button>)}
+    </div>;
+  }
+}
 function Timeline({ events }: { events: Routine[] }) {
-  if (!events.length) return <p className="text-[15px] text-muted-foreground">Nenhum embarque registrado hoje.</p>;
+  if (!events.length) return <p className="text-[15px] text-muted-foreground">Nenhuma leitura da pulseira hoje.</p>;
   return <ol className="space-y-0">{events.map((item, i) => {
-    const board = item.title.startsWith('Embarcou');
     return <li key={item.id} className="relative flex gap-3.5 pb-4 last:pb-0">
-      {i < events.length - 1 && <span className="absolute left-[7px] top-5 h-[calc(100%-12px)] w-px bg-foreground/12" />}
-      <span className={`mt-1.5 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] ${board ? 'border-primary bg-white' : 'border-foreground bg-white'}`} />
+      {i < events.length - 1 && <span className="absolute left-[15px] top-9 h-[calc(100%-30px)] w-px bg-foreground/12" />}
+      <ReadIcon title={item.title} size={31} />
       <div className="min-w-0 flex-1"><p className="flex items-baseline justify-between gap-3 text-[15px] font-semibold"><span>{item.title}</span><span className="tabular-nums text-[15px] font-semibold text-foreground/70">{item.time}</span></p><p className="truncate text-[13px] text-muted-foreground">{item.description}</p></div>
     </li>;
   })}</ol>;
@@ -243,7 +426,7 @@ export function TrajetoView() {
   const { data: kids } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
   const [childId, setChildId] = useState<number | null>(null);
   useEffect(() => { if (kids?.length && childId === null) setChildId(kids[0].id); }, [kids, childId]);
-  const { van, events, reload } = useChildVan(childId);
+  const { van, events, places, route, reload } = useChildVan(childId);
   const now = useNow();
   const [open, setOpen] = useState(false);
   const [away, setAway] = useState(false);
@@ -277,7 +460,7 @@ export function TrajetoView() {
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
   return <div className="fixed inset-0 overflow-hidden bg-[#eef1f3]">
-    <LiveMap van={van ?? null} kid={kid} inset={inset} onAway={setAway} controls={controls} />
+    <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={inset} onAway={setAway} controls={controls} />
 
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))]">
       <div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
@@ -286,7 +469,7 @@ export function TrajetoView() {
       </div>
     </div>
 
-    {away && van && <button onClick={recenter} className="glass absolute right-4 z-20 grid h-12 w-12 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
+    {away && (van || places.home || places.school) && <button onClick={recenter} className="glass absolute right-4 z-20 grid h-12 w-12 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
 
     <div ref={sheet} className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+104px)]" data-testid="sheet-van">
       <button onClick={() => setOpen(v => !v)} className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-foreground/20" aria-label={open ? 'Recolher' : 'Expandir'} />
@@ -298,6 +481,7 @@ export function TrajetoView() {
         <div><p className="text-[22px] font-bold tracking-[-.02em]">Conectar {name ? `${name} ` : ''}ao transporte</p><p className="mt-1 text-[15px] text-muted-foreground">Digite o código de 6 letras que a empresa de transporte enviou.</p></div>
         <div className="flex gap-2"><input value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} maxLength={6} placeholder="K7M2QX" className="min-w-0 flex-1 rounded-2xl bg-foreground/[.06] px-4 py-3.5 text-center text-[20px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-van-code" /><button onClick={link} disabled={code.length !== 6} className="rounded-2xl bg-foreground px-5 text-[16px] font-semibold text-background disabled:opacity-30" data-testid="button-link-van">Conectar</button></div>
         {error && <p className="text-sm text-destructive">{error}</p>}
+        {childId !== null && <div className="rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Casa e escola</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
         <details className="rounded-2xl bg-foreground/[.04] p-4"><summary className="cursor-pointer text-[15px] font-semibold">Sou da empresa de transporte</summary>
           <p className="mt-2 text-[14px] text-muted-foreground">Cadastre o veículo (van ou ônibus), passe o link ao motorista e o código aos pais. O transporte não paga e o motorista não precisa de conta.</p>
           {!created ? <div className="mt-3 space-y-3"><Field label="Nome do motorista" value={driver} onChange={e => setDriver(e.target.value)} placeholder="Ex.: Seu João" data-testid="input-driver-name" /><Button variant="secondary" onClick={createVan} disabled={!driver.trim()} data-testid="button-create-van">Cadastrar veículo</Button></div>
@@ -310,20 +494,28 @@ export function TrajetoView() {
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 truncate text-[15px] text-muted-foreground">Transporte escolar · Código {van.code}</p>
+            <p className="mt-0.5 truncate text-[15px] text-muted-foreground">Rastreio da pulseira · Código {van.code}</p>
           </div>
+        </div>
+        <div className="mt-3.5 flex items-center gap-3 rounded-[18px] bg-foreground/[.045] p-2.5 pr-3.5" data-testid="card-driver">
+          {van.driverPhotoUrl ? <img src={photoSrc(van.driverPhotoUrl)} alt="" className="driver-ph" /> : <span className="driver-ph grid place-items-center bg-foreground text-[17px] font-bold text-background">{van.driverName.slice(0, 1).toUpperCase()}</span>}
+          <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold leading-tight">{van.driverName}</p><p className="truncate text-[13px] text-muted-foreground">Motorista do transporte</p></div>
+          <span className="flex items-center gap-1.5 shrink-0 rounded-full bg-card px-2.5 py-1.5 text-[12px] font-semibold text-foreground/75 shadow-[0_1px_2px_rgba(11,31,30,.08)]"><IconBand size={15} strokeWidth={2} />Pulseira ativa</span>
         </div>
         <div className="mt-3.5 flex flex-wrap gap-2 text-[13px] font-semibold">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${live ? 'bg-primary/15 text-[#0f7f72]' : 'bg-foreground/[.06] text-muted-foreground'}`}><span className={`h-2 w-2 rounded-full ${live ? 'bg-primary animate-pulse' : 'bg-muted-foreground/50'}`} />{live ? 'Ao vivo' : 'Sem sinal'}</span>
           {live && <span className="rounded-full bg-foreground px-3 py-1.5 tabular-nums text-background">{kmh} km/h</span>}
+          {live && routeLabel(route, name) && <span className="rounded-full bg-[#16a394] px-3 py-1.5 tabular-nums text-white" data-testid="text-route-distance">{routeLabel(route, name)}</span>}
           {van.locationAt && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 tabular-nums text-muted-foreground">atualizado há {ago(van.locationAt, now)}</span>}
+          {GOOGLE_KEY && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 text-muted-foreground">Trânsito ao vivo</span>}
         </div>
+        {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
         {where && <div className="mt-4 grid grid-cols-2 gap-2">
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[15px] font-semibold text-background" href={`https://www.google.com/maps/search/?api=1&query=${where}`} target="_blank" rel="noreferrer" data-testid="link-google-maps"><Navigation size={16} />Google Maps</a>
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground/[.07] py-3.5 text-[15px] font-semibold" href={`https://maps.apple.com/?ll=${where}&q=${encodeURIComponent('Transporte de ' + name)}`} target="_blank" rel="noreferrer" data-testid="link-apple-maps"><Navigation size={16} />Apple Maps</a>
         </div>}
-        <button onClick={() => setOpen(v => !v)} className="mt-4 flex w-full items-center justify-between border-t border-foreground/10 pt-3.5 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Hoje · {name}</span><span className="flex items-center gap-1 text-muted-foreground">{events.length} {events.length === 1 ? 'registro' : 'registros'}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
-        {open && <div className="mt-3 max-h-[34dvh] overflow-y-auto"><Timeline events={events} /></div>}
+        <button onClick={() => setOpen(v => !v)} className="mt-4 flex w-full items-center justify-between border-t border-foreground/10 pt-3.5 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Hoje · {name}</span><span className="flex items-center gap-1 text-muted-foreground">{events.length} {events.length === 1 ? 'leitura' : 'leituras'}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
+        {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto"><Timeline events={events} />{places.home && places.school && childId !== null && <div className="border-t border-foreground/10 pt-1"><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}</div>}
       </>}
     </div>
   </div>;

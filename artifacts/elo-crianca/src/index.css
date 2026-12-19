@@ -2,6 +2,18 @@
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
 
+.nav-tab { transition: color .25s ease; -webkit-tap-highlight-color: transparent; }
+.nav-tab::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transform: scale(.82);
+  background: linear-gradient(180deg, rgba(31, 191, 169, .16), rgba(31, 191, 169, .07));
+  box-shadow: inset 0 0 0 .5px rgba(15, 143, 128, .14);
+  transition: opacity .3s ease, transform .35s cubic-bezier(.2, .9, .3, 1.2);
+}
+.nav-tab-on::before { opacity: 1; transform: scale(1); }
+.nav-tab > * { position: relative; }
+.nav-ico { display: grid; place-items: center; height: 26px; transition: transform .35s cubic-bezier(.2, .9, .3, 1.3); }
+.nav-tab:active .nav-ico { transform: scale(.88); }
+.nav-tab-on .nav-ico { transform: translateY(-1px); filter: drop-shadow(0 3px 6px rgba(15, 143, 128, .28)); }
 .liquid-nav {
   border-radius: 30px;
   border: 0.5px solid rgba(255, 255, 255, 0.7);
@@ -496,7 +508,13 @@
 /* ---------- Estilo iOS / mobilidade ---------- */
 body { letter-spacing: -0.011em; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
-.face-ml { width: 64px; height: 64px; }
+.face-ml { width: 64px; height: 64px; z-index: 3; }
+.pin { position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 11px 4px 4px; border-radius: 9999px; background: #fff; box-shadow: 0 8px 22px -6px rgba(11, 31, 30, .35), 0 0 0 1px rgba(11, 31, 30, .06); transform: translateY(-6px); white-space: nowrap; }
+.pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 2px; box-shadow: 3px 3px 6px -3px rgba(11, 31, 30, .25); }
+.pin span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9999px; background: #0b1f1e; }
+.pin em { font-style: normal; font-size: 13px; font-weight: 700; color: #0b1f1e; letter-spacing: -.01em; }
+.pin-on span { background: #16a394; }
+.pin-marker { position: absolute; transform: translate(-50%, -100%); }
 .face-ml .face { width: 64px; height: 64px; }
 .face-ml .face .ph { width: 52px; height: 52px; }
 .face-avatar { display: inline-grid; place-items: center; flex-shrink: 0; overflow: hidden; border-radius: 9999px; color: #fff; font-weight: 700; background: linear-gradient(135deg, hsl(var(--primary)), hsl(197 72% 58%)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .7); }
@@ -510,3 +528,26 @@ body { letter-spacing: -0.011em; }
 .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255, 255, 255, .6) !important; border-radius: 8px !important; }
 .live-card .maplibregl-ctrl-bottom-right { top: 8px; bottom: auto; }
 .trip-page .maplibregl-ctrl-bottom-right { top: calc(max(14px, env(safe-area-inset-top)) + 54px); bottom: auto; }
+
+/* Ícones em ladrilho, no estilo dos Ajustes do iPhone: gradiente suave e brilho no topo. */
+.tile {
+  display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 11px; color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 4px 10px -6px rgba(11, 31, 30, .55);
+}
+.tile-teal { background: linear-gradient(160deg, #34dcc5, #0f9a88); }
+.tile-ink { background: linear-gradient(160deg, #36504e, #0b1f1e); }
+.tile-coral { background: linear-gradient(160deg, #ff8a7a, #f0473b); }
+.tile-blue { background: linear-gradient(160deg, #7fb0ff, #3b6ee6); }
+.tile-red { background: linear-gradient(160deg, #ff6a63, #e0322a); }
+.tile-gray { background: linear-gradient(160deg, #a3adb4, #6b767e); }
+
+/* Rostos empilhados do acesso de demonstração. */
+.faces { display: flex; }
+.faces img { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; border: 2.5px solid #fff; box-shadow: 0 4px 10px -4px rgba(11, 31, 30, .4); }
+.faces img + img { margin-left: -11px; }
+.demo-pop { animation: demoPop .6s cubic-bezier(.2, .9, .3, 1.25) both; }
+.demo-pop:nth-child(2) { animation-delay: .12s; } .demo-pop:nth-child(3) { animation-delay: .24s; }
+@keyframes demoPop { from { opacity: 0; transform: translateY(10px) scale(.7); } to { opacity: 1; transform: none; } }
+
+/* Foto do motorista na folha do rastreio. */
+.driver-ph { width: 44px; height: 44px; border-radius: 999px; object-fit: cover; flex-shrink: 0; box-shadow: 0 0 0 2px #fff, 0 6px 14px -6px rgba(11, 31, 30, .5); }

@@ -35,6 +35,9 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;height:6
 .logo{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:800;letter-spacing:.01em;text-transform:uppercase;font-size:1rem}
 .logo svg{width:44px;height:24px}
 nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
+.navr{display:flex;align-items:center;gap:1.4rem}
+.navl{font-size:.9rem;font-weight:600;text-decoration:none;opacity:.7;transition:opacity .3s}.navl:hover{opacity:1}
+@media(max-width:560px){.navl{display:none}}
 
 .hero{background:var(--tf);min-height:100vh;padding:130px 0 80px;display:grid;place-items:center;text-align:center;position:relative;overflow:hidden}
 .hero::before{content:"";position:absolute;width:900px;height:900px;border-radius:50%;left:50%;top:48%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 65%);pointer-events:none}
@@ -131,7 +134,9 @@ input{width:100%;margin-top:.35rem;font:inherit;padding:1rem 1.1rem;border-radiu
 input:focus{border-color:var(--tf-d)}
 form .btn{margin-top:.4rem}
 .msg{font-size:.9rem;text-align:center;min-height:1.3em;color:#1b8a80;font-weight:600}
+.msg.err{color:#b4462f}
 footer{padding:2.2rem 0 5rem;font-size:.8rem;color:var(--mut);text-align:center;border-top:1px solid #eee}
+footer a{font-weight:600;color:var(--ink);text-decoration:none}footer a:hover{opacity:.6}
 .sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));background:rgba(255,255,255,.85);backdrop-filter:saturate(180%) blur(20px);display:none;justify-content:space-between;align-items:center;font-weight:700;transform:translateY(110%);transition:transform .4s}
 .sticky.show{transform:none}.sticky .btn{padding:.7rem 1.3rem;font-size:.95rem}
 @media(max-width:700px){.sticky{display:flex}section{padding:96px 0}}
@@ -175,6 +180,38 @@ body.lock{overflow:hidden}
 .wrist .sub{color:#145a55}
 .wrist img{width:100%;height:auto;display:block;-webkit-mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent)}
 @media(max-width:860px){.wrist .grid{grid-template-columns:1fr;padding-top:96px;gap:2rem;min-height:0}.wrist .wrap{width:100%}.wrist .grid>div{padding:0 5vw}}
+
+/* iPhone 18 Pro Max · laranja */
+.phone{border-radius:60px;padding:4px;background:linear-gradient(145deg,#f9b98b 0%,#ee7c37 17%,#d0611f 45%,#f39553 69%,#b44f19 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),inset 0 -2px 4px rgba(90,30,0,.35),0 50px 90px -34px rgba(150,62,12,.5)}
+.phone .scr{border:7px solid #060606;border-radius:56px;background:#060606}
+.phone .scr::before{content:"";position:absolute;z-index:3;left:50%;top:1.55%;transform:translateX(-50%);width:29%;height:3.9%;border-radius:999px;background:#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.phone .key{position:absolute;width:3px;border-radius:2px;background:linear-gradient(90deg,#9f4416,#f5a56e)}
+.phone .k1{right:-2px;top:25%;height:11%}.phone .k5{right:-2px;top:45%;height:6%}
+.phone .k2{left:-2px;top:18%;height:3.6%;background:linear-gradient(270deg,#9f4416,#f5a56e)}
+.phone .k3{left:-2px;top:25%;height:7%;background:linear-gradient(270deg,#9f4416,#f5a56e)}
+.phone .k4{left:-2px;top:33.5%;height:7%;background:linear-gradient(270deg,#9f4416,#f5a56e)}
+.phone::before{background:radial-gradient(closest-side,rgba(240,140,80,.45),rgba(129,216,208,.35) 55%,transparent)}
+
+/* Simples assim: fotos e telas reais no lugar de ícones */
+.three .card{padding:0;min-height:0;justify-content:flex-start;overflow:hidden;text-align:left;box-shadow:0 30px 60px -42px rgba(8,70,65,.45)}
+.three .vis{position:relative;aspect-ratio:1/.84;overflow:hidden;background:linear-gradient(165deg,#eaf8f6,#c9ece7)}
+.three .vis img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.three .card:hover .vis img{transform:scale(1.045)}
+.three .vis-band{display:grid;place-items:center;background:radial-gradient(90% 80% at 50% 40%,#ffffff 0%,#d9f3ef 55%,#b8e6df 100%)}
+.three .vis-band img{width:84%;height:auto;object-fit:contain;filter:drop-shadow(0 26px 28px rgba(8,70,65,.28));animation:cbandf 6s ease-in-out infinite}
+.three .card:hover .vis-band img{transform:none}
+@keyframes cbandf{0%,100%{translate:0 0;rotate:-4deg}50%{translate:0 -8px;rotate:-1deg}}
+.three .vis:not(.vis-band)::after{content:"";position:absolute;inset:auto 0 0 0;height:18%;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.three .txt{padding:1.6rem 1.8rem 2rem}
+.three .txt h3{font-size:1.65rem}
+@media(prefers-reduced-motion:reduce){.three .vis-band img{animation:none}}
+
+.demo-access{display:inline-flex;align-items:center;gap:.85rem;margin-top:1.4rem;padding:.55rem 1.1rem .55rem .55rem;border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;box-shadow:0 1px 2px rgba(11,31,30,.06),0 18px 40px -22px rgba(11,31,30,.45);transition:transform .3s,box-shadow .3s;text-align:left}
+.demo-access:hover{transform:translateY(-2px);box-shadow:0 1px 2px rgba(11,31,30,.06),0 24px 48px -22px rgba(11,31,30,.5)}
+.demo-access .faces{display:flex}.demo-access .faces img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2.5px solid #fff;box-shadow:0 4px 10px -4px rgba(11,31,30,.45)}
+.demo-access .faces img+img{margin-left:-12px}
+.demo-access .dt{display:flex;flex-direction:column;line-height:1.2}.demo-access b{font-size:1rem}.demo-access small{font-size:.82rem;opacity:.6}
+.demo-access i{font-style:normal;font-size:1.4rem;opacity:.35;margin-left:.2rem}
 </style>
 </head>
 <body class="lock">
@@ -197,14 +234,15 @@ body.lock{overflow:hidden}
     <svg viewBox="0 0 64 34" fill="none"><circle cx="16" cy="17" r="13" stroke="#0b1f1e" stroke-width="3.4"/><circle cx="48" cy="17" r="13" stroke="#0b1f1e" stroke-width="3.4"/><path d="M28.5 15 Q32 11.5 35.5 15" stroke="#0b1f1e" stroke-width="3.4" stroke-linecap="round"/></svg>
     ELO Criança
   </a>
-  <a class="btn btn-ink" href="#contato">Quero o ELO</a>
+  <div class="navr"><a class="navl" href="empresas.html">Para empresas</a><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap center">
   <h1 class="reveal">Saiba onde seu<br>filho está.</h1>
-  <p class="sub reveal d1">Transporte escolar com segurança. Cada embarque registrado e o trajeto ao vivo no app.</p>
+  <p class="sub reveal d1">Transporte, escola e passeios. Cada leitura da pulseira registrada e o rastreio ao vivo no app.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
+  <a class="demo-access reveal d2" href="/demonstracao"><span class="faces"><img src="img/demo-lucas.jpg" alt=""><img src="img/demo-helena.jpg" alt=""><img src="img/demo-sofia.jpg" alt=""></span><span class="dt"><b>Ver demonstração</b><small>O app por dentro</small></span><i aria-hidden="true">›</i></a>
   <div class="bandwrap reveal d2">
     <div class="bandfloat">
       <img class="band" src="img/pulseira.png?v=4" alt="Pulseira ELO Criança de silicone azul Tiffany com QR Code">
@@ -223,20 +261,21 @@ body.lock{overflow:hidden}
 <section class="demo" id="demo"><div class="wrap">
   <div class="center">
     <h2 class="reveal">Tudo em<br>um só app.</h2>
-    <p class="sub reveal d1">Mapa ao vivo estilo Uber, com o rostinho do seu filho. Cada embarque organizado, com dia e horário.</p>
+    <p class="sub reveal d1">Mapa ao vivo estilo Uber, com o rostinho do seu filho e a foto do motorista. Cada leitura da pulseira com dia e horário.</p>
   </div>
   <div class="stage reveal d1">
-    <figure><div class="phone"><div class="scr"><img src="img/app-home.jpg?v=5" alt="Tela inicial do app ELO Criança"></div></div><figcaption>Início</figcaption></figure>
-    <figure class="mid"><div class="phone"><div class="scr"><img src="img/app-mapa.jpg?v=5" alt="Trajeto ao vivo do transporte escolar no app ELO Criança"></div></div><figcaption>Trajeto ao vivo</figcaption></figure>
-    <figure><div class="phone"><div class="scr"><img src="img/app-rotina.jpg?v=5" alt="Histórico de embarques no app ELO Criança"></div></div><figcaption>Histórico</figcaption></figure>
+    <figure><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-home.jpg?v=7" alt="Tela inicial do app ELO Criança"></div></div><figcaption>Início</figcaption></figure>
+    <figure class="mid"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-mapa.jpg?v=7" alt="Trajeto ao vivo do transporte escolar no app ELO Criança"></div></div><figcaption>Rastreio</figcaption></figure>
+    <figure><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-rotina.jpg?v=7" alt="Histórico de embarques no app ELO Criança"></div></div><figcaption>Histórico</figcaption></figure>
   </div>
+  <div class="center"><a class="demo-access" href="/demonstracao"><span class="faces"><img src="img/demo-lucas.jpg" alt=""><img src="img/demo-helena.jpg" alt=""><img src="img/demo-sofia.jpg" alt=""></span><span class="dt"><b>Ver demonstração</b><small>O app por dentro</small></span><i aria-hidden="true">›</i></a></div>
   <p class="note">Telas do app ELO Criança com dados de exemplo.</p>
 </div></section>
 
 <section class="wrist"><div class="wrap grid">
   <div>
     <h2 class="reveal">No pulso<br>dele.</h2>
-    <p class="sub reveal d1">Higiênica e ecológica. Colocou no embarque, tirou quando chegou em casa. Só um QR Code que registra certinho cada horário.</p>
+    <p class="sub reveal d1">Higiênica e ecológica. Lida no transporte, na escola e nos passeios. Só um QR Code que registra certinho cada horário.</p>
     <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
   </div>
   <img class="reveal d1" src="img/pulso-crianca.jpg?v=4" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
@@ -245,9 +284,9 @@ body.lock{overflow:hidden}
 <section class="three"><div class="wrap center">
   <h2 class="reveal">Simples assim.</h2>
   <div class="cols">
-    <div class="card reveal"><svg class="g" viewBox="0 0 56 56" fill="none"><rect x="6" y="6" width="44" height="44" rx="12" stroke="#0b1f1e" stroke-width="3"/><path d="M16 16h10v10H16zM30 16h10v10H30zM16 30h10v10H16zM32 32h8v8h-8z" fill="#81d8d0" stroke="#0b1f1e" stroke-width="2.4" stroke-linejoin="round"/></svg><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança, com a marca da sua empresa.</p></div>
-    <div class="card reveal d1"><svg class="g" viewBox="0 0 56 56" fill="none"><path d="M28 50S10 34 10 22a18 18 0 0 1 36 0c0 12-18 28-18 28Z" stroke="#0b1f1e" stroke-width="3" stroke-linejoin="round"/><circle cx="28" cy="22" r="6" fill="#81d8d0" stroke="#0b1f1e" stroke-width="3"/></svg><h3>Trajeto no mapa,<br>ao vivo.</h3><p>Estilo Uber, com o rostinho do seu filho.</p></div>
-    <div class="card reveal d2"><svg class="g" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="21" stroke="#0b1f1e" stroke-width="3"/><path d="M28 15v14l9 5" stroke="#0b1f1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="28" r="4" fill="#81d8d0"/></svg><h3>Histórico<br>completo.</h3><p>Dia e horário de cada embarque.</p></div>
+    <div class="card reveal"><div class="vis vis-band"><img src="img/pulseira.png?v=5" alt="Pulseira ELO de silicone azul Tiffany com QR Code" loading="lazy"></div><div class="txt"><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança. Vale no transporte, na escola e no passeio.</p></div></div>
+    <div class="card reveal d1"><div class="vis"><img src="img/card-mapa.jpg?v=7" alt="Mapa do app com o caminho pelas ruas até a casa e o rostinho da criança" loading="lazy"></div><div class="txt"><h3>Rastreio no mapa,<br>ao vivo.</h3><p>Casa, escola e o caminho, com o rostinho do seu filho.</p></div></div>
+    <div class="card reveal d2"><div class="vis"><img src="img/card-historico.jpg?v=8" alt="Histórico do app com embarques e desembarques e seus horários" loading="lazy"></div><div class="txt"><h3>Histórico<br>completo.</h3><p>Dia e horário de cada leitura da pulseira.</p></div></div>
   </div>
 </div></section>
 
@@ -261,7 +300,7 @@ body.lock{overflow:hidden}
 <section class="free"><div class="wrap">
   <h2 class="reveal">O transporte<br>não paga.</h2>
   <p class="sub reveal d1">Van ou ônibus escolar: o app da empresa é gratuito. Só os pais assinam.</p>
-  <div class="cta reveal d2"><a class="btn btn-ink" href="#contato" data-perfil="empresa">Quero no meu transporte</a></div>
+  <div class="cta reveal d2"><a class="btn btn-ink" href="empresas.html">Quero no meu transporte</a></div>
 </div></section>
 
 <section class="contact" id="contato"><div class="wrap center">
@@ -278,13 +317,10 @@ body.lock{overflow:hidden}
   </div>
 </div></section>
 
-<footer>© ELO Criança</footer>
+<footer>© ELO Criança · <a href="empresas.html">Para empresas</a></footer>
 <div class="sticky" id="sticky"><span>ELO Criança</span><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
 
 <script>
-// WhatsApp da equipe (só dígitos com DDI, ex.: 5571900000000). Vazio = mostra só a mensagem de obrigado.
-const WHATSAPP = "";
-
 const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');
 const onScroll=()=>{nav.classList.toggle('solid',scrollY>40);sticky.classList.toggle('show',scrollY>700)};onScroll();addEventListener('scroll',onScroll,{passive:true});
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
@@ -306,12 +342,17 @@ else{setTimeout(()=>{intro.classList.add('out');document.body.classList.remove('
   const tabs=document.getElementById('tabs');let perfil=tabs.querySelector('.on').dataset.p;
   const set=p=>{perfil=p;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p))};
   tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(b.dataset.p)});
-  document.querySelectorAll('[data-perfil="empresa"]').forEach(a=>a.addEventListener('click',()=>set('Empresa de transporte escolar')));
-  document.getElementById('lead').addEventListener('submit',e=>{
-    e.preventDefault();const f=new FormData(e.target),nome=(f.get('nome')||'').trim(),tel=(f.get('tel')||'').replace(/\D/g,''),msg=document.getElementById('msg');
-    if(!nome||tel.length<10){msg.textContent='Preencha seu nome e um WhatsApp válido.';return}
-    if(!WHATSAPP){msg.textContent='Obrigado, '+nome+'! Em breve entraremos em contato.';return}
-    location.href=`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Olá! Sou ${nome} (${perfil}) e quero conhecer o ELO. WhatsApp: ${tel}`)}`;
+  document.getElementById('lead').addEventListener('submit',async e=>{
+    e.preventDefault();const form=e.target,f=new FormData(form),nome=(f.get('nome')||'').trim(),telefone=(f.get('tel')||'').replace(/\D/g,''),msg=document.getElementById('msg'),btn=form.querySelector('button[type=submit]');
+    msg.classList.remove('err');
+    if(!nome||telefone.length<10){msg.classList.add('err');msg.textContent='Preencha seu nome e um WhatsApp válido.';return}
+    btn.disabled=true;msg.textContent='Enviando…';
+    try{
+      const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome,telefone,perfil,origem:'vendas'})});
+      if(!r.ok)throw new Error(r.status);
+      form.reset();msg.textContent='Obrigado, '+nome+'! Vamos te chamar no WhatsApp.';
+    }catch(err){msg.classList.add('err');msg.textContent='Não foi possível enviar agora. Tente de novo em instantes.'}
+    finally{btn.disabled=false}
   });
 })();
 </script>

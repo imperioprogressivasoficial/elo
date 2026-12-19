@@ -1,11 +1,12 @@
 import { Link, useLocation } from 'wouter';
-import { Bell, Clock3, Heart, Home, MapPin, Menu } from 'lucide-react';
+import { Heart } from 'lucide-react';
+import { IconBell, IconHistory, IconHome, IconMenu, IconTrack } from '@/components/icons';
 
 export const navItems = [
-  { href: '/', label: 'Início', icon: Home },
-  { href: '/trajeto', label: 'Trajeto', icon: MapPin },
-  { href: '/rotina', label: 'Histórico', icon: Clock3 },
-  { href: '/menu', label: 'Menu', icon: Menu },
+  { href: '/', label: 'Início', icon: IconHome, test: 'inicio' },
+  { href: '/trajeto', label: 'Rastreio', icon: IconTrack, test: 'rastreio' },
+  { href: '/rotina', label: 'Histórico', icon: IconHistory, test: 'historico' },
+  { href: '/menu', label: 'Menu', icon: IconMenu, test: 'menu' },
 ];
 
 export function Logo({ light = false, animateMark = false }: { light?: boolean; animateMark?: boolean }) {
@@ -24,10 +25,10 @@ export function Shell({ children, userName = 'Responsável', unread = 0, bare = 
   return <div className={`min-h-[100dvh] bg-background text-foreground ${bare ? 'trip-page' : ''}`}>
     {bare ? children : <main className="min-w-0">
       <header className="sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-[60px] max-w-[1100px] items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
+        <div className="mx-auto box-content flex h-[60px] max-w-[1100px] items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
           <Logo />
           <div className="ml-auto flex items-center gap-1.5">
-            <Link href="/notificacoes" className="relative grid h-10 w-10 place-items-center rounded-full text-foreground/70 transition hover:bg-foreground/[.06]" aria-label="Notificações" data-testid="link-header-notifications"><Bell size={20} />{unread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-background bg-[#ff3b30]" />}</Link>
+            <Link href="/notificacoes" className="relative grid h-10 w-10 place-items-center rounded-full text-foreground/70 transition hover:bg-foreground/[.06]" aria-label="Notificações" data-testid="link-header-notifications"><IconBell size={22} />{unread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-background bg-[#ff3b30]" />}</Link>
             <Link href="/perfil" className="grid h-9 w-9 place-items-center rounded-full bg-foreground text-[13px] font-semibold text-background" aria-label="Meu perfil" data-testid="link-header-profile">{userName.slice(0, 1).toUpperCase()}</Link>
           </div>
         </div>
@@ -38,9 +39,9 @@ export function Shell({ children, userName = 'Responsável', unread = 0, bare = 
       {navItems.map(item => {
         const active = item.href === '/' ? location === '/' : location.startsWith(item.href);
         const Icon = item.icon;
-        return <Link key={item.href} href={item.href} className={`relative flex min-w-0 flex-1 flex-col items-center gap-[3px] rounded-[24px] px-1 py-2 text-center transition-colors duration-300 ${active ? 'bg-foreground/[.07] text-[#0f8f80]' : 'text-foreground/55 hover:text-foreground'}`} data-testid={`link-nav-${item.label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replaceAll(' ', '-')}`} aria-label={item.label} aria-current={active ? 'page' : undefined}>
-          <Icon size={22} strokeWidth={active ? 2.3 : 1.9} />
-          <span className="max-w-full truncate text-[10.5px] font-semibold leading-none">{item.label}</span>
+        return <Link key={item.href} href={item.href} className={`nav-tab relative flex min-w-0 flex-1 flex-col items-center gap-[3px] rounded-[24px] px-1 pb-[7px] pt-[9px] text-center ${active ? 'nav-tab-on text-[#0b8f7f]' : 'text-foreground/50 hover:text-foreground/80'}`} data-testid={`link-nav-${item.test}`} aria-label={item.label} aria-current={active ? 'page' : undefined}>
+          <span className="nav-ico"><Icon size={25} filled={active} strokeWidth={1.75} /></span>
+          <span className={`max-w-full truncate text-[10.5px] leading-none tracking-[.01em] ${active ? 'font-bold' : 'font-semibold'}`}>{item.label}</span>
         </Link>;
       })}
     </nav>

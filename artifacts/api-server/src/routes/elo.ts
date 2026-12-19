@@ -6,6 +6,8 @@ import {
   eq,
   gt,
   inArray,
+  like,
+  lt,
   lte,
   isNull,
   or,
@@ -18,6 +20,7 @@ import {
   confirmationsTable,
   contactsTable,
   db,
+  leadsTable,
   notificationsTable,
   permissionsTable,
   remindersTable,
@@ -27,6 +30,7 @@ import {
   usersTable,
   vansTable,
 } from "@workspace/db";
+import { DEMO_ROUTE } from "./demo-route";
 import {
   ConfirmAccessBody,
   CreateCareBody,
@@ -506,63 +510,116 @@ router.post("/auth/profile/photo", async (req, res): Promise<void> => {
   res.json(publicUser(user));
 });
 
-router.post("/demo/seed", async (_req, res): Promise<void> => {
-  const demoEmail = "demo@elocrianca.app";
-  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, demoEmail));
-  if (existing) await db.delete(usersTable).where(eq(usersTable.id, existing.id));
+const DEMO_DOMAIN = "@demo.elocrianca.app";
+const demoSeeds = new Map<string, number[]>();
+
+/**
+ * Demonstração aberta pela página de vendas: cada visitante ganha a própria família de teste
+ * (Rafael, com Lucas, Helena e Sofia), com o transporte andando de verdade pelas ruas de Salvador.
+ * Famílias de demonstração com mais de 6 horas são apagadas.
+ */
+router.post("/demo/seed", async (req, res): Promise<void> => {
+  const ip = req.ip ?? "?";
+  const recent = (demoSeeds.get(ip) ?? []).filter((at) => Date.now() - at < 60 * 60 * 1000);
+  if (recent.length >= 30) {
+    res.status(429).json({ error: "Muitas demonstrações seguidas. Tente de novo em alguns minutos." });
+    return;
+  }
+  demoSeeds.set(ip, [...recent, Date.now()]);
+  if (demoSeeds.size > 5000) demoSeeds.clear();
+
+  const stale = new Date(Date.now() - 6 * 60 * 60 * 1000);
+  await db.delete(usersTable).where(and(like(usersTable.email, `%${DEMO_DOMAIN}`), lt(usersTable.createdAt, stale)));
+  await db.delete(vansTable).where(and(eq(vansTable.isDemo, true), isNull(vansTable.createdBy)));
+
   const [user] = await db.insert(usersTable).values({
-    name: "Bruno",
-    email: demoEmail,
-    phone: "(11) 98888-0000",
-    passwordHash: hashPassword("Demo123!"),
+    name: "Rafael",
+    email: `demo-${randomBytes(6).toString("hex")}${DEMO_DOMAIN}`,
+    phone: "(71) 99999-0000",
+    passwordHash: hashPassword(randomBytes(18).toString("hex")),
     role: "family",
   }).returning();
-  const [gael, maria, noah] = await db.insert(childrenTable).values([
-    { familyId: user.id, name: "Gael", preferredName: "Gael", birthDate: "2018-04-12", notes: "Alegre e curioso.", accent: "sage" },
-    { familyId: user.id, name: "Maria", preferredName: "Maria", birthDate: "2016-09-03", notes: "Natação às quartas.", accent: "peach" },
-    { familyId: user.id, name: "Noah", preferredName: "Noah", birthDate: "2021-01-20", notes: "Próximo lembrete às 14h.", accent: "lilac" },
+  const [van] = await db.insert(vansTable).values({ code: newVanCode(), driverName: "Seu João", driverPhotoUrl: "/demo/motorista.jpg", isDemo: true, createdBy: user.id }).returning();
+  const school = DEMO_ROUTE[0];
+  const home = DEMO_ROUTE[DEMO_ROUTE.length - 1];
+  const places = { homeLat: home[0], homeLng: home[1], homeLabel: "Engenho Velho de Brotas", schoolLat: school[0], schoolLng: school[1], schoolLabel: "Escola · Graça" };
+  const [lucas, helena, sofia] = await db.insert(childrenTable).values([
+    { familyId: user.id, name: "Lucas", preferredName: "Lucas", birthDate: "2017-05-14", photoUrl: "/demo/lucas.jpg", accent: "sage", vanId: van.id, ...places },
+    { familyId: user.id, name: "Helena", preferredName: "Helena", birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, ...places },
+    { familyId: user.id, name: "Sofia", preferredName: "Sofia", birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", ...places },
   ]).returning();
-  await db.insert(contactsTable).values([
-    { childId: gael.id, name: "Tássia", relationship: "Mãe", phone: "(11) 97777-1111", notes: "Contato prioritário" },
-    { childId: gael.id, name: "Bruno", relationship: "Pai", phone: "(11) 98888-0000", notes: "Responsável" },
-  ]);
-  await db.insert(careTable).values({
-    childId: gael.id,
-    title: "Alerta de cuidado",
-    description: "Seguir orientação prescrita após o lanche.",
-    category: "care",
-    time: "15:00",
-  });
-  await db.insert(routinesTable).values([
-    { childId: gael.id, title: "Escola", description: "Entrada confirmada", date: new Date().toISOString().slice(0, 10), time: "08:00", category: "school", status: "confirmed", place: "Escola Horizonte" },
-    { childId: gael.id, title: "Lembrete de cuidado", description: "Informação enviada à escola.", date: new Date().toISOString().slice(0, 10), time: "15:00", category: "care", status: "sent", place: "Escola Horizonte" },
-    { childId: gael.id, title: "Saída", description: "Tássia autorizada", date: new Date().toISOString().slice(0, 10), time: "16:30", category: "exit", status: "pending", place: "Escola Horizonte" },
-    { childId: maria.id, title: "Natação", description: "Aula regular", date: new Date().toISOString().slice(0, 10), time: "18:00", category: "activity", status: "pending", place: "Clube"
-    },
-  ]);
-  await db.insert(remindersTable).values({ childId: noah.id, title: "Próximo lembrete", description: "Separar itens da tarde", scheduledAt: new Date(Date.now() + 2 * 60 * 60 * 1000), status: "pending" });
-  const token = randomBytes(32).toString("hex");
-  const { createHash } = await import("node:crypto");
-  const [share] = await db.insert(sharesTable).values({
-    childId: gael.id,
-    ownerId: user.id,
-    recipientName: "Ana",
-    recipientPhone: "(11) 96666-2222",
-    recipientType: "Professora",
-    purpose: "Cuidado durante o período escolar",
-    validUntil: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-    tokenHash: createHash("sha256").update(token).digest("hex"),
-  }).returning();
-  await db.insert(permissionsTable).values([
-    { shareId: share.id, category: "contacts", allowed: true },
-    { shareId: share.id, category: "care", allowed: true },
-    { shareId: share.id, category: "exit", allowed: true },
-  ]);
-  await addLog(share.id, "share_created", "Bruno", "Você criou um acesso para Ana.");
-  await addNotification(user.id, "Acesso pronto para Ana", "O acesso escolar de Gael está ativo por 2 dias.", "share");
+
+  const { date } = brTime();
+  const realMin = (() => { const [h, m] = brTime().time.split(":").map(Number); return h * 60 + m; })();
+  // Fora do horário escolar a demonstração mostra uma manhã (07:20) ou uma tarde (17:40) típica.
+  const nowMin = realMin >= 6 * 60 + 50 && realMin <= 19 * 60 + 30 ? realMin : realMin < 12 * 60 ? 7 * 60 + 20 : 17 * 60 + 40;
+  const at = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+  const morning = nowMin < 12 * 60;
+  const reads: { childId: number; title: string; description: string; min: number }[] = [];
+  for (const [kid, lag] of [[lucas, 9], [helena, 8]] as const) {
+    if (!morning) {
+      reads.push({ childId: kid.id, title: "Embarcou no transporte", description: "Pulseira lida em casa · Engenho Velho de Brotas", min: 6 * 60 + 38 + (lag - 8) });
+      reads.push({ childId: kid.id, title: "Desembarcou do transporte", description: "Pulseira lida na escola · Graça", min: 7 * 60 + 2 + (lag - 8) });
+    }
+    reads.push({ childId: kid.id, title: "Embarcou no transporte", description: morning ? "Pulseira lida em casa · Engenho Velho de Brotas" : "Pulseira lida na saída da escola", min: nowMin - lag });
+  }
+  if (nowMin >= 10 * 60 + 30) {
+    reads.push(
+      { childId: sofia.id, title: "Entrou na escola", description: "Pulseira lida na portaria", min: 7 * 60 + 8 },
+      { childId: sofia.id, title: "Saiu para o passeio", description: "Ônibus da escola · turma do 5º ano", min: nowMin - 72 },
+      { childId: sofia.id, title: "Chegou ao passeio", description: "Museu Náutico da Bahia · Barra", min: nowMin - 35 },
+    );
+  } else {
+    reads.push(
+      { childId: sofia.id, title: "Entrou na escola", description: "Pulseira lida na portaria", min: nowMin - 24 },
+      { childId: sofia.id, title: "Saiu para o passeio", description: "Ônibus da escola · Museu Náutico da Bahia", min: nowMin - 5 },
+    );
+  }
+  const valid = reads.filter((r) => r.min >= 0);
+  if (valid.length) {
+    await db.insert(routinesTable).values(valid.map((r) => ({ childId: r.childId, title: r.title, description: r.description, date, time: at(r.min), category: "transport", status: "confirmed", place: "Pulseira ELO" })));
+  }
+  for (const r of valid.filter((item) => item.min >= nowMin - 40).sort((a, b) => a.min - b.min)) {
+    const kid = [lucas, helena, sofia].find((k) => k.id === r.childId)!;
+    await addNotification(user.id, `${kid.name} ${r.title.charAt(0).toLowerCase()}${r.title.slice(1)}`, `${r.description} · ${at(r.min)}.`, "trip");
+  }
   await createSession(user.id, res);
   res.json(publicUser(user));
 });
+
+/* ------------- Transporte de demonstração: anda sozinho pelo trajeto real ------------- */
+const DEMO_LOOP = 10 * 60 * 1000;
+const demoSteps = (() => {
+  const acc = [0];
+  for (let i = 1; i < DEMO_ROUTE.length; i++) acc.push(acc[i - 1] + meters(DEMO_ROUTE[i - 1], DEMO_ROUTE[i]));
+  return acc;
+})();
+
+function demoLive(van: typeof vansTable.$inferSelect) {
+  const morning = Number(brTime().time.slice(0, 2)) < 12;
+  const total = demoSteps[demoSteps.length - 1];
+  const t = (Date.now() % DEMO_LOOP) / DEMO_LOOP;
+  const d = (0.04 + t * 0.9) * total;
+  // De manhã o caminho é de casa para a escola (o trajeto ao contrário).
+  const along = morning ? total - d : d;
+  let i = 0;
+  while (i < demoSteps.length - 2 && demoSteps[i + 1] < along) i++;
+  const f = (along - demoSteps[i]) / Math.max(1, demoSteps[i + 1] - demoSteps[i]);
+  const a = DEMO_ROUTE[i];
+  const b = DEMO_ROUTE[i + 1];
+  const here: Point = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const behind = morning ? [...DEMO_ROUTE.slice(i + 1)].reverse() : DEMO_ROUTE.slice(0, i + 1);
+  const ahead = morning ? [...DEMO_ROUTE.slice(0, i + 1)].reverse() : DEMO_ROUTE.slice(i + 1);
+  const next = ahead[0] ?? here;
+  const heading = (Math.atan2((next[1] - here[1]) * Math.cos((here[0] * Math.PI) / 180), next[0] - here[0]) * 180) / Math.PI;
+  const trail = [...behind, here] as Point[];
+  const coords = [here, ...ahead] as Point[];
+  const distance = Math.round(morning ? d : total - d);
+  return {
+    van: { ...van, lat: here[0], lng: here[1], heading: (heading + 360) % 360, speed: 8.5 + 2.5 * Math.sin(t * 60), locationAt: new Date(), trail },
+    route: { kind: "live" as const, to: morning ? ("school" as const) : ("home" as const), pickup: false, coords, distance },
+  };
+}
 
 router.get("/dashboard", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res);
@@ -1155,6 +1212,7 @@ function publicVan(van: typeof vansTable.$inferSelect) {
   return {
     code: van.code,
     driverName: van.driverName,
+    driverPhotoUrl: van.driverPhotoUrl,
     lat: van.lat,
     lng: van.lng,
     heading: van.heading,
@@ -1196,7 +1254,114 @@ router.get("/children/:childId/van", async (req, res): Promise<void> => {
     return;
   }
   const [van] = child.vanId ? await db.select().from(vansTable).where(eq(vansTable.id, child.vanId)) : [];
-  res.json({ van: van ? publicVan(van) : null });
+  const places = childPlaces(child);
+  if (van?.isDemo) {
+    const demo = demoLive(van);
+    res.json({ van: publicVan(demo.van), places, route: demo.route });
+    return;
+  }
+  res.json({ van: van ? publicVan(van) : null, places, route: await tripRoute(child, van ?? null, places) });
+});
+
+type Place = { lat: number; lng: number; label: string };
+
+function childPlaces(child: typeof childrenTable.$inferSelect) {
+  const place = (lat: number | null, lng: number | null, label: string | null, fallback: string): Place | null =>
+    lat == null || lng == null ? null : { lat, lng, label: label || fallback };
+  return {
+    home: place(child.homeLat, child.homeLng, child.homeLabel, "Casa"),
+    school: place(child.schoolLat, child.schoolLng, child.schoolLabel, "Escola"),
+  };
+}
+
+const routeCache = new Map<string, { at: number; value: { coords: Point[]; distance: number } | null }>();
+
+/** Caminho pelas ruas entre dois pontos (OSRM), guardado por 1 min para não repetir a consulta. */
+async function streetRoute(from: Point, to: Point) {
+  const key = `${from[0].toFixed(4)},${from[1].toFixed(4)}>${to[0].toFixed(5)},${to[1].toFixed(5)}`;
+  const hit = routeCache.get(key);
+  if (hit && Date.now() - hit.at < 60_000) return hit.value;
+  const result = await osrm(`/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`);
+  const route = result?.code === "Ok" ? result.routes?.[0] : undefined;
+  const value = route ? { coords: route.geometry.coordinates.map(([x, y]) => [y, x] as Point), distance: Math.round(route.distance) } : null;
+  if (routeCache.size > 500) routeCache.clear();
+  routeCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+/**
+ * Para onde o transporte vai agora: de manhã busca em casa e leva à escola; à tarde busca na escola e leva para casa.
+ * Sem transporte ao vivo, mostra o caminho casa → escola.
+ */
+async function tripRoute(child: typeof childrenTable.$inferSelect, van: typeof vansTable.$inferSelect | null, places: { home: Place | null; school: Place | null }) {
+  if (!places.home && !places.school) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const today = `${parts.year}-${parts.month}-${parts.day}`;
+  const morning = Number(parts.hour) < 12;
+  const live = !!van?.locationAt && Date.now() - van.locationAt.getTime() < 10 * 60 * 1000 && van.lat != null && van.lng != null;
+  if (!live) {
+    if (!places.home || !places.school) return null;
+    const plan = await streetRoute([places.home.lat, places.home.lng], [places.school.lat, places.school.lng]);
+    return plan ? { kind: "plan" as const, to: "school" as const, ...plan } : null;
+  }
+  const events = await db.select({ title: routinesTable.title, time: routinesTable.time }).from(routinesTable)
+    .where(and(eq(routinesTable.childId, child.id), eq(routinesTable.category, "transport"), eq(routinesTable.date, today)));
+  const inPeriod = events.filter((event) => (Number(event.time.slice(0, 2)) < 12) === morning).sort((a, b) => a.time.localeCompare(b.time));
+  const last = inPeriod.at(-1);
+  const onboard = !!last?.title.startsWith("Embarcou");
+  const to: "home" | "school" | null = onboard ? (morning ? "school" : "home") : last ? null : (morning ? "home" : "school");
+  const target = to ? places[to] : null;
+  if (!to || !target) return null;
+  const end = Array.isArray(van!.trail) && van!.trail.length ? van!.trail[van!.trail.length - 1] : [van!.lat!, van!.lng!] as Point;
+  const ahead = await streetRoute(end, [target.lat, target.lng]);
+  return ahead ? { kind: "live" as const, to, pickup: !onboard, ...ahead } : null;
+}
+
+router.put("/children/:childId/places", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) {
+    res.status(404).json({ error: "Criança não encontrada" });
+    return;
+  }
+  const kind = req.body?.kind;
+  if (kind !== "home" && kind !== "school") {
+    res.status(400).json({ error: "Escolha casa ou escola" });
+    return;
+  }
+  const lat = typeof req.body?.lat === "number" ? req.body.lat : null;
+  const lng = typeof req.body?.lng === "number" ? req.body.lng : null;
+  const clear = req.body?.clear === true;
+  if (!clear && (lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180)) {
+    res.status(400).json({ error: "Endereço inválido" });
+    return;
+  }
+  const label = clear ? null : (typeof req.body?.label === "string" ? req.body.label.trim().slice(0, 160) : "") || null;
+  const values = kind === "home"
+    ? { homeLat: clear ? null : lat, homeLng: clear ? null : lng, homeLabel: label }
+    : { schoolLat: clear ? null : lat, schoolLng: clear ? null : lng, schoolLabel: label };
+  const [updated] = await db.update(childrenTable).set(values).where(eq(childrenTable.id, child.id)).returning();
+  res.json({ places: childPlaces(updated) });
+});
+
+/** Busca de endereço (OpenStreetMap / Nominatim), só no Brasil. */
+router.get("/geocode", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 200) : "";
+  if (q.length < 3) {
+    res.json([]);
+    return;
+  }
+  try {
+    const url = `${process.env.GEOCODER_URL || "https://nominatim.openstreetmap.org"}/search?format=jsonv2&countrycodes=br&limit=5&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000), headers: { "user-agent": "elo-crianca/1.0" } });
+    const rows = response.ok ? ((await response.json()) as { display_name: string; lat: string; lon: string }[]) : [];
+    res.json(rows.map((row) => ({ label: row.display_name.split(", ").slice(0, 3).join(", "), full: row.display_name, lat: Number(row.lat), lng: Number(row.lon) })));
+  } catch {
+    res.status(502).json({ error: "Busca de endereço indisponível agora" });
+  }
 });
 
 router.put("/children/:childId/van", async (req, res): Promise<void> => {
@@ -1232,6 +1397,52 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
   res.json({ van: publicVan(van), children: kids.map((kid) => ({ id: kid.id, name: kid.preferredName || kid.name })) });
 });
 
+const OSRM_URL = (process.env.OSRM_URL || "https://router.project-osrm.org").replace(/\/$/, "");
+const TRAIL_MAX = 2500;
+type Point = [number, number];
+
+function meters(a: Point, b: Point) {
+  const rad = Math.PI / 180;
+  const x = (b[1] - a[1]) * rad * Math.cos(((a[0] + b[0]) / 2) * rad);
+  const y = (b[0] - a[0]) * rad;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+
+async function osrm(path: string) {
+  try {
+    const response = await fetch(`${OSRM_URL}${path}`, { signal: AbortSignal.timeout(2500), headers: { "user-agent": "elo-crianca" } });
+    if (!response.ok) return null;
+    return (await response.json()) as { code?: string; routes?: { distance: number; geometry: { coordinates: [number, number][] } }[]; waypoints?: { location: [number, number] }[] };
+  } catch {
+    return null;
+  }
+}
+
+/** Pontos a acrescentar à rota: o caminho pelas ruas do último ponto até o novo; sem rede, o próprio ponto. */
+async function roadSegment(from: Point | null, to: Point): Promise<Point[]> {
+  if (!from) {
+    const near = await osrm(`/nearest/v1/driving/${to[1]},${to[0]}?number=1`);
+    const loc = near?.waypoints?.[0]?.location;
+    return [loc && meters([loc[1], loc[0]], to) < 60 ? [loc[1], loc[0]] : to];
+  }
+  const gap = meters(from, to);
+  if (gap < 8) return [];
+  if (gap > 4000) return [to];
+  const result = await osrm(`/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`);
+  const route = result?.code === "Ok" ? result.routes?.[0] : undefined;
+  // Desvio grande demais (GPS ruim, contramão) não é rota real: fica o ponto em linha reta.
+  if (!route || route.distance > Math.max(gap * 2.5, gap + 400)) return [to];
+  const points = route.geometry.coordinates.map(([x, y]) => [y, x] as Point);
+  const out: Point[] = [];
+  let last = from;
+  for (const point of points.slice(1)) {
+    if (meters(last, point) < 3) continue;
+    out.push(point);
+    last = point;
+  }
+  return out.length ? out : [to];
+}
+
 router.post("/driver/:code/location", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) {
@@ -1246,11 +1457,31 @@ router.post("/driver/:code/location", async (req, res): Promise<void> => {
     return;
   }
   // Rota percorrida: reinicia quando a van ficou mais de 30 min sem enviar posição (novo trajeto).
+  // Cada trecho novo é encaixado nas ruas (OSRM) para a linha seguir a rota real, sem cortar quarteirões.
   const stale = !van.locationAt || Date.now() - van.locationAt.getTime() > 30 * 60 * 1000;
   const previous = stale || !Array.isArray(van.trail) ? [] : van.trail;
-  const trail = [...previous, [lat, lng] as [number, number]].slice(-400);
+  const trail = [...previous, ...(await roadSegment(previous.at(-1) ?? null, [lat, lng]))].slice(-TRAIL_MAX);
   await db.update(vansTable).set({ lat, lng, heading: num(req.body?.heading), speed: num(req.body?.speed), locationAt: new Date(), trail }).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
+});
+
+router.post("/leads", async (req, res): Promise<void> => {
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  const name = text(req.body?.nome, 120);
+  const phone = text(req.body?.telefone, 20).replace(/\D/g, "");
+  if (!name || phone.length < 10) {
+    res.status(400).json({ error: "Informe nome e WhatsApp" });
+    return;
+  }
+  await db.insert(leadsTable).values({
+    name,
+    phone,
+    profile: text(req.body?.perfil, 80) || "Pai, mãe ou responsável",
+    company: text(req.body?.empresa, 160) || null,
+    vehicles: text(req.body?.veiculos, 40) || null,
+    source: text(req.body?.origem, 40) || "vendas",
+  });
+  res.status(201).json({ ok: true });
 });
 
 router.post("/driver/:code/events", async (req, res): Promise<void> => {
