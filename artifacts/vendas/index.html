@@ -412,6 +412,19 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   .d-azul{--x:57.4%;--x0:53.6%}.d-vermelho{--x:72.2%;--x0:60.8%}.d-tiffany{--x:87%;--x0:68%}
   .bandwrap-drop .bip{top:-18%}
 }
+
+/* Selo de status ao vivo: vai atualizando */
+.bandwrap-drop .bip-live{animation:none;opacity:0;transform:translate(-50%,8px) scale(.96);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1);transition-delay:2s}
+.bandwrap-drop.in .bip-live{opacity:1;transform:translate(-50%,0) scale(1)}
+.bip-live .bt{font-style:normal}
+.bip-live .bt,.bip-live .bh{transition:opacity .25s ease,transform .25s ease}
+.bip-live.swap .bt,.bip-live.swap .bh{opacity:0;transform:translateY(4px)}
+.bip-live b{transition:background .3s,box-shadow .3s;animation:livedot 1.6s ease-in-out infinite}
+.bip-live[data-s="saiu"] b{background:#f5a524;box-shadow:0 0 0 4px rgba(245,165,36,.22)}
+.bip-live[data-s="embarcou"] b{background:#1fbfa9;box-shadow:0 0 0 4px rgba(31,191,169,.22)}
+.bip-live[data-s="caminho"] b{background:#2f7cf6;box-shadow:0 0 0 4px rgba(47,124,246,.22)}
+.bip-live[data-s="chegou"] b{background:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.22);animation:none}
+@keyframes livedot{50%{transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){.drop{opacity:1}.dsh{opacity:1}}
 /* A: juntas em leque, depois se abrem */
 .drop{--fl:2.4s;--sh:1.7s}
@@ -457,7 +470,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
       <span class="drop d-vermelho"><span class="dfl"><img src="img/cores/pulseira-vermelho.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
       <span class="drop d-tiffany"><span class="dfl"><img src="img/cores/pulseira-tiffany.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
     </div>
-    <span class="bip" aria-hidden="true"><b></b>Embarcou <span>· 07:12</span></span>
+    <span class="bip bip-live" id="bipLive" aria-hidden="true"><b></b><i class="bt">Saiu do colégio</i><span class="bh">· 12:05</span></span>
   </div>
 </div></header>
 
@@ -651,6 +664,13 @@ if(matchMedia('(max-width:960px)').matches){const mid=st.querySelector('.mid')||
 </script>
 <script>
 document.querySelectorAll('.vstage video').forEach(v=>{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){v.play().catch(()=>{})}else v.pause()}),{threshold:.2});io.observe(v)});
+</script>
+<script>
+(function(){var el=document.getElementById('bipLive');if(!el)return;var w=el.closest('.bandwrap-drop');
+var st=[['saiu','Saiu do colégio','12:05'],['embarcou','Embarcou','12:07'],['caminho','A caminho de casa','12:09'],['chegou','Chegou em casa','12:31']];
+var i=0,t=el.querySelector('.bt'),h=el.querySelector('.bh');el.setAttribute('data-s',st[0][0]);
+function next(){el.classList.add('swap');setTimeout(function(){i=(i+1)%st.length;el.setAttribute('data-s',st[i][0]);t.textContent=st[i][1];h.textContent='· '+st[i][2];el.classList.remove('swap');},260);setTimeout(next,i===st.length-2?3600:2400);}
+(function wait(){if(w&&w.classList.contains('in'))setTimeout(next,4200);else setTimeout(wait,300);})();})();
 </script>
 </body>
 </html>
