@@ -40,6 +40,37 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
+// Digital Asset Links: liga o app Android (TWA) a este domínio para abrir em tela cheia.
+// TWA_SHA256 = impressões SHA-256 da chave de assinatura (Play Console → Integridade do app),
+// separadas por vírgula. Sem nenhuma, responde [] (nenhum app autorizado).
+function twaFingerprints(raw: string | undefined): string[] {
+  const out: string[] = [];
+  for (const item of (raw ?? "").split(",")) {
+    const hex = item.trim().toUpperCase().replace(/[^0-9A-F]/g, "");
+    if (!hex) continue;
+    if (hex.length !== 64) {
+      logger.warn({ fingerprint: item.trim() }, "TWA_SHA256 ignorado: não é um SHA-256 válido");
+      continue;
+    }
+    const formatted = hex.match(/.{2}/g)!.join(":");
+    if (!out.includes(formatted)) out.push(formatted);
+  }
+  return out;
+}
+
+app.get("/.well-known/assetlinks.json", (_req, res) => {
+  const fingerprints = twaFingerprints(process.env.TWA_SHA256);
+  const packageName = process.env.TWA_PACKAGE?.trim() || "br.com.imperioprogressivas.elo";
+  const body = fingerprints.length
+    ? [{
+        relation: ["delegate_permission/common.handle_all_urls"],
+        target: { namespace: "android_app", package_name: packageName, sha256_cert_fingerprints: fingerprints },
+      }]
+    : [];
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.type("application/json").send(JSON.stringify(body));
+});
+
 // Página de vendas (HTML estático) em /vendas.
 const vendasDir = process.env.VENDAS_DIR ? path.resolve(process.env.VENDAS_DIR) : null;
 if (vendasDir && existsSync(vendasDir)) {
@@ -59,6 +90,8 @@ if (staticDir && existsSync(staticDir)) {
     setHeaders(res, file) {
       // Arquivos com hash no nome nunca mudam; o resto revalida.
       res.setHeader("Cache-Control", /\/assets\//.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
+      // PWA: tipo correto do manifesto (sw.js já sai como JavaScript e com no-cache acima).
+      if (file.endsWith(".webmanifest")) res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
     },
   }));
   app.get(/^\/(?!api\/).*/, (_req, res) => {

@@ -1,18 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
     <title>ELO Criança</title>
-    <meta name="description" content="ELO Criança — built on Replit. Update this description to reflect the app." />
+    <meta name="description" content="Acompanhe a van escolar do seu filho ao vivo no mapa e receba o aviso de embarque e desembarque pela pulseira com QR Code." />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="ELO Criança" />
-    <meta property="og:description" content="ELO Criança — built on Replit. Update this description to reflect the app." />
+    <meta property="og:description" content="Acompanhe a van escolar do seu filho ao vivo no mapa e receba o aviso de embarque e desembarque pela pulseira com QR Code." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ELO Criança" />
-    <meta name="twitter:description" content="ELO Criança — built on Replit. Update this description to reflect the app." />
+    <meta name="twitter:description" content="Acompanhe a van escolar do seu filho ao vivo no mapa e receba o aviso de embarque e desembarque pela pulseira com QR Code." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="application-name" content="ELO" />
+    <meta name="theme-color" content="#F3F8FC" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ELO" />
+    <meta name="format-detection" content="telephone=no" />
+    <script>
+      // Service worker só em produção (build) e fora de localhost/preview do Replit.
+      if ('serviceWorker' in navigator && '%PROD%' === 'true' && !/^(localhost|127\.|0\.0\.0\.0|\[::1\])|\.replit\.dev$|\.repl\.co$/.test(location.hostname)) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+        });
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">

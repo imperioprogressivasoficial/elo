@@ -1,0 +1,50 @@
+{
+  "packageId": "br.com.imperioprogressivas.elo",
+  "host": "elo.imperioprogressivas.com.br",
+  "name": "ELO Criança",
+  "launcherName": "ELO",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#F3F8FC",
+  "themeColorDark": "#F3F8FC",
+  "navigationColor": "#F3F8FC",
+  "navigationColorDark": "#F3F8FC",
+  "navigationDividerColor": "#00000000",
+  "navigationDividerColorDark": "#00000000",
+  "backgroundColor": "#F3F8FC",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "fullScopeUrl": "https://elo.imperioprogressivas.com.br/",
+  "webManifestUrl": "https://elo.imperioprogressivas.com.br/manifest.webmanifest",
+  "iconUrl": "https://elo.imperioprogressivas.com.br/icon-512.png",
+  "maskableIconUrl": "https://elo.imperioprogressivas.com.br/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "minSdkVersion": 24,
+  "targetSdkVersion": 36,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "appVersion": "1.0.0"
+}
