@@ -34,7 +34,7 @@ function Switch({ on, onChange, testId }: { on: boolean; onChange: (v: boolean) 
 }
 
 /** Aviso no celular (Web Push): pede permissão, inscreve o aparelho e manda um teste. */
-function PushCard({ pushKey, devices, onChanged }: { pushKey: string | null; devices: number; onChanged: () => void }) {
+export function PushCard({ pushKey, devices, onChanged }: { pushKey: string | null; devices: number; onChanged: () => void }) {
   const [state, setState] = useState<'checking' | 'on' | 'off' | 'blocked' | 'unsupported' | 'ios-install'>('checking');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');

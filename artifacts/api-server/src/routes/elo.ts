@@ -1305,7 +1305,7 @@ router.post("/access/:token/incident", async (req, res): Promise<void> => {
 router.get("/notifications", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   await materializeDueReminderNotifications(userId);
-  const items = await db.select().from(notificationsTable).where(inArray(notificationsTable.userId, await familyUserIds(userId))).orderBy(desc(notificationsTable.createdAt));
+  const items = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, userId)).orderBy(desc(notificationsTable.createdAt));
   res.json(items);
 });
 
@@ -1313,14 +1313,14 @@ router.post("/notifications/:notificationId/read", async (req, res): Promise<voi
   const userId = await ownerId(req, res); if (!userId) return;
   const notificationId = Number(idParam(req.params.notificationId));
   if (!Number.isFinite(notificationId)) { res.status(400).json({ error: "Notificação inválida" }); return; }
-  await db.update(notificationsTable).set({ read: true }).where(and(eq(notificationsTable.id, notificationId), inArray(notificationsTable.userId, await familyUserIds(userId))));
+  await db.update(notificationsTable).set({ read: true }).where(and(eq(notificationsTable.id, notificationId), eq(notificationsTable.userId, userId)));
   res.sendStatus(204);
 });
 
 router.post("/notifications/read-all", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res);
   if (!userId) return;
-  await db.update(notificationsTable).set({ read: true }).where(inArray(notificationsTable.userId, await familyUserIds(userId)));
+  await db.update(notificationsTable).set({ read: true }).where(eq(notificationsTable.userId, userId));
   res.sendStatus(204);
 });
 
@@ -1331,7 +1331,7 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function newVanCode(): string {
   return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
-function newBandCode(): string {
+export function newBandCode(): string {
   return Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 /** Lê o código da pulseira em qualquer texto de QR ("ELO-AB12CD34", um link que termina no código ou só o código). */
@@ -1382,7 +1382,7 @@ function publicVan(van: typeof vansTable.$inferSelect) {
     trail: Array.isArray(van.trail) ? van.trail : [],
   };
 }
-function brTime(date = new Date()): { date: string; time: string } {
+export function brTime(date = new Date()): { date: string; time: string } {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
   return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };

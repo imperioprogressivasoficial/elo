@@ -1,14 +1,17 @@
 import { Link, useLocation } from 'wouter';
 import { Heart } from 'lucide-react';
 import { EloSymbol, EloWordmark } from '@/components/brand';
-import { IconBell, IconHistory, IconHome, IconMenu, IconTrack } from '@/components/icons';
+import { IconBell, IconCasa, IconHistory, IconHome, IconMenu, IconTrack } from '@/components/icons';
 
 export const navItems = [
   { href: '/', label: 'Início', icon: IconHome, test: 'inicio' },
   { href: '/trajeto', label: 'Rastreio', icon: IconTrack, test: 'rastreio' },
+  { href: '/casa', label: 'Casa', icon: IconCasa, test: 'casa' },
   { href: '/rotina', label: 'Histórico', icon: IconHistory, test: 'historico' },
   { href: '/menu', label: 'Menu', icon: IconMenu, test: 'menu' },
 ];
+/** Quem cuida em casa (babá, cuidadora) vê só o que usa. */
+export const caregiverNavItems = ['/casa', '/trajeto', '/menu'].map(href => navItems.find(item => item.href === href)!);
 
 export function Logo({ light = false, animateMark = false, label = 'Criança', href = '/' }: { light?: boolean; animateMark?: boolean; label?: string; href?: string }) {
   return <Link href={href} className="flex items-center gap-2.5" data-testid="link-logo" aria-label={`ELO ${label}`}>
@@ -18,8 +21,9 @@ export function Logo({ light = false, animateMark = false, label = 'Criança', h
   </Link>;
 }
 
-export function Shell({ children, userName = 'Responsável', unread = 0, bare = false, hideHeader = false }: { children: React.ReactNode; userName?: string; unread?: number; onLogout?: () => void; bare?: boolean; hideHeader?: boolean }) {
+export function Shell({ children, userName = 'Responsável', unread = 0, bare = false, hideHeader = false, caregiver = false }: { children: React.ReactNode; userName?: string; unread?: number; onLogout?: () => void; bare?: boolean; hideHeader?: boolean; caregiver?: boolean }) {
   const [location] = useLocation();
+  const tabs = caregiver ? caregiverNavItems : navItems;
   return <div className={`min-h-[100dvh] bg-background text-foreground ${bare ? 'trip-page' : ''}`}>
     {bare ? children : <main className="min-w-0">
       {!hideHeader && <header className="sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
@@ -34,7 +38,7 @@ export function Shell({ children, userName = 'Responsável', unread = 0, bare = 
       <div className={`mx-auto max-w-[1100px] px-5 pb-36 md:px-8 md:pt-10 ${hideHeader ? 'pt-[calc(env(safe-area-inset-top)+14px)]' : 'pt-6'}`}>{children}</div>
     </main>}
     <nav className="liquid-nav fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 items-center justify-around p-1.5" aria-label="Navegação principal" data-testid="bottom-navigation">
-      {navItems.map(item => {
+      {tabs.map(item => {
         const active = item.href === '/' ? location === '/' : location.startsWith(item.href);
         const Icon = item.icon;
         return <Link key={item.href} href={item.href} className={`nav-tab relative flex min-w-0 flex-1 flex-col items-center gap-[3px] rounded-[24px] px-1 pb-[7px] pt-[9px] text-center ${active ? 'nav-tab-on text-[#0b8f7f]' : 'text-foreground/50 hover:text-foreground/80'}`} data-testid={`link-nav-${item.test}`} aria-label={item.label} aria-current={active ? 'page' : undefined}>

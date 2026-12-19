@@ -35,6 +35,14 @@ export function IconMenu({ filled, ...p }: P) {
   return <Svg {...p}><rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2" {...r} /><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2" {...r} /><rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2" {...r} /><rect x="13.4" y="13.4" width="7.2" height="7.2" rx="2.2" {...r} /></Svg>;
 }
 
+/** Casa: checklist da rotina (prancheta com o visto). */
+export function IconCasa({ filled, ...p }: P) {
+  return <Svg {...p}>{filled
+    ? <><rect x="4.2" y="3.6" width="15.6" height="17.6" rx="3.4" fill="currentColor" stroke="none" /><path d="m8.4 12.4 2.5 2.5 4.9-5.2" stroke="#fff" strokeWidth="2.1" /></>
+    : <><rect x="4.4" y="3.8" width="15.2" height="17.2" rx="3.2" /><path d="M9 3.8v1.1c0 .6.4 1 1 1h4c.6 0 1-.4 1-1V3.8" /><path d="m8.6 12.6 2.4 2.4 4.6-4.9" /></>}
+  </Svg>;
+}
+
 /** Veículo escolar visto de frente (van ou ônibus). */
 export function IconBus(p: P) {
   return <Svg {...p}><rect x="4.2" y="3.2" width="15.6" height="15" rx="3.2" /><path d="M4.2 11h15.6" /><path d="M7.2 6.4h9.6" /><circle cx="8" cy="14.6" r=".9" fill="currentColor" /><circle cx="16" cy="14.6" r=".9" fill="currentColor" /><path d="M6.8 18.2v2.2M17.2 18.2v2.2" /></Svg>;

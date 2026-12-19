@@ -8,6 +8,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -216,6 +217,66 @@ export const childDocumentsTable = pgTable("elo_child_documents", {
   /** A escola pode abrir pelo acesso que os pais criam para ela. */
   forSchool: boolean("for_school").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Casa: rotina, agenda e tarefas da criança para quem cuida dentro de casa (babá, avó, cuidadora).
+ * days = dias da semana em que repete (0 = domingo … 6 = sábado). Sem dias, vale só na data `date`.
+ */
+export const homeTasksTable = pgTable("elo_home_tasks", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  notes: text("notes").notNull().default(""),
+  category: text("category").notNull().default("rotina"),
+  time: text("time").notNull().default("08:00"),
+  days: jsonb("days").$type<number[]>().notNull().default([]),
+  date: date("date", { mode: "string" }),
+  assigneeId: integer("assignee_id").references(() => usersTable.id, { onDelete: "set null" }),
+  active: boolean("active").notNull().default(true),
+  createdBy: integer("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** O que quem cuida marcou no dia: feito, não deu (skipped) ou um recado solto (note, sem tarefa). */
+export const homeLogsTable = pgTable("elo_home_logs", {
+  id: serial("id").primaryKey(),
+  taskId: integer("task_id").references(() => homeTasksTable.id, { onDelete: "cascade" }),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  status: text("status").notNull(),
+  note: text("note").notNull().default(""),
+  doneBy: integer("done_by").references(() => usersTable.id, { onDelete: "set null" }),
+  doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("elo_home_logs_task_day").on(t.taskId, t.day)]);
+
+/** Pedidos da loja (página de vendas): pulseira + 1º mês. Pagamento pelo Checkout InfinitePay. */
+export const ordersTable = pgTable("elo_orders", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  status: text("status").notNull().default("pending"),
+  customerName: text("customer_name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email").notNull(),
+  cep: text("cep").notNull(),
+  street: text("street").notNull(),
+  number: text("number").notNull(),
+  complement: text("complement").notNull().default(""),
+  neighborhood: text("neighborhood").notNull(),
+  city: text("city").notNull(),
+  state: text("state").notNull(),
+  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string }[]>().notNull(),
+  totalCents: integer("total_cents").notNull(),
+  checkoutUrl: text("checkout_url"),
+  checkoutData: jsonb("checkout_data"),
+  transactionNsu: text("transaction_nsu"),
+  captureMethod: text("capture_method"),
+  receiptUrl: text("receipt_url"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  trackingCode: text("tracking_code"),
+  history: jsonb("history").$type<{ status: string; at: string; note?: string }[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(usersTable);

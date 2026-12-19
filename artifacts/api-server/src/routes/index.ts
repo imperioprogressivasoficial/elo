@@ -2,11 +2,16 @@ import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import eloRouter from "./elo";
 import storageRouter from "./storage";
+import casaRouter, { caregiverGuard } from "./casa";
+import lojaRouter from "./loja";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(caregiverGuard);
 router.use(eloRouter);
+router.use(casaRouter);
+router.use(lojaRouter);
 router.use(storageRouter);
 
 export default router;
