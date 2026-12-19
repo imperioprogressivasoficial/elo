@@ -5,6 +5,19 @@ import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
 
+// iPhone ignora user-scalable=no: bloqueia o pinça-zoom e o toque duplo na página.
+// O mapa (MapLibre) continua com o próprio zoom.
+const inMap = (t: EventTarget | null) => t instanceof Element && !!t.closest('.maplibregl-map');
+const noZoom = (e: Event) => { if (!inMap(e.target)) e.preventDefault(); };
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, noZoom, { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !inMap(e.target)) e.preventDefault(); }, { passive: false });
+let lastTouch = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  if (now - lastTouch < 300 && !inMap(e.target) && !(e.target instanceof Element && e.target.closest('input,textarea,select,button,a,[role="button"]'))) e.preventDefault();
+  lastTouch = now;
+}, { passive: false });
+
 createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.
   onCaughtError: (error, errorInfo) => {

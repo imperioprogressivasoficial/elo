@@ -456,6 +456,20 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .realfact{display:block;margin:1.4rem auto 0;padding:0;background:none;border-radius:0;max-width:60ch;text-align:center;font-size:.82rem;line-height:1.5;color:var(--mut)}
 @media(max-width:620px){.marq .cases{gap:.8rem;animation-duration:55s}.marq .case{flex-basis:78vw;scroll-snap-align:none}@keyframes marq{to{transform:translateX(calc(-50% - .4rem))}}.realfact{padding:0 .5rem}}
 @media(prefers-reduced-motion:reduce){.marq{overflow-x:auto}.marq .cases{animation:none}}
+
+/* Um ELO completo */
+.full{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%);overflow:hidden}
+.full .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:4rem;align-items:center}
+.flist{list-style:none;padding:0;margin:2rem 0 2.2rem;display:grid;gap:1.1rem}
+.flist li{padding-left:1.1rem;border-left:3px solid var(--tf)}
+.flist b{display:block;font-family:'Tsukimi Rounded',sans-serif;font-size:1.25rem;letter-spacing:-.02em;color:var(--ink)}
+.flist span{display:block;margin-top:.2rem;color:var(--mut);font-size:1rem;line-height:1.45;max-width:46ch}
+.fphone{position:relative;justify-self:center;width:min(340px,72vw);padding:10px;border-radius:52px;background:#0f1b1a;box-shadow:0 2px 0 rgba(255,255,255,.08) inset,0 40px 80px -30px rgba(8,70,65,.55),0 18px 30px -18px rgba(8,70,65,.4)}
+.fphone::before{content:"";position:absolute;left:50%;top:20px;width:30%;height:26px;margin-left:-15%;border-radius:20px;background:#0f1b1a;z-index:2}
+.fphone .scr{border-radius:42px;overflow:hidden;background:#f3f8fc}
+.fphone .sbar{display:flex;align-items:center;height:40px;padding:6px 0 0 30px;font:600 14px/1 Inter,system-ui,sans-serif;color:#0f1b1a}
+.fphone img{display:block;width:100%;height:auto}
+@media(max-width:900px){.full .grid{grid-template-columns:1fr;gap:3rem}.fphone{order:2}}
 </style>
 </head>
 <body class="lock">
@@ -608,10 +622,25 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   </div>
 </div></section>
 
+<section class="full" id="completo"><div class="wrap grid">
+  <div class="ftxt">
+    <h2 class="reveal">Um ELO<br>completo.</h2>
+    <p class="sub reveal d1">Não é só o trajeto. No mesmo app você gerencia a rotina e a agenda dos seus filhos, e quem cuida em casa acompanha tudo com você.</p>
+    <ul class="flist">
+      <li class="reveal"><b>Rotina</b><span>Café, almoço, soneca, banho e hora de dormir, cada um no seu horário. O que foi feito chega para você.</span></li>
+      <li class="reveal d1"><b>Agenda</b><span>A semana na tela, filho por filho. Consulta, aula, festa e compromisso no dia certo.</span></li>
+      <li class="reveal d2"><b>Quem cuida</b><span>Avó, babá ou tia entram com acesso próprio e marcam o que fizeram.</span></li>
+      <li class="reveal d2"><b>Recados</b><span>Um bilhete para quem está com a criança, sem se perder no meio das conversas.</span></li>
+    </ul>
+    <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
+  </div>
+  <div class="fphone reveal d1"><div class="scr"><span class="sbar" aria-hidden="true"><b>9:41</b></span><img src="img/app-casa-585.jpg?v=1" srcset="img/app-casa-585.jpg?v=1 585w, img/app-casa.jpg?v=1 1170w" sizes="(max-width:700px) 72vw, 340px" width="1170" height="2532" loading="lazy" alt="Tela Casa do app ELO com a rotina do dia, a agenda da semana e as tarefas marcadas"></div></div>
+</div></section>
+
 <section class="price"><div class="wrap center">
   <p class="eyebrow reveal">Plano dos pais</p>
   <h2 class="reveal d1"><span class="big">R$&nbsp;49,90</span><br>por mês.</h2>
-  <p class="sub reveal d2">Pulseira inclusa. Sem custo para o transporte escolar.</p>
+  <p class="sub reveal d2">Pulseira inclusa. Rastreio, rotina e agenda no mesmo app.</p>
   <div class="cta reveal d2"><a class="btn btn-tf" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
 </div></section>
 
