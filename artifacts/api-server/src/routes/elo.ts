@@ -1878,7 +1878,36 @@ router.get("/children/:childId/band", async (req, res): Promise<void> => {
   if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
   let code = child.bandCode;
   if (!code) { code = newBandCode(); await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id)); }
-  res.json({ code });
+  res.json({ code, color: child.bandColor, size: child.bandSize });
+});
+
+const BAND_COLORS = ["amarelo", "verde", "preto", "azul", "vermelho", "tiffany"];
+const BAND_SIZES = ["180", "202", "210"];
+
+router.patch("/children/:childId/band", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  const set: { bandColor?: string; bandSize?: string } = {};
+  if (typeof req.body?.color === "string") { if (!BAND_COLORS.includes(req.body.color)) { res.status(400).json({ error: "Cor inválida" }); return; } set.bandColor = req.body.color; }
+  if (typeof req.body?.size === "string") { if (!BAND_SIZES.includes(req.body.size)) { res.status(400).json({ error: "Tamanho inválido" }); return; } set.bandSize = req.body.size; }
+  if (!Object.keys(set).length) { res.status(400).json({ error: "Nada para alterar" }); return; }
+  const [updated] = await db.update(childrenTable).set(set).where(eq(childrenTable.id, child.id)).returning();
+  res.json({ code: updated.bandCode, color: updated.bandColor, size: updated.bandSize });
+});
+
+/** A pulseira chegou: os pais digitam (ou leem) o código gravado no chip e no QR e ela passa a valer para a criança. */
+router.post("/children/:childId/band/link", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  const code = parseBandCode(req.body?.code);
+  if (!code) { res.status(400).json({ error: "Código inválido. São 8 letras e números." }); return; }
+  const [other] = await db.select({ id: childrenTable.id }).from(childrenTable).where(eq(childrenTable.bandCode, code));
+  if (other && other.id !== child.id) { res.status(409).json({ error: "Esta pulseira já está vinculada a outra criança" }); return; }
+  await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id));
+  await addNotification(userId, "Pulseira vinculada", `A pulseira ${code} agora é de ${child.preferredName || child.name}. A anterior deixou de valer.`, "security");
+  res.json({ code, color: child.bandColor, size: child.bandSize });
 });
 
 router.post("/children/:childId/band/replace", async (req, res): Promise<void> => {

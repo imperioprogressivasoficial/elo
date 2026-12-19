@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Transporte escolar com segurança. Pulseira com QR Code: cada embarque e desembarque registrado, e os pais acompanham o trajeto ao vivo no app.">
+<meta name="description" content="Transporte escolar com segurança. Pulseira com NFC: cada embarque e desembarque registrado, e os pais acompanham o trajeto ao vivo no app.">
 <meta name="theme-color" content="#81d8d0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -310,6 +310,24 @@ footer.site .stores{justify-content:flex-start;margin-top:1.6rem}
 footer.site .store{background:#132e2c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rgba(255,255,255,.1);display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;font-size:.82rem;color:#7f9e9a}
 @media(max-width:860px){footer.site .top{grid-template-columns:1fr 1fr}footer.site .col1{grid-column:1/-1}}
+
+/* ===== v13: tecnologia NFC e as 6 cores ===== */
+.nfc{background:#fff;overflow:hidden}
+.nfc .eyebrow{color:#1b8a80}
+.nfc .pic{position:relative;max-width:760px;margin:2.4rem auto 0}
+.nfc .pic img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
+.nfc .wave{position:absolute;left:50%;top:-1%;width:min(150px,22vw);aspect-ratio:1;transform:translateX(-50%);pointer-events:none}
+.nfc .wave i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(79,191,181,.75);opacity:0;animation:nfcw 2.8s ease-out infinite}
+.nfc .wave i:nth-child(2){animation-delay:.9s}.nfc .wave i:nth-child(3){animation-delay:1.8s}
+@keyframes nfcw{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:.9rem 1.3rem;margin-top:1.6rem}
+.swatches span{display:inline-flex;align-items:center;gap:.5rem;font-weight:600;font-size:.92rem;color:var(--mut)}
+.swatches i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18),0 4px 10px -4px rgba(0,0,0,.35)}
+.specs{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;max-width:980px;margin:3rem auto 0;text-align:left}
+.specs div{background:var(--tf-l);border-radius:22px;padding:1.3rem 1.3rem 1.4rem}
+.specs b{display:block;font-family:'Tsukimi Rounded',sans-serif;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
+.specs span{display:block;margin-top:.35rem;color:var(--mut);font-size:.95rem;line-height:1.4}
+@media(max-width:860px){.specs{grid-template-columns:1fr 1fr}.nfc .pic{margin-inline:-5vw}}
 </style>
 </head>
 <body class="lock">
@@ -375,8 +393,8 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <section class="driver" id="motorista"><div class="wrap grid">
   <div class="txt">
     <h2 class="reveal">O motorista bipa.<br>Os pais sabem.</h2>
-    <p class="sub reveal d1">Na entrada e na saída, o motorista aponta o celular para a pulseira. O app reconhece a criança e avisa a família na hora, com o horário.</p>
-    <ul class="pts reveal d2"><li><b>1</b>Aponta a câmera para o QR Code</li><li><b>2</b>O app mostra quem embarcou</li><li><b>3</b>Os pais recebem o aviso</li></ul>
+    <p class="sub reveal d1">Na entrada e na saída, o motorista encosta o celular na pulseira. O app reconhece a criança e avisa a família na hora, com o horário.</p>
+    <ul class="pts reveal d2"><li><b>1</b>Encosta o celular na pulseira (NFC)</li><li><b>2</b>O app mostra quem embarcou</li><li><b>3</b>Os pais recebem o aviso</li></ul>
   </div>
   <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista.jpg?v=2" alt="Tela do motorista no app ELO bipando a pulseira: Helena embarcou às 07:14" loading="lazy"></div></div></figure>
 </div></section>
@@ -396,16 +414,30 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <section class="wrist"><div class="wrap grid">
   <div>
     <h2 class="reveal">No pulso<br>dele.</h2>
-    <p class="sub reveal d1">Higiênica e ecológica. Lida no transporte, na escola e nos passeios. Só um QR Code que registra certinho cada horário.</p>
+    <p class="sub reveal d1">Higiênica e ecológica. Lida no transporte, na escola e nos passeios. Chip NFC e QR Code que registram certinho cada horário.</p>
     <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="#contato"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
   </div>
   <img class="reveal d1" src="img/pulso-crianca.jpg?v=4" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
 </div></section>
 
+<section class="nfc" id="pulseira"><div class="wrap center">
+  <p class="eyebrow reveal">Tecnologia NFC</p>
+  <h2 class="reveal d1">Encostou,<br>registrou.</h2>
+  <p class="sub reveal d2">Pulseira de silicone com chip NFC. O motorista encosta o celular e o horário fica registrado. O QR Code vem junto, como reserva.</p>
+  <div class="pic reveal d1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><img src="img/pulseiras-cores.jpg?v=1" srcset="img/pulseiras-cores-900.jpg?v=1 900w, img/pulseiras-cores.jpg?v=1 1536w" sizes="(max-width:1100px) 100vw, 1100px" width="1536" height="1024" loading="lazy" alt="Pulseiras ELO de silicone com chip NFC e QR Code nas cores amarelo, verde, preto, azul, vermelho e tiffany"></div>
+  <div class="swatches reveal d2" aria-label="Cores"><span><i style="background:#ffd21f"></i>Amarelo</span><span><i style="background:#3ed62a"></i>Verde</span><span><i style="background:#1d1d1f"></i>Preto</span><span><i style="background:#1769e8"></i>Azul</span><span><i style="background:#ee1f1f"></i>Vermelho</span><span><i style="background:#3fd8d4"></i>Tiffany</span></div>
+  <div class="specs">
+    <div class="reveal"><b>NFC</b><span>Chip gravado. Encostou o celular, registrou.</span></div>
+    <div class="reveal d1"><b>QR Code</b><span>Reserva: o motorista também pode apontar a câmera.</span></div>
+    <div class="reveal d2"><b>Silicone</b><span>6 cores, 12&nbsp;mm de largura.</span></div>
+    <div class="reveal d2"><b>3 tamanhos</b><span>180, 202 e 210&nbsp;mm.</span></div>
+  </div>
+</div></section>
+
 <section class="three"><div class="wrap center">
   <h2 class="reveal">Simples assim.</h2>
   <div class="cols">
-    <div class="card reveal"><div class="vis vis-band"><img src="img/pulseira-card.webp?v=1" alt="Pulseira ELO de silicone azul Tiffany com QR Code" loading="lazy"></div><div class="txt"><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança. Vale no transporte, na escola e no passeio.</p></div></div>
+    <div class="card reveal"><div class="vis vis-band"><img src="img/pulseira-card.webp?v=1" alt="Pulseira ELO de silicone azul Tiffany com QR Code" loading="lazy"></div><div class="txt"><h3>Pulseira<br>com NFC.</h3><p>Uma por criança, em 6 cores. Vale no transporte, na escola e no passeio.</p></div></div>
     <div class="card reveal d1"><div class="vis"><img src="img/card-mapa.jpg?v=7" alt="Mapa do app com o caminho pelas ruas até a casa e o rostinho da criança" loading="lazy"></div><div class="txt"><h3>Rastreio no mapa,<br>ao vivo.</h3><p>Casa, escola e o caminho, com o rostinho do seu filho.</p></div></div>
     <div class="card reveal d2"><div class="vis"><img src="img/card-historico.jpg?v=8" alt="Histórico do app com embarques e desembarques e seus horários" loading="lazy"></div><div class="txt"><h3>Histórico<br>completo.</h3><p>Dia e horário de cada leitura da pulseira.</p></div></div>
   </div>
@@ -441,7 +473,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <footer class="site"><div class="wrap">
   <div class="top">
     <div class="col1"><a class="brand" href="#top" aria-label="ELO Criança"><svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span></a>
-      <p class="about">Pulseira com QR Code e rastreio ao vivo. Uma ponte entre escola, transporte e pais.</p><div class="stores"><a class="store" href="#contato" aria-label="Em breve na App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg><span><small>Em breve na</small>App Store</span><em>Em breve</em></a><a class="store" href="#contato" aria-label="Em breve no Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6 13.6 12l-9.4 9.4c-.4-.2-.7-.7-.7-1.3V3.9c0-.6.3-1.1.7-1.3z" fill="#2fd27a"/><path d="m16.7 8.9-3.1 3.1 3.1 3.1 3.6-2c1-.6 1-1.6 0-2.2z" fill="#ffc533"/><path d="M13.6 12 4.2 21.4c.4.2 1 .2 1.5-.1l11-6.2z" fill="#f2464c"/><path d="M13.6 12 16.7 8.9l-11-6.2c-.5-.3-1.1-.3-1.5-.1z" fill="#3aa6f5"/></svg><span><small>Em breve no</small>Google Play</span><em>Em breve</em></a></div></div>
+      <p class="about">Pulseira com NFC e rastreio ao vivo. Uma ponte entre escola, transporte e pais.</p><div class="stores"><a class="store" href="#contato" aria-label="Em breve na App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg><span><small>Em breve na</small>App Store</span><em>Em breve</em></a><a class="store" href="#contato" aria-label="Em breve no Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6 13.6 12l-9.4 9.4c-.4-.2-.7-.7-.7-1.3V3.9c0-.6.3-1.1.7-1.3z" fill="#2fd27a"/><path d="m16.7 8.9-3.1 3.1 3.1 3.1 3.6-2c1-.6 1-1.6 0-2.2z" fill="#ffc533"/><path d="M13.6 12 4.2 21.4c.4.2 1 .2 1.5-.1l11-6.2z" fill="#f2464c"/><path d="M13.6 12 16.7 8.9l-11-6.2c-.5-.3-1.1-.3-1.5-.1z" fill="#3aa6f5"/></svg><span><small>Em breve no</small>Google Play</span><em>Em breve</em></a></div></div>
     <div><h4>ELO</h4><ul><li><a href="./">Para pais</a></li><li><a href="empresas.html">Para empresas de transporte</a></li><li><a href="#fluxo">Para escolas</a></li><li><a href="#contato">Fale conosco</a></li></ul></div>
     <div><h4>App</h4><ul><li><a href="/login">Entrar no app</a></li><li><a href="/cadastro">Criar conta</a></li><li><a href="empresas.html#motorista">Motorista</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="/termos">Termos de uso</a></li><li><a href="/privacidade">Privacidade</a></li></ul></div>

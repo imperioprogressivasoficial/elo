@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
-import { Camera, Check, FileText, Keyboard, X } from 'lucide-react';
+import { Camera, Check, FileText, Keyboard, Nfc, X } from 'lucide-react';
 import jsQR from 'jsqr';
 import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
@@ -102,6 +102,46 @@ function useQrCamera(onCode: (text: string) => void) {
   return { video, on, error, start, stop };
 }
 
+/** Leitura NFC pelo navegador (Chrome no Android). No iPhone o próprio sistema lê a pulseira e abre o link /p/CÓDIGO. */
+type NdefRecord = { recordType: string; data?: DataView; encoding?: string };
+type NdefReaderLike = { scan: (o?: { signal?: AbortSignal }) => Promise<void>; onreading: ((e: { serialNumber: string; message: { records: NdefRecord[] } }) => void) | null; onreadingerror: (() => void) | null };
+export const nfcSupported = () => typeof window !== 'undefined' && 'NDEFReader' in window;
+function useNfc(onRead: (text: string) => void) {
+  const [on, setOn] = useState(false);
+  const [error, setError] = useState('');
+  const abort = useRef<AbortController | null>(null);
+  const lastRead = useRef({ text: '', at: 0 });
+  const stop = useCallback(() => { abort.current?.abort(); abort.current = null; setOn(false); }, []);
+  const start = useCallback(async () => {
+    setError('');
+    try {
+      const Reader = (window as unknown as { NDEFReader: new () => NdefReaderLike }).NDEFReader;
+      const reader = new Reader();
+      const ctrl = new AbortController(); abort.current = ctrl;
+      await reader.scan({ signal: ctrl.signal });
+      reader.onreading = e => {
+        const texts = e.message.records.map(r => {
+          if (!r.data) return '';
+          try { return new TextDecoder(r.encoding || 'utf-8').decode(r.data); } catch { return ''; }
+        }).filter(Boolean);
+        const text = texts.join(' ') || e.serialNumber;
+        // O chip fica encostado: ignora a mesma pulseira lida de novo em menos de 4 s.
+        if (text === lastRead.current.text && Date.now() - lastRead.current.at < 4000) return;
+        lastRead.current = { text, at: Date.now() };
+        onRead(text);
+      };
+      reader.onreadingerror = () => setError('Não deu para ler o chip. Encoste de novo, parado, por 1 segundo.');
+      setOn(true);
+    } catch (e) {
+      const name = (e as { name?: string }).name;
+      setError(name === 'NotAllowedError' ? 'Permita o NFC para este site e tente de novo.' : name === 'NotReadableError' ? 'Ligue o NFC nas configurações do celular.' : 'NFC indisponível neste aparelho. Use a câmera.');
+      setOn(false);
+    }
+  }, [onRead]);
+  useEffect(() => stop, [stop]);
+  return { on, error, start, stop };
+}
+
 export function DriverPage() {
   const { code = '' } = useParams<{ code: string }>();
   const [info, setInfo] = useState<{ van: Van; children: DriverKid[] } | null>(null);
@@ -181,6 +221,10 @@ export function DriverPage() {
     }
   }, [code]);
   const camera = useQrCamera(scan);
+  const nfc = useNfc(scan);
+  const [hasNfc] = useState(nfcSupported);
+  // Guarda o veículo neste celular: encostar o celular na pulseira (link /p/CÓDIGO) registra direto nesta van.
+  useEffect(() => { if (info) try { localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } }, [info, code]);
 
   const stopTrip = () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -241,7 +285,11 @@ export function DriverPage() {
             <video ref={camera.video} playsInline muted className={camera.on ? 'block' : 'hidden'} />
             {!camera.on && <img src="/home/scan-pulso.webp" alt="" className="scan-still" />}
             <span className="scan-frame" aria-hidden="true"><i /><i /><i /><i />{camera.on && <b className="scan-line" />}</span>
-            {!camera.on && <button onClick={camera.start} className="scan-cta" data-testid="button-start-scan"><IconBand size={20} />Bipar pulseira</button>}
+            {!camera.on && !nfc.on && <div className="scan-ctas">
+              {hasNfc && <button onClick={nfc.start} className="scan-cta" data-testid="button-start-nfc"><Nfc size={20} />Ler por NFC</button>}
+              <button onClick={camera.start} className={hasNfc ? 'scan-cta scan-cta-alt' : 'scan-cta'} data-testid="button-start-scan">{hasNfc ? <Camera size={20} /> : <IconBand size={20} />}{hasNfc ? 'Câmera' : 'Bipar pulseira'}</button>
+            </div>}
+            {nfc.on && !camera.on && !flash && <div className="nfc-live" data-testid="nfc-live"><span className="nfc-rings" aria-hidden="true"><i /><i /><i /><Nfc size={30} /></span><strong>Encoste o celular na pulseira</strong><small>NFC ligado · pode bipar uma atrás da outra</small><button onClick={nfc.stop} className="scan-close" aria-label="Desligar NFC"><X size={18} /></button></div>}
             {camera.on && <button onClick={camera.stop} className="scan-close" aria-label="Fechar câmera"><X size={18} /></button>}
             {camera.on && <p className="scan-hint">Aponte para o QR Code da pulseira</p>}
             {flash?.kind === 'ok' && <div className={`scan-flash ${flash.result.type === 'board' ? 'scan-flash-board' : 'scan-flash-alight'}`} data-testid="scan-flash">
@@ -252,9 +300,9 @@ export function DriverPage() {
             {flash?.kind === 'saved' && <div className="scan-flash scan-flash-saved" data-testid="scan-saved"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><Check size={30} strokeWidth={3} /></span><strong>Leitura guardada · {flash.time}</strong><small>Sem internet. Envia sozinha quando a conexão voltar.</small></div>}
             {flash?.kind === 'error' && <div className="scan-flash scan-flash-error" data-testid="scan-error"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><X size={30} strokeWidth={3} /></span><strong>{flash.message}</strong><small>Confira a pulseira e bipe de novo</small></div>}
           </div>
-          {camera.error && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error}</p>}
+          {(camera.error || nfc.error) && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error || nfc.error}</p>}
           <div className="mt-2.5 flex items-center justify-between gap-3 text-[13.5px] text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Camera size={15} />Bipou, os pais sabem na hora</span>
+            <span className="flex items-center gap-1.5">{hasNfc ? <Nfc size={15} /> : <Camera size={15} />}Bipou, os pais sabem na hora</span>
             <button onClick={() => setTyping(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold text-foreground" data-testid="button-type-code"><Keyboard size={15} />Digitar código</button>
           </div>
           {typing && <form className="mt-2.5 flex gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) { scan(typed.trim()); setTyped(''); setTyping(false); } }}>
@@ -280,6 +328,55 @@ export function DriverPage() {
         </section>
         {docsOf && <DocsSheet title={docsOf.name} docs={docsOf.documents ?? []} onClose={() => setDocsOf(null)} />}
       </>}
+    </div>
+  </div>;
+}
+
+/**
+ * Link gravado no chip NFC e no QR da pulseira: /p/CÓDIGO.
+ * No celular do motorista (que já abriu o link da van) a leitura é registrada na hora.
+ * Em qualquer outro celular a página não mostra nada da criança.
+ */
+export function BandTapPage() {
+  const { code = '' } = useParams<{ code: string }>();
+  const [van] = useState(() => { try { return localStorage.getItem('elo.motorista'); } catch { return null; } });
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ok'; result: ScanResult } | { kind: 'saved'; time: string } | { kind: 'error'; message: string } | { kind: 'public' }>(van ? { kind: 'loading' } : { kind: 'public' });
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!van || sent.current) return;
+    sent.current = true;
+    api<ScanResult>(`/driver/${van}/scan`, { method: 'POST', body: JSON.stringify({ code }) })
+      .then(result => { beep(true); setState({ kind: 'ok', result }); })
+      .catch(e => {
+        if (e instanceof TypeError || !navigator.onLine) {
+          const at = new Date(); const key = `elo.fila.${van}`;
+          try { const q = JSON.parse(localStorage.getItem(key) || '[]'); localStorage.setItem(key, JSON.stringify([...q, { code, at: at.toISOString() }])); } catch { /* sem espaço */ }
+          beep(true); setState({ kind: 'saved', time: at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }); return;
+        }
+        beep(false); setState({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
+      });
+  }, [van, code]);
+  useEffect(() => { const prev = document.title; document.title = van ? 'ELO Transporte' : 'Pulseira ELO'; return () => { document.title = prev; }; }, [van]);
+
+  return <div className="min-h-[100dvh] bg-background px-5 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground">
+    <div className="mx-auto max-w-md space-y-5">
+      <Logo label={van ? 'Transporte' : undefined} href={van ? `/motorista/${van}` : '/'} />
+      {state.kind === 'loading' && <Card><p className="font-semibold">Registrando a pulseira…</p></Card>}
+      {state.kind === 'ok' && <div className={`tap-card ${state.result.type === 'board' ? 'scan-flash-board' : 'scan-flash-alight'}`} data-testid="tap-ok">
+        <span className="relative"><Face kid={{ id: state.result.childId, name: state.result.name, photoUrl: state.result.photoUrl }} size={96} /><span className="scan-check"><Check size={18} strokeWidth={3.2} /></span></span>
+        <strong>{state.result.repeated ? `${state.result.name} já registrado` : `${state.result.name} ${state.result.type === 'board' ? 'embarcou' : 'desembarcou'}`}</strong>
+        <small>{state.result.repeated ? `Leitura das ${state.result.time}` : `${state.result.time} · os pais já foram avisados`}</small>
+      </div>}
+      {state.kind === 'saved' && <div className="tap-card scan-flash-saved" data-testid="tap-saved"><strong>Leitura guardada · {state.time}</strong><small>Sem internet. Envia sozinha quando você abrir o ELO Transporte com conexão.</small></div>}
+      {state.kind === 'error' && <div className="tap-card scan-flash-error" data-testid="tap-error"><strong>{state.message}</strong><small>Confira a pulseira e encoste de novo</small></div>}
+      {van && state.kind !== 'loading' && <a href={`/motorista/${van}`} className="flex w-full items-center justify-center gap-2 rounded-[18px] bg-foreground px-5 py-4 text-[16px] font-semibold text-background" data-testid="link-back-driver">Abrir ELO Transporte</a>}
+      {state.kind === 'public' && <Card data-testid="tap-public">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Nfc size={26} /></span>
+        <h1 className="mt-4 font-display text-[24px] font-bold leading-tight">Pulseira ELO</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">Esta pulseira registra o embarque e o desembarque da criança no transporte escolar. Os dados ficam só com a família.</p>
+        <p className="mt-3 text-[15px] text-muted-foreground">É motorista? Abra uma vez neste celular o link do veículo que a empresa enviou. Depois é só encostar o celular na pulseira.</p>
+        <a href="/vendas/" className="mt-5 inline-flex font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Conhecer o ELO</a>
+      </Card>}
     </div>
   </div>;
 }

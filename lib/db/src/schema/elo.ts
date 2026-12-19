@@ -97,6 +97,9 @@ export const childrenTable = pgTable("elo_children", {
   schoolLabel: text("school_label"),
   /** Código impresso no QR da pulseira (8 caracteres aleatórios). O motorista bipa e o app identifica a criança. */
   bandCode: text("band_code"),
+  /** Cor e tamanho da pulseira escolhidos pelos pais (amarelo, verde, preto, azul, vermelho, tiffany · 180, 202, 210 mm). */
+  bandColor: text("band_color"),
+  bandSize: text("band_size"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

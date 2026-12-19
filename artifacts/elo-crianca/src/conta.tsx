@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check } from 'lucide-react';
+import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc } from 'lucide-react';
 import { api } from '@/trajeto';
 import { Card, SectionTitle, Button, Field, PageHeader } from '@/components/elo-ui';
 
@@ -177,23 +177,69 @@ export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ chil
 }
 
 /** Pulseira da criança: mostra o código e troca se perder (a antiga deixa de valer na hora). */
+const BAND_COLORS: { id: string; label: string; hex: string }[] = [
+  { id: 'amarelo', label: 'Amarelo', hex: '#f5c518' },
+  { id: 'verde', label: 'Verde', hex: '#2fa84f' },
+  { id: 'preto', label: 'Preto', hex: '#1c1c1e' },
+  { id: 'azul', label: 'Azul', hex: '#1f6fd1' },
+  { id: 'vermelho', label: 'Vermelho', hex: '#d93a3a' },
+  { id: 'tiffany', label: 'Tiffany', hex: '#5fd3c4' },
+];
+const BAND_SIZES: { id: string; label: string; hint: string }[] = [
+  { id: '180', label: '180 mm', hint: 'pulso fino' },
+  { id: '202', label: '202 mm', hint: 'médio' },
+  { id: '210', label: '210 mm', hint: 'maior' },
+];
+
 export function BandCard({ childId, name }: { childId: number; name: string }) {
   const [code, setCode] = useState<string | null>(null);
+  const [color, setColor] = useState<string | null>(null);
+  const [size, setSize] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [typed, setTyped] = useState('');
   const [msg, setMsg] = useState('');
-  useEffect(() => { api<{ code: string }>(`/children/${childId}/band`).then(r => setCode(r.code)).catch(() => {}); }, [childId]);
+  type Band = { code: string; color: string | null; size: string | null };
+  const apply = (r: Band) => { setCode(r.code); setColor(r.color); setSize(r.size); };
+  useEffect(() => { api<Band>(`/children/${childId}/band`).then(apply).catch(() => {}); }, [childId]);
+  const save = async (body: { color?: string; size?: string }) => {
+    if (body.color) setColor(body.color); if (body.size) setSize(body.size);
+    try { apply(await api<Band>(`/children/${childId}/band`, { method: 'PATCH', body: JSON.stringify(body) })); } catch (e) { setMsg((e as Error).message); }
+  };
   const replace = async () => {
-    try { const r = await api<{ code: string }>(`/children/${childId}/band/replace`, { method: 'POST', body: '{}' }); setCode(r.code); setConfirming(false); setMsg('Pulseira antiga bloqueada. Peça a nova com este código.'); }
+    try { apply(await api<Band>(`/children/${childId}/band/replace`, { method: 'POST', body: '{}' })); setConfirming(false); setMsg('Pulseira antiga bloqueada. Peça a nova com este código.'); }
     catch (e) { setMsg((e as Error).message); }
   };
+  const link = async () => {
+    try { apply(await api<Band>(`/children/${childId}/band/link`, { method: 'POST', body: JSON.stringify({ code: typed }) })); setLinking(false); setTyped(''); setMsg('Pulseira vinculada. Já pode bipar.'); }
+    catch (e) { setMsg((e as Error).message); }
+  };
+  const hex = BAND_COLORS.find(c => c.id === color)?.hex ?? '#5fd3c4';
   return <Card className="mt-6">
-    <SectionTitle title="Pulseira" />
+    <SectionTitle title="Pulseira NFC" />
     <div className="flex items-center gap-4">
-      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><ScanLine size={24} /></span>
-      <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-muted-foreground">Código da pulseira de {name}</p><p className="font-data text-[22px] font-bold tracking-[.18em]" data-testid="text-band-code">{code ?? '········'}</p></div>
+      <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full" style={{ background: hex }} data-testid="band-swatch">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-card"><Nfc size={18} className="text-foreground" /></span>
+      </span>
+      <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-muted-foreground">Pulseira de {name}{size ? ` · ${size} mm` : ''}</p><p className="font-data text-[22px] font-bold tracking-[.18em]" data-testid="text-band-code">{code ?? '········'}</p></div>
+    </div>
+    <p className="mt-4 text-[13px] font-semibold text-muted-foreground">Cor</p>
+    <div className="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label="Cor da pulseira">
+      {BAND_COLORS.map(c => <button key={c.id} role="radio" aria-checked={color === c.id} aria-label={c.label} title={c.label} onClick={() => save({ color: c.id })} data-testid={`band-color-${c.id}`}
+        className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-card transition ${color === c.id ? 'ring-2 ring-foreground' : 'ring-1 ring-black/10'}`} style={{ background: c.hex }} />)}
+    </div>
+    <p className="mt-4 text-[13px] font-semibold text-muted-foreground">Tamanho</p>
+    <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tamanho da pulseira">
+      {BAND_SIZES.map(s => <button key={s.id} role="radio" aria-checked={size === s.id} onClick={() => save({ size: s.id })} data-testid={`band-size-${s.id}`}
+        className={`rounded-2xl border px-2 py-2.5 text-center transition ${size === s.id ? 'border-foreground bg-foreground text-background' : 'border-border bg-card'}`}>
+        <span className="block text-[14px] font-bold">{s.label}</span><span className={`block text-[11.5px] ${size === s.id ? 'opacity-80' : 'text-muted-foreground'}`}>{s.hint}</span></button>)}
     </div>
     {msg && <p className="mt-3 text-[13.5px] font-semibold text-[#0f8f80]">{msg}</p>}
-    {!confirming ? <button onClick={() => { setConfirming(true); setMsg(''); }} className="mt-4 inline-flex items-center gap-2 text-[14px] font-semibold text-destructive" data-testid="button-band-lost"><RefreshCw size={15} /> Perdeu a pulseira? Bloquear e trocar</button>
+    {linking ? <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Código que veio na pulseira</p><p className="mt-1 text-[13px] text-muted-foreground">Está no cartão da embalagem, abaixo do QR Code. A pulseira atual deixa de valer.</p>
+        <input value={typed} onChange={e => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))} placeholder="ABCD1234" inputMode="text" autoCapitalize="characters" className="mt-3 w-full rounded-xl border border-border bg-card px-3 py-2.5 font-data text-[18px] tracking-[.18em]" data-testid="input-band-link" />
+        <div className="mt-3 flex gap-2"><Button onClick={link} disabled={typed.length !== 8} data-testid="button-band-link">Vincular</Button><Button variant="ghost" onClick={() => setLinking(false)}>Cancelar</Button></div></div>
+      : !confirming && <button onClick={() => { setLinking(true); setMsg(''); }} className="mt-4 flex items-center gap-2 text-[14px] font-semibold" data-testid="button-band-new"><Nfc size={15} /> Chegou a pulseira? Vincular código</button>}
+    {!confirming ? !linking && <button onClick={() => { setConfirming(true); setMsg(''); }} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-destructive" data-testid="button-band-lost"><RefreshCw size={15} /> Perdeu a pulseira? Bloquear e trocar</button>
       : <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Bloquear a pulseira atual?</p><p className="mt-1 text-[13px] text-muted-foreground">O motorista não consegue mais bipar a antiga. Um código novo é gerado na hora.</p>
         <div className="mt-3 flex gap-2"><Button variant="danger" onClick={replace} data-testid="button-band-replace">Bloquear e gerar novo</Button><Button variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button></div></div>}
   </Card>;

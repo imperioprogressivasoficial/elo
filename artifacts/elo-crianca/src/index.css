@@ -656,6 +656,21 @@ h1, h2 { font-family: var(--app-font-serif); }
 .scan-line { position: absolute; left: 8%; right: 8%; top: 10%; height: 3px; border-radius: 3px; background: #2fe3cd; box-shadow: 0 0 14px 3px rgba(47, 227, 205, .7); animation: scanLine 1.8s ease-in-out infinite alternate; }
 @keyframes scanLine { to { top: 88%; } }
 .scan-cta { position: absolute; z-index: 3; left: 50%; bottom: 18px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border-radius: 999px; background: #fff; color: #0b1f1e; padding: 13px 22px; font-size: 16px; font-weight: 700; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .6); }
+.tap-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 28px; padding: 34px 22px; text-align: center; color: #fff; }
+.tap-card strong { margin-top: 10px; font-family: var(--app-font-serif); font-size: 26px; font-weight: 700; line-height: 1.15; }
+.tap-card small { font-size: 14px; opacity: .85; }
+.scan-ctas { position: absolute; z-index: 3; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 10px; padding: 0 14px; }
+.scan-ctas .scan-cta { position: static; transform: none; }
+.scan-cta-alt { background: rgba(0, 0, 0, .55) !important; color: #fff !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.nfc-live { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: #fff; background: radial-gradient(120% 90% at 50% 40%, #13a596 0%, #0b5f58 55%, #072e2c 100%); }
+.nfc-live strong { margin-top: 18px; font-size: 20px; font-weight: 700; }
+.nfc-live small { font-size: 13.5px; opacity: .82; }
+.nfc-rings { position: relative; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+.nfc-rings i { position: absolute; inset: 0; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .55); animation: nfc-ring 2.1s cubic-bezier(.2, .7, .3, 1) infinite; }
+.nfc-rings i:nth-child(2) { animation-delay: .7s; }
+.nfc-rings i:nth-child(3) { animation-delay: 1.4s; }
+@keyframes nfc-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nfc-rings i { animation: none; opacity: .3; } }
 .scan-close { position: absolute; z-index: 3; right: 12px; top: 12px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: rgba(0, 0, 0, .5); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .scan-hint { position: absolute; z-index: 3; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; font-size: 14.5px; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
 .scan-flash { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #fff; animation: flashIn .35s cubic-bezier(.2, .9, .3, 1.2) both; }
