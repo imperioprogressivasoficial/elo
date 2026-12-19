@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'wouter';
+import QRCode from 'qrcode';
+import { ArrowLeft, Nfc } from 'lucide-react';
+import { api, Face } from '@/trajeto';
+
+type Card = { childId: number; name: string; code: string; color: string; url: string; people: string[]; photoUrl: string | null; size: string | null; wallet: { apple: boolean; google: boolean } };
+const DARK = ['#1c1c1e', '#1f6fd1', '#d93a3a', '#2fa84f'];
+const isApple = () => /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+
+/** Cartão da criança no celular dos pais. O QR leva ao mesmo link da pulseira: vale no transporte e na escola. */
+export function ChildCardPage({ AppShell }: { AppShell: (p: { children: React.ReactNode; hideHeader?: boolean }) => React.ReactElement }) {
+  const { id = '' } = useParams<{ id: string }>();
+  const [card, setCard] = useState<Card | null>(null);
+  const [qr, setQr] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<Card>(`/children/${id}/card`).then(setCard).catch(e => setError((e as Error).message)); }, [id]);
+  useEffect(() => { if (card) QRCode.toDataURL(card.url, { margin: 1, width: 520, errorCorrectionLevel: 'M', color: { dark: '#0b1f1e', light: '#ffffff' } }).then(setQr); }, [card]);
+
+  const google = async () => {
+    setBusy(true); setError('');
+    try { const r = await api<{ url: string }>(`/children/${id}/wallet/google`); window.location.href = r.url; }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  const dark = card ? DARK.includes(card.color) : false;
+  const apple = card?.wallet.apple, googleOn = card?.wallet.google;
+  const order = typeof navigator !== 'undefined' && isApple() ? ['apple', 'google'] : ['google', 'apple'];
+
+  return <AppShell hideHeader>
+    <div className="mx-auto max-w-md px-5 pb-28 pt-[calc(env(safe-area-inset-top)+14px)]">
+      <Link href={`/criancas/${id}`} className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground"><ArrowLeft size={18} />Voltar</Link>
+      <h1 className="mt-4 font-display text-[28px] font-bold leading-tight">Cartão no celular</h1>
+      <p className="mt-1 text-[15px] text-muted-foreground">Mostre o QR ao motorista ou à escola. Vale como a pulseira.</p>
+      {error && !card && <p className="mt-6 font-semibold text-destructive">{error}</p>}
+      {card && <div className="kid-card mt-6" style={{ ['--kc' as string]: card.color }} data-dark={dark ? '1' : '0'} data-testid="kid-card">
+        <div className="flex items-center justify-between"><span className="text-[13px] font-bold tracking-wide opacity-90">ELO Criança</span><span className="flex items-center gap-1.5 text-[12px] font-semibold opacity-85"><Nfc size={14} />Pulseira NFC</span></div>
+        <div className="mt-5 flex items-center gap-4">
+          <span className="rounded-full ring-4 ring-white/40"><Face kid={{ id: card.childId, name: card.name, photoUrl: card.photoUrl }} size={64} /></span>
+          <div className="min-w-0"><p className="truncate font-display text-[26px] font-bold leading-tight">{card.name}</p><p className="font-data text-[14px] tracking-[.16em] opacity-85">{card.code}</p></div>
+        </div>
+        <div className="mx-auto mt-6 w-[72%] rounded-[20px] bg-white p-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)]">{qr ? <img src={qr} alt={`QR Code da pulseira de ${card.name}`} className="block h-auto w-full" data-testid="kid-card-qr" /> : <div className="aspect-square" />}</div>
+        {card.people.length > 0 && <div className="mt-5"><p className="text-[12px] font-semibold uppercase tracking-wider opacity-75">Quem pode buscar</p><p className="mt-0.5 text-[15px] font-semibold">{card.people.slice(0, 4).join(', ')}</p></div>}
+      </div>}
+      {card && <div className="mt-6 space-y-3">
+        {order.map(w => w === 'apple'
+          ? <a key="apple" href={apple ? `/api/children/${id}/wallet/apple` : undefined} aria-disabled={!apple} className={`wallet-btn ${apple ? '' : 'wallet-off'}`} data-testid="button-wallet-apple">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c.03 2.6 2.28 3.46 2.3 3.47-.02.06-.36 1.23-1.19 2.44-.72 1.04-1.46 2.08-2.63 2.1-1.15.02-1.52-.68-2.83-.68-1.32 0-1.73.66-2.82.7-1.13.04-1.99-1.13-2.71-2.17-1.48-2.13-2.6-6.02-1.09-8.65.75-1.3 2.1-2.13 3.56-2.15 1.11-.02 2.16.75 2.83.75.68 0 1.95-.93 3.29-.79.56.02 2.13.23 3.14 1.7-.08.05-1.87 1.1-1.85 3.28M14.2 4.4c.6-.73 1-1.73.89-2.74-.86.03-1.9.57-2.52 1.3-.55.64-1.04 1.66-.91 2.65.96.07 1.94-.49 2.54-1.21"/></svg>
+              <span><small>{apple ? 'Adicionar à' : 'Em breve na'}</small>Carteira Apple</span></a>
+          : <button key="google" onClick={googleOn ? google : undefined} disabled={!googleOn || busy} className={`wallet-btn ${googleOn ? '' : 'wallet-off'}`} data-testid="button-wallet-google">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.68-.06-1.33-.17-1.96H12v3.7h5.39a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.9-1.74 2.98-4.3 2.98-7.26"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.23-2.5c-.9.6-2.04.95-3.39.95-2.6 0-4.81-1.76-5.6-4.12H3.07v2.59A10 10 0 0 0 12 22"/><path fill="#FBBC05" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.51H3.07a10 10 0 0 0 0 8.98z"/><path fill="#EA4335" d="M12 5.98c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.51L6.4 10.1C7.19 7.74 9.4 5.98 12 5.98"/></svg>
+              <span><small>{googleOn ? 'Salvar no' : 'Em breve no'}</small>Google Carteira</span></button>)}
+        {error && <p className="text-[13.5px] font-semibold text-destructive">{error}</p>}
+        <p className="pt-1 text-center text-[12.5px] text-muted-foreground">Aumente o brilho da tela para o motorista ler mais rápido.</p>
+      </div>}
+    </div>
+  </AppShell>;
+}

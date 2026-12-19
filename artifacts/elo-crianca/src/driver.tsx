@@ -6,6 +6,8 @@ import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, Face, photoSrc, type Van } from '@/trajeto';
 import { DocsSheet, type SharedDoc } from '@/documentos';
+import { nfcSupported, useNfc } from '@/nfc';
+import { registerExit, SCHOOL_KEY } from '@/escola';
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
 type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[] };
@@ -102,45 +104,6 @@ function useQrCamera(onCode: (text: string) => void) {
   return { video, on, error, start, stop };
 }
 
-/** Leitura NFC pelo navegador (Chrome no Android). No iPhone o próprio sistema lê a pulseira e abre o link /p/CÓDIGO. */
-type NdefRecord = { recordType: string; data?: DataView; encoding?: string };
-type NdefReaderLike = { scan: (o?: { signal?: AbortSignal }) => Promise<void>; onreading: ((e: { serialNumber: string; message: { records: NdefRecord[] } }) => void) | null; onreadingerror: (() => void) | null };
-export const nfcSupported = () => typeof window !== 'undefined' && 'NDEFReader' in window;
-function useNfc(onRead: (text: string) => void) {
-  const [on, setOn] = useState(false);
-  const [error, setError] = useState('');
-  const abort = useRef<AbortController | null>(null);
-  const lastRead = useRef({ text: '', at: 0 });
-  const stop = useCallback(() => { abort.current?.abort(); abort.current = null; setOn(false); }, []);
-  const start = useCallback(async () => {
-    setError('');
-    try {
-      const Reader = (window as unknown as { NDEFReader: new () => NdefReaderLike }).NDEFReader;
-      const reader = new Reader();
-      const ctrl = new AbortController(); abort.current = ctrl;
-      await reader.scan({ signal: ctrl.signal });
-      reader.onreading = e => {
-        const texts = e.message.records.map(r => {
-          if (!r.data) return '';
-          try { return new TextDecoder(r.encoding || 'utf-8').decode(r.data); } catch { return ''; }
-        }).filter(Boolean);
-        const text = texts.join(' ') || e.serialNumber;
-        // O chip fica encostado: ignora a mesma pulseira lida de novo em menos de 4 s.
-        if (text === lastRead.current.text && Date.now() - lastRead.current.at < 4000) return;
-        lastRead.current = { text, at: Date.now() };
-        onRead(text);
-      };
-      reader.onreadingerror = () => setError('Não deu para ler o chip. Encoste de novo, parado, por 1 segundo.');
-      setOn(true);
-    } catch (e) {
-      const name = (e as { name?: string }).name;
-      setError(name === 'NotAllowedError' ? 'Permita o NFC para este site e tente de novo.' : name === 'NotReadableError' ? 'Ligue o NFC nas configurações do celular.' : 'NFC indisponível neste aparelho. Use a câmera.');
-      setOn(false);
-    }
-  }, [onRead]);
-  useEffect(() => stop, [stop]);
-  return { on, error, start, stop };
-}
 
 export function DriverPage() {
   const { code = '' } = useParams<{ code: string }>();
@@ -333,48 +296,90 @@ export function DriverPage() {
 }
 
 /**
- * Link gravado no chip NFC e no QR da pulseira: /p/CÓDIGO.
- * No celular do motorista (que já abriu o link da van) a leitura é registrada na hora.
- * Em qualquer outro celular a página não mostra nada da criança.
+ * Link gravado no chip NFC e no QR da pulseira: /p/CÓDIGO. Quem encosta o celular decide o que acontece:
+ * motorista (já abriu o link da van) registra embarque/desembarque; escola (abriu o acesso com saída liberada)
+ * registra a saída; pais logados vinculam a pulseira à criança. Qualquer outro celular não vê dados da criança.
  */
+type Tap = { kind: 'loading' } | { kind: 'ok'; result: ScanResult } | { kind: 'saved'; time: string } | { kind: 'error'; message: string; retry?: string } | { kind: 'public' }
+  | { kind: 'school'; name: string; time: string; photoUrl: string | null; pickedUpBy: string | null }
+  | { kind: 'parent'; kids: { id: number; name: string; has: boolean }[]; linked?: string };
+const readLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+
 export function BandTapPage() {
   const { code = '' } = useParams<{ code: string }>();
-  const [van] = useState(() => { try { return localStorage.getItem('elo.motorista'); } catch { return null; } });
-  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'ok'; result: ScanResult } | { kind: 'saved'; time: string } | { kind: 'error'; message: string } | { kind: 'public' }>(van ? { kind: 'loading' } : { kind: 'public' });
+  const [van] = useState(() => readLocal('elo.motorista'));
+  const [school] = useState(() => (van ? null : readLocal(SCHOOL_KEY)));
+  const [state, setState] = useState<Tap>({ kind: 'loading' });
   const sent = useRef(false);
   useEffect(() => {
-    if (!van || sent.current) return;
+    if (sent.current) return;
     sent.current = true;
-    api<ScanResult>(`/driver/${van}/scan`, { method: 'POST', body: JSON.stringify({ code }) })
-      .then(result => { beep(true); setState({ kind: 'ok', result }); })
-      .catch(e => {
-        if (e instanceof TypeError || !navigator.onLine) {
-          const at = new Date(); const key = `elo.fila.${van}`;
-          try { const q = JSON.parse(localStorage.getItem(key) || '[]'); localStorage.setItem(key, JSON.stringify([...q, { code, at: at.toISOString() }])); } catch { /* sem espaço */ }
-          beep(true); setState({ kind: 'saved', time: at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }); return;
-        }
-        beep(false); setState({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
-      });
-  }, [van, code]);
+    if (van) {
+      api<ScanResult>(`/driver/${van}/scan`, { method: 'POST', body: JSON.stringify({ code }) })
+        .then(result => { beep(true); setState({ kind: 'ok', result }); })
+        .catch(e => {
+          if (e instanceof TypeError || !navigator.onLine) {
+            const at = new Date(); const key = `elo.fila.${van}`;
+            try { const q = JSON.parse(localStorage.getItem(key) || '[]'); localStorage.setItem(key, JSON.stringify([...q, { code, at: at.toISOString() }])); } catch { /* sem espaço */ }
+            beep(true); setState({ kind: 'saved', time: at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }); return;
+          }
+          beep(false); setState({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
+        });
+      return;
+    }
+    if (school) {
+      registerExit(school, code, '')
+        .then(r => { beep(true); setState({ kind: 'school', name: r.name, time: r.time, photoUrl: r.photoUrl, pickedUpBy: r.pickedUpBy }); })
+        .catch(e => { beep(false); setState({ kind: 'error', message: (e as Error).message || 'Não deu para registrar a saída', retry: `/access/${school}` }); });
+      return;
+    }
+    // Pais logados: a pulseira nova é vinculada aqui, sem digitar o código.
+    api<{ id: number; name: string; preferredName?: string | null }[]>('/children')
+      .then(async kids => {
+        const bands = await Promise.all(kids.map(k => api<{ code: string }>(`/children/${k.id}/band`).catch(() => ({ code: '' }))));
+        setState({ kind: 'parent', kids: kids.map((k, i) => ({ id: k.id, name: k.preferredName || k.name, has: bands[i].code === code.toUpperCase() })) });
+      })
+      .catch(() => setState({ kind: 'public' }));
+  }, [van, school, code]);
   useEffect(() => { const prev = document.title; document.title = van ? 'ELO Transporte' : 'Pulseira ELO'; return () => { document.title = prev; }; }, [van]);
+
+  const linkTo = async (id: number, name: string) => {
+    try { await api(`/children/${id}/band/link`, { method: 'POST', body: JSON.stringify({ code }) }); setState(s => s.kind === 'parent' ? { ...s, linked: name, kids: s.kids.map(k => ({ ...k, has: k.id === id })) } : s); }
+    catch (e) { setState({ kind: 'error', message: (e as Error).message }); }
+  };
 
   return <div className="min-h-[100dvh] bg-background px-5 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground">
     <div className="mx-auto max-w-md space-y-5">
       <Logo label={van ? 'Transporte' : undefined} href={van ? `/motorista/${van}` : '/'} />
-      {state.kind === 'loading' && <Card><p className="font-semibold">Registrando a pulseira…</p></Card>}
+      {state.kind === 'loading' && <Card><p className="font-semibold">Lendo a pulseira…</p></Card>}
       {state.kind === 'ok' && <div className={`tap-card ${state.result.type === 'board' ? 'scan-flash-board' : 'scan-flash-alight'}`} data-testid="tap-ok">
         <span className="relative"><Face kid={{ id: state.result.childId, name: state.result.name, photoUrl: state.result.photoUrl }} size={96} /><span className="scan-check"><Check size={18} strokeWidth={3.2} /></span></span>
         <strong>{state.result.repeated ? `${state.result.name} já registrado` : `${state.result.name} ${state.result.type === 'board' ? 'embarcou' : 'desembarcou'}`}</strong>
         <small>{state.result.repeated ? `Leitura das ${state.result.time}` : `${state.result.time} · os pais já foram avisados`}</small>
       </div>}
+      {state.kind === 'school' && <div className="tap-card scan-flash-board" data-testid="tap-school">
+        <span className="relative"><Face kid={{ id: 0, name: state.name, photoUrl: state.photoUrl }} size={96} /><span className="scan-check"><Check size={18} strokeWidth={3.2} /></span></span>
+        <strong>{state.name} saiu da escola</strong>
+        <small>{state.time} · os pais já foram avisados</small>
+      </div>}
       {state.kind === 'saved' && <div className="tap-card scan-flash-saved" data-testid="tap-saved"><strong>Leitura guardada · {state.time}</strong><small>Sem internet. Envia sozinha quando você abrir o ELO Transporte com conexão.</small></div>}
       {state.kind === 'error' && <div className="tap-card scan-flash-error" data-testid="tap-error"><strong>{state.message}</strong><small>Confira a pulseira e encoste de novo</small></div>}
+      {state.kind === 'error' && state.retry && <a href={state.retry} className="flex w-full items-center justify-center rounded-[18px] bg-foreground px-5 py-4 text-[16px] font-semibold text-background">Abrir o acesso da escola</a>}
       {van && state.kind !== 'loading' && <a href={`/motorista/${van}`} className="flex w-full items-center justify-center gap-2 rounded-[18px] bg-foreground px-5 py-4 text-[16px] font-semibold text-background" data-testid="link-back-driver">Abrir ELO Transporte</a>}
+      {state.kind === 'parent' && <Card data-testid="tap-parent">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Nfc size={26} /></span>
+        <h1 className="mt-4 font-display text-[24px] font-bold leading-tight">{state.linked ? `Pulseira de ${state.linked}` : state.kids.some(k => k.has) ? `Pulseira de ${state.kids.find(k => k.has)!.name}` : 'Pulseira nova'}</h1>
+        <p className="mt-1 font-data text-[15px] tracking-[.16em] text-muted-foreground">{code.toUpperCase()}</p>
+        {state.linked ? <p className="mt-3 text-[15px] font-semibold text-[#0f8f80]">Vinculada. A pulseira anterior deixou de valer.</p>
+          : !state.kids.some(k => k.has) && <><p className="mt-3 text-[15px] text-muted-foreground">De quem é esta pulseira?</p>
+            <div className="mt-3 space-y-2">{state.kids.map(k => <button key={k.id} onClick={() => linkTo(k.id, k.name)} className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-4 py-3.5 text-left text-[16px] font-semibold" data-testid={`tap-link-${k.id}`}>{k.name}<span className="text-[13px] font-semibold text-[#0f8f80]">Vincular</span></button>)}</div></>}
+        <a href="/" className="mt-5 inline-flex font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Abrir o ELO</a>
+      </Card>}
       {state.kind === 'public' && <Card data-testid="tap-public">
         <span className="grid h-14 w-14 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Nfc size={26} /></span>
         <h1 className="mt-4 font-display text-[24px] font-bold leading-tight">Pulseira ELO</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">Esta pulseira registra o embarque e o desembarque da criança no transporte escolar. Os dados ficam só com a família.</p>
-        <p className="mt-3 text-[15px] text-muted-foreground">É motorista? Abra uma vez neste celular o link do veículo que a empresa enviou. Depois é só encostar o celular na pulseira.</p>
+        <p className="mt-2 text-[15px] text-muted-foreground">Esta pulseira registra o embarque, o desembarque e a saída da escola. Os dados ficam só com a família.</p>
+        <p className="mt-3 text-[15px] text-muted-foreground">É motorista ou da escola? Abra uma vez neste celular o link que recebeu. Depois é só encostar o celular na pulseira.</p>
         <a href="/vendas/" className="mt-5 inline-flex font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Conhecer o ELO</a>
       </Card>}
     </div>

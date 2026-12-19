@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc } from 'lucide-react';
+import { nfcSupported, useNfc, bandCodeFrom } from '@/nfc';
+import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc, Wallet, ChevronRight } from 'lucide-react';
 import { api } from '@/trajeto';
 import { Card, SectionTitle, Button, Field, PageHeader } from '@/components/elo-ui';
 
@@ -210,10 +211,12 @@ export function BandCard({ childId, name }: { childId: number; name: string }) {
     try { apply(await api<Band>(`/children/${childId}/band/replace`, { method: 'POST', body: '{}' })); setConfirming(false); setMsg('Pulseira antiga bloqueada. Peça a nova com este código.'); }
     catch (e) { setMsg((e as Error).message); }
   };
-  const link = async () => {
-    try { apply(await api<Band>(`/children/${childId}/band/link`, { method: 'POST', body: JSON.stringify({ code: typed }) })); setLinking(false); setTyped(''); setMsg('Pulseira vinculada. Já pode bipar.'); }
+  const link = async (value = typed) => {
+    try { apply(await api<Band>(`/children/${childId}/band/link`, { method: 'POST', body: JSON.stringify({ code: value }) })); setLinking(false); setTyped(''); setMsg('Pulseira vinculada. Já pode bipar.'); }
     catch (e) { setMsg((e as Error).message); }
   };
+  const [hasNfc] = useState(nfcSupported);
+  const nfc = useNfc(text => { const c = bandCodeFrom(text); if (c) { nfc.stop(); setTyped(c); link(c); } });
   const hex = BAND_COLORS.find(c => c.id === color)?.hex ?? '#5fd3c4';
   return <Card className="mt-6">
     <SectionTitle title="Pulseira NFC" />
@@ -223,6 +226,7 @@ export function BandCard({ childId, name }: { childId: number; name: string }) {
       </span>
       <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-muted-foreground">Pulseira de {name}{size ? ` · ${size} mm` : ''}</p><p className="font-data text-[22px] font-bold tracking-[.18em]" data-testid="text-band-code">{code ?? '········'}</p></div>
     </div>
+    <a href={`/criancas/${childId}/cartao`} className="mt-4 flex items-center gap-3 rounded-2xl bg-foreground px-4 py-3.5 text-background" data-testid="link-kid-card"><Wallet size={20} /><span className="flex-1"><b className="block text-[15px]">Cartão no celular</b><small className="text-[12.5px] opacity-80">QR que vale como a pulseira · Apple e Google Carteira</small></span><ChevronRight size={18} /></a>
     <p className="mt-4 text-[13px] font-semibold text-muted-foreground">Cor</p>
     <div className="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label="Cor da pulseira">
       {BAND_COLORS.map(c => <button key={c.id} role="radio" aria-checked={color === c.id} aria-label={c.label} title={c.label} onClick={() => save({ color: c.id })} data-testid={`band-color-${c.id}`}
@@ -235,9 +239,12 @@ export function BandCard({ childId, name }: { childId: number; name: string }) {
         <span className="block text-[14px] font-bold">{s.label}</span><span className={`block text-[11.5px] ${size === s.id ? 'opacity-80' : 'text-muted-foreground'}`}>{s.hint}</span></button>)}
     </div>
     {msg && <p className="mt-3 text-[13.5px] font-semibold text-[#0f8f80]">{msg}</p>}
-    {linking ? <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Código que veio na pulseira</p><p className="mt-1 text-[13px] text-muted-foreground">Está no cartão da embalagem, abaixo do QR Code. A pulseira atual deixa de valer.</p>
+    {linking ? <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Código que veio na pulseira</p><p className="mt-1 text-[13px] text-muted-foreground">{hasNfc ? 'Encoste o celular na pulseira ou digite o código do cartão da embalagem.' : 'No iPhone, encoste o celular na pulseira e toque no aviso que aparece. Ou digite o código do cartão da embalagem.'} A pulseira atual deixa de valer.</p>
+        {hasNfc && <button onClick={nfc.on ? nfc.stop : nfc.start} className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-[15px] font-semibold ${nfc.on ? 'bg-[#0f8f80] text-white' : 'bg-foreground text-background'}`} data-testid="button-band-nfc"><Nfc size={18} />{nfc.on ? 'Encoste o celular na pulseira…' : 'Encostar o celular na pulseira'}</button>}
+        {nfc.error && <p className="mt-2 text-[13px] font-medium text-destructive">{nfc.error}</p>}
+        {hasNfc && <p className="mt-3 text-center text-[12.5px] text-muted-foreground">ou digite o código</p>}
         <input value={typed} onChange={e => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))} placeholder="ABCD1234" inputMode="text" autoCapitalize="characters" className="mt-3 w-full rounded-xl border border-border bg-card px-3 py-2.5 font-data text-[18px] tracking-[.18em]" data-testid="input-band-link" />
-        <div className="mt-3 flex gap-2"><Button onClick={link} disabled={typed.length !== 8} data-testid="button-band-link">Vincular</Button><Button variant="ghost" onClick={() => setLinking(false)}>Cancelar</Button></div></div>
+        <div className="mt-3 flex gap-2"><Button onClick={() => link()} disabled={typed.length !== 8} data-testid="button-band-link">Vincular</Button><Button variant="ghost" onClick={() => setLinking(false)}>Cancelar</Button></div></div>
       : !confirming && <button onClick={() => { setLinking(true); setMsg(''); }} className="mt-4 flex items-center gap-2 text-[14px] font-semibold" data-testid="button-band-new"><Nfc size={15} /> Chegou a pulseira? Vincular código</button>}
     {!confirming ? !linking && <button onClick={() => { setConfirming(true); setMsg(''); }} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-destructive" data-testid="button-band-lost"><RefreshCw size={15} /> Perdeu a pulseira? Bloquear e trocar</button>
       : <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Bloquear a pulseira atual?</p><p className="mt-1 text-[13px] text-muted-foreground">O motorista não consegue mais bipar a antiga. Um código novo é gerado na hora.</p>

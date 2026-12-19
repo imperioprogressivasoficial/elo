@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import {
   and,
   desc,
@@ -98,6 +99,7 @@ import {
 } from "../lib/auth";
 import { objectStorage } from "./storage";
 import { sendPush, vapidPublicKey } from "../lib/push";
+import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
 
 const router: IRouter = Router();
 const OTP_TTL_MS = 5 * 60 * 1000;
@@ -339,9 +341,11 @@ async function accessPayload(share: typeof sharesTable.$inferSelect) {
     .from(permissionsTable)
     .where(and(eq(permissionsTable.shareId, share.id), eq(permissionsTable.allowed, true)));
   const categories = new Set(allowed.map((item) => item.category));
-  const contacts = categories.has("contacts") || categories.has("emergency")
+  const allContacts = categories.has("contacts") || categories.has("emergency") || categories.has("exit")
     ? await db.select().from(contactsTable).where(eq(contactsTable.childId, share.childId))
     : [];
+  // A saída pela pulseira mostra só os nomes de quem pode buscar; telefones só com a permissão de contatos.
+  const contacts = categories.has("contacts") || categories.has("emergency") ? allContacts : [];
   const care = categories.has("care")
     ? await db.select().from(careTable).where(eq(careTable.childId, share.childId))
     : [];
@@ -349,7 +353,7 @@ async function accessPayload(share: typeof sharesTable.$inferSelect) {
     ? await db.select().from(routinesTable).where(eq(routinesTable.childId, share.childId)).orderBy(routinesTable.time)
     : [];
   const authorizedPeople = categories.has("exit")
-    ? contacts.map((contact) => ({ name: contact.name, role: contact.relationship, status: "authorized", validUntil: null }))
+    ? allContacts.map((contact) => ({ name: contact.name, role: contact.relationship, status: "authorized", validUntil: null }))
     : [];
   const documents = categories.has("documents")
     ? await db.select().from(childDocumentsTable).where(and(eq(childDocumentsTable.childId, share.childId), eq(childDocumentsTable.forSchool, true))).orderBy(desc(childDocumentsTable.createdAt))
@@ -373,6 +377,8 @@ async function accessPayload(share: typeof sharesTable.$inferSelect) {
     authorizedPeople,
     documents: documents.map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt })),
     confirmed: Boolean(confirmation),
+    canExit: categories.has("exit"),
+    photoUrl: categories.has("exit") ? child?.photoUrl ?? null : null,
   };
 }
 
@@ -1241,6 +1247,32 @@ router.get("/access/:token/documents/:documentId", async (req, res): Promise<voi
   await sendDocument(req, res, document);
 });
 
+/**
+ * Saída da escola pela pulseira: quem recebeu o acesso (com a permissão "exit") encosta o celular
+ * na pulseira, o código precisa ser o desta criança, e os pais são avisados na hora.
+ */
+router.post("/access/:token/exit", async (req, res): Promise<void> => {
+  const params = GetAccessParams.safeParse({ token: idParam(req.params.token) });
+  if (!params.success) { res.status(400).json({ error: "Link inválido" }); return; }
+  const context = await accessContext(params.data.token);
+  if (context.reason !== "ok" || !context.share) { accessError(res, context.reason); return; }
+  const share = context.share;
+  if (!req.cookies?.[accessCookie(share.id)]) { res.status(401).json({ error: "Confirme o telefone antes de continuar" }); return; }
+  const [allowed] = await db.select({ id: permissionsTable.id }).from(permissionsTable).where(and(eq(permissionsTable.shareId, share.id), eq(permissionsTable.category, "exit"), eq(permissionsTable.allowed, true)));
+  if (!allowed) { res.status(403).json({ error: "Os pais não liberaram o registro de saída neste acesso" }); return; }
+  const code = parseBandCode(req.body?.code);
+  const [child] = await db.select().from(childrenTable).where(eq(childrenTable.id, share.childId));
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  if (!code || code !== child.bandCode) { res.status(409).json({ error: `Esta pulseira não é de ${child.preferredName || child.name}` }); return; }
+  const pickedUpBy = typeof req.body?.pickedUpBy === "string" ? req.body.pickedUpBy.trim().slice(0, 80) : "";
+  const { date, time } = brTime();
+  const label = child.preferredName || child.name;
+  await db.insert(routinesTable).values({ childId: child.id, title: "Saiu da escola", description: `Pulseira lida por ${share.recipientName}${pickedUpBy ? ` · com ${pickedUpBy}` : ""}`, date, time, category: "school", status: "confirmed", place: "Escola" });
+  await addLog(share.id, "school_exit", share.recipientName, `${share.recipientName} registrou a saída de ${label} às ${time}${pickedUpBy ? `, com ${pickedUpBy}` : ""}.`);
+  await addNotification(child.familyId, `${label} saiu da escola`, `Registrado às ${time} por ${share.recipientName}${pickedUpBy ? `. Saiu com ${pickedUpBy}.` : "."}`, "trip");
+  res.json({ ok: true, name: label, time, photoUrl: child.photoUrl, pickedUpBy: pickedUpBy || null });
+});
+
 router.post("/access/:token/confirm", async (req, res): Promise<void> => {
   const params = GetAccessParams.safeParse({ token: idParam(req.params.token) });
   const parsed = ConfirmAccessBody.safeParse(req.body);
@@ -1908,6 +1940,56 @@ router.post("/children/:childId/band/link", async (req, res): Promise<void> => {
   await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id));
   await addNotification(userId, "Pulseira vinculada", `A pulseira ${code} agora é de ${child.preferredName || child.name}. A anterior deixou de valer.`, "security");
   res.json({ code, color: child.bandColor, size: child.bandSize });
+});
+
+const BAND_HEX: Record<string, string> = { amarelo: "#f5c518", verde: "#2fa84f", preto: "#1c1c1e", azul: "#1f6fd1", vermelho: "#d93a3a", tiffany: "#5fd3c4" };
+function appOrigin(req: Request) {
+  const fixed = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "");
+  if (fixed) return fixed;
+  const proto = String(req.headers["x-forwarded-proto"] ?? req.protocol).split(",")[0];
+  return `${proto}://${req.headers["x-forwarded-host"] ?? req.headers.host}`;
+}
+async function cardData(req: Request, child: typeof childrenTable.$inferSelect): Promise<CardData> {
+  let code = child.bandCode;
+  if (!code) { code = newBandCode(); await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id)); }
+  const people = await db.select({ name: contactsTable.name }).from(contactsTable).where(eq(contactsTable.childId, child.id));
+  const appUrl = appOrigin(req);
+  return { childId: child.id, name: child.preferredName || child.name, code, color: BAND_HEX[child.bandColor ?? ""] ?? BAND_HEX.tiffany, url: `${appUrl}/p/${code}`, people: people.map((p) => p.name), appUrl };
+}
+
+/** Cartão da criança no celular dos pais: o QR vale como a pulseira (mesmo link /p/CÓDIGO). */
+router.get("/children/:childId/card", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  const card = await cardData(req, child);
+  res.json({ ...card, photoUrl: child.photoUrl, size: child.bandSize, wallet: walletStatus() });
+});
+
+router.get("/children/:childId/wallet/apple", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  if (!walletStatus().apple) { res.status(503).json({ error: "Apple Wallet ainda não está configurado" }); return; }
+  const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : "";
+  try {
+    const buf = await applePass(await cardData(req, child), staticDir);
+    res.setHeader("Content-Type", "application/vnd.apple.pkpass");
+    res.setHeader("Content-Disposition", `attachment; filename="elo-${child.id}.pkpass"`);
+    res.send(buf);
+  } catch (err) {
+    req.log?.error({ err }, "apple wallet pass");
+    res.status(500).json({ error: "Não deu para gerar o cartão do Apple Wallet" });
+  }
+});
+
+router.get("/children/:childId/wallet/google", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  if (!walletStatus().google) { res.status(503).json({ error: "Google Carteira ainda não está configurado" }); return; }
+  try { res.json({ url: googleSaveUrl(await cardData(req, child)) }); }
+  catch (err) { req.log?.error({ err }, "google wallet"); res.status(500).json({ error: "Não deu para gerar o cartão do Google Carteira" }); }
 });
 
 router.post("/children/:childId/band/replace", async (req, res): Promise<void> => {
