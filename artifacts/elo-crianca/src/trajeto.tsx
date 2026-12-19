@@ -15,6 +15,10 @@ type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute
 
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) || '';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const MAP_STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark';
+/** O app segue a aparência do celular (claro ou escuro), como o Uber. */
+export const isDark = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+const ink = () => (isDark() ? { casing: '#0d0e10', plan: '#f2f4f5', bg: '#16181b', water: '#0f2a33' } : { casing: '#ffffff', plan: '#0b1f1e', bg: '#eef1f3', water: '#cfe2ea' });
 const SALVADOR: [number, number] = [-38.5014, -12.9714];
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -144,7 +148,7 @@ function googleMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     const pins = { home: new Face() as any, school: new Face() as any };
     for (const pin of Object.values(pins)) { pin.el.className = 'pin-marker'; pin.setMap(map); }
     const planCasing = new g.maps.Polyline({ map, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 9, zIndex: 1 });
-    const planLine = new g.maps.Polyline({ map, strokeColor: '#0b1f1e', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 });
+    const planLine = new g.maps.Polyline({ map, strokeColor: ink().plan, strokeOpacity: 1, strokeWeight: 5, zIndex: 2 });
     let follow = true; let first = true; let last: any = null;
     map.addListener('dragstart', () => { follow = false; o.onDrag(); });
     const focus = () => { if (!last) return; map.panTo(last); map.panBy(0, o.inset() / 2); };
@@ -210,7 +214,8 @@ function pathAhead(coords: LL[], from: LL): { base: number; path: LL[] } | null 
 async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   const [ml, worker] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), import('maplibre-gl/dist/maplibre-gl.css')]);
   ml.setWorkerUrl(worker.default);
-  const map = new ml.Map({ container: el, style: MAP_STYLE, center: SALVADOR, zoom: 14.6, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, interactive: o.interactive, fadeDuration: 0 });
+  const c = ink();
+  const map = new ml.Map({ container: el, style: isDark() ? MAP_STYLE_DARK : MAP_STYLE, center: SALVADOR, zoom: 14.6, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, interactive: o.interactive, fadeDuration: 0 });
   map.touchZoomRotate?.disableRotation();
   map.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
   // Créditos do mapa recolhidos no botão “i” (o MapLibre abre expandido em telas largas).
@@ -218,16 +223,16 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.once('idle', tuck); setTimeout(tuck, 1200); setTimeout(tuck, 3500);
   await new Promise<void>(resolve => (map.loaded() ? resolve() : map.once('load', () => resolve())));
   // Tons mais limpos, no estilo dos apps de mobilidade.
-  for (const [id, prop, value] of [['background', 'background-color', '#eef1f3'], ['water', 'fill-color', '#cfe2ea']] as const) {
+  for (const [id, prop, value] of [['background', 'background-color', c.bg], ['water', 'fill-color', c.water]] as const) {
     try { if (map.getLayer(id)) map.setPaintProperty(id, prop, value); } catch { /* estilo pode mudar */ }
   }
   const empty = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as const;
   // Caminho que falta (escuro) e caminho já percorrido (verde-água), ambos pelas ruas.
   map.addSource('plan', { type: 'geojson', data: empty as never });
-  map.addLayer({ id: 'plan-casing', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10 } });
-  map.addLayer({ id: 'plan-line', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0b1f1e', 'line-width': 5 } });
+  map.addLayer({ id: 'plan-casing', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
+  map.addLayer({ id: 'plan-line', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.plan, 'line-width': 5 } });
   map.addSource('trail', { type: 'geojson', data: empty as never });
-  map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10 } });
+  map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
   const pins = { home: new ml.Marker({ element: pinNodes.home, anchor: 'bottom' }), school: new ml.Marker({ element: pinNodes.school, anchor: 'bottom' }) };
@@ -348,11 +353,11 @@ export function LiveMap({ van, kid, places, route, inset = 0, interactive = true
   }, []);
   if (controls) controls.current = { recenter: () => { handle.current?.recenter(); onAway?.(false); } };
 
-  return <div className="absolute inset-0 bg-[#eef1f3]" data-testid="map-van"><div ref={box} className="h-full w-full" /></div>;
+  return <div className="map-bg absolute inset-0" data-testid="map-van"><div ref={box} className="h-full w-full" /></div>;
 }
 
 /* ------------------------------ Trajeto ------------------------------ */
-const kmText = (m: number) => (m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+export const kmText = (m: number) => (m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
 /** Distância que falta, pela rota, até casa ou escola. */
 export function routeLabel(route: TripRoute | null | undefined, name: string) {
@@ -391,7 +396,7 @@ function PlacesEditor({ childId, places, onSaved }: { childId: number; places: P
   const row = (kind: 'home' | 'school') => {
     const place = places[kind];
     return <div className="flex items-center gap-3 py-2.5">
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${kind === 'home' ? 'bg-foreground' : 'bg-[#16a394]'}`} dangerouslySetInnerHTML={{ __html: kind === 'home' ? HOME_SVG : SCHOOL_SVG }} />
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${kind === 'home' ? 'bg-[#0b1f1e] dark:bg-[#3a3a3c]' : 'bg-[#16a394]'}`} dangerouslySetInnerHTML={{ __html: kind === 'home' ? HOME_SVG : SCHOOL_SVG }} />
       <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">{kind === 'home' ? 'Casa' : 'Escola'}</p><p className="truncate text-[13px] text-muted-foreground">{place ? place.label : 'Toque em definir para mostrar no mapa'}</p></div>
       <button onClick={() => { setEditing(editing === kind ? null : kind); setQ(''); setHits([]); setMsg(''); }} className="shrink-0 rounded-full bg-foreground/[.07] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-place-${kind}`}>{editing === kind ? 'Fechar' : place ? 'Alterar' : 'Definir'}</button>
     </div>;
@@ -411,6 +416,30 @@ function PlacesEditor({ childId, places, onSaved }: { childId: number; places: P
     </div>;
   }
 }
+/**
+ * Rota do motorista, como no Uber: de onde a criança embarcou, onde o transporte está agora e
+ * para onde vai, com a distância que falta pelas ruas. O mesmo caminho aparece desenhado no mapa.
+ */
+function DriverRoute({ van, events, places, route, live, kmh, now }: { van: Van; events: Routine[]; places: Places; route: TripRoute | null; live: boolean; kmh: number; now: number }) {
+  const boarded = events.find(item => item.title.startsWith('Embarcou'));
+  const dest = route?.to ? places[route.to] : null;
+  const destName = route?.to === 'home' ? 'Casa' : route?.to === 'school' ? 'Escola' : '';
+  if (!live && !boarded && !dest) return null;
+  const from = boarded ? (boarded.description || 'Embarque').replace(/^Pulseira lida (em |na |no )?/i, '') : null;
+  const stops: { key: string; dot: 'done' | 'now' | 'next'; title: string; text: string; side: string }[] = [];
+  if (boarded) stops.push({ key: 'from', dot: 'done', title: 'Embarque', text: from ? from.charAt(0).toUpperCase() + from.slice(1) : 'Pulseira lida', side: boarded.time });
+  if (live) stops.push({ key: 'now', dot: 'now', title: 'Agora', text: kmh ? `Em movimento · ${kmh} km/h` : 'Parado agora', side: van.locationAt ? `há ${ago(van.locationAt, now)}` : '' });
+  if (dest && route) stops.push({ key: 'to', dot: 'next', title: destName, text: dest.label, side: route.kind === 'live' ? `faltam ${kmText(route.distance)}` : kmText(route.distance) });
+  return <div className="mt-4 rounded-[20px] bg-foreground/[.045] px-4 py-3.5" data-testid="card-driver-route">
+    <p className="mb-2.5 flex items-center justify-between text-[14px] font-semibold"><span>Rota do motorista</span>{route?.kind === 'live' && <span className="text-[12px] font-semibold text-muted-foreground">pelas ruas, ao vivo</span>}</p>
+    <ol>{stops.map((stop, i) => <li key={stop.key} className="relative flex gap-3 pb-3 last:pb-0">
+      {i < stops.length - 1 && <span className={`absolute left-[6px] top-[18px] h-[calc(100%-14px)] w-[2px] ${stop.dot === 'done' ? 'bg-[#16a394]' : 'route-dash'}`} />}
+      <span className={`mt-[3px] h-[14px] w-[14px] shrink-0 rounded-full ${stop.dot === 'done' ? 'bg-[#16a394]' : stop.dot === 'now' ? 'route-now' : 'border-[3px] border-foreground bg-card'}`} />
+      <div className="min-w-0 flex-1"><p className="flex items-baseline justify-between gap-3"><span className="text-[15px] font-semibold">{stop.title}</span><span className="shrink-0 text-[13px] font-semibold tabular-nums text-muted-foreground">{stop.side}</span></p><p className="truncate text-[13px] text-muted-foreground">{stop.text}</p></div>
+    </li>)}</ol>
+  </div>;
+}
+
 function Timeline({ events }: { events: Routine[] }) {
   if (!events.length) return <p className="text-[15px] text-muted-foreground">Nenhuma leitura da pulseira hoje.</p>;
   return <ol className="space-y-0">{events.map((item, i) => {
@@ -425,7 +454,12 @@ function Timeline({ events }: { events: Routine[] }) {
 export function TrajetoView() {
   const { data: kids } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
   const [childId, setChildId] = useState<number | null>(null);
-  useEffect(() => { if (kids?.length && childId === null) setChildId(kids[0].id); }, [kids, childId]);
+  useEffect(() => {
+    if (!kids?.length || childId !== null) return;
+    const saved = Number(sessionStorage.getItem('elo.kid'));
+    setChildId(kids.some(item => item.id === saved) ? saved : kids[0].id);
+  }, [kids, childId]);
+  useEffect(() => { if (childId) sessionStorage.setItem('elo.kid', String(childId)); }, [childId]);
   const { van, events, places, route, reload } = useChildVan(childId);
   const now = useNow();
   const [open, setOpen] = useState(false);
@@ -459,7 +493,7 @@ export function TrajetoView() {
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
-  return <div className="fixed inset-0 overflow-hidden bg-[#eef1f3]">
+  return <div className="map-bg fixed inset-0 overflow-hidden">
     <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={inset} onAway={setAway} controls={controls} />
 
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))]">
@@ -509,6 +543,7 @@ export function TrajetoView() {
           {van.locationAt && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 tabular-nums text-muted-foreground">atualizado há {ago(van.locationAt, now)}</span>}
           {GOOGLE_KEY && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 text-muted-foreground">Trânsito ao vivo</span>}
         </div>
+        <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
         {where && <div className="mt-4 grid grid-cols-2 gap-2">
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[15px] font-semibold text-background" href={`https://www.google.com/maps/search/?api=1&query=${where}`} target="_blank" rel="noreferrer" data-testid="link-google-maps"><Navigation size={16} />Google Maps</a>

@@ -7,11 +7,11 @@ import {
   useConfirmAccess, useCreateCare, useCreateChild, useCreateChildDocument, useCreateContact, useCreateFamilyMember, useCreateReminder, useCreateRoutine, useCreateShare, useDeleteChild, useDeleteChildDocument, useDeleteFamilyMember, useDeleteRoutine, useGetAccess, useGetChild, useGetCurrentUser, useGetDashboard, useGetShare, useHealthCheck, useListChildren, useListFamilyMembers, useListNotifications, useListRoutines, useListShareLogs, useListShares, useLogin, useLogout, useMarkAllNotificationsRead, useMarkNotificationRead, useRegister, useReportIncident, useRequestOtp, useRevokeShare, useSeedDemo, useUpdateChild, useUpdateChildPhoto, useUpdateFamilyMember, useUpdateProfilePhoto, useUpdateRoutine, useVerifyOtp, listRoutines,
 } from '@workspace/api-client-react';
 import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Share } from '@workspace/api-client-react';
-import { bahiaToday, DriverPage, Face, LiveMap, TrajetoView, kidName, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
+import { bahiaToday, DriverPage, Face, LiveMap, TrajetoView, kidName, kmText, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { IconBand, IconBell, IconDoc, IconHeart, IconHistory, IconLink, IconPeople, IconShield, IconTrack, IconUser, ReadIcon, readSentence } from '@/components/icons';
+import { IconBand, IconBell, IconDoc, IconHeart, IconHistory, IconLink, IconPeople, IconShield, IconTrack, IconUser, ReadIcon, readKind, readSentence } from '@/components/icons';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, formatDate, LoadingPage, Logo, PageHeader, SectionTitle, Shell, Skeleton, StatCard, TextField } from '@/components/elo-ui';
 import NotFound from '@/pages/not-found';
 import loginHero from '@/assets/login-hero.png';
@@ -80,7 +80,7 @@ function useBrowserNotificationFeed(notifications?: Array<{ id: number; title: s
   }, [notifications]);
 }
 
-function AppShell({ children, bare = false }: { children: React.ReactNode; bare?: boolean }) {
+function AppShell({ children, bare = false, hideHeader = false }: { children: React.ReactNode; bare?: boolean; hideHeader?: boolean }) {
   const { data: user } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
   const { data: notifications } = useListNotifications({ query: { queryKey: getListNotificationsQueryKey(), retry: false, refetchInterval: 30_000 } });
   useBrowserNotificationFeed(notifications);
@@ -88,64 +88,106 @@ function AppShell({ children, bare = false }: { children: React.ReactNode; bare?
   const [, setLocation] = useLocation();
   const unread = notifications?.filter(item => !item.read).length ?? 0;
   const handleLogout = () => logout.mutate(undefined, { onSuccess: () => setLocation('/login') });
-  return <Shell userName={user?.name || 'Responsável'} unread={unread} onLogout={handleLogout} bare={bare}>{children}</Shell>;
+  return <Shell userName={user?.name || 'Responsável'} unread={unread} onLogout={handleLogout} bare={bare} hideHeader={hideHeader}>{children}</Shell>;
+}
+
+const TRIP_IMG: Record<string, string> = { board: '/home/card-transporte.webp', alight: '/home/card-transporte.webp', school: '/home/card-escola.webp', trip: '/home/card-passeio.webp', other: '/home/card-escola.webp' };
+
+function PromoAvisos() {
+  const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !localStorage.getItem('elo.promo.avisos'));
+  if (!show) return null;
+  const close = () => { localStorage.setItem('elo.promo.avisos', '1'); setShow(false); };
+  return <div className="promo-pill fixed bottom-[calc(max(14px,env(safe-area-inset-bottom))+84px)] left-1/2 z-30 flex w-[calc(100%-2.5rem)] max-w-[420px] -translate-x-1/2 items-center gap-3 rounded-full py-2 pl-2 pr-2" data-testid="promo-avisos">
+    <span className="tile tile-teal !h-9 !w-9 shrink-0 !rounded-full"><IconBell size={17} /></span>
+    <button className="min-w-0 flex-1 text-left" onClick={() => { Notification.requestPermission().finally(close); }} data-testid="button-promo-avisos"><strong className="block truncate text-[14.5px] font-semibold">Ative os avisos da pulseira</strong><small className="block truncate text-[12.5px] text-muted-foreground">Saiba na hora de cada leitura</small></button>
+    <button onClick={close} aria-label="Dispensar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/[.06]"><X size={16} /></button>
+  </div>;
 }
 
 function HomePage() {
   const { data, isLoading, isError, refetch } = useGetDashboard({ query: { queryKey: getGetDashboardQueryKey() } });
+  const { data: notifications } = useListNotifications({ query: { queryKey: getListNotificationsQueryKey(), retry: false } });
   const kids = (data?.children ?? []) as Kid[];
-  const [selected, setSelected] = useState<number | null>(null);
-  const activeId = selected ?? kids[0]?.id ?? null;
+  const [selected, setSelected] = useState<number | null>(() => { const v = Number(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('elo.kid') : 0); return v || null; });
+  const activeId = (selected && kids.some(k => k.id === selected) ? selected : null) ?? kids[0]?.id ?? null;
   const { van, events, places, route } = useChildVan(activeId);
   const now = useNow();
   const routineResults = useQueries({ queries: kids.map(child => ({ queryKey: getListRoutinesQueryKey(child.id), queryFn: () => listRoutines(child.id), refetchInterval: 15_000 })) });
-  if (isLoading) return <AppShell><LoadingPage /></AppShell>;
-  if (isError || !data) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
+  useEffect(() => { if (activeId) sessionStorage.setItem('elo.kid', String(activeId)); }, [activeId]);
+  if (isLoading) return <AppShell hideHeader><LoadingPage /></AppShell>;
+  if (isError || !data) return <AppShell hideHeader><ErrorState onRetry={() => refetch()} /></AppShell>;
   const today = bahiaToday();
-  const dateLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bahia' }).format(new Date());
-  const hour = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Bahia' }).format(new Date()));
-  const hello = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+  const unread = notifications?.filter(item => !item.read).length ?? 0;
   const kid = kids.find(k => k.id === activeId);
+  const name = kidName(kid);
   const status = tripStatus(van, events, kid, now);
   const feed = routineResults.flatMap((result, i) => (result.data ?? []).filter(item => item.category === 'transport' && item.date?.slice(0, 10) === today).map(item => ({ ...item, kid: kids[i] }))).sort((x, y) => y.time.localeCompare(x.time));
   const lastFor = (id: number) => feed.find(item => item.kid?.id === id);
-  return <AppShell><div className="stagger space-y-7">
-    <div><p className="text-[13px] font-semibold uppercase tracking-[.04em] text-muted-foreground">{dateLabel}</p><h1 className="mt-1 text-[34px] font-bold leading-[1.08] tracking-[-.03em] md:text-[44px]">{hello}, {data.user?.name?.split(' ')[0] || 'por aqui'}.</h1></div>
-
-    {kids.length === 0 ? <Card><p className="text-[22px] font-bold tracking-[-.02em]">Comece pelo seu filho</p><p className="mt-1 text-[16px] text-muted-foreground">Crie o perfil da criança e acompanhe ao vivo cada leitura da pulseira: transporte, escola e passeios.</p><Link href="/criancas" className="mt-5 inline-flex rounded-2xl bg-foreground px-5 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Adicionar criança</Link></Card> : <>
-      <Link href="/trajeto" className="live-card block h-[min(62vh,440px)] md:h-[460px]" data-testid="card-live-trip">
-        {van || places.home || places.school ? <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={150} interactive={false} /> : <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_70%_0%,hsl(var(--primary)/.35),transparent_60%),linear-gradient(180deg,#e9f6f4,#dff0ee)]" />}
-        <div className="absolute inset-x-3 bottom-3 z-10 rounded-[22px] bg-white/85 p-4 shadow-[0_10px_30px_-10px_rgba(11,31,30,.35)] backdrop-blur-2xl backdrop-saturate-[1.9]">
-          <div className="flex items-center gap-3.5">
-            <Face kid={kid} size={50} />
-            <div className="min-w-0 flex-1">
-              <p className="text-[19px] font-bold leading-tight tracking-[-.02em]">{van === null && !status.last ? `Conectar ${kidName(kid)} ao transporte` : status.headline}</p>
-              <p className="mt-0.5 truncate text-[14px] text-muted-foreground">{van ? (status.live && routeLabel(route, kidName(kid)) ? routeLabel(route, kidName(kid)) : `Transporte escolar${status.live ? ` · ${status.kmh} km/h` : ''}`) : van === null ? (status.last?.description || 'Use o código enviado pela empresa de transporte') : 'Carregando…'}</p>
-            </div>
-            <span className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-semibold ${status.live ? 'bg-primary/15 text-[#0f7f72]' : 'bg-foreground/[.06] text-muted-foreground'}`}>{status.live ? 'Ao vivo' : van || status.last ? 'Ver mapa' : 'Abrir'}</span>
-          </div>
-        </div>
+  const firstName = data.user?.name?.split(' ')[0] || '';
+  const placeRows = ([['school', 'Escola', places.school], ['home', 'Casa', places.home]] as const).filter(([, , place]) => place);
+  const forYou = [
+    { href: '/trajeto', img: '/home/van.webp', label: 'Rastreio', badge: status.live ? 'Ao vivo' : '' },
+    { href: '/rotina', img: '/home/relogio.webp', label: 'Histórico', badge: '' },
+    { href: '/criancas', img: '/home/pulseira.webp', label: 'Pulseira', badge: '' },
+    { href: '/trajeto', img: '/home/mochila.webp', label: 'Escola', badge: '' },
+  ];
+  return <AppShell hideHeader><div className="space-y-7 pb-16">
+    <div className="flex items-center justify-between gap-3">
+      <Link href="/trajeto" className="flex min-w-0 items-center gap-2" data-testid="link-home-status">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.live ? 'bg-[#16c2ac] shadow-[0_0_0_4px_rgba(22,194,172,.2)]' : 'bg-foreground/25'}`} />
+        <span className="truncate text-[15px] font-semibold">{kids.length ? (status.live ? status.headline : `Olá${firstName ? `, ${firstName}` : ''}`) : `Olá${firstName ? `, ${firstName}` : ''}`}</span>
+        <ChevronRight size={16} className="shrink-0 text-foreground/40" />
       </Link>
+      <Link href="/notificacoes" className="relative flex shrink-0 items-center gap-1.5 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[14px] font-semibold" data-testid="link-home-avisos"><IconBell size={17} />Avisos{unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#ff3b30]" />}</Link>
+    </div>
 
-      {kids.length > 1 && <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">{kids.map(child => { const last = lastFor(child.id); const active = child.id === activeId; return <button key={child.id} onClick={() => setSelected(child.id)} className={`flex shrink-0 items-center gap-2.5 rounded-[20px] py-2 pl-2 pr-4 text-left transition ${active ? 'bg-foreground text-background' : 'bg-card shadow-[0_1px_2px_rgba(11,31,30,.05)]'}`} data-testid={`button-home-child-${child.id}`}><Face kid={child} size={38} /><span><strong className="block text-[15px] leading-tight">{kidName(child)}</strong><small className={`block text-[12px] ${active ? 'text-background/70' : 'text-muted-foreground'}`}>{last ? `${last.title} · ${last.time}` : 'Sem registro hoje'}</small></span></button>; })}</div>}
+    {kids.length === 0 ? <Card><p className="font-display text-[24px] font-bold tracking-[-.02em]">Comece pelo seu filho</p><p className="mt-1 text-[16px] text-muted-foreground">Crie o perfil da criança e acompanhe ao vivo cada leitura da pulseira: transporte, escola e passeios.</p><Link href="/criancas" className="mt-5 inline-flex rounded-2xl bg-foreground px-5 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Adicionar criança</Link></Card> : <>
+      <div className="kid-tabs -mx-5 -mt-2 flex gap-1 overflow-x-auto border-b border-foreground/10 px-3">{kids.map(child => { const on = child.id === activeId; return <button key={child.id} onClick={() => setSelected(child.id)} className={`kid-tab flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-[15px] font-semibold ${on ? 'kid-tab-on text-foreground' : 'text-muted-foreground'}`} data-testid={`button-home-child-${child.id}`}><Face kid={child} size={30} />{kidName(child)}</button>; })}</div>
+
+      <div className="space-y-3">
+        <Link href="/trajeto" className="where flex items-center gap-3 rounded-full py-2 pl-5 pr-2" data-testid="link-where">
+          <MapPin size={21} strokeWidth={2.4} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate font-display text-[19px] font-bold tracking-[-.01em]">Onde está {name}?</span>
+          <span className="where-btn flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[14px] font-semibold">{status.live ? <><span className="h-2 w-2 rounded-full bg-[#16c2ac]" />Ao vivo</> : <><Clock3 size={15} />Ver mapa</>}</span>
+        </Link>
+        {placeRows.length > 0 && <div className="divide-y divide-foreground/10">{placeRows.map(([key, title, place]) => { const dest = route && route.to === key; return <Link key={key} href="/trajeto" className="flex items-center gap-3.5 py-3" data-testid={`row-place-${key}`}><span className="place-tile"><span>{key === 'home' ? <IconHomeSmall /> : <IconSchoolSmall />}</span></span><span className="min-w-0 flex-1"><strong className="block text-[16px] font-semibold">{title}</strong><small className="block truncate text-[13.5px] text-muted-foreground">{place?.label}</small></span>{dest && route ? <span className="shrink-0 text-[13.5px] font-semibold text-muted-foreground">{route.kind === 'live' ? `faltam ${kmText(route.distance)}` : kmText(route.distance)}</span> : <ChevronRight size={18} className="text-foreground/30" />}</Link>; })}</div>}
+      </div>
 
       <section>
-        <SectionTitle title="Hoje" action={<Link href="/rotina" className="text-[15px] font-semibold text-[#0f8f80]" data-testid="link-see-history">Histórico</Link>} />
+        <h2 className="mb-3 font-display text-[22px] font-bold tracking-[-.01em]">Para você</h2>
+        <div className="grid grid-cols-4 gap-3">{forYou.map(item => <Link key={item.label} href={item.href} className="relative text-center" data-testid={`foryou-${item.label.toLowerCase()}`}>{item.badge && <span className="foryou-badge">{item.badge}</span>}<span className="foryou"><img src={item.img} alt="" loading="lazy" /></span><span className="mt-1.5 block text-[13.5px] font-semibold">{item.label}</span></Link>)}</div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-[22px] font-bold tracking-[-.01em]">Ao vivo agora</h2>
+        <Link href="/trajeto" className="live-card block h-[min(46vh,340px)]" data-testid="card-live-trip">
+          {van || places.home || places.school ? <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={110} interactive={false} /> : <div className="map-bg absolute inset-0" />}
+          <div className="live-panel absolute inset-x-3 bottom-3 z-10 rounded-[20px] p-3.5 shadow-[0_10px_30px_-10px_rgba(0,0,0,.35)]">
+            <div className="flex items-center gap-3">
+              <Face kid={kid} size={44} />
+              <div className="min-w-0 flex-1"><p className="truncate text-[17px] font-bold leading-tight">{van === null && !status.last ? `Conectar ${name} ao transporte` : status.headline}</p><p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{van ? (status.live && routeLabel(route, name) ? routeLabel(route, name) : `Transporte${status.live ? ` · ${status.kmh} km/h` : ''}`) : van === null ? (status.last?.description || 'Use o código enviado pela empresa de transporte') : 'Carregando…'}</p></div>
+              <ChevronRight size={18} className="shrink-0 text-foreground/40" />
+            </div>
+          </div>
+        </Link>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-[22px] font-bold tracking-[-.01em]">Hoje com seus filhos</h2>
+        <div className="trip-cards -mx-5 flex gap-3 overflow-x-auto scroll-px-5 px-5 pb-1">{kids.map(child => { const last = lastFor(child.id); const k = readKind(last?.title); return <Link key={child.id} href="/trajeto" onClick={() => sessionStorage.setItem('elo.kid', String(child.id))} className="w-[78%] max-w-[320px] shrink-0" data-testid={`trip-card-${child.id}`}><div className="trip-img"><img src={TRIP_IMG[k]} alt="" loading="lazy" /><span className="trip-chip"><Face kid={child} size={22} />{last ? last.time : 'Sem leitura'}</span></div><p className="mt-2 truncate text-[16px] font-semibold">{last ? readSentence(kidName(child), last.title) : `${kidName(child)} ainda sem leitura hoje`}</p><p className="truncate text-[13.5px] text-muted-foreground">{last?.description || 'A pulseira avisa assim que for lida'}</p></Link>; })}</div>
+      </section>
+
+      <section>
+        <SectionTitle title="Atividade de hoje" action={<Link href="/rotina" className="text-[15px] font-semibold text-[#0f8f80]" data-testid="link-see-history">Histórico</Link>} />
         <div className="group-ios">{feed.length ? feed.slice(0, 6).map(item => <div key={`${item.kid?.id}-${item.id}`} className="flex items-center gap-3.5 px-4 py-3.5" data-testid={`row-today-${item.id}`}><span className="relative shrink-0"><Face kid={item.kid} size={42} /><span className="absolute -bottom-1 -right-1 rounded-full ring-[2.5px] ring-card"><ReadIcon title={item.title} size={20} /></span></span><div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{readSentence(kidName(item.kid), item.title)}</p><p className="truncate text-[13px] text-muted-foreground">{item.description}</p></div><span className="text-[16px] font-semibold tabular-nums text-foreground/75">{item.time}</span></div>) : <p className="px-4 py-5 text-[15px] text-muted-foreground">Nenhuma leitura hoje. Quando a pulseira for lida no transporte, na escola ou num passeio, aparece aqui na hora.</p>}</div>
       </section>
     </>}
-
-    <section>
-      <SectionTitle title="Atalhos" />
-      <div className="group-ios">{[
-        { href: '/trajeto', title: 'Rastreio ao vivo', text: 'Transporte, escola e passeios no mapa', icon: IconTrack, color: 'tile-teal' },
-        { href: '/rotina', title: 'Histórico', text: 'Cada leitura da pulseira, com horário', icon: IconHistory, color: 'tile-ink' },
-        { href: '/criancas', title: 'Crianças', text: 'Perfil, foto e dados', icon: IconHeart, color: 'tile-coral' },
-        { href: '/pessoas', title: 'Pessoas', text: 'Quem também acompanha', icon: IconPeople, color: 'tile-blue' },
-      ].map(({ href, title, text, icon: Icon, color }) => <Link key={href} href={href} className="flex items-center gap-3.5 px-4 py-3 transition active:bg-foreground/[.04]" data-testid={`shortcut-${href.slice(1)}`}><span className={`tile ${color}`}><Icon size={19} strokeWidth={2} /></span><span className="min-w-0 flex-1"><strong className="block text-[16px] font-semibold">{title}</strong><small className="block truncate text-[13px] text-muted-foreground">{text}</small></span><ChevronRight size={18} className="text-foreground/30" /></Link>)}</div>
-    </section>
+    <PromoAvisos />
   </div></AppShell>;
 }
+
+function IconHomeSmall() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 2.6 11a1 1 0 0 0 1.3 1.5l.6-.5V20a1 1 0 0 0 1 1h4.3v-5.6h4.4V21h4.3a1 1 0 0 0 1-1v-8l.6.5a1 1 0 0 0 1.3-1.5Z" /></svg>; }
+function IconSchoolSmall() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1.5 8.5 12 14l8.5-4.45V16h2V8.5Zm-6.5 9.3V16c0 1.9 2.9 3.6 6.5 3.6s6.5-1.7 6.5-3.6v-3.7L12 15.7Z" /></svg>; }
 
 function ChildMini({ child }: { child: Child }) {
   return <Link href={`/criancas/${child.id}`} className="group flex items-center gap-3 rounded-xl p-3 transition hover:bg-muted" data-testid={`card-child-mini-${child.id}`}><span className="grid h-11 w-11 place-items-center rounded-2xl text-lg font-bold" style={{ background: child.accent || 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }}>{(child.preferredName || child.name).slice(0, 1)}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{child.preferredName || child.name}</strong><small className="mt-0.5 block truncate text-xs text-muted-foreground">{child.nextEvent || 'Tudo em dia'}</small></span><ChevronRight size={17} className="text-muted-foreground transition group-hover:translate-x-1" /></Link>;

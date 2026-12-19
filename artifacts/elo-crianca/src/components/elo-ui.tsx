@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'wouter';
 import { Heart } from 'lucide-react';
+import { EloSymbol, EloWordmark } from '@/components/brand';
 import { IconBell, IconHistory, IconHome, IconMenu, IconTrack } from '@/components/icons';
 
 export const navItems = [
@@ -10,21 +11,18 @@ export const navItems = [
 ];
 
 export function Logo({ light = false, animateMark = false }: { light?: boolean; animateMark?: boolean }) {
-  return <Link href="/" className="flex items-center gap-2.5" data-testid="link-logo">
-    <span className={`relative block h-9 w-[54px] ${animateMark ? 'login-logo-mark' : ''}`} aria-hidden="true">
-      <span className={`absolute left-0 top-1 h-8 w-8 rounded-full border-[3px] ${light ? 'border-secondary' : 'border-primary'}`} />
-      <span className={`absolute right-0 top-1 h-8 w-8 rounded-full border-[3px] ${light ? 'border-secondary' : 'border-primary'}`} />
-      <span className={`absolute left-[25px] top-[17px] h-[3px] w-2 ${light ? 'bg-secondary' : 'bg-primary'}`} />
-    </span>
-    <span className={`font-display text-[18px] font-extrabold uppercase tracking-[.02em] ${light ? 'text-sidebar-foreground' : 'text-foreground'}`}>ELO Criança</span>
+  return <Link href="/" className="flex items-center gap-2.5" data-testid="link-logo" aria-label="ELO Criança">
+    <EloSymbol className={`h-[26px] w-auto text-[#04C6BF] ${animateMark ? 'login-logo-mark' : ''}`} />
+    <EloWordmark className={`h-[19px] w-auto ${light ? 'text-white' : 'text-[#04C6BF]'}`} />
+    <span className={`brand-font text-[15px] font-bold leading-none ${light ? 'text-white/80' : 'text-foreground/70'}`}>Criança</span>
   </Link>;
 }
 
-export function Shell({ children, userName = 'Responsável', unread = 0, bare = false }: { children: React.ReactNode; userName?: string; unread?: number; onLogout?: () => void; bare?: boolean }) {
+export function Shell({ children, userName = 'Responsável', unread = 0, bare = false, hideHeader = false }: { children: React.ReactNode; userName?: string; unread?: number; onLogout?: () => void; bare?: boolean; hideHeader?: boolean }) {
   const [location] = useLocation();
   return <div className={`min-h-[100dvh] bg-background text-foreground ${bare ? 'trip-page' : ''}`}>
     {bare ? children : <main className="min-w-0">
-      <header className="sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
+      {!hideHeader && <header className="sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto box-content flex h-[60px] max-w-[1100px] items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
           <Logo />
           <div className="ml-auto flex items-center gap-1.5">
@@ -32,8 +30,8 @@ export function Shell({ children, userName = 'Responsável', unread = 0, bare = 
             <Link href="/perfil" className="grid h-9 w-9 place-items-center rounded-full bg-foreground text-[13px] font-semibold text-background" aria-label="Meu perfil" data-testid="link-header-profile">{userName.slice(0, 1).toUpperCase()}</Link>
           </div>
         </div>
-      </header>
-      <div className="mx-auto max-w-[1100px] px-5 pb-36 pt-6 md:px-8 md:pt-10">{children}</div>
+      </header>}
+      <div className={`mx-auto max-w-[1100px] px-5 pb-36 md:px-8 md:pt-10 ${hideHeader ? 'pt-[calc(env(safe-area-inset-top)+14px)]' : 'pt-6'}`}>{children}</div>
     </main>}
     <nav className="liquid-nav fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 items-center justify-around p-1.5" aria-label="Navegação principal" data-testid="bottom-navigation">
       {navItems.map(item => {

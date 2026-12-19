@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELO para empresas de transporte escolar</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Para vans e ônibus escolares: pulseira com QR Code registra cada embarque e desembarque, e os pais acompanham o trajeto ao vivo no app. Gratuito para a empresa.">
+<meta name="theme-color" content="#81d8d0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--tf:#81d8d0;--tf-d:#4fbfb5;--tf-l:#e9f8f6;--ink:#0b1f1e;--mut:#4d6b68;--r:28px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;color:var(--ink);background:#fff;line-height:1.45;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+.wrap{width:min(1080px,90vw);margin:0 auto}
+h1,h2{letter-spacing:-.035em;line-height:1.03;font-weight:700}
+h1{font-size:clamp(2.8rem,5.6vw,5rem)}
+h2{font-size:clamp(2.2rem,5.2vw,4rem)}
+h3{letter-spacing:-.025em;line-height:1.12;font-weight:700}
+.sub{font-size:clamp(1.1rem,2vw,1.45rem);color:var(--mut);max-width:30ch;margin-top:1.2rem;letter-spacing:-.01em;text-wrap:pretty}
+.center{text-align:center}.center .sub{margin-inline:auto}
+.eyebrow{font-weight:600;color:var(--tf-d);margin-bottom:1.1rem;letter-spacing:.02em;font-size:1rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:1.05rem;padding:.95rem 1.8rem;border-radius:999px;text-decoration:none;transition:transform .3s,background .3s,opacity .3s;white-space:nowrap}
+.btn-ink{background:var(--ink);color:#fff}.btn-ink:hover{transform:scale(1.04)}
+.btn-tf{background:var(--tf);color:var(--ink)}.btn-tf:hover{transform:scale(1.04)}
+.btn-link{color:var(--ink);padding:.95rem .4rem}.btn-link:hover{opacity:.6}
+.btn-link::after{content:"\00a0›"}
+.btn[disabled]{opacity:.55;cursor:default;transform:none}
+.reveal{opacity:0;transform:translateY(40px);transition:opacity 1s cubic-bezier(.2,.7,.2,1),transform 1s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}.d1{transition-delay:.12s}.d2{transition-delay:.24s}.d3{transition-delay:.36s}
+section{padding:140px 0}
+figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;color:var(--mut);margin-top:1.2rem}
+
+/* nav */
+nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,backdrop-filter .3s}
+nav.solid{background:rgba(255,255,255,.78);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 1px 0 rgba(0,0,0,.06)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:800;letter-spacing:.01em;text-transform:uppercase;font-size:1rem}
+.logo svg{width:44px;height:24px}
+.logo small{font-weight:600;text-transform:none;letter-spacing:0;color:var(--mut);font-size:.9rem;padding-left:.6rem;border-left:1px solid rgba(11,31,30,.2)}
+.navr{display:flex;align-items:center;gap:1.4rem}
+.navl{font-size:.9rem;font-weight:600;text-decoration:none;opacity:.7;transition:opacity .3s}.navl:hover{opacity:1}
+nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
+@media(max-width:560px){.navl,.logo small{display:none}}
+
+/* hero */
+.hero{min-height:100vh;padding:120px 0 90px;position:relative;overflow:hidden;display:grid;align-items:center;background:linear-gradient(165deg,#b9ece6 0%,var(--tf) 46%,#6ccbc1 100%)}
+.hero::before{content:"";position:absolute;width:1100px;height:1100px;border-radius:50%;left:-12%;top:-30%;background:radial-gradient(circle,rgba(255,255,255,.6),rgba(255,255,255,0) 62%);pointer-events:none}
+.hero::after{content:"";position:absolute;width:700px;height:700px;border-radius:50%;right:-10%;bottom:-30%;background:radial-gradient(circle,rgba(11,31,30,.14),rgba(11,31,30,0) 65%);pointer-events:none}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.15fr .85fr;gap:4rem;align-items:center}
+.hero .eyebrow{color:#0d4f4a}
+.hero .sub{color:#145a55;max-width:28ch}
+.cta{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
+.center .cta{justify-content:center}
+.free-note{margin-top:1.1rem;font-weight:600;color:#0d4f4a;font-size:1rem;display:flex;align-items:center;gap:.55rem}
+.free-note b{width:.55rem;height:.55rem;border-radius:50%;background:var(--ink);box-shadow:0 0 0 4px rgba(11,31,30,.12)}
+.shot{position:relative}
+.shot .ph{border-radius:36px;overflow:hidden;box-shadow:0 60px 90px -40px rgba(8,70,65,.65);aspect-ratio:4/5;background:#cfe9e5}
+.shot .ph img{display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.08);transition:transform 2.2s cubic-bezier(.2,.7,.2,1)}
+.shot.in .ph img{transform:none}
+.chipf{position:absolute;display:flex;align-items:center;gap:.7rem;padding:.75rem 1rem .75rem .8rem;border-radius:20px;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);box-shadow:0 20px 40px -16px rgba(8,70,65,.5);font-size:.86rem;font-weight:700;white-space:nowrap;opacity:0;transform:translateY(16px);transition:opacity .9s .9s,transform .9s .9s cubic-bezier(.2,.8,.2,1)}
+.shot.in .chipf{opacity:1;transform:none}
+.chipf small{display:block;font-weight:500;color:var(--mut);font-size:.76rem}
+.chipf .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(140deg,#4fd1c5,#2a9fb0)}
+.chipf .dot{width:.6rem;height:.6rem;border-radius:50%;background:#1fbfa9;box-shadow:0 0 0 4px rgba(31,191,169,.22);flex:none;margin:0 .15rem}
+.chipf .t{color:#1b8a80;margin-left:.3rem}
+.c1{left:-9%;top:12%;animation:cf 6s ease-in-out infinite 2s}
+.c2{right:-7%;bottom:10%;transition-delay:1.25s;animation:cf 6s ease-in-out infinite 3.5s}
+@keyframes cf{50%{translate:0 -10px}}
+@media(max-width:900px){
+  .hero{padding:110px 0 70px;min-height:0}
+  .hero .wrap{grid-template-columns:1fr;gap:3rem}
+  .shot{max-width:460px;width:100%;margin:0 auto}
+  .c1{left:4%;top:5%}.c2{right:4%;bottom:5%}
+}
+
+/* banner */
+.banner{background:#fff;padding:0;overflow:hidden}
+.banner img{display:block;width:100%;height:auto}
+.banner .reveal{transform:scale(1.04)}
+.banner .reveal.in{transform:none;transition-duration:1.4s}
+@media(max-width:700px){.banner img{aspect-ratio:1/1;object-fit:cover;object-position:100% 50%}}
+
+/* telas do app */
+.demo{background:#fff;overflow-x:clip}
+.stage{margin-top:5rem;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5rem;align-items:start}
+.phone{position:relative;width:min(272px,100%);margin:0 auto;border-radius:54px;padding:10px;background:linear-gradient(150deg,#3a4246 0%,#0d1112 38%,#1c2427 70%,#4a5559 100%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),inset 0 0 0 4px rgba(0,0,0,.6),0 50px 90px -34px rgba(8,70,65,.6);transform:perspective(1400px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.phone::before{content:"";position:absolute;inset:12% -14% -8%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(129,216,208,.75),transparent);filter:blur(38px)}
+.phone .scr{position:relative;overflow:hidden;border-radius:44px}
+.phone .scr::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 10px 0 22px -14px rgba(0,0,0,.55),inset -10px 0 22px -14px rgba(0,0,0,.55);background:linear-gradient(115deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.06) 22%,transparent 40%)}
+.phone img{display:block;width:100%;height:auto}
+.stage figure:first-child .phone{--ry:14deg}.stage figure:last-child .phone{--ry:-14deg}
+.stage .mid .phone{transform:perspective(1400px) scale(1.07);animation:pfloat 6s ease-in-out infinite}
+.stage figure:hover .phone{--ry:0deg}
+@keyframes pfloat{50%{transform:perspective(1400px) scale(1.07) translateY(-12px)}}
+.note{margin-top:2.5rem;font-size:.8rem;color:var(--mut);text-align:center}
+@media(max-width:960px){.stage{grid-template-columns:1fr;gap:3.5rem}.stage figure .phone{--ry:0deg}.stage .mid{order:-1}}
+
+/* pulseira */
+.wrist{background:var(--tf);padding:0}
+.wrist .grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;min-height:80vh}
+.wrist .sub{color:#145a55}
+.wrist img{width:100%;height:auto;display:block;-webkit-mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 84%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 84%,transparent);mask-composite:intersect}
+@media(max-width:860px){.wrist .grid{grid-template-columns:1fr;padding-top:96px;gap:2rem;min-height:0}.wrist .wrap{width:100%}.wrist .grid>div{padding:0 5vw}}
+
+/* como começa */
+.steps{background:var(--tf-l)}
+.steps .grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:5rem;align-items:center;margin-top:4.5rem}
+.steps .pic{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 80px -40px rgba(8,70,65,.55)}
+.steps .pic img{display:block;width:100%;height:100%;object-fit:cover}
+.steps ol{list-style:none;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:5.2rem 1fr;gap:1rem;padding:2.2rem 0;border-top:1px solid rgba(11,31,30,.12)}
+.steps li:first-child{border-top:0;padding-top:0}
+.num{font-size:3rem;font-weight:700;letter-spacing:-.05em;line-height:1;background:linear-gradient(160deg,var(--tf),#2a9f95);-webkit-background-clip:text;background-clip:text;color:transparent}
+.steps h3{font-size:clamp(1.5rem,2.4vw,1.9rem)}
+.steps p{color:var(--mut);margin-top:.5rem;font-size:1.08rem;max-width:34ch;text-wrap:pretty}
+@media(max-width:900px){.steps .grid{grid-template-columns:1fr;gap:3.5rem;margin-top:3.5rem}.steps .pic{max-width:460px;width:100%;margin:0 auto;aspect-ratio:1/1}.steps li{grid-template-columns:3.8rem 1fr}.num{font-size:2.4rem}}
+
+/* custo zero */
+.price{background:var(--ink);color:#fff;position:relative;overflow:hidden}
+.price::before{content:"";position:absolute;width:1000px;height:1000px;left:50%;top:-55%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(129,216,208,.26),rgba(129,216,208,0) 62%);pointer-events:none}
+.price .wrap{position:relative}
+.price .eyebrow{color:var(--tf)}
+.price .sub{color:#a8cfca}
+.grad{background:linear-gradient(120deg,#c7f5f0,var(--tf) 60%,var(--tf-d));-webkit-background-clip:text;background-clip:text;color:transparent}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:4.5rem auto 0;max-width:860px;text-align:left}
+.plan{border-radius:var(--r);padding:2.4rem 2.2rem 2.6rem;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.plan.hl{background:linear-gradient(160deg,rgba(129,216,208,.24),rgba(129,216,208,.06));box-shadow:inset 0 0 0 1.5px rgba(129,216,208,.55)}
+.plan .who{font-weight:600;color:#a8cfca;font-size:.95rem}
+.plan .val{font-size:clamp(3rem,6vw,4.4rem);font-weight:700;letter-spacing:-.045em;line-height:1;margin-top:1.4rem;white-space:nowrap}
+.plan .val span{font-size:.36em;letter-spacing:-.01em;font-weight:600;color:#a8cfca;margin-left:.3rem}
+.plan p{margin-top:1.1rem;color:#d6ecea;font-size:1.05rem}
+@media(max-width:760px){.plans{grid-template-columns:1fr;margin-top:3.5rem}}
+
+/* por que */
+.why{background:#fff}
+.list{margin-top:4rem;border-bottom:1px solid #e6eceb}
+.row{display:grid;grid-template-columns:1fr 1.15fr;gap:2rem;align-items:baseline;padding:2.1rem 0;border-top:1px solid #e6eceb}
+.row h3{font-size:clamp(1.5rem,2.6vw,2.1rem)}
+.row p{color:var(--mut);font-size:1.12rem;max-width:40ch;text-wrap:pretty}
+@media(max-width:760px){.row{grid-template-columns:1fr;gap:.5rem;padding:1.7rem 0}}
+
+/* contato */
+.contact{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%)}
+.formcard{max-width:540px;margin:3.5rem auto 0;background:#fff;border-radius:32px;padding:2.2rem;text-align:left;box-shadow:0 40px 80px -50px rgba(8,70,65,.45),inset 0 0 0 1px rgba(11,31,30,.06)}
+form{display:grid;gap:.9rem}
+label{font-weight:600;font-size:.85rem;color:var(--mut)}
+input,select{width:100%;margin-top:.35rem;font:inherit;padding:1rem 1.1rem;border-radius:14px;border:1px solid transparent;background:var(--tf-l);color:var(--ink);outline:none;transition:border .3s}
+select{-webkit-appearance:none;appearance:none;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+input:focus,select:focus{border-color:var(--tf-d)}
+input[aria-invalid="true"]{border-color:#b4462f}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+@media(max-width:520px){.two{grid-template-columns:1fr}}
+form .btn{margin-top:.4rem}
+.msg{font-size:.9rem;text-align:center;min-height:1.3em;color:#1b8a80;font-weight:600}
+.msg.err{color:#b4462f}
+
+footer{padding:2.2rem 0 5rem;font-size:.85rem;color:var(--mut);text-align:center;border-top:1px solid #eee}
+footer a{font-weight:600;color:var(--ink);text-decoration:none}footer a:hover{opacity:.6}
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));background:rgba(255,255,255,.85);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);display:none;justify-content:space-between;align-items:center;gap:.8rem;font-weight:700;font-size:.9rem;transform:translateY(110%);transition:transform .4s}
+.sticky small{display:block;font-weight:500;color:var(--mut);font-size:.78rem}
+.sticky.show{transform:none}.sticky .btn{padding:.7rem 1.2rem;font-size:.92rem}
+@media(max-width:700px){.sticky{display:flex}section{padding:96px 0}}
+@media(max-width:400px){h1{font-size:clamp(2.3rem,11.5vw,2.8rem)}.why h2{font-size:clamp(1.7rem,8.4vw,2.2rem)}.plan{padding:2rem 1.6rem 2.2rem}.plan .val{white-space:normal}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal,.chipf{opacity:1;transform:none}}
+
+/* iPhone 18 Pro Max · laranja */
+.phone{border-radius:60px;padding:4px;background:linear-gradient(145deg,#f9b98b 0%,#ee7c37 17%,#d0611f 45%,#f39553 69%,#b44f19 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),inset 0 -2px 4px rgba(90,30,0,.35),0 50px 90px -34px rgba(150,62,12,.5)}
+.phone .scr{border:7px solid #060606;border-radius:56px;background:#060606}
+.phone .scr::before{content:"";position:absolute;z-index:3;left:50%;top:1.55%;transform:translateX(-50%);width:29%;height:3.9%;border-radius:999px;background:#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.phone .key{position:absolute;width:3px;border-radius:2px;background:linear-gradient(90deg,#9f4416,#f5a56e)}
+.phone .k1{right:-2px;top:25%;height:11%}.phone .k5{right:-2px;top:45%;height:6%}
+.phone .k2{left:-2px;top:18%;height:3.6%;background:linear-gradient(270deg,#9f4416,#f5a56e)}
+.phone .k3{left:-2px;top:25%;height:7%;background:linear-gradient(270deg,#9f4416,#f5a56e)}
+.phone .k4{left:-2px;top:33.5%;height:7%;background:linear-gradient(270deg,#9f4416,#f5a56e)}
+.phone::before{background:radial-gradient(closest-side,rgba(240,140,80,.45),rgba(129,216,208,.35) 55%,transparent)}
+.demo-access{display:inline-flex;align-items:center;gap:.85rem;margin-top:1.4rem;padding:.55rem 1.1rem .55rem .55rem;border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;box-shadow:0 1px 2px rgba(11,31,30,.06),0 18px 40px -22px rgba(11,31,30,.45);transition:transform .3s,box-shadow .3s;text-align:left}
+.demo-access:hover{transform:translateY(-2px);box-shadow:0 1px 2px rgba(11,31,30,.06),0 24px 48px -22px rgba(11,31,30,.5)}
+.demo-access .faces{display:flex}.demo-access .faces img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2.5px solid #fff;box-shadow:0 4px 10px -4px rgba(11,31,30,.45)}
+.demo-access .faces img+img{margin-left:-12px}
+.demo-access .dt{display:flex;flex-direction:column;line-height:1.2}.demo-access b{font-size:1rem}.demo-access small{font-size:.82rem;opacity:.6}
+.demo-access i{font-style:normal;font-size:1.4rem;opacity:.35;margin-left:.2rem}
+</style>
+</head>
+<body>
+
+<nav id="nav"><div class="wrap">
+  <a class="logo" href="#top" aria-label="ELO Criança para empresas">
+    <svg viewBox="0 0 64 34" fill="none"><circle cx="16" cy="17" r="13" stroke="#0b1f1e" stroke-width="3.4"/><circle cx="48" cy="17" r="13" stroke="#0b1f1e" stroke-width="3.4"/><path d="M28.5 15 Q32 11.5 35.5 15" stroke="#0b1f1e" stroke-width="3.4" stroke-linecap="round"/></svg>
+    ELO Criança <small>Empresas</small>
+  </a>
+  <div class="navr">
+    <a class="navl" href="./">Para pais</a>
+    <a class="btn btn-ink" href="#contato">Falar conosco</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+  <div>
+    <p class="eyebrow reveal">Para vans e ônibus escolares</p>
+    <h1 class="reveal d1">Seu transporte<br>mais seguro.</h1>
+    <p class="sub reveal d2">A pulseira com QR Code registra cada embarque e desembarque. Os pais acompanham o trajeto ao vivo no app.</p>
+    <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero no meu transporte</a><a class="btn btn-link" href="#como">Como começa</a></div>
+    <p class="free-note reveal d3"><b></b>Gratuito para a empresa</p>
+  </div>
+  <div class="shot reveal d1">
+    <div class="ph"><img src="img/motorista2.jpg?v=5" alt="Monitora do transporte escolar acompanhando o embarque das crianças na van" width="1100" height="1375"></div>
+    <div class="chipf c1" aria-hidden="true"><span class="av">L</span><div>Lucas está a bordo<small>Transporte escolar · ao vivo</small></div></div>
+    <div class="chipf c2" aria-hidden="true"><span class="dot"></span>Embarque registrado<span class="t">07:12</span></div>
+  </div>
+</div></header>
+
+<section class="banner" aria-label="Embarque seguro, pais tranquilos">
+  <img class="reveal" src="img/embarque-seguro.jpg?v=5" srcset="img/embarque-seguro-1000.jpg?v=5 1000w, img/embarque-seguro.jpg?v=5 2048w" sizes="100vw" alt="Van e ônibus escolares e uma criança com a pulseira ELO de QR Code. Embarque seguro, pais tranquilos: cada criança identificada na entrada e na saída da van e do ônibus escolar." width="2048" height="1152">
+</section>
+
+<section class="demo"><div class="wrap">
+  <div class="center">
+    <p class="eyebrow reveal">O que os pais veem</p>
+    <h2 class="reveal d1">Transparência<br>em cada trajeto.</h2>
+    <p class="sub reveal d2">Mapa ao vivo com o rosto da criança e a foto do motorista. Rota, velocidade e cada embarque com dia e horário.</p>
+  </div>
+  <div class="stage reveal d1">
+    <figure><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-home.jpg?v=7" width="780" height="1688" loading="lazy" alt="Tela inicial do app ELO Criança: Lucas está a bordo"></div></div><figcaption>Início</figcaption></figure>
+    <figure class="mid"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-mapa.jpg?v=7" width="780" height="1688" loading="lazy" alt="Trajeto ao vivo do transporte escolar no mapa, com velocidade"></div></div><figcaption>Trajeto ao vivo</figcaption></figure>
+    <figure><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-rotina.jpg?v=7" width="780" height="1688" loading="lazy" alt="Histórico de embarques e desembarques com dia e horário"></div></div><figcaption>Histórico</figcaption></figure>
+  </div>
+  <div class="center"><a class="demo-access" href="/demonstracao"><span class="faces"><img src="img/demo-lucas.jpg" alt=""><img src="img/demo-helena.jpg" alt=""><img src="img/demo-sofia.jpg" alt=""></span><span class="dt"><b>Ver demonstração</b><small>O app dos pais por dentro</small></span><i aria-hidden="true">›</i></a></div>
+  <p class="note">Telas do app ELO Criança com dados de exemplo.</p>
+</div></section>
+
+<section class="wrist"><div class="wrap grid">
+  <div>
+    <h2 class="reveal">Um QR Code<br>por criança.</h2>
+    <p class="sub reveal d1">Pulseira de silicone, higiênica. Coloca no embarque, tira quando chega em casa. O QR Code é lido e o horário fica registrado.</p>
+  </div>
+  <img class="reveal d1" src="img/pulso-crianca.jpg?v=5" loading="lazy" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
+</div></section>
+
+<section class="steps" id="como"><div class="wrap">
+  <div class="center">
+    <h2 class="reveal">Como começa.</h2>
+    <p class="sub reveal d1">Três passos, direto no app.</p>
+  </div>
+  <div class="grid">
+    <div class="pic reveal"><img src="img/motorista.jpg?v=5" alt="Motorista do transporte escolar com o celular, ao lado de uma criança com a pulseira ELO" width="1100" height="1375" loading="lazy"></div>
+    <ol>
+      <li class="reveal"><span class="num">01</span><div><h3>Cadastre o veículo.</h3><p>No app, cadastre a van ou o ônibus e receba o código do veículo.</p></div></li>
+      <li class="reveal d1"><span class="num">02</span><div><h3>Envie o código aos pais.</h3><p>Com ele, os pais conectam o filho no app.</p></div></li>
+      <li class="reveal d2"><span class="num">03</span><div><h3>Faça o trajeto.</h3><p>O celular do veículo compartilha a localização. A pulseira registra cada embarque e desembarque.</p></div></li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="price"><div class="wrap center">
+  <p class="eyebrow reveal">Quanto custa</p>
+  <h2 class="reveal d1"><span class="grad">Custo zero</span><br>para a empresa.</h2>
+  <p class="sub reveal d2">O app do transporte é gratuito. Só os pais assinam.</p>
+  <div class="plans">
+    <div class="plan hl reveal"><p class="who">Empresa de transporte</p><p class="val grad">R$&nbsp;0</p><p>App gratuito. Sem mensalidade, sem custo.</p></div>
+    <div class="plan reveal d1"><p class="who">Pais</p><p class="val">R$&nbsp;49,90<span>por mês</span></p><p>Pulseira inclusa.</p></div>
+  </div>
+</div></section>
+
+<section class="why"><div class="wrap">
+  <div class="center">
+    <h2 class="reveal">Bom para a empresa.<br>Melhor para os pais.</h2>
+  </div>
+  <div class="list">
+    <div class="row reveal"><h3>Menos ligações.</h3><p>Menos mensagens de pais perguntando onde está o transporte.</p></div>
+    <div class="row reveal"><h3>Um diferencial.</h3><p>Para fechar novos contratos e renovar os atuais.</p></div>
+    <div class="row reveal"><h3>Profissionalismo.</h3><p>Transparência que os pais enxergam todos os dias.</p></div>
+    <div class="row reveal"><h3>Pais tranquilos.</h3><p>Eles acompanham o trajeto ao vivo, do embarque à chegada.</p></div>
+    <div class="row reveal"><h3>Histórico organizado.</h3><p>Dia e hora de cada embarque e desembarque, se surgir alguma dúvida.</p></div>
+    <div class="row reveal"><h3>Passeios da escola.</h3><p>A mesma pulseira registra a saída e a chegada nos passeios e excursões.</p></div>
+  </div>
+</div></section>
+
+<section class="contact" id="contato"><div class="wrap center">
+  <h2 class="reveal">Vamos<br>conversar.</h2>
+  <p class="sub reveal d1">Deixe seus dados. A gente chama você no WhatsApp.</p>
+  <div class="formcard reveal d1">
+    <form id="lead" novalidate>
+      <label>Seu nome<input name="nome" placeholder="Como podemos te chamar?" autocomplete="name"></label>
+      <label>Empresa<input name="empresa" placeholder="Nome do transporte escolar" autocomplete="organization"></label>
+      <div class="two">
+        <label>WhatsApp<input name="tel" type="tel" inputmode="tel" placeholder="(71) 90000-0000" autocomplete="tel"></label>
+        <label>Veículos<select name="veiculos">
+          <option value="1">1</option>
+          <option value="2 a 5">2 a 5</option>
+          <option value="6 a 10">6 a 10</option>
+          <option value="Mais de 10">Mais de 10</option>
+        </select></label>
+      </div>
+      <button class="btn btn-ink" type="submit">Quero no meu transporte</button>
+      <div class="msg" id="msg" role="status"></div>
+    </form>
+  </div>
+</div></section>
+
+<footer>© ELO Criança · <a href="./">Para pais</a></footer>
+<div class="sticky" id="sticky"><span>ELO Criança<small>App gratuito</small></span><a class="btn btn-ink" href="#contato">Quero no meu transporte</a></div>
+
+<script>
+const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');
+let atForm=false;
+const onScroll=()=>{nav.classList.toggle('solid',scrollY>40);sticky.classList.toggle('show',scrollY>700&&!atForm)};onScroll();addEventListener('scroll',onScroll,{passive:true});
+new IntersectionObserver(([e])=>{atForm=e.isIntersecting;onScroll()}).observe(document.getElementById('contato'));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+(function(){ // formulário
+  const form=document.getElementById('lead'),msg=document.getElementById('msg'),btn=form.querySelector('button');
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const f=new FormData(form),nome=(f.get('nome')||'').trim(),telefone=(f.get('tel')||'').replace(/\D/g,'');
+    msg.classList.remove('err');
+    const bad=!nome?form.nome:telefone.length<10?form.tel:null;
+    form.nome.setAttribute('aria-invalid',!nome);form.tel.setAttribute('aria-invalid',telefone.length<10);
+    if(bad){msg.classList.add('err');msg.textContent='Preencha seu nome e um WhatsApp válido.';bad.focus();return}
+    btn.disabled=true;msg.textContent='Enviando…';
+    try{
+      const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        nome,telefone,perfil:'Empresa de transporte escolar',
+        empresa:(f.get('empresa')||'').trim(),veiculos:f.get('veiculos')||'',origem:'vendas-empresas'})});
+      if(!r.ok)throw new Error(r.status);
+      form.reset();msg.textContent='Obrigado, '+nome+'! Vamos te chamar no WhatsApp.';
+    }catch(err){msg.classList.add('err');msg.textContent='Não foi possível enviar agora. Tente de novo em instantes.'}
+    finally{btn.disabled=false}
+  });
+})();
+</script>
+</body>
+</html>

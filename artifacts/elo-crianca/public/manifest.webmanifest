@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ELO Criança",
   "short_name": "ELO",
-  "description": "Transporte escolar com segurança: o trajeto ao vivo no mapa e cada embarque e desembarque do seu filho registrado pela pulseira com QR Code.",
+  "description": "Rastreio da pulseira com QR Code: transporte, escola e passeios. Cada leitura registrada e o mapa ao vivo para os pais.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",
