@@ -206,6 +206,19 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
 .driver .phone{--ry:-10deg;transform:perspective(1400px) rotateY(var(--ry));transition:transform .6s}
 .driver figure:hover .phone{--ry:0deg}
 @media(max-width:860px){.driver .grid{grid-template-columns:1fr;gap:3rem}.driver .phone{--ry:0deg}.driver .txt{text-align:center}.driver .sub{margin-inline:auto}.driver .pts{justify-items:start;width:max-content;margin-inline:auto}}
+
+/* celulares lado a lado no celular, deslizando; sem 3D (o Safari do iPhone deixa a tela preta) */
+.phone .scr{-webkit-mask-image:-webkit-radial-gradient(white,black);isolation:isolate}
+@media(max-width:960px){
+  .stage{display:flex;grid-template-columns:none;gap:1.1rem;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:3rem;margin-inline:calc(50% - 50vw);padding:1.2rem 19vw 1.6rem;align-items:start}
+  .stage::-webkit-scrollbar{display:none}
+  .stage figure{flex:0 0 62vw;max-width:300px;scroll-snap-align:center}
+  .stage .mid{order:0}
+  .stage figure .phone,.stage .mid .phone{transform:none!important;animation:none!important;width:100%}
+  .driver .phone{transform:none!important}
+}
+.stage-dots{display:none}
+@media(max-width:960px){.stage-dots{display:flex;justify-content:center;gap:.45rem;margin-top:.4rem}.stage-dots i{width:7px;height:7px;border-radius:50%;background:rgba(11,31,30,.2);transition:all .3s}.stage-dots i.on{width:20px;border-radius:4px;background:var(--ink)}}
 </style>
 </head>
 <body>
@@ -363,6 +376,13 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
     finally{btn.disabled=false}
   });
 })();
+</script>
+<script>
+document.querySelectorAll('.stage').forEach(st=>{const figs=[...st.querySelectorAll('figure')];if(figs.length<2)return;
+const dots=document.createElement('div');dots.className='stage-dots';dots.setAttribute('aria-hidden','true');figs.forEach(()=>dots.appendChild(document.createElement('i')));st.after(dots);
+const upd=()=>{const c=st.scrollLeft+st.clientWidth/2;let k=0,b=1e9;figs.forEach((f,i)=>{const m=f.offsetLeft+f.offsetWidth/2,d=Math.abs(m-c);if(d<b){b=d;k=i}});[...dots.children].forEach((d,i)=>d.classList.toggle('on',i===k))};
+st.addEventListener('scroll',upd,{passive:true});
+if(matchMedia('(max-width:960px)').matches){const mid=st.querySelector('.mid')||figs[1];requestAnimationFrame(()=>{st.scrollLeft=mid.offsetLeft-(st.clientWidth-mid.offsetWidth)/2;upd()})}else upd();});
 </script>
 </body>
 </html>
