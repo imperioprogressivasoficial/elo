@@ -58,7 +58,7 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .band-sh{position:absolute;left:-16.43%;top:-23.84%;width:132.86%;max-width:none;height:auto;z-index:-1;pointer-events:none}
 .bandshadow{position:absolute;left:18%;right:18%;bottom:-6%;height:9%;border-radius:50%;background:rgba(8,70,65,.28);filter:blur(18px);animation:bshadow 7s ease-in-out infinite;z-index:-1}
 @keyframes bshadow{50%{transform:scaleX(.86);opacity:.6}}
-.shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/pulseira.png?v=4) center/100% 100% no-repeat;mask:url(img/pulseira.png?v=4) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.42) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:sheen 6s ease-in-out infinite 3s}
+.shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/pulseira-principal.webp?v=1) center/100% 100% no-repeat;mask:url(img/pulseira-principal.webp?v=1) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.42) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:sheen 6s ease-in-out infinite 3s}
 @keyframes sheen{0%{background-position:160% 0}40%,100%{background-position:-60% 0}}
 .scan{position:absolute;left:46.5%;top:45.5%;width:20%;height:30%;pointer-events:none}
 .scan i{position:absolute;left:-6%;right:-6%;height:3px;top:0;border-radius:3px;background:#2fe0c8;box-shadow:0 0 14px 4px rgba(47,224,200,.75);opacity:0;animation:qlaser 4.8s ease-in-out infinite 3.2s}
@@ -69,7 +69,17 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .bip b{width:.55rem;height:.55rem;border-radius:50%;background:#1fbfa9;box-shadow:0 0 0 4px rgba(31,191,169,.22)}
 .bip span{color:var(--mut);font-weight:600}
 @keyframes bip{0%,28%{opacity:0;transform:translate(-50%,10px) scale(.9)}34%,78%{opacity:1;transform:translate(-50%,0) scale(1)}88%,100%{opacity:0;transform:translate(-50%,-6px) scale(.97)}}
-@media(max-width:700px){.bip{font-size:.78rem;padding:.45rem .8rem;top:14%}}
+/* pulseira principal (vertical) */
+.bandwrap-v{width:min(400px,62vw)}
+.bandwrap-v .band{filter:drop-shadow(0 30px 34px rgba(8,70,65,.28)) drop-shadow(0 8px 12px rgba(8,70,65,.16))}
+.bandwrap-v .scan{left:62.6%;top:29%;width:27.4%;height:18.6%}
+.bandwrap-v .bip{left:30%;top:16%}
+.bandwrap-v .bandshadow{left:30%;right:8%}
+.nfcpulse{position:absolute;left:76.3%;top:44%;width:44%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+.nfcpulse i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(47,224,200,.8);opacity:0;animation:npulse 4.8s ease-out infinite 3.2s}
+.nfcpulse i:nth-child(2){animation-delay:3.6s}.nfcpulse i:nth-child(3){animation-delay:4s}
+@keyframes npulse{0%{transform:scale(.35);opacity:0}6%{opacity:.95}34%{transform:scale(1.25);opacity:0}100%{opacity:0}}
+@media(max-width:700px){.bip{font-size:.78rem;padding:.45rem .8rem;top:14%}.bandwrap-v .bip{left:22%;top:12%}}
 .bandimg{width:min(300px,90%);height:auto;filter:drop-shadow(0 24px 24px rgba(8,70,65,.35))}
 
 .demo{background:#fff}
@@ -358,12 +368,11 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <p class="sub reveal d1">Transporte, escola e passeios. Cada leitura da pulseira registrada e o rastreio ao vivo no app.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="#contato"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
-  <div class="bandwrap reveal d2">
+  <div class="bandwrap bandwrap-v reveal d2">
     <div class="bandfloat">
-      <img class="band-sh" src="img/pulseira-sombra.webp?v=1" alt="" aria-hidden="true">
-      <img class="band" src="img/pulseira.png?v=4" alt="Pulseira ELO Criança de silicone azul Tiffany com QR Code">
+      <img class="band" src="img/pulseira-principal.webp?v=1" srcset="img/pulseira-principal-640.webp?v=1 640w, img/pulseira-principal.webp?v=1 708w" sizes="(max-width:700px) 62vw, 400px" width="708" height="1004" alt="Pulseira ELO Criança de silicone azul Tiffany com chip NFC e QR Code">
       <span class="shine" aria-hidden="true"></span>
-      <span class="scan" aria-hidden="true"><i></i></span>
+      <span class="scan" aria-hidden="true"><i></i></span><span class="nfcpulse" aria-hidden="true"><i></i><i></i><i></i></span>
       <span class="bip" aria-hidden="true"><b></b>Embarcou <span>· 07:12</span></span>
     </div>
     <span class="bandshadow" aria-hidden="true"></span>
