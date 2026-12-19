@@ -470,6 +470,22 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .fphone .sbar{display:flex;align-items:center;height:40px;padding:6px 0 0 30px;font:600 14px/1 Inter,system-ui,sans-serif;color:#0f1b1a}
 .fphone img{display:block;width:100%;height:auto}
 @media(max-width:900px){.full .grid{grid-template-columns:1fr;gap:3rem}.fphone{order:2}}
+
+/* planos */
+.plans2{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:620px;margin:2.2rem auto 0;text-align:left}
+.plans2 .pl{position:relative;display:flex;flex-direction:column;gap:.25rem;padding:1.4rem 1.3rem 1.3rem;border-radius:24px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.22);color:inherit;text-decoration:none;transition:transform .25s,border-color .25s,background .25s}
+.plans2 .pl:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.5)}
+.plans2 .pl.on{background:#fff;color:var(--ink);border-color:#fff}
+.plans2 b{font-size:1rem}
+.plans2 strong{font-size:1.7rem;letter-spacing:-.03em;line-height:1.1}
+.plans2 strong small{font-size:.85rem;font-weight:600;opacity:.65;margin-left:2px;letter-spacing:0}
+.plans2 span{font-size:.88rem;opacity:.75;line-height:1.35}
+.plans2 em{font-style:normal;margin-top:.6rem;align-self:flex-start;font-size:.78rem;font-weight:700;border-radius:999px;padding:.25rem .65rem;background:rgba(129,216,208,.22);color:inherit}
+.plans2 .pl.on em{background:var(--tf-l);color:#1b8a80}
+.plans2 .tag{position:absolute;top:-11px;right:16px;font-size:.72rem;font-weight:700;border-radius:999px;padding:.22rem .65rem;background:var(--tf);color:var(--ink);opacity:1}
+.price .extras{max-width:560px;margin:1.2rem auto 0;font-size:.85rem;opacity:.7}
+@media(max-width:520px){.plans2{gap:10px}.plans2 .pl{padding:1.2rem .9rem 1.1rem}.plans2 strong{font-size:1.35rem}.plans2 em{font-size:.7rem;padding:.22rem .5rem}}
+.plans2 em{white-space:nowrap}
 </style>
 </head>
 <body class="lock">
@@ -603,7 +619,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <div class="reveal"><b>Transporte</b><span>Encosta o celular na pulseira no embarque e no desembarque.</span></div>
     <div class="reveal d1"><b>Escola</b><span>Encosta o celular e registra a saída. A família recebe o aviso na hora.</span></div>
     <div class="reveal d2"><b>Pais</b><span>Pulseira nova? Encosta o celular e ela fica vinculada ao filho.</span></div>
-    <div class="reveal d2"><b>Cartão</b><span>No celular, grátis. Físico, com os documentos do filho protegidos por PIN: R$&nbsp;19,90. Saia sem pasta de documentos.</span><a class="card-cta" href="carrinho?cartao=1">Adicionar ao pedido ›</a></div>
+    <div class="reveal d2"><b>Cartão</b><span>No celular, grátis. Físico, com os documentos do filho protegidos por PIN: R$&nbsp;19,90, uma vez. Saia sem pasta de documentos.</span><a class="card-cta" href="carrinho?cartao=1">Adicionar ao pedido ›</a></div>
   </div>
   <div class="specs">
     <div class="reveal"><b>NFC</b><span>Chip gravado. Encostou o celular, registrou.</span></div>
@@ -639,8 +655,13 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 
 <section class="price"><div class="wrap center">
   <p class="eyebrow reveal">Plano dos pais</p>
-  <h2 class="reveal d1"><span class="big">R$&nbsp;49,90</span><br>por mês.</h2>
-  <p class="sub reveal d2">Pulseira inclusa. Rastreio, rotina e agenda no mesmo app.</p>
+  <h2 class="reveal d1"><span class="big">R$&nbsp;14,99</span><br>por mês.</h2>
+  <p class="sub reveal d2">No plano anual de R$&nbsp;179,90, sem adesão. Você assina o app e a pulseira vai de presente.</p>
+  <div class="plans2 reveal d2">
+    <a class="pl on" href="carrinho?plano=anual"><span class="tag">Mais vantajoso</span><b>Anual</b><strong>R$&nbsp;179,90<small>/ano</small></strong><span>Sai R$&nbsp;14,99 por mês. Sem adesão.</span><em>Pulseira de presente</em></a>
+    <a class="pl" href="carrinho?plano=mensal"><b>Mensal</b><strong>R$&nbsp;19,90<small>/mês</small></strong><span>Adesão de R$&nbsp;29,90, uma vez.</span><em>Pulseira de presente</em></a>
+  </div>
+  <p class="extras reveal d2">Rastreio, rotina e agenda no mesmo app. Cartão de documentos: R$&nbsp;19,90. Pulseira extra ou reposição: R$&nbsp;19,90.</p>
   <div class="cta reveal d2"><a class="btn btn-tf" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
 </div></section>
 

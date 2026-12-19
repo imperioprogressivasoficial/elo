@@ -77,6 +77,20 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
 .free b{color:#1b8a80}
 .line i.cd{width:30px;height:20px;border-radius:4px}
 @media(max-width:420px){.addon{gap:10px;padding:12px}.mini{width:56px;height:36px}.addon .pr{display:none}}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.plan{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:22px;padding:18px 16px 16px;font:inherit;color:var(--ink);cursor:pointer;transition:border .2s,box-shadow .2s,transform .2s}
+.plan:hover{border-color:rgba(11,31,30,.28)}
+.plan.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 14px 30px -20px rgba(11,31,30,.5)}
+.plan b{font-size:1.05rem}
+.plan .pv{font-size:1.55rem;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.plan .pv small{font-size:.85rem;font-weight:600;color:var(--mut);letter-spacing:0;margin-left:2px}
+.plan .pd{font-size:.86rem;color:var(--mut);line-height:1.35}
+.plan .pg{margin-top:8px;font-size:.8rem;font-weight:700;color:#1b8a80;background:var(--tf-l);border-radius:999px;padding:.25rem .6rem}
+.plan .pbadge{position:absolute;top:-10px;right:14px;background:var(--ink);color:#fff;font-size:.72rem;font-weight:700;border-radius:999px;padding:.22rem .6rem}
+.mini.band{background:none!important;box-shadow:none;transform:none;width:44px;height:43px}
+.mini.band:after{display:none}
+.mini.band img{width:100%;height:100%;object-fit:contain}
+@media(max-width:420px){.plans{gap:8px}.plan{padding:16px 12px 14px}.plan .pv{font-size:1.3rem}}
 .err{background:#fdecea;color:#b3261e;border-radius:14px;padding:.8rem 1rem;margin-top:12px;font-size:.92rem;display:none}
 .err.show{display:block}
 .track{display:block;text-align:center;margin-top:14px;font-size:.9rem;color:var(--mut)}
@@ -99,17 +113,23 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
 
 <header class="hero"><div class="wrap">
   <h1>Seu pedido</h1>
-  <p>Uma pulseira para cada filho. R$&nbsp;49,90 por mês, pulseira inclusa.</p>
+  <p>Você assina o app ELO e a pulseira vai de presente.</p>
   <img src="img/pulseiras-6-900.webp?v=2" width="900" height="460" alt="Pulseiras ELO nas 6 cores">
 </div></header>
 
 <main class="wrap grid">
   <div>
-    <h2><span class="n">1</span>Pulseiras</h2>
+    <h2><span class="n">1</span>Plano</h2>
+    <div class="plans" id="plans" role="radiogroup" aria-label="Plano">
+      <button type="button" class="plan" data-plan="anual" role="radio"><span class="pbadge">Mais vantajoso</span><b>Anual</b><span class="pv">R$&nbsp;179,90<small>/ano</small></span><span class="pd">Sai R$&nbsp;14,99 por mês. Sem adesão.</span><span class="pg">Pulseira de presente</span></button>
+      <button type="button" class="plan" data-plan="mensal" role="radio"><b>Mensal</b><span class="pv">R$&nbsp;19,90<small>/mês</small></span><span class="pd">Adesão de R$&nbsp;29,90, uma vez.</span><span class="pg">Pulseira de presente</span></button>
+    </div>
+
+    <h2 style="margin-top:40px"><span class="n">2</span>Pulseiras</h2>
     <div id="items"></div>
     <button class="add" id="add" type="button">+ Outra criança</button>
 
-    <h2 style="margin-top:40px"><span class="n">2</span>Entrega</h2>
+    <h2 style="margin-top:40px"><span class="n">3</span>Entrega</h2>
     <form class="card" id="form" autocomplete="on" onsubmit="return false">
       <label for="name">Nome completo</label><input id="name" name="name" autocomplete="name" required>
       <div class="row">
@@ -136,8 +156,8 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     <h2>Resumo</h2>
     <div class="card">
       <div id="lines"></div>
-      <div class="tot"><span>Total hoje</span><b id="total">R$&nbsp;49,90</b></div>
-      <p class="note">Pulseira inclusa + 1º mês. O cartão de documentos é pago uma vez. Depois, R$&nbsp;49,90 por mês por criança.</p>
+      <div class="tot"><span>Total hoje</span><b id="total">R$&nbsp;179,90</b></div>
+      <p class="note" id="note"></p>
       <div class="err" id="err" role="alert"></div>
       <button class="pay" id="pay" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Ir para o pagamento</button>
       <p class="safe">Pix ou cartão · pagamento pela InfinitePay</p>
@@ -146,12 +166,14 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
   </aside>
 </main>
 
-<div class="bar"><div><small>Total hoje</small><b id="total2">R$&nbsp;49,90</b></div><button class="pay" id="pay2" type="button">Pagar</button></div>
+<div class="bar"><div><small>Total hoje</small><b id="total2">R$&nbsp;179,90</b></div><button class="pay" id="pay2" type="button">Pagar</button></div>
 
 <script>
 (() => {
-  const PRICE = 4990;
+  const PLANS = { anual: { today: 17990, line: 'Plano anual', note: 'Plano anual: 12 meses pagos hoje, sem adesão. A pulseira vai de presente.' },
+                  mensal: { today: 4980, line: 'Adesão + 1º mês', note: 'Hoje: adesão de R$\u00a029,90 + 1º mês de R$\u00a019,90. Depois, R$\u00a019,90 por mês por criança. A pulseira vai de presente.' } };
   const CARD = 1990;
+  const EXTRA = 1990;
   const COLORS = [['tiffany','Tiffany','#3fd8d4'],['azul','Azul','#1769e8'],['verde','Verde','#3ed62a'],['amarelo','Amarelo','#ffd21f'],['vermelho','Vermelho','#ee1f1f'],['preto','Preto','#1d1d1f']];
   const SIZES = ['180','202','210'];
   const hex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
@@ -162,6 +184,8 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
   const params = new URLSearchParams(location.search);
   const state = saved || { items: [{ childName: '', color: params.get('cor') || 'tiffany', size: '202' }], customer: {} };
+  if (params.get('plano') === 'mensal' || params.get('plano') === 'anual') state.plan = params.get('plano');
+  if (!PLANS[state.plan]) state.plan = 'anual';
   if (params.get('cartao') === '1' && !state.items.some(it => it.card)) state.items[0].card = true;
   const $ = id => document.getElementById(id);
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -182,20 +206,30 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
           <span class="tx"><b>Cartão de documentos</b><small>Fica com você. O QR abre os documentos só com o seu PIN.</small></span>
           <span class="pr">+&nbsp;${money(CARD)}</span><span class="tg" aria-hidden="true"></span>
         </div>
+        <div class="addon ${it.extra ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${!!it.extra}" data-extra="${i}">
+          <span class="mini band"><img src="img/cores/pulseira-${it.color}.webp?v=1" alt=""></span>
+          <span class="tx"><b>Pulseira extra</b><small>Uma reserva na mesma cor, para a mochila ou para trocar.</small></span>
+          <span class="pr">+&nbsp;${money(EXTRA)}</span><span class="tg" aria-hidden="true"></span>
+        </div>
         <p class="free"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>Cartão no celular: <b>grátis</b> no app</span></p>
       </div>`).join('');
     renderSummary();
   }
   function renderSummary() {
-    $('lines').innerHTML = state.items.map(it => `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>Pulseira ${label(it.color)} · ${it.size}&nbsp;mm + 1º mês</small></span><b>${money(PRICE)}</b></div>` + (it.card ? `<div class="line"><i class="cd" style="background:linear-gradient(135deg,${hex(it.color)},${shade(hex(it.color))})"></i><span><b style="font-weight:600">Cartão de documentos</b><small>${esc(it.childName || 'Criança')} · com chip</small></span><b>${money(CARD)}</b></div>` : '')).join('');
-    const t = money(PRICE * state.items.length + CARD * state.items.filter(it => it.card).length);
+    const P = PLANS[state.plan];
+    $('lines').innerHTML = state.items.map(it => `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>${P.line} · pulseira ${label(it.color)} ${it.size}&nbsp;mm de presente</small></span><b>${money(P.today)}</b></div>`
+      + (it.card ? `<div class="line"><i class="cd" style="background:linear-gradient(135deg,${hex(it.color)},${shade(hex(it.color))})"></i><span><b style="font-weight:600">Cartão de documentos</b><small>${esc(it.childName || 'Criança')} · pago uma vez</small></span><b>${money(CARD)}</b></div>` : '')
+      + (it.extra ? `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">Pulseira extra</b><small>${esc(it.childName || 'Criança')} · ${label(it.color)} ${it.size}&nbsp;mm</small></span><b>${money(EXTRA)}</b></div>` : '')).join('');
+    const t = money(P.today * state.items.length + CARD * state.items.filter(it => it.card).length + EXTRA * state.items.filter(it => it.extra).length);
+    $('note').textContent = P.note + (state.items.some(it => it.card) ? ' O cartão é pago uma vez.' : '');
+    document.querySelectorAll('.plan').forEach(b => { const on = b.dataset.plan === state.plan; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
     $('total').textContent = t; $('total2').textContent = t;
   }
   $('items').addEventListener('input', e => { const i = e.target.dataset.kid; if (i !== undefined) { state.items[i].childName = e.target.value; save(); renderSummary(); } });
-  const toggleCard = el => { const i = +el.dataset.card; state.items[i].card = !state.items[i].card; save(); renderItems(); };
-  $('items').addEventListener('keydown', e => { const a = e.target.closest('[data-card]'); if (a && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggleCard(a); document.querySelector(`[data-card="${a.dataset.card}"]`).focus(); } });
+  const toggle = el => { const k = el.dataset.card !== undefined ? 'card' : 'extra'; const i = +el.dataset[k]; state.items[i][k] = !state.items[i][k]; save(); renderItems(); return `[data-${k}="${i}"]`; };
+  $('items').addEventListener('keydown', e => { const a = e.target.closest('[data-card],[data-extra]'); if (a && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); document.querySelector(toggle(a)).focus(); } });
   $('items').addEventListener('click', e => {
-    const a = e.target.closest('[data-card]'); if (a) { toggleCard(a); return; }
+    const a = e.target.closest('[data-card],[data-extra]'); if (a) { toggle(a); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.rm) { state.items.splice(+b.dataset.rm, 1); }
     else if (b.dataset.color) { const [i, c] = b.dataset.color.split(':'); state.items[i].color = c; }
@@ -203,6 +237,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     else return;
     save(); renderItems();
   });
+  $('plans').addEventListener('click', e => { const b = e.target.closest('[data-plan]'); if (!b) return; state.plan = b.dataset.plan; save(); renderSummary(); });
   $('add').onclick = () => { if (state.items.length >= 10) return; state.items.push({ childName: '', color: 'tiffany', size: '202' }); save(); renderItems(); $('kid' + (state.items.length - 1)).focus(); };
 
   const fields = ['name', 'phone', 'email', 'cep', 'street', 'number', 'complement', 'neighborhood', 'city', 'state'];
@@ -226,7 +261,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     const err = $('err'); err.classList.remove('show');
     const missing = state.items.findIndex(it => (it.childName || '').trim().length < 2);
     if (missing >= 0) { $('kid' + missing).focus(); err.textContent = 'Escreva o nome de cada criança.'; err.classList.add('show'); return; }
-    const body = { items: state.items, ...Object.fromEntries(fields.map(f => [f, $(f).value.trim()])) };
+    const body = { plan: state.plan, items: state.items, ...Object.fromEntries(fields.map(f => [f, $(f).value.trim()])) };
     [$('pay'), $('pay2')].forEach(b => { b.disabled = true; });
     $('pay').lastChild.textContent = 'Criando o pedido…';
     try {

@@ -8,14 +8,21 @@ import { ensureCardCode } from "./cartao-docs";
 
 /**
  * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
- * Preço: R$ 49,90 por criança (pulseira inclusa + 1º mês) e R$ 19,90 por cartão de documentos (opcional, fica com os pais).
+ * Preço: o app é a assinatura e a pulseira vai de presente. Plano anual R$ 179,90 (sem adesão) ou mensal R$ 19,90 + adesão de R$ 29,90
+ * (cobrados hoje: adesão + 1º mês). Cartão de documentos R$ 19,90 e pulseira extra (reserva) R$ 19,90, pagos uma vez.
  * O cartão tem código próprio (QR → /d/CÓDIGO) e abre os documentos só com o PIN dos pais; o cartão no celular é grátis no app. A InfiniteTag fica no banco (elo_settings),
  * configurada pela página de pedidos; sem ela o pedido é salvo e o pagamento é combinado depois.
  */
 const router: IRouter = Router();
 
-export const PRICE_CENTS = 4990;
+export const PLANS = {
+  anual: { cents: 17990, label: "Plano anual ELO (12 meses), pulseira de presente" },
+  mensal: { cents: 1990 + 2990, label: "Plano mensal ELO: adesão R$ 29,90 + 1º mês R$ 19,90, pulseira de presente" },
+} as const;
+export type Plan = keyof typeof PLANS;
+export const MONTHLY_CENTS = 1990;
 export const CARD_CENTS = 1990;
+export const EXTRA_CENTS = 1990;
 const COLORS = ["amarelo", "verde", "preto", "azul", "vermelho", "tiffany"] as const;
 const SIZES = ["180", "202", "210"] as const;
 const STATUS = ["pending", "paid", "production", "shipped", "delivered", "canceled"] as const;
@@ -60,7 +67,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
   return {
     code: o.code, status: o.status, statusLabel: STATUS_LABEL[o.status] ?? o.status,
     firstName: o.customerName.split(" ")[0], city: o.city, state: o.state,
-    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard })),
+    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard, plan: i.plan ?? null, extra: !!i.extra })),
     totalCents: o.totalCents, checkoutUrl: o.status === "pending" ? o.checkoutUrl : null,
     receiptUrl: o.receiptUrl, trackingCode: o.trackingCode, captureMethod: o.captureMethod,
     history: o.history, createdAt: o.createdAt, paidAt: o.paidAt,
@@ -69,7 +76,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
 
 function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
-type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string };
+type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string };
 
 /** Dados de entrega, iguais no carrinho e no pedido de cartão pelo app. */
 function readCustomer(b: Record<string, unknown>) {
@@ -92,7 +99,9 @@ async function createOrder(req: Request, customer: ReturnType<typeof readCustome
   const code = newOrderCode();
   const bands = items.filter((i) => !i.onlyCard);
   const cards = items.filter((i) => i.card).length;
-  const totalCents = PRICE_CENTS * bands.length + CARD_CENTS * cards;
+  const extras = bands.filter((i) => i.extra).length;
+  const planCents = (i: Item) => PLANS[i.plan ?? "anual"].cents;
+  const totalCents = bands.reduce((n, i) => n + planCents(i), 0) + CARD_CENTS * cards + EXTRA_CENTS * extras;
   const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, history: [{ status: "pending", at: nowIso() }] }).returning();
 
   const handle = await setting("infinitepay_handle");
@@ -103,8 +112,9 @@ async function createOrder(req: Request, customer: ReturnType<typeof readCustome
     redirect_url: `${origin(req)}/vendas/pedido?c=${code}`,
     webhook_url: `${origin(req)}/api/loja/infinitepay/webhook`,
     items: [
-      ...bands.map((i) => ({ description: `Pulseira ELO ${i.color} ${i.size} mm + 1º mês (${i.childName})`, price: PRICE_CENTS, quantity: 1 })),
+      ...bands.map((i) => ({ description: `${PLANS[i.plan ?? "anual"].label}: ${i.color} ${i.size} mm (${i.childName})`, price: planCents(i), quantity: 1 })),
       ...(cards ? [{ description: "Cartão de documentos ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
+      ...(extras ? [{ description: "Pulseira extra ELO (reserva)", price: EXTRA_CENTS, quantity: extras }] : []),
     ],
     customer: { name: customer.customerName, email: customer.email, phone_number: `+${digits.startsWith("55") ? digits : `55${digits}`}` },
     address: { cep: customer.cep, street: customer.street, number: customer.number, neighborhood: customer.neighborhood, city: customer.city, state: customer.state, complement: customer.complement },
@@ -125,9 +135,10 @@ async function createOrder(req: Request, customer: ReturnType<typeof readCustome
 router.post("/loja/pedidos", async (req, res): Promise<void> => {
   const b = req.body ?? {};
   const rawItems = Array.isArray(b.items) ? b.items.slice(0, 10) : [];
+  const plan: Plan = b.plan === "mensal" ? "mensal" : "anual";
   const items: Item[] = rawItems.map((i: Record<string, unknown>) => ({
-    childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true,
-  })).map((i: Item) => (i.card ? { ...i, cardCode: newBandCode() } : i));
+    childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true, plan, extra: i.extra === true,
+  })).map((i: Item) => ({ ...i, ...(i.card ? { cardCode: newBandCode() } : {}), ...(i.extra ? { extraCode: newBandCode() } : {}) }));
   if (!items.length) { res.status(400).json({ error: "O carrinho está vazio." }); return; }
   if (items.some((i) => i.childName.length < 2 || !(COLORS as readonly string[]).includes(i.color) || !(SIZES as readonly string[]).includes(i.size))) {
     res.status(400).json({ error: "Confira o nome, a cor e o tamanho de cada pulseira." }); return;
@@ -205,7 +216,7 @@ router.post("/loja/infinitepay/webhook", (req, res): void => {
 router.get("/loja/admin/pedidos", async (req, res): Promise<void> => {
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
   const orders = await db.select().from(ordersTable).orderBy(desc(ordersTable.createdAt)).limit(300);
-  res.json({ orders, infinitepayHandle: await setting("infinitepay_handle"), priceCents: PRICE_CENTS });
+  res.json({ orders, infinitepayHandle: await setting("infinitepay_handle"), plans: PLANS, monthlyCents: MONTHLY_CENTS });
 });
 
 router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {
