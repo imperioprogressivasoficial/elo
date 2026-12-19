@@ -614,7 +614,7 @@ function demoLive(van: typeof vansTable.$inferSelect) {
   const heading = (Math.atan2((next[1] - here[1]) * Math.cos((here[0] * Math.PI) / 180), next[0] - here[0]) * 180) / Math.PI;
   const trail = [...behind, here] as Point[];
   const coords = [here, ...ahead] as Point[];
-  const distance = Math.round(morning ? d : total - d);
+  const distance = Math.round(total - d);
   return {
     van: { ...van, lat: here[0], lng: here[1], heading: (heading + 360) % 360, speed: 8.5 + 2.5 * Math.sin(t * 60), locationAt: new Date(), trail },
     route: { kind: "live" as const, to: morning ? ("school" as const) : ("home" as const), pickup: false, coords, distance },
