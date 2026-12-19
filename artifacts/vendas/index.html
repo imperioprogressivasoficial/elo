@@ -184,15 +184,24 @@ figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;col
 .eyebrow{font-weight:600;color:var(--tf);margin-bottom:1.2rem;letter-spacing:.02em}
 .price .big{font-size:1.25em;background:linear-gradient(120deg,#c7f5f0,var(--tf) 60%,var(--tf-d));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
 .btn-tf{background:var(--tf);color:var(--ink)}.btn-tf:hover{transform:scale(1.04)}
-/* intro */
-#intro{position:fixed;inset:0;z-index:200;background:var(--tf);display:grid;place-items:center;transition:transform 1s cubic-bezier(.76,0,.24,1)}
-#intro.out{transform:translateY(-100%)}
-#intro .mark{display:grid;justify-items:center;gap:1.2rem}
-#intro svg{overflow:visible;color:var(--ink)}
-#intro .isym{width:150px;height:69px;opacity:0;transform:scale(.6) rotate(-8deg);animation:symIn .9s cubic-bezier(.2,.9,.25,1.2) .1s forwards}
-#intro .inm{width:96px;height:36px;opacity:0;transform:translateY(12px);animation:up .7s .75s forwards}
-@keyframes symIn{to{opacity:1;transform:none}}
-@keyframes draw{to{stroke-dashoffset:0}}@keyframes up{to{opacity:1;transform:none}}
+/* intro: a logo se monta e voa para o topo */
+#intro{position:fixed;inset:0;z-index:200;display:grid;place-items:center}
+#intro::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 45%,#c9f1ec 0%,var(--tf) 60%);transition:opacity .6s ease .2s}
+#intro.fly{pointer-events:none}
+#intro.fly::before,#intro.fly .ring{opacity:0!important}
+@media(max-width:620px){#intro .mark{--s:1.75}}
+#intro .mark{position:relative;transform:scale(var(--s,2.4));transform-origin:50% 50%;will-change:transform}
+#intro.fly .mark{transition:transform .85s cubic-bezier(.7,0,.2,1)}
+#intro .sym{clip-path:inset(0 100% 0 0);transform:scale(.92);animation:logoWipe .95s cubic-bezier(.65,0,.25,1) .15s forwards}
+#intro .nm,#intro .cr{opacity:0;transform:translateY(6px);animation:up .55s cubic-bezier(.2,.8,.2,1) forwards}
+#intro .nm{animation-delay:.75s}#intro .cr{animation-delay:.9s}
+#intro .ring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(11,31,30,.18);opacity:0;animation:iring 1.4s ease-out .55s}
+#intro .ring+.ring{animation-delay:.8s}
+@keyframes logoWipe{to{clip-path:inset(0 0 0 0);transform:none}}
+@keyframes up{to{opacity:1;transform:none}}
+@keyframes iring{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(3.2)}}
+html.intro-on #nav .logo{opacity:0}
+#nav .logo{transition:opacity .2s}
 body.lock{overflow:hidden}
 .wrist{background:var(--tf);padding:0}
 .wrist .grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;min-height:80vh}
@@ -431,6 +440,17 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .bandwrap-drop.in .drop{animation:fanIn .6s ease-out both,spread 1.2s cubic-bezier(.65,0,.25,1) .9s both}
 @keyframes fanIn{from{opacity:0;left:var(--x0);transform:translate(-50%,18%) rotate(calc(var(--r) * .6)) scale(1.12)}to{opacity:1;left:var(--x0);transform:translate(-50%,0) rotate(calc(var(--r) * .6)) scale(1.12)}}
 @keyframes spread{from{opacity:1;left:var(--x0);transform:translateX(-50%) rotate(calc(var(--r) * .6)) scale(1.12)}to{opacity:1;left:var(--x);transform:translateX(-50%) rotate(var(--r)) scale(1)}}
+
+/* notícias em carrossel automático */
+.marq{margin:3rem calc(50% - 50vw) 0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);padding:.5rem 0 1.5rem}
+.marq .cases{display:flex;grid-template-columns:none;width:max-content;gap:1.1rem;margin:0;padding:0;overflow:visible;animation:marq 70s linear infinite}
+.marq:hover .cases,.marq:active .cases{animation-play-state:paused}
+.marq .case{flex:0 0 330px;opacity:1;transform:none}
+.case::before{display:none}
+@keyframes marq{to{transform:translateX(calc(-50% - .55rem))}}
+.realfact{display:block;margin:1.4rem auto 0;padding:0;background:none;border-radius:0;max-width:60ch;text-align:center;font-size:.82rem;line-height:1.5;color:var(--mut)}
+@media(max-width:620px){.marq .cases{gap:.8rem;animation-duration:55s}.marq .case{flex-basis:78vw;scroll-snap-align:none}@keyframes marq{to{transform:translateX(calc(-50% - .4rem))}}.realfact{padding:0 .5rem}}
+@media(prefers-reduced-motion:reduce){.marq{overflow-x:auto}.marq .cases{animation:none}}
 </style>
 </head>
 <body class="lock">
@@ -448,7 +468,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <g class="qrg" transform="translate(225 193) scale(.67)"></g>
 </symbol></defs></svg>
 
-<div id="intro" aria-hidden="true"><div class="mark"><svg class="isym"><use href="#elo-sym"/></svg><svg class="inm"><use href="#elo-nome"/></svg></div></div>
+<div id="intro" aria-hidden="true"><i class="ring"></i><i class="ring"></i><div class="mark logo"><svg class="sym"><use href="#elo-sym"/></svg><svg class="nm"><use href="#elo-nome"/></svg><span class="cr">Criança</span></div></div>
 <nav id="nav"><div class="wrap">
   <a class="logo" href="#top" aria-label="ELO Criança">
     <svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span>
@@ -480,19 +500,24 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 
 <section class="real" id="isso-acontece" aria-labelledby="real-title"><div class="wrap">
   <div class="center">
-    <p class="eyebrow reveal"><i aria-hidden="true"></i>Casos reais, com a fonte da notícia</p>
     <h2 class="reveal" id="real-title">Isso acontece.<br>Mais do que parece.</h2>
     <p class="sub reveal d1">Crianças esquecidas na van escolar e no carro. Algumas foram encontradas a tempo. Outras, não.</p>
   </div>
-  <ul class="cases">
-    <li class="case reveal"><span class="plate"><img src="img/imprensa/jornal-do-tocantins.svg?v=1" width="287" height="37" alt="Jornal do Tocantins" loading="lazy"></span><p class="tag"><b>Van escolar</b>Dois Irmãos do Tocantins (TO) · 25 nov 2026</p><h3>“Motorista é preso após criança morrer esquecida por quatro horas em van escolar no Tocantins”</h3><a class="src" href="https://www.jornaldotocantins.com.br/cidades/motorista-e-preso-apos-crianca-morrer-esquecida-por-quatro-horas-em-van-escolar-no-tocantins-1.3484606" target="_blank" rel="noopener nofollow">Fonte oficial <span>Jornal do Tocantins ↗</span></a></li>
-    <li class="case reveal d1"><span class="plate"><img src="img/imprensa/somos-noticia.webp?v=1" width="300" height="45" alt="Somos Notícia" loading="lazy"></span><p class="tag"><b>Carro</b>Piripiri (PI) · 4 nov 2026</p><h3>“Tia esquece sobrinha de 3 anos em carro e criança morre em Piripiri”</h3><a class="src" href="https://somosnoticia.com.br/crianca-esquecida-carro-morre-piripiri-pi/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Somos Notícia ↗</span></a></li>
-    <li class="case reveal d2"><span class="plate plate-fbv"><img src="img/imprensa/folha-bv.svg?v=1" width="213" height="32" alt="Folha BV" loading="lazy"></span><p class="tag"><b>Carro</b>Rorainópolis (RR) · 23 out 2026</p><h3>“Criança de 2 anos morre após ser esquecida dentro de carro”</h3><a class="src" href="https://www.folhabv.com.br/policia/crianca-de-2-anos-morre-apos-ser-esquecida-dentro-de-carro/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Folha BV ↗</span></a></li>
-    <li class="case reveal"><span class="plate tall"><img src="img/imprensa/band.webp?v=1" width="349" height="120" alt="Band" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>São Paulo · 15 abr 2026</p><h3>“SP: Menino de 5 anos é esquecido em van escolar, escapa e pede ajuda”</h3><a class="src" href="https://www.band.com.br/nacional/brasil/sp-menino-de-5-anos-e-esquecido-em-van-escolar-escapa-e-pede-ajuda" target="_blank" rel="noopener nofollow">Fonte oficial <span>Band ↗</span></a></li>
-    <li class="case reveal d1"><span class="plate round"><img src="img/imprensa/acorda-cidade.webp?v=1" width="221" height="220" alt="Acorda Cidade" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>Palmas de Monte Alto (BA) · 23 ago 2025</p><h3>“Criança de 2 anos é esquecida dentro de van escolar no sudoeste da Bahia”</h3><a class="src" href="https://www.acordacidade.com.br/bahia/crianca-de-2-anos-e-esquecida-dentro-de-van-escolar-no-sudoeste-da-bahia/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Acorda Cidade ↗</span></a></li>
-    <li class="case reveal d2"><span class="plate"><img src="img/imprensa/correio.svg?v=1" width="191" height="41" alt="Correio" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>Campo Formoso (BA) · 16 mai 2024</p><h3>“Criança de 3 anos é esquecida por 40 minutos dentro de van escolar na Bahia”</h3><a class="src" href="https://www.correio24horas.com.br/minha-bahia/crianca-de-3-anos-e-esquecida-por-40-minutos-dentro-de-van-escolar-na-bahia-0524" target="_blank" rel="noopener nofollow">Fonte oficial <span>Correio ↗</span></a></li>
-  </ul>
-  <div class="realfact reveal"><strong>24</strong><p><b>crianças morreram esquecidas em veículos no Brasil entre 2006 e 2016</b>, em 45 casos contados só pelo que saiu nas notícias (pesquisa da UFJF). Não existe contagem oficial.</p></div>
+  <div class="marq"><ul class="cases">
+    <li class="case"><span class="plate"><img src="img/imprensa/jornal-do-tocantins.svg?v=1" width="287" height="37" alt="Jornal do Tocantins" loading="lazy"></span><p class="tag"><b>Van escolar</b>Dois Irmãos do Tocantins (TO) · 25 nov 2026</p><h3>“Motorista é preso após criança morrer esquecida por quatro horas em van escolar no Tocantins”</h3><a class="src" href="https://www.jornaldotocantins.com.br/cidades/motorista-e-preso-apos-crianca-morrer-esquecida-por-quatro-horas-em-van-escolar-no-tocantins-1.3484606" target="_blank" rel="noopener nofollow">Fonte oficial <span>Jornal do Tocantins ↗</span></a></li>
+    <li class="case"><span class="plate"><img src="img/imprensa/somos-noticia.webp?v=1" width="300" height="45" alt="Somos Notícia" loading="lazy"></span><p class="tag"><b>Carro</b>Piripiri (PI) · 4 nov 2026</p><h3>“Tia esquece sobrinha de 3 anos em carro e criança morre em Piripiri”</h3><a class="src" href="https://somosnoticia.com.br/crianca-esquecida-carro-morre-piripiri-pi/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Somos Notícia ↗</span></a></li>
+    <li class="case"><span class="plate plate-fbv"><img src="img/imprensa/folha-bv.svg?v=1" width="213" height="32" alt="Folha BV" loading="lazy"></span><p class="tag"><b>Carro</b>Rorainópolis (RR) · 23 out 2026</p><h3>“Criança de 2 anos morre após ser esquecida dentro de carro”</h3><a class="src" href="https://www.folhabv.com.br/policia/crianca-de-2-anos-morre-apos-ser-esquecida-dentro-de-carro/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Folha BV ↗</span></a></li>
+    <li class="case"><span class="plate tall"><img src="img/imprensa/band.webp?v=1" width="349" height="120" alt="Band" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>São Paulo · 15 abr 2026</p><h3>“SP: Menino de 5 anos é esquecido em van escolar, escapa e pede ajuda”</h3><a class="src" href="https://www.band.com.br/nacional/brasil/sp-menino-de-5-anos-e-esquecido-em-van-escolar-escapa-e-pede-ajuda" target="_blank" rel="noopener nofollow">Fonte oficial <span>Band ↗</span></a></li>
+    <li class="case"><span class="plate round"><img src="img/imprensa/acorda-cidade.webp?v=1" width="221" height="220" alt="Acorda Cidade" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>Palmas de Monte Alto (BA) · 23 ago 2025</p><h3>“Criança de 2 anos é esquecida dentro de van escolar no sudoeste da Bahia”</h3><a class="src" href="https://www.acordacidade.com.br/bahia/crianca-de-2-anos-e-esquecida-dentro-de-van-escolar-no-sudoeste-da-bahia/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Acorda Cidade ↗</span></a></li>
+    <li class="case"><span class="plate"><img src="img/imprensa/correio.svg?v=1" width="191" height="41" alt="Correio" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>Campo Formoso (BA) · 16 mai 2024</p><h3>“Criança de 3 anos é esquecida por 40 minutos dentro de van escolar na Bahia”</h3><a class="src" href="https://www.correio24horas.com.br/minha-bahia/crianca-de-3-anos-e-esquecida-por-40-minutos-dentro-de-van-escolar-na-bahia-0524" target="_blank" rel="noopener nofollow">Fonte oficial <span>Correio ↗</span></a></li>
+    <li class="case" aria-hidden="true"><span class="plate"><img src="img/imprensa/jornal-do-tocantins.svg?v=1" width="287" height="37" alt="Jornal do Tocantins" loading="lazy"></span><p class="tag"><b>Van escolar</b>Dois Irmãos do Tocantins (TO) · 25 nov 2026</p><h3>“Motorista é preso após criança morrer esquecida por quatro horas em van escolar no Tocantins”</h3><a tabindex="-1" class="src" href="https://www.jornaldotocantins.com.br/cidades/motorista-e-preso-apos-crianca-morrer-esquecida-por-quatro-horas-em-van-escolar-no-tocantins-1.3484606" target="_blank" rel="noopener nofollow">Fonte oficial <span>Jornal do Tocantins ↗</span></a></li>
+    <li class="case" aria-hidden="true"><span class="plate"><img src="img/imprensa/somos-noticia.webp?v=1" width="300" height="45" alt="Somos Notícia" loading="lazy"></span><p class="tag"><b>Carro</b>Piripiri (PI) · 4 nov 2026</p><h3>“Tia esquece sobrinha de 3 anos em carro e criança morre em Piripiri”</h3><a tabindex="-1" class="src" href="https://somosnoticia.com.br/crianca-esquecida-carro-morre-piripiri-pi/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Somos Notícia ↗</span></a></li>
+    <li class="case" aria-hidden="true"><span class="plate plate-fbv"><img src="img/imprensa/folha-bv.svg?v=1" width="213" height="32" alt="Folha BV" loading="lazy"></span><p class="tag"><b>Carro</b>Rorainópolis (RR) · 23 out 2026</p><h3>“Criança de 2 anos morre após ser esquecida dentro de carro”</h3><a tabindex="-1" class="src" href="https://www.folhabv.com.br/policia/crianca-de-2-anos-morre-apos-ser-esquecida-dentro-de-carro/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Folha BV ↗</span></a></li>
+    <li class="case" aria-hidden="true"><span class="plate tall"><img src="img/imprensa/band.webp?v=1" width="349" height="120" alt="Band" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>São Paulo · 15 abr 2026</p><h3>“SP: Menino de 5 anos é esquecido em van escolar, escapa e pede ajuda”</h3><a tabindex="-1" class="src" href="https://www.band.com.br/nacional/brasil/sp-menino-de-5-anos-e-esquecido-em-van-escolar-escapa-e-pede-ajuda" target="_blank" rel="noopener nofollow">Fonte oficial <span>Band ↗</span></a></li>
+    <li class="case" aria-hidden="true"><span class="plate round"><img src="img/imprensa/acorda-cidade.webp?v=1" width="221" height="220" alt="Acorda Cidade" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>Palmas de Monte Alto (BA) · 23 ago 2025</p><h3>“Criança de 2 anos é esquecida dentro de van escolar no sudoeste da Bahia”</h3><a tabindex="-1" class="src" href="https://www.acordacidade.com.br/bahia/crianca-de-2-anos-e-esquecida-dentro-de-van-escolar-no-sudoeste-da-bahia/" target="_blank" rel="noopener nofollow">Fonte oficial <span>Acorda Cidade ↗</span></a></li>
+    <li class="case" aria-hidden="true"><span class="plate"><img src="img/imprensa/correio.svg?v=1" width="191" height="41" alt="Correio" loading="lazy"></span><p class="tag"><b class="ok">Van escolar</b>Campo Formoso (BA) · 16 mai 2024</p><h3>“Criança de 3 anos é esquecida por 40 minutos dentro de van escolar na Bahia”</h3><a tabindex="-1" class="src" href="https://www.correio24horas.com.br/minha-bahia/crianca-de-3-anos-e-esquecida-por-40-minutos-dentro-de-van-escolar-na-bahia-0524" target="_blank" rel="noopener nofollow">Fonte oficial <span>Correio ↗</span></a></li>
+  </ul></div>
+  <p class="realfact">24 crianças morreram esquecidas em veículos no Brasil entre 2006 e 2016, segundo pesquisa da UFJF. Não existe contagem oficial.</p>
   <div class="realans reveal">
     <div><h3>Com o ELO, ninguém<br>fica para trás.</h3><p>Cada embarque e desembarque é registrado na pulseira. O motorista só encerra o trajeto depois de conferir quem ainda está a bordo.</p><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
     <ol>
@@ -502,7 +527,6 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
       <li><i>4</i>A bordo há mais de 1h30: os pais são avisados</li>
     </ol>
   </div>
-  <p class="realnote center">Manchetes reproduzidas como publicadas, com o link da matéria original. Marcas pertencem aos respectivos veículos. Nomes e fotos das crianças foram omitidos por respeito às famílias.</p>
 </div></section>
 
 <section class="demo" id="demo"><div class="wrap">
@@ -626,7 +650,9 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.targ
 const intro=document.getElementById('intro');
 const startReveal=()=>document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 if(matchMedia('(prefers-reduced-motion:reduce)').matches){intro.remove();document.body.classList.remove('lock');startReveal()}
-else{setTimeout(()=>{intro.classList.add('out');document.body.classList.remove('lock');setTimeout(startReveal,350);setTimeout(()=>intro.remove(),1100)},2100)}
+else{document.documentElement.classList.add('intro-on');setTimeout(()=>{const m=intro.querySelector('.mark'),t=nav.querySelector('.logo').getBoundingClientRect(),r=m.getBoundingClientRect(),k=t.width/(r.width/parseFloat(getComputedStyle(m).getPropertyValue('--s')||2.4));
+m.style.transform=`translate(${t.left+t.width/2-(r.left+r.width/2)}px,${t.top+t.height/2-(r.top+r.height/2)}px) scale(${k})`;intro.classList.add('fly');document.body.classList.remove('lock');setTimeout(startReveal,250);
+setTimeout(()=>{document.documentElement.classList.remove('intro-on');intro.remove()},950)},1750)}
 
 (function(){ // QR decorativo
   const n=21,s=6.9;let out='',seed=11;
