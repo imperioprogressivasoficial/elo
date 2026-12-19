@@ -386,6 +386,38 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .realnote{margin-top:1.2rem;font-size:.8rem;color:var(--mut)}
 @media(max-width:900px){.cases{grid-template-columns:1fr 1fr}.realans{grid-template-columns:1fr}}
 @media(max-width:620px){.real{padding:96px 0 88px}.cases{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:.8rem;margin-inline:-5vw;padding:0 5vw 1rem;scrollbar-width:none}.cases::-webkit-scrollbar{display:none}.case{flex:0 0 82%;scroll-snap-align:center}.realfact{grid-template-columns:1fr;gap:.6rem;padding:1.4rem}.realans{padding:1.5rem}}
+/* Pulseiras ELO em fila */
+.bandwrap-drop{width:min(980px,100vw);margin-left:calc(50% - min(490px,50vw));margin-right:0;margin-top:2.4rem}
+.hero .bandwrap-drop.reveal,.hero .bandwrap-drop.reveal.in{transform:none;opacity:1}
+.drops{position:relative;aspect-ratio:980/290}
+.drop{position:absolute;left:var(--x);top:var(--y);width:13.6%;transform:translateX(-50%) rotate(var(--r));opacity:0}
+.drop img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 16px rgba(8,70,65,.18))}
+.dfl{display:block}
+.dsh{position:absolute;left:14%;right:14%;bottom:-4%;height:8%;border-radius:50%;background:rgba(8,70,65,.28);filter:blur(10px);z-index:-1;opacity:0}
+.d-amarelo{--x:9%;--x0:33%;--y:10%;--r:-8deg;--i:0;z-index:6}
+.d-verde{--x:25.4%;--x0:40%;--y:5%;--r:-5deg;--i:1;z-index:5}
+.d-preto{--x:41.8%;--x0:47%;--y:2%;--r:-2deg;--i:2;z-index:4}
+.d-azul{--x:58.2%;--x0:54%;--y:2%;--r:2deg;--i:3;z-index:3}
+.d-vermelho{--x:74.6%;--x0:61%;--y:5%;--r:5deg;--i:4;z-index:2}
+.d-tiffany{--x:91%;--x0:68%;--y:10%;--r:8deg;--i:5;z-index:1}
+.bandwrap-drop.in .dfl{animation:dfloat 6s ease-in-out var(--fl) infinite}
+.bandwrap-drop.in .dsh{animation:dshIn .6s ease-out var(--sh) forwards}
+@keyframes dfloat{50%{transform:translateY(-4%)}}
+@keyframes dshIn{to{opacity:1}}
+.bandwrap-drop .bip{left:50%;top:-12%;z-index:9}
+@media(max-width:700px){
+  .drops{aspect-ratio:390/190}
+  .drop{width:23%}
+  .d-amarelo{--x:13%;--x0:32%}.d-verde{--x:27.8%;--x0:39.2%}.d-preto{--x:42.6%;--x0:46.4%}
+  .d-azul{--x:57.4%;--x0:53.6%}.d-vermelho{--x:72.2%;--x0:60.8%}.d-tiffany{--x:87%;--x0:68%}
+  .bandwrap-drop .bip{top:-18%}
+}
+@media(prefers-reduced-motion:reduce){.drop{opacity:1}.dsh{opacity:1}}
+/* A: juntas em leque, depois se abrem */
+.drop{--fl:2.4s;--sh:1.7s}
+.bandwrap-drop.in .drop{animation:fanIn .6s ease-out both,spread 1.2s cubic-bezier(.65,0,.25,1) .9s both}
+@keyframes fanIn{from{opacity:0;left:var(--x0);transform:translate(-50%,18%) rotate(calc(var(--r) * .6)) scale(1.12)}to{opacity:1;left:var(--x0);transform:translate(-50%,0) rotate(calc(var(--r) * .6)) scale(1.12)}}
+@keyframes spread{from{opacity:1;left:var(--x0);transform:translateX(-50%) rotate(calc(var(--r) * .6)) scale(1.12)}to{opacity:1;left:var(--x);transform:translateX(-50%) rotate(var(--r)) scale(1)}}
 </style>
 </head>
 <body class="lock">
@@ -416,14 +448,16 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <p class="sub reveal d1">Transporte, escola e passeios. Cada leitura da pulseira registrada e o rastreio ao vivo no app.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
-  <div class="bandwrap bandwrap-6 reveal d2">
-    <div class="bandfloat">
-      <img class="band" src="img/pulseiras-6.webp?v=2" srcset="img/pulseiras-6-900.webp?v=2 900w, img/pulseiras-6.webp?v=2 1674w" sizes="(max-width:700px) 100vw, 940px" width="1674" height="856" alt="Pulseiras ELO de silicone com chip NFC e QR Code nas 6 cores: amarelo, verde, preto, azul, vermelho e Tiffany">
-      <span class="shine" aria-hidden="true"></span>
-      <span class="scan" aria-hidden="true"><i></i></span><span class="nfcpulse" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="bip" aria-hidden="true"><b></b>Embarcou <span>· 07:12</span></span>
+  <div class="bandwrap bandwrap-drop reveal d2" role="img" aria-label="Pulseiras ELO de silicone com chip NFC e QR Code nas 6 cores: amarela, verde, preta, azul, vermelha e Tiffany">
+    <div class="drops">
+      <span class="drop d-amarelo"><span class="dfl"><img src="img/cores/pulseira-amarelo.webp?v=1" width="419" height="600" alt="" fetchpriority="high" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
+      <span class="drop d-verde"><span class="dfl"><img src="img/cores/pulseira-verde.webp?v=1" width="419" height="600" alt="" fetchpriority="high" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
+      <span class="drop d-preto"><span class="dfl"><img src="img/cores/pulseira-preto.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
+      <span class="drop d-azul"><span class="dfl"><img src="img/cores/pulseira-azul.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
+      <span class="drop d-vermelho"><span class="dfl"><img src="img/cores/pulseira-vermelho.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
+      <span class="drop d-tiffany"><span class="dfl"><img src="img/cores/pulseira-tiffany.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
     </div>
-    <span class="bandshadow" aria-hidden="true"></span>
+    <span class="bip" aria-hidden="true"><b></b>Embarcou <span>· 07:12</span></span>
   </div>
 </div></header>
 
