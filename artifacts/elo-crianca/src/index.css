@@ -1,17 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Space+Mono:wght@400;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
 
 .liquid-nav {
-  border: 1px solid hsl(var(--foreground) / 0.1);
-  background: linear-gradient(135deg, hsl(var(--card) / 0.82), hsl(var(--background) / 0.58));
-  box-shadow:
-    0 20px 42px hsl(var(--foreground) / 0.16),
-    inset 0 1px 0 hsl(var(--primary-foreground) / 0.72),
-    inset 0 -1px 0 hsl(var(--foreground) / 0.06);
-  -webkit-backdrop-filter: blur(24px) saturate(1.35);
-  backdrop-filter: blur(24px) saturate(1.35);
+  border-radius: 30px;
+  border: 0.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(250, 251, 252, 0.72);
+  box-shadow: 0 18px 40px -12px rgba(11, 31, 30, 0.28), inset 0 0 0 0.5px rgba(11, 31, 30, 0.06);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -152,9 +149,9 @@
   --chart-4: 2 100% 72%;
   --chart-5: 263 48% 83%;
 
-  --app-font-sans: 'DM Sans', sans-serif;
-  --app-font-serif: 'Montserrat', 'DM Sans', sans-serif;
-  --app-font-mono: 'Space Mono', monospace;
+  --app-font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --app-font-serif: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --app-font-mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
   --radius: 0.8rem;
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
@@ -341,7 +338,7 @@
 
 @layer utilities {
   .font-display { font-family: var(--app-font-serif); }
-  .font-data { font-family: var(--app-font-mono); }
+  .font-data { font-family: var(--app-font-mono); font-variant-numeric: tabular-nums; }
   .soft-shadow { box-shadow: 0 16px 40px -28px hsl(205 39% 18% / .38); }
   .lift { transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
   .lift:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -28px hsl(205 39% 18% / .46); }
@@ -482,15 +479,7 @@
 }
 
 /* Mapa do trajeto */
-.van-marker { background: transparent; border: 0; transition: transform 3.8s linear; }
-.leaflet-zoom-anim .van-marker { transition: none; }
-.van-pin { position: relative; display: grid; place-items: center; width: 52px; height: 52px; }
-.van-pin::before { content: ''; position: absolute; width: 44px; height: 44px; border-radius: 9999px; background: hsl(var(--foreground)); box-shadow: 0 8px 20px rgba(21, 64, 89, .35); border: 3px solid #fff; }
-.van-pin svg { position: relative; }
-.van-pin i { position: absolute; width: 52px; height: 52px; border-radius: 9999px; border: 2px solid hsl(var(--primary)); animation: van-ring 1.9s ease-out infinite; }
 @keyframes van-ring { to { transform: scale(1.7); opacity: 0; } }
-.leaflet-container { font-family: inherit; }
-.map-tiles { filter: grayscale(1) contrast(.8) brightness(1.18); }
 
 /* Marcador com o rosto da criança */
 .face-marker { position: absolute; transform: translate(-50%, -50%); transition: left 3.8s linear, top 3.8s linear; }
@@ -503,6 +492,21 @@
 .sheet-face .face { width: 54px; height: 54px; }
 .sheet-face .face > i { display: none; }
 .sheet-face .face .ph { width: 50px; height: 50px; box-shadow: none; }
-/* Vidro estilo iOS */
-.glass { background: rgba(255, 255, 255, .72); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: 0 10px 30px rgba(21, 64, 89, .16); border: 1px solid rgba(255, 255, 255, .6); }
-.glass-sheet { background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%); border-top: 1px solid rgba(255, 255, 255, .7); box-shadow: 0 -16px 44px rgba(21, 64, 89, .18); }
+
+/* ---------- Estilo iOS / mobilidade ---------- */
+body { letter-spacing: -0.011em; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.face-ml { width: 64px; height: 64px; }
+.face-ml .face { width: 64px; height: 64px; }
+.face-ml .face .ph { width: 52px; height: 52px; }
+.face-avatar { display: inline-grid; place-items: center; flex-shrink: 0; overflow: hidden; border-radius: 9999px; color: #fff; font-weight: 700; background: linear-gradient(135deg, hsl(var(--primary)), hsl(197 72% 58%)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .7); }
+.face-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.sheet { background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(30px) saturate(190%); backdrop-filter: blur(30px) saturate(190%); box-shadow: 0 -10px 40px -8px rgba(11, 31, 30, .22), inset 0 0.5px 0 rgba(255, 255, 255, .9); animation: sheet-in .55s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes sheet-in { from { transform: translateY(40%); opacity: 0; } }
+.glass { background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); box-shadow: 0 8px 24px -8px rgba(11, 31, 30, .25), inset 0 0 0 0.5px rgba(11, 31, 30, .08); }
+.group-ios { border-radius: 22px; background: hsl(var(--card)); box-shadow: 0 1px 2px rgba(11, 31, 30, .04), 0 12px 32px -22px rgba(11, 31, 30, .35); overflow: hidden; }
+.group-ios > * + * { box-shadow: inset 0 0.5px 0 rgba(11, 31, 30, .1); }
+.live-card { position: relative; overflow: hidden; border-radius: 28px; box-shadow: 0 24px 50px -28px rgba(11, 31, 30, .45); isolation: isolate; }
+.maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255, 255, 255, .6) !important; border-radius: 8px !important; }
+.live-card .maplibregl-ctrl-bottom-right { top: 8px; bottom: auto; }
+.trip-page .maplibregl-ctrl-bottom-right { top: calc(max(14px, env(safe-area-inset-top)) + 54px); bottom: auto; }

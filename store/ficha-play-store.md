@@ -6,42 +6,42 @@ Tudo aqui descreve o que o app faz hoje. Sem números de uso, sem depoimentos.
 ## Nome do app (máx. 30 caracteres)
 
 ```
-ELO Criança: van escolar
+ELO Criança: transporte escolar
 ```
 
 ## Descrição curta (máx. 80 caracteres)
 
 ```
-Veja a van escolar ao vivo no mapa e o horário de embarque do seu filho.
+Veja o transporte escolar ao vivo no mapa e o horário de embarque do seu filho.
 ```
 
 ## Descrição completa (máx. 4.000 caracteres)
 
 ```
-Com o ELO Criança, você acompanha a van escolar do seu filho ao vivo, no mapa, e sabe a hora exata em que ele embarcou e desembarcou.
+Com o ELO Criança, você acompanha o transporte escolar do seu filho ao vivo, no mapa, e sabe a hora exata em que ele embarcou e desembarcou.
 
 COMO FUNCIONA
 • Cada criança usa uma pulseira com QR Code.
-• No embarque e no desembarque, o motorista lê o QR Code da pulseira pelo app.
+• No embarque e no desembarque, o QR Code da pulseira é lido e o horário fica registrado.
 • O horário aparece na hora no seu app.
-• Durante o trajeto, você vê a van andando no mapa.
+• Durante o trajeto, você vê o transporte andando no mapa.
 
 PARA OS PAIS
-• Mapa ao vivo da van durante o trajeto.
+• Mapa ao vivo do transporte durante o trajeto.
 • Embarque e desembarque registrados com dia e horário.
 • Histórico de todos os embarques do seu filho.
 • Uma pulseira por criança.
 
-PARA O MOTORISTA
-• O app do motorista é gratuito. O motorista não paga nada.
-• Ele inicia o trajeto no app, e a localização da van passa a aparecer para os pais.
-• Lê a pulseira de cada criança no embarque e no desembarque.
+PARA A EMPRESA DE TRANSPORTE
+• O app da empresa de transporte é gratuito. Só os pais assinam.
+• Ao iniciar o trajeto, a localização do veículo passa a aparecer para os pais.
+• Serve para van e ônibus escolar.
 
 A PULSEIRA
-Fica no pulso da criança durante o trajeto: coloca no embarque e tira quando chega em casa. Basta o motorista ler o QR Code para registrar o horário.
+Fica no pulso da criança durante o trajeto: coloca no embarque e tira quando chega em casa. A leitura do QR Code registra o horário certinho.
 
 PLANO DOS PAIS
-R$ 49,90 por mês, com a pulseira inclusa. Sem taxa para o motorista.
+R$ 49,90 por mês, com a pulseira inclusa. Sem custo para o transporte escolar.
 
 Baixe o ELO Criança e acompanhe o caminho do seu filho até a escola e de volta para casa.
 ```

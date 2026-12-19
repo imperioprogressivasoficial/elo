@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ELO — Saiba onde seu filho está</title>
-<meta name="description" content="Pulseira com QR Code para vans escolares. O motorista bipa, os pais acompanham no app. O motorista não paga.">
+<title>ELO — Transporte escolar com segurança</title>
+<meta name="description" content="Transporte escolar com segurança. Pulseira com QR Code: cada embarque e desembarque registrado, e os pais acompanham o trajeto ao vivo no app.">
 <meta name="theme-color" content="#81d8d0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -138,11 +138,10 @@ footer{padding:2.2rem 0 5rem;font-size:.8rem;color:var(--mut);text-align:center;
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;color:var(--mut);margin-top:1.2rem}
 /* Arte "Embarque seguro" */
-.banner{background:#fff;padding:64px 0 40px}
-.banner img{display:block;width:100%;height:auto;border-radius:32px;box-shadow:0 40px 80px -40px rgba(8,70,65,.45)}
-.banner .reveal{transform:translateY(40px) scale(.97)}
-.banner .reveal.in{transform:none}
-@media(max-width:700px){.banner{padding:28px 0 8px}.banner .wrap{width:96vw}.banner img{border-radius:20px}}
+.banner{background:#fff;padding:0;overflow:hidden}
+.banner img{display:block;width:100%;height:auto}
+.banner .reveal{transform:scale(1.04)}
+.banner .reveal.in{transform:none;transition-duration:1.4s}
 /* Celular com tela curva e vidro */
 .phone{position:relative;width:min(272px,100%);border-radius:54px;padding:10px;background:linear-gradient(150deg,#3a4246 0%,#0d1112 38%,#1c2427 70%,#4a5559 100%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),inset 0 0 0 4px rgba(0,0,0,.6),0 50px 90px -34px rgba(8,70,65,.6);transform:perspective(1400px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
 .phone::before{content:"";position:absolute;inset:12% -14% -8%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(129,216,208,.75),transparent);filter:blur(38px)}
@@ -203,7 +202,7 @@ body.lock{overflow:hidden}
 
 <header class="hero" id="top"><div class="wrap center">
   <h1 class="reveal">Saiba onde seu<br>filho está.</h1>
-  <p class="sub reveal d1">Uma pulseira com QR Code. O motorista bipa, você vê a van no mapa.</p>
+  <p class="sub reveal d1">Transporte escolar com segurança. Cada embarque registrado e o trajeto ao vivo no app.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
   <div class="bandwrap reveal d2">
@@ -217,9 +216,9 @@ body.lock{overflow:hidden}
   </div>
 </div></header>
 
-<section class="banner" aria-label="Embarque seguro, pais tranquilos"><div class="wrap">
-  <img class="reveal" src="img/embarque-seguro.jpg?v=1" srcset="img/embarque-seguro-1000.jpg?v=1 1000w, img/embarque-seguro.jpg?v=1 2048w" sizes="(max-width:1180px) 92vw, 1100px" alt="Embarque seguro, pais tranquilos. Pulseira ELO com QR Code: cada criança identificada na entrada e na saída da van e do ônibus escolar." width="2048" height="1152">
-</div></section>
+<section class="banner" aria-label="Embarque seguro, pais tranquilos">
+  <img class="reveal" src="img/embarque-seguro.jpg?v=1" srcset="img/embarque-seguro-1000.jpg?v=1 1000w, img/embarque-seguro.jpg?v=1 2048w" sizes="100vw" alt="Embarque seguro, pais tranquilos. Pulseira ELO com QR Code: cada criança identificada na entrada e na saída da van e do ônibus escolar." width="2048" height="1152">
+</section>
 
 <section class="demo" id="demo"><div class="wrap">
   <div class="center">
@@ -227,9 +226,9 @@ body.lock{overflow:hidden}
     <p class="sub reveal d1">Mapa ao vivo estilo Uber, com o rostinho do seu filho. Cada embarque organizado, com dia e horário.</p>
   </div>
   <div class="stage reveal d1">
-    <figure><div class="phone"><div class="scr"><img src="img/app-home.jpg?v=4" alt="Tela inicial do app ELO Criança"></div></div><figcaption>Hoje no trajeto</figcaption></figure>
-    <figure class="mid"><div class="phone"><div class="scr"><img src="img/app-mapa.jpg?v=4" alt="Mapa ao vivo da van no app ELO Criança"></div></div><figcaption>Van no mapa, ao vivo</figcaption></figure>
-    <figure><div class="phone"><div class="scr"><img src="img/app-rotina.jpg?v=4" alt="Histórico de embarques no app ELO Criança"></div></div><figcaption>Histórico do dia</figcaption></figure>
+    <figure><div class="phone"><div class="scr"><img src="img/app-home.jpg?v=5" alt="Tela inicial do app ELO Criança"></div></div><figcaption>Início</figcaption></figure>
+    <figure class="mid"><div class="phone"><div class="scr"><img src="img/app-mapa.jpg?v=5" alt="Trajeto ao vivo do transporte escolar no app ELO Criança"></div></div><figcaption>Trajeto ao vivo</figcaption></figure>
+    <figure><div class="phone"><div class="scr"><img src="img/app-rotina.jpg?v=5" alt="Histórico de embarques no app ELO Criança"></div></div><figcaption>Histórico</figcaption></figure>
   </div>
   <p class="note">Telas do app ELO Criança com dados de exemplo.</p>
 </div></section>
@@ -237,7 +236,7 @@ body.lock{overflow:hidden}
 <section class="wrist"><div class="wrap grid">
   <div>
     <h2 class="reveal">No pulso<br>dele.</h2>
-    <p class="sub reveal d1">Higiênica e ecológica. Colocou no embarque, tirou quando chegou em casa. Só um QR Code que bipa certinho cada horário.</p>
+    <p class="sub reveal d1">Higiênica e ecológica. Colocou no embarque, tirou quando chegou em casa. Só um QR Code que registra certinho cada horário.</p>
     <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
   </div>
   <img class="reveal d1" src="img/pulso-crianca.jpg?v=4" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
@@ -247,7 +246,7 @@ body.lock{overflow:hidden}
   <h2 class="reveal">Simples assim.</h2>
   <div class="cols">
     <div class="card reveal"><svg class="g" viewBox="0 0 56 56" fill="none"><rect x="6" y="6" width="44" height="44" rx="12" stroke="#0b1f1e" stroke-width="3"/><path d="M16 16h10v10H16zM30 16h10v10H30zM16 30h10v10H16zM32 32h8v8h-8z" fill="#81d8d0" stroke="#0b1f1e" stroke-width="2.4" stroke-linejoin="round"/></svg><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança, com a marca da sua empresa.</p></div>
-    <div class="card reveal d1"><svg class="g" viewBox="0 0 56 56" fill="none"><path d="M28 50S10 34 10 22a18 18 0 0 1 36 0c0 12-18 28-18 28Z" stroke="#0b1f1e" stroke-width="3" stroke-linejoin="round"/><circle cx="28" cy="22" r="6" fill="#81d8d0" stroke="#0b1f1e" stroke-width="3"/></svg><h3>Van no mapa,<br>ao vivo.</h3><p>Estilo Uber, com o rostinho do seu filho.</p></div>
+    <div class="card reveal d1"><svg class="g" viewBox="0 0 56 56" fill="none"><path d="M28 50S10 34 10 22a18 18 0 0 1 36 0c0 12-18 28-18 28Z" stroke="#0b1f1e" stroke-width="3" stroke-linejoin="round"/><circle cx="28" cy="22" r="6" fill="#81d8d0" stroke="#0b1f1e" stroke-width="3"/></svg><h3>Trajeto no mapa,<br>ao vivo.</h3><p>Estilo Uber, com o rostinho do seu filho.</p></div>
     <div class="card reveal d2"><svg class="g" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="21" stroke="#0b1f1e" stroke-width="3"/><path d="M28 15v14l9 5" stroke="#0b1f1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="28" r="4" fill="#81d8d0"/></svg><h3>Histórico<br>completo.</h3><p>Dia e horário de cada embarque.</p></div>
   </div>
 </div></section>
@@ -255,21 +254,21 @@ body.lock{overflow:hidden}
 <section class="price"><div class="wrap center">
   <p class="eyebrow reveal">Plano dos pais</p>
   <h2 class="reveal d1"><span class="big">R$&nbsp;49,90</span><br>por mês.</h2>
-  <p class="sub reveal d2">Pulseira inclusa. Sem taxa para o motorista.</p>
+  <p class="sub reveal d2">Pulseira inclusa. Sem custo para o transporte escolar.</p>
   <div class="cta reveal d2"><a class="btn btn-tf" href="#contato">Quero o ELO</a></div>
 </div></section>
 
 <section class="free"><div class="wrap">
-  <h2 class="reveal">O motorista<br>não paga.</h2>
-  <p class="sub reveal d1">O app dele é gratuito. Só os pais assinam.</p>
-  <div class="cta reveal d2"><a class="btn btn-ink" href="#contato" data-perfil="empresa">Quero na minha van</a></div>
+  <h2 class="reveal">O transporte<br>não paga.</h2>
+  <p class="sub reveal d1">Van ou ônibus escolar: o app da empresa é gratuito. Só os pais assinam.</p>
+  <div class="cta reveal d2"><a class="btn btn-ink" href="#contato" data-perfil="empresa">Quero no meu transporte</a></div>
 </div></section>
 
 <section class="contact" id="contato"><div class="wrap center">
   <h2 class="reveal">Vamos conversar.</h2>
   <p class="sub reveal d1">Deixe seu WhatsApp. A gente chama você.</p>
   <div class="formcard reveal d1">
-    <div class="tabs" id="tabs"><button type="button" class="on" data-p="Pai, mãe ou responsável">Sou pai ou mãe</button><button type="button" data-p="Motorista ou empresa de transporte escolar">Sou motorista ou empresa</button></div>
+    <div class="tabs" id="tabs"><button type="button" class="on" data-p="Pai, mãe ou responsável">Sou pai ou mãe</button><button type="button" data-p="Empresa de transporte escolar">Sou do transporte escolar</button></div>
     <form id="lead" novalidate>
       <label>Seu nome<input name="nome" placeholder="Como podemos te chamar?" autocomplete="name"></label>
       <label>WhatsApp<input name="tel" inputmode="tel" placeholder="(71) 90000-0000" autocomplete="tel"></label>
@@ -307,7 +306,7 @@ else{setTimeout(()=>{intro.classList.add('out');document.body.classList.remove('
   const tabs=document.getElementById('tabs');let perfil=tabs.querySelector('.on').dataset.p;
   const set=p=>{perfil=p;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p))};
   tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(b.dataset.p)});
-  document.querySelectorAll('[data-perfil="empresa"]').forEach(a=>a.addEventListener('click',()=>set('Motorista ou empresa de transporte escolar')));
+  document.querySelectorAll('[data-perfil="empresa"]').forEach(a=>a.addEventListener('click',()=>set('Empresa de transporte escolar')));
   document.getElementById('lead').addEventListener('submit',e=>{
     e.preventDefault();const f=new FormData(e.target),nome=(f.get('nome')||'').trim(),tel=(f.get('tel')||'').replace(/\D/g,''),msg=document.getElementById('msg');
     if(!nome||tel.length<10){msg.textContent='Preencha seu nome e um WhatsApp válido.';return}

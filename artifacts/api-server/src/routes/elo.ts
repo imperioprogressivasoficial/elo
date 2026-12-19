@@ -1272,9 +1272,9 @@ router.post("/driver/:code/events", async (req, res): Promise<void> => {
   }
   const { date, time } = brTime();
   const label = child.preferredName || child.name;
-  const title = type === "board" ? "Embarcou na van" : "Desembarcou da van";
-  await db.insert(routinesTable).values({ childId: child.id, title, description: `Bip do motorista ${van.driverName}`, date, time, category: "transport", status: "confirmed", place: "Van escolar" });
-  await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou na van" : "desembarcou da van"}`, `Registrado pelo motorista às ${time}.`, "trip");
+  const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
+  await db.insert(routinesTable).values({ childId: child.id, title, description: "Registrado pela pulseira", date, time, category: "transport", status: "confirmed", place: "Transporte escolar" });
+  await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou no transporte" : "desembarcou do transporte"}`, `Registrado às ${time}.`, "trip");
   res.status(201).json({ ok: true, time });
 });
 
