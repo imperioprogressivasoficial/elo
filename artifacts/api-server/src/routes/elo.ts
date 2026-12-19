@@ -544,9 +544,9 @@ router.post("/demo/seed", async (req, res): Promise<void> => {
   const home = DEMO_ROUTE[DEMO_ROUTE.length - 1];
   const places = { homeLat: home[0], homeLng: home[1], homeLabel: "Engenho Velho de Brotas", schoolLat: school[0], schoolLng: school[1], schoolLabel: "Escola · Graça" };
   const [lucas, helena, sofia] = await db.insert(childrenTable).values([
-    { familyId: user.id, name: "Lucas", preferredName: "Lucas", birthDate: "2017-05-14", photoUrl: "/demo/lucas.jpg", accent: "sage", vanId: van.id, ...places },
-    { familyId: user.id, name: "Helena", preferredName: "Helena", birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, ...places },
-    { familyId: user.id, name: "Sofia", preferredName: "Sofia", birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", ...places },
+    { familyId: user.id, name: "Lucas", preferredName: "Lucas", bandCode: newBandCode(), birthDate: "2017-05-14", photoUrl: "/demo/lucas.jpg", accent: "sage", vanId: van.id, ...places },
+    { familyId: user.id, name: "Helena", preferredName: "Helena", bandCode: newBandCode(), birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, ...places },
+    { familyId: user.id, name: "Sofia", preferredName: "Sofia", bandCode: newBandCode(), birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", ...places },
   ]).returning();
 
   const { date } = brTime();
@@ -668,7 +668,7 @@ router.post("/children", async (req, res): Promise<void> => {
   if (!userId) return;
   const parsed = CreateChildBody.safeParse(req.body);
   if (!parsed.success || (parsed.data.photoUrl && !isUploadPath(parsed.data.photoUrl))) { res.status(400).json({ error: "Informe nome e data de nascimento" }); return; }
-  const [child] = await db.insert(childrenTable).values({ familyId: await familyOwnerId(userId), name: parsed.data.name, preferredName: parsed.data.preferredName || null, birthDate: parsed.data.birthDate.toISOString().slice(0, 10), photoUrl: parsed.data.photoUrl || null, allergies: parsed.data.allergies || null, notes: parsed.data.notes || null, accent: "sage" }).returning();
+  const [child] = await db.insert(childrenTable).values({ familyId: await familyOwnerId(userId), name: parsed.data.name, preferredName: parsed.data.preferredName || null, birthDate: parsed.data.birthDate.toISOString().slice(0, 10), photoUrl: parsed.data.photoUrl || null, allergies: parsed.data.allergies || null, notes: parsed.data.notes || null, accent: "sage", bandCode: newBandCode() }).returning();
   await addNotification(userId, "Criança adicionada", `${child.preferredName || child.name} foi adicionada ao seu círculo de cuidado.`, "child");
   res.status(201).json({ id: child.id, name: child.name, preferredName: child.preferredName, birthDate: child.birthDate, photoUrl: child.photoUrl, allergies: child.allergies, notes: child.notes, status: "Em acompanhamento", nextEvent: null, accent: child.accent });
 });
@@ -1208,6 +1208,15 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function newVanCode(): string {
   return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
+function newBandCode(): string {
+  return Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+}
+/** Lê o código da pulseira em qualquer texto de QR ("ELO-AB12CD34", um link que termina no código ou só o código). */
+function parseBandCode(raw: unknown): string | null {
+  const text = String(raw ?? "").toUpperCase();
+  const hits = text.match(/[A-Z0-9]{8}/g);
+  return hits ? hits[hits.length - 1] : null;
+}
 function publicVan(van: typeof vansTable.$inferSelect) {
   return {
     code: van.code,
@@ -1386,15 +1395,80 @@ router.put("/children/:childId/van", async (req, res): Promise<void> => {
   res.json({ van: publicVan(van) });
 });
 
+type Kid = typeof childrenTable.$inferSelect;
+/** Último embarque/desembarque de hoje de cada criança (para o motorista ver quem está a bordo). */
+async function lastBandEvents(ids: number[]) {
+  const out = new Map<number, { type: "board" | "alight"; time: string; at: Date }>();
+  if (!ids.length) return out;
+  const rows = await db.select().from(routinesTable)
+    .where(and(inArray(routinesTable.childId, ids), eq(routinesTable.date, brTime().date), eq(routinesTable.category, "transport"), or(like(routinesTable.title, "Embarcou%"), like(routinesTable.title, "Desembarcou%"))))
+    .orderBy(desc(routinesTable.createdAt));
+  for (const row of rows) {
+    if (!out.has(row.childId)) out.set(row.childId, { type: row.title.startsWith("Embarcou") ? "board" : "alight", time: row.time, at: row.createdAt });
+  }
+  return out;
+}
+/** Só fotos públicas (as do demo) vão para a tela do motorista; as fotos enviadas pelos pais são privadas. */
+const driverPhoto = (url: string | null) => (url && url.startsWith("/demo/") ? url : null);
+
+async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual") {
+  const { date, time } = brTime();
+  const label = child.preferredName || child.name;
+  const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
+  await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? "Pulseira bipada pelo motorista" : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar" });
+  await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou no transporte" : "desembarcou do transporte"}`, `Registrado às ${time}.`, "trip");
+  return time;
+}
+
 router.get("/driver/:code", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) {
     res.status(404).json({ error: "Van não encontrada" });
     return;
   }
-  const kids = await db.select({ id: childrenTable.id, name: childrenTable.name, preferredName: childrenTable.preferredName })
-    .from(childrenTable).where(eq(childrenTable.vanId, van.id)).orderBy(childrenTable.name);
-  res.json({ van: publicVan(van), children: kids.map((kid) => ({ id: kid.id, name: kid.preferredName || kid.name })) });
+  const kids = await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)).orderBy(childrenTable.name);
+  // Crianças cadastradas antes da pulseira com código ganham o seu agora.
+  for (const kid of kids.filter((k) => !k.bandCode)) {
+    const [updated] = await db.update(childrenTable).set({ bandCode: newBandCode() }).where(eq(childrenTable.id, kid.id)).returning();
+    kid.bandCode = updated.bandCode;
+  }
+  const last = await lastBandEvents(kids.map((kid) => kid.id));
+  res.json({
+    van: publicVan(van),
+    children: kids.map((kid) => ({ id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(kid.photoUrl), last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null })),
+  });
+});
+
+router.post("/driver/:code/scan", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) {
+    res.status(404).json({ error: "Van não encontrada" });
+    return;
+  }
+  const code = parseBandCode(req.body?.code);
+  if (!code) {
+    res.status(400).json({ error: "QR Code não é de uma pulseira ELO" });
+    return;
+  }
+  const [child] = await db.select().from(childrenTable).where(eq(childrenTable.bandCode, code));
+  if (!child) {
+    res.status(404).json({ error: "Pulseira não cadastrada" });
+    return;
+  }
+  if (child.vanId !== van.id) {
+    res.status(403).json({ error: "Esta pulseira não é deste transporte" });
+    return;
+  }
+  const name = child.preferredName || child.name;
+  const previous = (await lastBandEvents([child.id])).get(child.id);
+  // Bipou de novo logo em seguida: é a mesma leitura, não um desembarque.
+  if (previous && Date.now() - previous.at.getTime() < 90_000) {
+    res.json({ ok: true, repeated: true, type: previous.type, time: previous.time, childId: child.id, name, photoUrl: driverPhoto(child.photoUrl) });
+    return;
+  }
+  const type = previous?.type === "board" ? "alight" : "board";
+  const time = await recordBandEvent(child, type, "band");
+  res.status(201).json({ ok: true, repeated: false, type, time, childId: child.id, name, photoUrl: driverPhoto(child.photoUrl) });
 });
 
 const OSRM_URL = (process.env.OSRM_URL || "https://router.project-osrm.org").replace(/\/$/, "");
@@ -1501,11 +1575,7 @@ router.post("/driver/:code/events", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Criança não vinculada a esta van" });
     return;
   }
-  const { date, time } = brTime();
-  const label = child.preferredName || child.name;
-  const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
-  await db.insert(routinesTable).values({ childId: child.id, title, description: "Registrado pela pulseira", date, time, category: "transport", status: "confirmed", place: "Transporte escolar" });
-  await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou no transporte" : "desembarcou do transporte"}`, `Registrado às ${time}.`, "trip");
+  const time = await recordBandEvent(child, type, "manual");
   res.status(201).json({ ok: true, time });
 });
 

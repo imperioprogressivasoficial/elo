@@ -637,3 +637,35 @@ a:hover .trip-img img { transform: scale(1.04); }
 .dark .skeleton { background: rgba(255, 255, 255, .06); }
 /* títulos com a fonte da marca */
 h1, h2 { font-family: var(--app-font-serif); }
+/* motorista: botão de trajeto e leitor da pulseira */
+.trip-btn { color: #fff; background: linear-gradient(135deg, #12c7b4, #0a8f83); box-shadow: 0 14px 30px -16px rgba(10, 143, 131, .8); transition: transform .2s; }
+.trip-btn:active { transform: scale(.985); }
+.trip-btn-on { background: linear-gradient(135deg, #1d2b2a, #0b1f1e); box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .7); }
+.live-dot { box-shadow: 0 0 0 0 rgba(48, 209, 88, .6); animation: liveDot 1.6s infinite; }
+@keyframes liveDot { 70% { box-shadow: 0 0 0 9px rgba(48, 209, 88, 0); } 100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0); } }
+.scan-box { position: relative; aspect-ratio: 1 / .92; overflow: hidden; border-radius: 26px; background: #0b0f10; isolation: isolate; }
+.scan-box video, .scan-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-still { transform: scale(1.55); transform-origin: 46% 37%; filter: saturate(1.05); }
+.scan-box::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at 50% 46%, transparent 0 31%, rgba(0, 0, 0, .5) 52%), linear-gradient(180deg, rgba(0, 0, 0, .25), transparent 30%, transparent 62%, rgba(0, 0, 0, .55)); }
+.scan-frame { position: absolute; z-index: 2; left: 50%; top: 46%; width: 54%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.scan-frame i { position: absolute; width: 30px; height: 30px; border: 4px solid #fff; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .35)); }
+.scan-frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+.scan-frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
+.scan-frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
+.scan-frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
+.scan-line { position: absolute; left: 8%; right: 8%; top: 10%; height: 3px; border-radius: 3px; background: #2fe3cd; box-shadow: 0 0 14px 3px rgba(47, 227, 205, .7); animation: scanLine 1.8s ease-in-out infinite alternate; }
+@keyframes scanLine { to { top: 88%; } }
+.scan-cta { position: absolute; z-index: 3; left: 50%; bottom: 18px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border-radius: 999px; background: #fff; color: #0b1f1e; padding: 13px 22px; font-size: 16px; font-weight: 700; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .6); }
+.scan-close { position: absolute; z-index: 3; right: 12px; top: 12px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: rgba(0, 0, 0, .5); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.scan-hint { position: absolute; z-index: 3; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; font-size: 14.5px; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.scan-flash { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #fff; animation: flashIn .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+.scan-flash strong { font-family: var(--app-font-serif); font-size: 26px; font-weight: 700; line-height: 1.15; }
+.scan-flash small { font-size: 15px; opacity: .9; }
+.scan-flash .face-avatar { box-shadow: 0 0 0 4px rgba(255, 255, 255, .9), 0 16px 30px -10px rgba(0, 0, 0, .5); }
+.scan-flash-board { background: radial-gradient(120% 90% at 50% 0%, rgba(47, 227, 205, .95), rgba(10, 143, 131, .96)); }
+.scan-flash-alight { background: radial-gradient(120% 90% at 50% 0%, rgba(90, 110, 130, .95), rgba(28, 38, 48, .96)); }
+.scan-flash-error { background: radial-gradient(120% 90% at 50% 0%, rgba(255, 99, 88, .95), rgba(190, 40, 40, .96)); }
+.scan-check { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: #fff; color: #0a8f83; box-shadow: 0 4px 10px rgba(0, 0, 0, .25); animation: checkPop .45s .15s cubic-bezier(.2, .9, .3, 1.5) both; }
+.scan-flash-alight .scan-check { color: #28323c; }
+@keyframes flashIn { from { opacity: 0; transform: scale(1.04); } }
+@keyframes checkPop { from { transform: scale(0); } }

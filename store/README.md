@@ -14,7 +14,7 @@ sem barra do navegador, desde que o domínio prove que o app é dele pelo `/.wel
 | Ícone da App Store (1024×1024, sem transparência) | `store/ios/app-icon-1024.png` |
 | Textos da ficha | `store/ficha-play-store.md` |
 
-Os ícones são gerados a partir do SVG da marca por `store/tools/gerar-icones.cjs` (Playwright).
+Os ícones usam a logo oficial vetorizada (`artifacts/elo-crianca/public/brand/elo-simbolo.svg`): símbolo branco sobre o degradê azul Tiffany. A versão anterior dos ícones e do gerador está em `store/anterior/`.
 
 ## Antes de gerar o app
 

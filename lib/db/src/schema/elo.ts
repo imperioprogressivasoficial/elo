@@ -77,6 +77,8 @@ export const childrenTable = pgTable("elo_children", {
   schoolLat: doublePrecision("school_lat"),
   schoolLng: doublePrecision("school_lng"),
   schoolLabel: text("school_label"),
+  /** Código impresso no QR da pulseira (8 caracteres aleatórios). O motorista bipa e o app identifica a criança. */
+  bandCode: text("band_code"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

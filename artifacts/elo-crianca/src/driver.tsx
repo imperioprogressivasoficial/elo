@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams } from 'wouter';
+import { Camera, Check, Keyboard, X } from 'lucide-react';
+import jsQR from 'jsqr';
+import { IconBand } from '@/components/icons';
+import { Card, Logo } from '@/components/elo-ui';
+import { api, Face, photoSrc, type Van } from '@/trajeto';
+
+type BandEvent = { type: 'board' | 'alight'; time: string } | null;
+type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent };
+type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
+type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string };
+
+type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
+
+/** Bipe curto de confirmação (sem arquivo de áudio). */
+function beep(ok: boolean) {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = ok ? 1320 : 330;
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.17);
+    osc.onended = () => ctx.close();
+  } catch { /* sem áudio */ }
+  navigator.vibrate?.(ok ? 70 : [60, 60, 60]);
+}
+
+/** Câmera traseira lendo QR Code: usa o leitor nativo do aparelho quando existe e o jsQR nos demais (iPhone). */
+function useQrCamera(onCode: (text: string) => void) {
+  const video = useRef<HTMLVideoElement | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const timer = useRef<number | null>(null);
+  const lastHit = useRef({ text: '', at: 0 });
+  const [on, setOn] = useState(false);
+  const [error, setError] = useState('');
+
+  const stop = useCallback(() => {
+    if (timer.current !== null) window.clearInterval(timer.current);
+    timer.current = null;
+    stream.current?.getTracks().forEach(track => track.stop());
+    stream.current = null;
+    setOn(false);
+  }, []);
+
+  const start = useCallback(async () => {
+    setError('');
+    if (!navigator.mediaDevices?.getUserMedia) { setError('Este aparelho não libera a câmera pelo navegador'); return; }
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    } catch {
+      setError('Permita o uso da câmera para bipar as pulseiras');
+      return;
+    }
+    setOn(true);
+    const el = video.current;
+    if (!el) return;
+    el.srcObject = stream.current;
+    await el.play().catch(() => undefined);
+    const Native = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
+    let detector: Detector | null = null;
+    if (Native) {
+      const formats = (await Native.getSupportedFormats?.().catch(() => [])) ?? [];
+      if (formats.includes('qr_code')) detector = new Native({ formats: ['qr_code'] });
+    }
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let busy = false;
+    timer.current = window.setInterval(async () => {
+      if (busy || !el.videoWidth) return;
+      busy = true;
+      try {
+        let text = '';
+        if (detector) {
+          text = (await detector.detect(el))[0]?.rawValue ?? '';
+        } else if (ctx) {
+          const w = 480;
+          const h = Math.round((el.videoHeight / el.videoWidth) * w);
+          canvas.width = w;
+          canvas.height = h;
+          ctx.drawImage(el, 0, 0, w, h);
+          text = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? '';
+        }
+        // A mesma pulseira na frente da câmera não conta duas vezes seguidas.
+        if (text && (text !== lastHit.current.text || Date.now() - lastHit.current.at > 4000)) {
+          lastHit.current = { text, at: Date.now() };
+          onCode(text);
+        }
+      } catch { /* quadro ilegível */ }
+      busy = false;
+    }, 220);
+  }, [onCode]);
+
+  useEffect(() => stop, [stop]);
+  return { video, on, error, start, stop };
+}
+
+export function DriverPage() {
+  const { code = '' } = useParams<{ code: string }>();
+  const [info, setInfo] = useState<{ van: Van; children: DriverKid[] } | null>(null);
+  const [error, setError] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [status, setStatus] = useState('Localização desligada');
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState('');
+  const last = useRef(0);
+  const watch = useRef<number | null>(null);
+  const wake = useRef<{ release: () => Promise<void> } | null>(null);
+  const flashTimer = useRef<number | null>(null);
+
+  const load = useCallback(() => api<{ van: Van; children: DriverKid[] }>(`/driver/${code}`).then(setInfo).catch(e => setError((e as Error).message)), [code]);
+  useEffect(() => { load(); const t = window.setInterval(load, 15_000); return () => window.clearInterval(t); }, [load]);
+
+  const show = (next: Flash) => {
+    setFlash(next);
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(null), next.kind === 'ok' ? 2600 : 3200);
+  };
+
+  const applyEvent = (childId: number, event: BandEvent) => setInfo(prev => prev && { ...prev, children: prev.children.map(kid => (kid.id === childId ? { ...kid, last: event } : kid)) });
+
+  const scan = useCallback(async (text: string) => {
+    try {
+      const result = await api<ScanResult>(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify({ code: text }) });
+      beep(true);
+      applyEvent(result.childId, { type: result.type, time: result.time });
+      show({ kind: 'ok', result });
+    } catch (e) {
+      beep(false);
+      show({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
+    }
+  }, [code]);
+  const camera = useQrCamera(scan);
+
+  const stopTrip = () => {
+    if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
+    watch.current = null; setSharing(false); setStatus('Localização desligada');
+    wake.current?.release().catch(() => undefined); wake.current = null;
+  };
+  useEffect(() => stopTrip, []);
+
+  const startTrip = async () => {
+    if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
+    try { wake.current = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* opcional */ }
+    setSharing(true); setStatus('Procurando sinal de GPS…');
+    watch.current = navigator.geolocation.watchPosition(async position => {
+      if (Date.now() - last.current < 4000) return;
+      last.current = Date.now();
+      try {
+        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat: position.coords.latitude, lng: position.coords.longitude, heading: position.coords.heading, speed: position.coords.speed }) });
+        setStatus(`Pais acompanhando · enviado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
+      } catch { setStatus('Sem conexão. Tentando de novo…'); }
+    }, () => { setStatus('Permita o acesso à localização para iniciar'); setSharing(false); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  };
+
+  const manual = async (kid: DriverKid) => {
+    const type = kid.last?.type === 'board' ? 'alight' : 'board';
+    try {
+      const result = await api<{ time: string }>(`/driver/${code}/events`, { method: 'POST', body: JSON.stringify({ childId: kid.id, type }) });
+      applyEvent(kid.id, { type, time: result.time });
+      show({ kind: 'ok', result: { ok: true, repeated: false, type, time: result.time, childId: kid.id, name: kid.name, photoUrl: kid.photoUrl } });
+    } catch (e) { show({ kind: 'error', message: (e as Error).message }); }
+  };
+
+  const kids = info?.children ?? [];
+  const onboard = kids.filter(kid => kid.last?.type === 'board').length;
+  const driverPhoto = photoSrc(info?.van.driverPhotoUrl);
+
+  return <div className="min-h-[100dvh] bg-background px-5 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground">
+    <div className="mx-auto max-w-md space-y-5">
+      <div className="flex items-center justify-between"><Logo />{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</div>
+      {error && !info && <Card><p className="font-semibold">Link inválido</p><p className="mt-1 text-sm text-muted-foreground">{error}. Peça um novo link à empresa de transporte.</p></Card>}
+      {info && <>
+        <div className="flex items-center gap-3.5">
+          {driverPhoto ? <img src={driverPhoto} alt="" className="driver-ph h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-foreground/[.07] text-xl font-bold">{info.van.driverName.slice(0, 1)}</span>}
+          <div className="min-w-0"><h1 className="truncate font-display text-[26px] font-bold leading-tight">Olá, {info.van.driverName}.</h1><p className="text-[14.5px] text-muted-foreground"><b className="text-foreground">{onboard} de {kids.length}</b> a bordo agora</p></div>
+        </div>
+
+        <button onClick={sharing ? stopTrip : startTrip} className={`trip-btn flex w-full items-center gap-3 rounded-[22px] px-5 py-4 text-left ${sharing ? 'trip-btn-on' : ''}`} data-testid="button-toggle-share">
+          <span className={`h-3 w-3 shrink-0 rounded-full ${sharing ? 'live-dot bg-[#30d158]' : 'bg-white/70'}`} />
+          <span className="min-w-0 flex-1"><strong className="block text-[17px] font-semibold">{sharing ? 'Trajeto em andamento' : 'Iniciar trajeto'}</strong><small className="block truncate text-[13px] opacity-80">{sharing ? status : 'Os pais passam a ver o veículo no mapa'}</small></span>
+          <span className="shrink-0 rounded-full bg-white/20 px-3 py-1.5 text-[13px] font-semibold">{sharing ? 'Encerrar' : 'Começar'}</span>
+        </button>
+
+        <section>
+          <div className="scan-box" data-testid="scan-box">
+            <video ref={camera.video} playsInline muted className={camera.on ? 'block' : 'hidden'} />
+            {!camera.on && <img src="/home/scan-pulso.webp" alt="" className="scan-still" />}
+            <span className="scan-frame" aria-hidden="true"><i /><i /><i /><i />{camera.on && <b className="scan-line" />}</span>
+            {!camera.on && <button onClick={camera.start} className="scan-cta" data-testid="button-start-scan"><IconBand size={20} />Bipar pulseira</button>}
+            {camera.on && <button onClick={camera.stop} className="scan-close" aria-label="Fechar câmera"><X size={18} /></button>}
+            {camera.on && <p className="scan-hint">Aponte para o QR Code da pulseira</p>}
+            {flash?.kind === 'ok' && <div className={`scan-flash ${flash.result.type === 'board' ? 'scan-flash-board' : 'scan-flash-alight'}`} data-testid="scan-flash">
+              <span className="relative"><Face kid={{ id: flash.result.childId, name: flash.result.name, photoUrl: flash.result.photoUrl }} size={84} /><span className="scan-check"><Check size={18} strokeWidth={3.2} /></span></span>
+              <strong>{flash.result.repeated ? `${flash.result.name} já registrado` : `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}`}</strong>
+              <small>{flash.result.repeated ? `Leitura das ${flash.result.time}` : `${flash.result.time} · os pais já foram avisados`}</small>
+            </div>}
+            {flash?.kind === 'error' && <div className="scan-flash scan-flash-error" data-testid="scan-error"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><X size={30} strokeWidth={3} /></span><strong>{flash.message}</strong><small>Confira a pulseira e bipe de novo</small></div>}
+          </div>
+          {camera.error && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error}</p>}
+          <div className="mt-2.5 flex items-center justify-between gap-3 text-[13.5px] text-muted-foreground">
+            <span className="flex items-center gap-1.5"><Camera size={15} />Bipou, os pais sabem na hora</span>
+            <button onClick={() => setTyping(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold text-foreground" data-testid="button-type-code"><Keyboard size={15} />Digitar código</button>
+          </div>
+          {typing && <form className="mt-2.5 flex gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) { scan(typed.trim()); setTyped(''); setTyping(false); } }}>
+            <input value={typed} onChange={e => setTyped(e.target.value.toUpperCase())} placeholder="Código da pulseira" maxLength={20} className="min-w-0 flex-1 rounded-2xl border border-input bg-card px-4 py-3 font-data text-[15px] uppercase tracking-[.12em] outline-none focus:border-primary" data-testid="input-band-code" />
+            <button className="rounded-2xl bg-foreground px-5 text-[15px] font-semibold text-background" data-testid="button-send-code">Registrar</button>
+          </form>}
+        </section>
+
+        <section>
+          <div className="mb-2 flex items-baseline justify-between"><h2 className="font-display text-[20px] font-bold">Alunos</h2><span className="text-[13.5px] text-muted-foreground">{kids.length} no transporte</span></div>
+          {kids.length === 0 ? <Card><p className="text-sm text-muted-foreground">Nenhuma criança conectada a este veículo ainda. Os pais conectam usando o código <b className="font-data">{info.van.code}</b>.</p></Card>
+            : <div className="group-ios">{kids.map(kid => {
+              const board = kid.last?.type === 'board';
+              return <div key={kid.id} className="flex items-center gap-3.5 px-4 py-3" data-testid={`row-driver-kid-${kid.id}`}>
+                <Face kid={kid} size={44} />
+                <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p>
+                  <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p></div>
+                <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-manual-${kid.id}`}>{board ? 'Desceu' : 'Embarcou'}</button>
+              </div>;
+            })}</div>}
+          <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome.</p>
+        </section>
+      </>}
+    </div>
+  </div>;
+}

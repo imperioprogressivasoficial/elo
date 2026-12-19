@@ -194,6 +194,18 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
 .logo svg.nm{width:40px;height:15px;color:var(--ink)}
 .logo .cr{font-family:'Tsukimi Rounded',sans-serif;font-weight:700;font-size:1rem;color:var(--ink);opacity:.75}
 .logo small{margin-left:.15rem}
+
+/* motorista bipando a pulseira */
+.driver{background:radial-gradient(120% 80% at 80% 0%,#12403c 0%,#0b1f1e 55%,#071413 100%);color:#fff}
+.driver .grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+.driver h2{color:#fff;font-size:clamp(2rem,4.1vw,3.4rem);white-space:nowrap}
+.driver .sub{color:rgba(255,255,255,.72);max-width:30ch}
+.driver .pts{list-style:none;margin:2rem 0 0;padding:0;display:grid;gap:.9rem}
+.driver .pts li{display:flex;align-items:center;gap:.8rem;font-weight:600;color:rgba(255,255,255,.9)}
+.driver .pts b{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(160deg,#2fe3cd,#0a8f83);color:#fff;font-size:.95rem}
+.driver .phone{--ry:-10deg;transform:perspective(1400px) rotateY(var(--ry));transition:transform .6s}
+.driver figure:hover .phone{--ry:0deg}
+@media(max-width:860px){.driver .grid{grid-template-columns:1fr;gap:3rem}.driver .phone{--ry:0deg}.driver .txt{text-align:center}.driver .sub{margin-inline:auto}.driver .pts{justify-items:start;width:max-content;margin-inline:auto}}
 </style>
 </head>
 <body>
@@ -239,8 +251,16 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
     <figure class="mid"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-mapa.jpg?v=8" width="780" height="1688" loading="lazy" alt="Trajeto ao vivo do transporte escolar no mapa, com velocidade"></div></div><figcaption>Trajeto ao vivo</figcaption></figure>
     <figure><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-rotina.jpg?v=8" width="780" height="1688" loading="lazy" alt="Histórico de embarques e desembarques com dia e horário"></div></div><figcaption>Histórico</figcaption></figure>
   </div>
-  <div class="center"><a class="demo-access" href="/demonstracao"><span class="faces"><img src="img/demo-lucas.jpg" alt=""><img src="img/demo-helena.jpg" alt=""><img src="img/demo-sofia.jpg" alt=""></span><span class="dt"><b>Ver demonstração</b><small>O app dos pais por dentro</small></span><i aria-hidden="true">›</i></a></div>
   <p class="note">Telas do app ELO Criança com dados de exemplo.</p>
+</div></section>
+
+<section class="driver" id="motorista"><div class="wrap grid">
+  <div class="txt">
+    <h2 class="reveal">O motorista bipa.<br>Os pais sabem.</h2>
+    <p class="sub reveal d1">Na entrada e na saída, o motorista aponta o celular para a pulseira. O app reconhece a criança e avisa a família na hora, com o horário.</p>
+    <ul class="pts reveal d2"><li><b>1</b>Aponta a câmera para o QR Code</li><li><b>2</b>O app mostra quem embarcou</li><li><b>3</b>Os pais recebem o aviso</li></ul>
+  </div>
+  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista.jpg?v=1" alt="Tela do motorista no app ELO bipando a pulseira: Helena embarcou às 07:14" loading="lazy"></div></div></figure>
 </div></section>
 
 <section class="wrist"><div class="wrap grid">
