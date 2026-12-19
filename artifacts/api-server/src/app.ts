@@ -40,6 +40,12 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
+// Página de vendas (HTML estático) em /vendas.
+const vendasDir = process.env.VENDAS_DIR ? path.resolve(process.env.VENDAS_DIR) : null;
+if (vendasDir && existsSync(vendasDir)) {
+  app.use("/vendas", express.static(vendasDir, { maxAge: "1h" }));
+}
+
 // Em produção na VPS a mesma API serve o app web compilado.
 const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
 if (staticDir && existsSync(staticDir)) {
