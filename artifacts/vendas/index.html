@@ -136,6 +136,11 @@ figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;col
 #intro b{font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:1.05rem;opacity:0;transform:translateY(10px);animation:up .7s 1.05s forwards}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes up{to{opacity:1;transform:none}}
 body.lock{overflow:hidden}
+.wrist{background:var(--tf);padding:0}
+.wrist .grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;min-height:80vh}
+.wrist .sub{color:#145a55}
+.wrist img{width:100%;height:auto;display:block;-webkit-mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent)}
+@media(max-width:860px){.wrist .grid{grid-template-columns:1fr;padding-top:96px;gap:2rem;min-height:0}.wrist .wrap{width:100%}.wrist .grid>div{padding:0 5vw}}
 </style>
 </head>
 <body class="lock">
@@ -180,6 +185,15 @@ body.lock{overflow:hidden}
     <figure><div class="phone"><img src="img/app-crianca.jpg" alt="Perfil da criança no app ELO Criança"></div><figcaption>Perfil do aluno</figcaption></figure>
   </div>
   <p class="note">Telas do app ELO Criança com dados de exemplo.</p>
+</div></section>
+
+<section class="wrist"><div class="wrap grid">
+  <div>
+    <h2 class="reveal">No pulso<br>dele.</h2>
+    <p class="sub reveal d1">Pulseira de silicone macio, com QR Code e a marca ELO.</p>
+    <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
+  </div>
+  <img class="reveal d1" src="img/pulso-crianca.jpg" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
 </div></section>
 
 <section class="three"><div class="wrap center">
