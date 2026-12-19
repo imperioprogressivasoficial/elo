@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
-import { Camera, Check, FileText, Keyboard, Nfc, X } from 'lucide-react';
+import { Camera, Check, FileText, Keyboard, Nfc, TriangleAlert, X } from 'lucide-react';
 import jsQR from 'jsqr';
 import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
@@ -189,12 +189,30 @@ export function DriverPage() {
   // Guarda o veículo neste celular: encostar o celular na pulseira (link /p/CÓDIGO) registra direto nesta van.
   useEffect(() => { if (info) try { localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } }, [info, code]);
 
-  const stopTrip = () => {
+  const stopGps = () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
     watch.current = null; setSharing(false); setStatus('Localização desligada');
     wake.current?.release().catch(() => undefined); wake.current = null;
   };
-  useEffect(() => stopTrip, []);
+  useEffect(() => stopGps, []);
+
+  // Encerrar: antes de fechar a van, o app mostra quem ainda está a bordo. Ninguém fica esquecido.
+  const [check, setCheck] = useState<null | { busy: boolean; warned?: string[] }>(null);
+  const finishTrip = async () => {
+    let list = info?.children ?? [];
+    try { const fresh = await api<{ van: Van; children: DriverKid[] }>(`/driver/${code}`); setInfo(fresh); list = fresh.children; } catch { /* usa a lista da tela */ }
+    if (list.some(kid => kid.last?.type === 'board')) { setCheck({ busy: false }); return; }
+    try { await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }); } catch { /* sem internet: encerra assim mesmo */ }
+    stopGps();
+  };
+  const confirmFinish = async () => {
+    setCheck(prev => prev && { ...prev, busy: true });
+    try {
+      const result = await api<{ onboard: { name: string }[] }>(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({ confirm: true }) });
+      stopGps();
+      if (result.onboard.length) setCheck({ busy: false, warned: result.onboard.map(kid => kid.name) }); else setCheck(null);
+    } catch (e) { setCheck({ busy: false }); show({ kind: 'error', message: (e as Error).message }); }
+  };
 
   const startTrip = async () => {
     if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
@@ -237,7 +255,11 @@ export function DriverPage() {
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} />
           <p className="text-[14px] font-semibold">{offline ? 'Sem internet. Pode continuar bipando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p>
         </div>}
-        <button onClick={sharing ? stopTrip : startTrip} className={`trip-btn flex w-full items-center gap-3 rounded-[22px] px-5 py-4 text-left ${sharing ? 'trip-btn-on' : ''}`} data-testid="button-toggle-share">
+        {!sharing && onboard > 0 && !check && <button onClick={() => setCheck({ busy: false })} className="flex w-full items-center gap-3 rounded-[18px] bg-[#ffe5e2] px-4 py-3 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner">
+          <TriangleAlert size={20} className="shrink-0" />
+          <span className="text-[14px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira a van.</span>
+        </button>}
+        <button onClick={sharing ? finishTrip : startTrip} className={`trip-btn flex w-full items-center gap-3 rounded-[22px] px-5 py-4 text-left ${sharing ? 'trip-btn-on' : ''}`} data-testid="button-toggle-share">
           <span className={`h-3 w-3 shrink-0 rounded-full ${sharing ? 'live-dot bg-[#30d158]' : 'bg-white/70'}`} />
           <span className="min-w-0 flex-1"><strong className="block text-[17px] font-semibold">{sharing ? 'Trajeto em andamento' : 'Iniciar trajeto'}</strong><small className="block truncate text-[13px] opacity-80">{sharing ? status : 'Os pais passam a ver o veículo no mapa'}</small></span>
           <span className="shrink-0 rounded-full bg-white/20 px-3 py-1.5 text-[13px] font-semibold">{sharing ? 'Encerrar' : 'Começar'}</span>
@@ -289,6 +311,27 @@ export function DriverPage() {
             })}</div>}
           <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. O ícone de documento abre o que os pais liberaram, como a liberação do colégio.</p>
         </section>
+        {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
+          <div className="w-full max-w-md rounded-[28px] bg-background p-5 shadow-2xl">
+            {check.warned ? <>
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
+              <h2 id="check-title" className="mt-3 font-display text-[22px] font-bold leading-tight">Trajeto encerrado</h2>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">Os pais de <b className="text-foreground">{check.warned.join(', ')}</b> foram avisados de que não houve desembarque registrado.</p>
+              <button onClick={() => setCheck(null)} className="mt-5 w-full rounded-2xl bg-foreground py-3.5 text-[16px] font-semibold text-background" data-testid="button-check-close">Entendi</button>
+            </> : <>
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
+              <h2 id="check-title" className="mt-3 font-display text-[22px] font-bold leading-tight">{onboard ? 'Confira a van antes de encerrar' : 'Todos desceram'}</h2>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">{onboard ? 'Olhe os bancos, o fundo e o assoalho. Estas crianças embarcaram e ainda não desceram:' : 'Nenhuma criança a bordo. Pode encerrar o trajeto.'}</p>
+              {onboard > 0 && <div className="group-ios mt-3">{kids.filter(kid => kid.last?.type === 'board').map(kid => <div key={kid.id} className="flex items-center gap-3 px-4 py-3" data-testid={`check-kid-${kid.id}`}>
+                <Face kid={kid} size={40} />
+                <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p><p className="text-[13px] font-semibold text-[#c0261a]">A bordo desde {kid.last?.time}</p></div>
+                <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground px-3.5 py-2 text-[13px] font-semibold text-background" data-testid={`button-check-alight-${kid.id}`}>Desceu</button>
+              </div>)}</div>}
+              <button onClick={confirmFinish} disabled={check.busy} className={`mt-5 w-full rounded-2xl py-3.5 text-[16px] font-semibold disabled:opacity-60 ${onboard ? 'bg-[#c0261a] text-white' : 'bg-foreground text-background'}`} data-testid="button-check-finish">{check.busy ? 'Encerrando…' : onboard ? 'Conferi a van. Encerrar e avisar os pais' : 'Encerrar trajeto'}</button>
+              <button onClick={() => setCheck(null)} className="mt-2 w-full rounded-2xl py-3 text-[15px] font-semibold text-muted-foreground" data-testid="button-check-cancel">Voltar</button>
+            </>}
+          </div>
+        </div>}
         {docsOf && <DocsSheet title={docsOf.name} docs={docsOf.documents ?? []} onClose={() => setDocsOf(null)} />}
       </>}
     </div>

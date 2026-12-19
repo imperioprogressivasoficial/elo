@@ -232,7 +232,7 @@ export async function addNotification(userId: number, title: string, message: st
     if (duplicate.length) return;
     await db.insert(notificationsTable).values({ userId: recipientId, eventKey: eventKey ?? null, title, message, type });
     if (prefsOf.get(recipientId)?.push !== false) {
-      const url = type === "van" || type === "trip" || type === "missed" ? "/trajeto" : "/notificacoes";
+      const url = type === "van" || type === "trip" || type === "missed" || type === "onboard" ? "/trajeto" : "/notificacoes";
       sendPush(recipientId, { title, body: message, url, tag: eventKey ?? type }).catch(() => {});
     }
   }));
@@ -1764,6 +1764,61 @@ router.post("/driver/:code/events", async (req, res): Promise<void> => {
   const time = await recordBandEvent(child, type, "manual");
   res.status(201).json({ ok: true, time });
 });
+
+/* ---------- Ninguém fica esquecido na van ---------- */
+/** Crianças desta van que embarcaram hoje e ainda não desembarcaram. */
+async function stillOnboard(vanId: number) {
+  const kids = await db.select().from(childrenTable).where(eq(childrenTable.vanId, vanId));
+  const last = await lastBandEvents(kids.map((kid) => kid.id));
+  return kids.filter((kid) => last.get(kid.id)?.type === "board").map((kid) => ({ kid, since: last.get(kid.id)!.time, at: last.get(kid.id)!.at }));
+}
+
+/** Aviso que não pode ser desligado nas preferências: criança que pode ter ficado na van. */
+async function warnOnboard(kid: Kid, title: string, message: string, key: string) {
+  await addNotification(kid.familyId, title, message, "onboard", key);
+}
+
+// Encerrar o trajeto: o app confere quem ainda está a bordo antes de deixar o motorista fechar a van.
+router.post("/driver/:code/finish", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) {
+    res.status(404).json({ error: "Van não encontrada" });
+    return;
+  }
+  const onboard = await stillOnboard(van.id);
+  const list = onboard.map(({ kid, since }) => ({ id: kid.id, name: kid.preferredName || kid.name, since }));
+  if (onboard.length && req.body?.confirm !== true) {
+    res.status(409).json({ error: onboard.length === 1 ? `${list[0].name} ainda está a bordo` : `${onboard.length} crianças ainda estão a bordo`, onboard: list });
+    return;
+  }
+  const { date, time } = brTime();
+  if (!van.isDemo) {
+    for (const { kid, since } of onboard) {
+      const label = kid.preferredName || kid.name;
+      await warnOnboard(kid, `Atenção: ${label} não desembarcou`, `${van.driverName} encerrou o trajeto às ${time} e ${label} consta a bordo desde ${since}. Ligue para o motorista agora.`, `encerrou:${kid.id}:${date}:${since}`);
+    }
+  }
+  await db.update(vansTable).set({ locationAt: null }).where(eq(vansTable.id, van.id));
+  res.json({ ok: true, onboard: list });
+});
+
+/** Vigia: a bordo há mais de 90 minutos sem desembarque registrado avisa a família. */
+const ONBOARD_LIMIT_MIN = 90;
+async function onboardWatch() {
+  const vans = await db.select().from(vansTable);
+  const { date } = brTime();
+  for (const van of vans.filter((v) => !v.isDemo)) {
+    for (const { kid, since, at } of await stillOnboard(van.id)) {
+      const minutes = Math.floor((Date.now() - at.getTime()) / 60_000);
+      if (minutes < ONBOARD_LIMIT_MIN) continue;
+      const label = kid.preferredName || kid.name;
+      await warnOnboard(kid, `${label} está a bordo há ${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`, `Embarcou às ${since} com ${van.driverName} e não há desembarque registrado. Confirme com o motorista.`, `abordo:${kid.id}:${date}:${since}`);
+    }
+  }
+}
+if (process.env.NODE_ENV !== "test") {
+  setInterval(() => { onboardWatch().catch(() => {}); }, 5 * 60_000).unref();
+}
 
 /* ---------- Avisos inteligentes do trajeto ---------- */
 /** Criança em que a van chegou perto do ponto de busca sem embarcar: chave → quando passou. */
