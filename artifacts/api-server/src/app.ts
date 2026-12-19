@@ -43,14 +43,26 @@ app.use("/api", router);
 // Página de vendas (HTML estático) em /vendas.
 const vendasDir = process.env.VENDAS_DIR ? path.resolve(process.env.VENDAS_DIR) : null;
 if (vendasDir && existsSync(vendasDir)) {
-  app.use("/vendas", express.static(vendasDir, { maxAge: "1h" }));
+  // HTML sempre revalidado, para cada publicação aparecer na hora.
+  app.use("/vendas", express.static(vendasDir, {
+    setHeaders(res, file) {
+      res.setHeader("Cache-Control", file.endsWith(".html") ? "no-cache" : "public, max-age=600");
+    },
+  }));
 }
 
 // Em produção na VPS a mesma API serve o app web compilado.
 const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
 if (staticDir && existsSync(staticDir)) {
-  app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
+  app.use(express.static(staticDir, {
+    index: false,
+    setHeaders(res, file) {
+      // Arquivos com hash no nome nunca mudam; o resto revalida.
+      res.setHeader("Cache-Control", /\/assets\//.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
+    },
+  }));
   app.get(/^\/(?!api\/).*/, (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.join(staticDir, "index.html"));
   });
 }
