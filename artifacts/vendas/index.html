@@ -54,10 +54,11 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .hero .bandwrap.reveal.in{transform:none}
 .bandfloat{position:relative;animation:bfloat 7s ease-in-out infinite}
 @keyframes bfloat{50%{transform:translateY(-16px) rotate(-1.6deg)}}
-.band{display:block;width:100%;height:auto;filter:drop-shadow(0 40px 36px rgba(8,70,65,.38))}
+.band{display:block;width:100%;height:auto}
+.band-sh{position:absolute;left:-16.43%;top:-23.84%;width:132.86%;max-width:none;height:auto;z-index:-1;pointer-events:none}
 .bandshadow{position:absolute;left:18%;right:18%;bottom:-6%;height:9%;border-radius:50%;background:rgba(8,70,65,.28);filter:blur(18px);animation:bshadow 7s ease-in-out infinite;z-index:-1}
 @keyframes bshadow{50%{transform:scaleX(.86);opacity:.6}}
-.shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/pulseira.png?v=4) center/100% 100% no-repeat;mask:url(img/pulseira.png?v=4) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.6) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:sheen 6s ease-in-out infinite 3s;mix-blend-mode:screen}
+.shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/pulseira.png?v=4) center/100% 100% no-repeat;mask:url(img/pulseira.png?v=4) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.42) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:sheen 6s ease-in-out infinite 3s}
 @keyframes sheen{0%{background-position:160% 0}40%,100%{background-position:-60% 0}}
 .scan{position:absolute;left:46.5%;top:45.5%;width:20%;height:30%;pointer-events:none}
 .scan i{position:absolute;left:-6%;right:-6%;height:3px;top:0;border-radius:3px;background:#2fe0c8;box-shadow:0 0 14px 4px rgba(47,224,200,.75);opacity:0;animation:qlaser 4.8s ease-in-out infinite 3.2s}
@@ -200,7 +201,7 @@ body.lock{overflow:hidden}
 .three .vis img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
 .three .card:hover .vis img{transform:scale(1.045)}
 .three .vis-band{display:grid;place-items:center;background:radial-gradient(90% 80% at 50% 40%,#ffffff 0%,#d9f3ef 55%,#b8e6df 100%)}
-.three .vis-band img{width:84%;height:auto;object-fit:contain;filter:drop-shadow(0 26px 28px rgba(8,70,65,.28));animation:cbandf 6s ease-in-out infinite}
+.three .vis-band img{width:108%;max-width:none;height:auto;object-fit:contain;animation:cbandf 6s ease-in-out infinite}
 .three .card:hover .vis-band img{transform:none}
 @keyframes cbandf{0%,100%{translate:0 0;rotate:-4deg}50%{translate:0 -8px;rotate:-1deg}}
 .three .vis:not(.vis-band)::after{content:"";position:absolute;inset:auto 0 0 0;height:18%;background:linear-gradient(rgba(255,255,255,0),#fff)}
@@ -266,6 +267,7 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
   <div class="bandwrap reveal d2">
     <div class="bandfloat">
+      <img class="band-sh" src="img/pulseira-sombra.webp?v=1" alt="" aria-hidden="true">
       <img class="band" src="img/pulseira.png?v=4" alt="Pulseira ELO Criança de silicone azul Tiffany com QR Code">
       <span class="shine" aria-hidden="true"></span>
       <span class="scan" aria-hidden="true"><i></i></span>
@@ -313,7 +315,7 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
 <section class="three"><div class="wrap center">
   <h2 class="reveal">Simples assim.</h2>
   <div class="cols">
-    <div class="card reveal"><div class="vis vis-band"><img src="img/pulseira.png?v=5" alt="Pulseira ELO de silicone azul Tiffany com QR Code" loading="lazy"></div><div class="txt"><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança. Vale no transporte, na escola e no passeio.</p></div></div>
+    <div class="card reveal"><div class="vis vis-band"><img src="img/pulseira-card.webp?v=1" alt="Pulseira ELO de silicone azul Tiffany com QR Code" loading="lazy"></div><div class="txt"><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança. Vale no transporte, na escola e no passeio.</p></div></div>
     <div class="card reveal d1"><div class="vis"><img src="img/card-mapa.jpg?v=7" alt="Mapa do app com o caminho pelas ruas até a casa e o rostinho da criança" loading="lazy"></div><div class="txt"><h3>Rastreio no mapa,<br>ao vivo.</h3><p>Casa, escola e o caminho, com o rostinho do seu filho.</p></div></div>
     <div class="card reveal d2"><div class="vis"><img src="img/card-historico.jpg?v=8" alt="Histórico do app com embarques e desembarques e seus horários" loading="lazy"></div><div class="txt"><h3>Histórico<br>completo.</h3><p>Dia e horário de cada leitura da pulseira.</p></div></div>
   </div>
