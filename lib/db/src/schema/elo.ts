@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  doublePrecision,
   integer,
   jsonb,
   pgTable,
@@ -30,6 +31,20 @@ export const sessionsTable = pgTable("elo_sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+export const vansTable = pgTable("elo_vans", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  driverName: text("driver_name").notNull(),
+  createdBy: integer("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  heading: doublePrecision("heading"),
+  speed: doublePrecision("speed"),
+  locationAt: timestamp("location_at", { withTimezone: true }),
+  trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const childrenTable = pgTable("elo_children", {
   id: serial("id").primaryKey(),
   familyId: integer("family_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
@@ -40,6 +55,7 @@ export const childrenTable = pgTable("elo_children", {
   allergies: text("allergies"),
   notes: text("notes"),
   accent: text("accent").notNull().default("sage"),
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

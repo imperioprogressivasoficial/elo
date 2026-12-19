@@ -1,11 +1,10 @@
 import { Link, useLocation } from 'wouter';
-import { Bell, CalendarDays, Heart, Home, Menu, UsersRound } from 'lucide-react';
+import { Bell, CalendarDays, Heart, Home, MapPin, Menu, UsersRound } from 'lucide-react';
 
 export const navItems = [
   { href: '/', label: 'Início', icon: Home },
-  { href: '/criancas', label: 'Crianças', icon: Heart },
+  { href: '/trajeto', label: 'Trajeto', icon: MapPin },
   { href: '/rotina', label: 'Rotina', icon: CalendarDays },
-  { href: '/pessoas', label: 'Pessoas', icon: UsersRound },
   { href: '/menu', label: 'Menu', icon: Menu },
 ];
 

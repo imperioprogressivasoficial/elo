@@ -118,7 +118,17 @@ footer{padding:2.2rem 0 5rem;font-size:.8rem;color:var(--mut);text-align:center;
 @media(max-width:700px){.sticky{display:flex}section{padding:96px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;color:var(--mut);margin-top:1.2rem}
-.phone img{display:block;width:100%;height:auto;border-radius:36px}
+/* Celular com tela curva e vidro */
+.phone{position:relative;width:min(272px,100%);border-radius:54px;padding:10px;background:linear-gradient(150deg,#3a4246 0%,#0d1112 38%,#1c2427 70%,#4a5559 100%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),inset 0 0 0 4px rgba(0,0,0,.6),0 50px 90px -34px rgba(8,70,65,.6);transform:perspective(1400px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.phone::before{content:"";position:absolute;inset:12% -14% -8%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(129,216,208,.75),transparent);filter:blur(38px)}
+.phone .scr{position:relative;overflow:hidden;border-radius:44px}
+.phone .scr::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 10px 0 22px -14px rgba(0,0,0,.55),inset -10px 0 22px -14px rgba(0,0,0,.55);background:linear-gradient(115deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.06) 22%,transparent 40%)}
+.phone img{display:block;width:100%;height:auto}
+.stage figure:first-child .phone{--ry:14deg}.stage figure:last-child .phone{--ry:-14deg}
+.stage .mid .phone{transform:perspective(1400px) scale(1.07);animation:float 6s ease-in-out infinite}
+.stage figure:hover .phone{--ry:0deg}
+@keyframes float{50%{transform:perspective(1400px) scale(1.07) translateY(-12px)}}
+@media(max-width:960px){.stage figure .phone{--ry:0deg}.stage .mid{order:-1}}
 .stage{align-items:start}
 .price{background:var(--ink);color:#fff}
 .price .sub{color:#a8cfca;margin-inline:auto}
@@ -168,7 +178,7 @@ body.lock{overflow:hidden}
 
 <header class="hero" id="top"><div class="wrap center">
   <h1 class="reveal">Saiba onde seu<br>filho está.</h1>
-  <p class="sub reveal d1">Uma pulseira com QR Code. O motorista bipa, você acompanha no app.</p>
+  <p class="sub reveal d1">Uma pulseira com QR Code. O motorista bipa, você vê a van no mapa.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
   <img class="band reveal d2" src="img/pulseira.png" alt="Pulseira ELO Criança de silicone azul Tiffany com QR Code">
@@ -177,12 +187,12 @@ body.lock{overflow:hidden}
 <section class="demo" id="demo"><div class="wrap">
   <div class="center">
     <h2 class="reveal">Tudo em<br>um só app.</h2>
-    <p class="sub reveal d1">O app dos pais mostra cada embarque, com dia e horário.</p>
+    <p class="sub reveal d1">Mapa ao vivo estilo Uber, com o rostinho do seu filho. Cada embarque organizado, com dia e horário.</p>
   </div>
   <div class="stage reveal d1">
-    <figure><div class="phone"><img src="img/app-home.jpg" alt="Tela inicial do app ELO Criança"></div><figcaption>Hoje no trajeto</figcaption></figure>
-    <figure><div class="phone"><img src="img/app-rotina.jpg" alt="Tela de rotina do app ELO Criança"></div><figcaption>Histórico do dia</figcaption></figure>
-    <figure><div class="phone"><img src="img/app-crianca.jpg" alt="Perfil da criança no app ELO Criança"></div><figcaption>Perfil do aluno</figcaption></figure>
+    <figure><div class="phone"><div class="scr"><img src="img/app-home.jpg" alt="Tela inicial do app ELO Criança"></div></div><figcaption>Hoje no trajeto</figcaption></figure>
+    <figure class="mid"><div class="phone"><div class="scr"><img src="img/app-mapa.jpg" alt="Mapa ao vivo da van no app ELO Criança"></div></div><figcaption>Van no mapa, ao vivo</figcaption></figure>
+    <figure><div class="phone"><div class="scr"><img src="img/app-rotina.jpg" alt="Histórico de embarques no app ELO Criança"></div></div><figcaption>Histórico do dia</figcaption></figure>
   </div>
   <p class="note">Telas do app ELO Criança com dados de exemplo.</p>
 </div></section>
@@ -190,7 +200,7 @@ body.lock{overflow:hidden}
 <section class="wrist"><div class="wrap grid">
   <div>
     <h2 class="reveal">No pulso<br>dele.</h2>
-    <p class="sub reveal d1">Pulseira de silicone macio, com QR Code e a marca ELO.</p>
+    <p class="sub reveal d1">Higiênica e ecológica. Colocou no embarque, tirou quando chegou em casa. Só um QR Code que bipa certinho cada horário.</p>
     <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="#contato">Quero o ELO</a></div>
   </div>
   <img class="reveal d1" src="img/pulso-crianca.jpg" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
@@ -200,7 +210,7 @@ body.lock{overflow:hidden}
   <h2 class="reveal">Simples assim.</h2>
   <div class="cols">
     <div class="card reveal"><svg class="g" viewBox="0 0 56 56" fill="none"><rect x="6" y="6" width="44" height="44" rx="12" stroke="#0b1f1e" stroke-width="3"/><path d="M16 16h10v10H16zM30 16h10v10H30zM16 30h10v10H16zM32 32h8v8h-8z" fill="#81d8d0" stroke="#0b1f1e" stroke-width="2.4" stroke-linejoin="round"/></svg><h3>Pulseira<br>com QR Code.</h3><p>Uma por criança, com a marca da sua empresa.</p></div>
-    <div class="card reveal d1"><svg class="g" viewBox="0 0 56 56" fill="none"><path d="M28 50S10 34 10 22a18 18 0 0 1 36 0c0 12-18 28-18 28Z" stroke="#0b1f1e" stroke-width="3" stroke-linejoin="round"/><circle cx="28" cy="22" r="6" fill="#81d8d0" stroke="#0b1f1e" stroke-width="3"/></svg><h3>Van no mapa,<br>ao vivo.</h3><p>Como num app de corrida.</p></div>
+    <div class="card reveal d1"><svg class="g" viewBox="0 0 56 56" fill="none"><path d="M28 50S10 34 10 22a18 18 0 0 1 36 0c0 12-18 28-18 28Z" stroke="#0b1f1e" stroke-width="3" stroke-linejoin="round"/><circle cx="28" cy="22" r="6" fill="#81d8d0" stroke="#0b1f1e" stroke-width="3"/></svg><h3>Van no mapa,<br>ao vivo.</h3><p>Estilo Uber, com o rostinho do seu filho.</p></div>
     <div class="card reveal d2"><svg class="g" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="21" stroke="#0b1f1e" stroke-width="3"/><path d="M28 15v14l9 5" stroke="#0b1f1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="28" r="4" fill="#81d8d0"/></svg><h3>Histórico<br>completo.</h3><p>Dia e horário de cada embarque.</p></div>
   </div>
 </div></section>

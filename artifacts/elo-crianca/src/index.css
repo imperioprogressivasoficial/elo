@@ -480,3 +480,29 @@
     inset: -1px;
   }
 }
+
+/* Mapa do trajeto */
+.van-marker { background: transparent; border: 0; transition: transform 3.8s linear; }
+.leaflet-zoom-anim .van-marker { transition: none; }
+.van-pin { position: relative; display: grid; place-items: center; width: 52px; height: 52px; }
+.van-pin::before { content: ''; position: absolute; width: 44px; height: 44px; border-radius: 9999px; background: hsl(var(--foreground)); box-shadow: 0 8px 20px rgba(21, 64, 89, .35); border: 3px solid #fff; }
+.van-pin svg { position: relative; }
+.van-pin i { position: absolute; width: 52px; height: 52px; border-radius: 9999px; border: 2px solid hsl(var(--primary)); animation: van-ring 1.9s ease-out infinite; }
+@keyframes van-ring { to { transform: scale(1.7); opacity: 0; } }
+.leaflet-container { font-family: inherit; }
+.map-tiles { filter: grayscale(1) contrast(.8) brightness(1.18); }
+
+/* Marcador com o rosto da criança */
+.face-marker { position: absolute; transform: translate(-50%, -50%); transition: left 3.8s linear, top 3.8s linear; }
+.face { position: relative; width: 60px; height: 60px; display: grid; place-items: center; }
+.face > i { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid hsl(var(--primary)); animation: van-ring 1.9s ease-out infinite; }
+.face .ph { position: relative; width: 48px; height: 48px; border-radius: 9999px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 10px 24px rgba(21, 64, 89, .35); background: linear-gradient(135deg, hsl(var(--primary)), hsl(197 72% 62%)); display: grid; place-items: center; }
+.face .ph img { width: 100%; height: 100%; object-fit: cover; }
+.face .ph span { color: #fff; font-weight: 800; font-size: 20px; font-family: var(--app-font-serif); }
+.face > b { position: absolute; right: 2px; bottom: 4px; width: 22px; height: 22px; border-radius: 9999px; background: hsl(var(--foreground)); border: 2px solid #fff; display: grid; place-items: center; }
+.sheet-face .face { width: 54px; height: 54px; }
+.sheet-face .face > i { display: none; }
+.sheet-face .face .ph { width: 50px; height: 50px; box-shadow: none; }
+/* Vidro estilo iOS */
+.glass { background: rgba(255, 255, 255, .72); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: 0 10px 30px rgba(21, 64, 89, .16); border: 1px solid rgba(255, 255, 255, .6); }
+.glass-sheet { background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%); border-top: 1px solid rgba(255, 255, 255, .7); box-shadow: 0 -16px 44px rgba(21, 64, 89, .18); }

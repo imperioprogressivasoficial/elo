@@ -7,6 +7,7 @@ import {
   useConfirmAccess, useCreateCare, useCreateChild, useCreateChildDocument, useCreateContact, useCreateFamilyMember, useCreateReminder, useCreateRoutine, useCreateShare, useDeleteChild, useDeleteChildDocument, useDeleteFamilyMember, useDeleteRoutine, useGetAccess, useGetChild, useGetCurrentUser, useGetDashboard, useGetShare, useHealthCheck, useListChildren, useListFamilyMembers, useListNotifications, useListRoutines, useListShareLogs, useListShares, useLogin, useLogout, useMarkAllNotificationsRead, useMarkNotificationRead, useRegister, useReportIncident, useRequestOtp, useRevokeShare, useSeedDemo, useUpdateChild, useUpdateChildPhoto, useUpdateFamilyMember, useUpdateProfilePhoto, useUpdateRoutine, useVerifyOtp, listRoutines,
 } from '@workspace/api-client-react';
 import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Share } from '@workspace/api-client-react';
+import { DriverPage, TrajetoView } from '@/trajeto';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -167,6 +168,8 @@ function CirclePage() {
 function MenuPage() {
   const [, setLocation] = useLocation();
   const items = [
+    { href: '/criancas', icon: Heart, title: 'Crianças', text: 'Perfil e dados de cada criança' },
+    { href: '/pessoas', icon: UsersRound, title: 'Pessoas', text: 'Quem acompanha o trajeto' },
     { href: '/perfil', icon: UserRound, title: 'Meu perfil', text: 'Dados da sua conta e sessão' },
     { href: '/notificacoes', icon: Bell, title: 'Notificações', text: 'Avisos e atividade do círculo' },
     { href: '/acessos', icon: LockKeyhole, title: 'Links temporários', text: 'Acessos com prazo e permissões' },
@@ -414,10 +417,11 @@ function LegalPage({ privacy = false }: { privacy?: boolean }) {
   return <div className="noise min-h-[100dvh] bg-background"><header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-6 md:px-8"><Logo /><Link href="/login" className="text-sm font-semibold text-primary" data-testid="link-legal-login">Voltar para entrar</Link></header><article className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8"><Badge tone="warn">Rascunho provisório · revisão jurídica pendente</Badge><h1 className="mt-5 font-display text-5xl font-bold tracking-[-.05em]">{privacy ? 'Política de privacidade' : 'Termos de uso'}</h1><p className="mt-4 text-sm text-muted-foreground">Última atualização: 14 de março de 2025</p><div className="prose prose-stone mt-10 max-w-none prose-headings:font-display prose-headings:tracking-[-.03em] prose-p:text-muted-foreground prose-li:text-muted-foreground"><h2>Antes de começar</h2><p>Este texto é um rascunho informativo e ainda precisa ser revisado por assessoria jurídica antes de entrar em vigor. O ELO Criança foi pensado para organizar o cuidado familiar, não para substituir orientações profissionais.</p><h2>{privacy ? '1. O que guardamos' : '1. Um espaço de cuidado'}</h2><p>{privacy ? 'Guardamos os dados que você escolhe registrar para que o espaço funcione: dados da conta, perfis de crianças, rotina, contatos e registros de compartilhamento.' : 'Ao usar o ELO Criança, você se compromete a fornecer informações verdadeiras e a cuidar do acesso à sua conta. Você decide quais dados entram e quais pessoas recebem cada permissão.'}</p><h2>{privacy ? '2. Compartilhamento com prazo' : '2. Compartilhamentos'}</h2><p>Um acesso compartilhado é limitado ao escopo escolhido e pode expirar ou ser revogado. A pessoa convidada confirma o telefone antes de visualizar informações protegidas.</p><h2>3. Segurança e responsabilidade</h2><p>Tratamos informações de cuidado com atenção e registramos acessos relevantes. Ainda assim, nenhuma tecnologia substitui seu julgamento: revise permissões, prazos e informações sempre que necessário.</p><h2>4. Fale conosco</h2><p>Para dúvidas sobre este rascunho ou sobre seus dados, fale com a pessoa responsável pelo espaço. Os canais definitivos serão adicionados após a revisão jurídica.</p></div></article></div>;
 }
 
+function TrajetoPage() { return <AppShell><TrajetoView /></AppShell>; }
 function Router() {
   const [location] = useLocation();
   return <ErrorBoundary resetKey={location}><Switch>
-    <Route path="/" component={HomePage} /><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos" component={PeoplePage} /><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil" component={ProfilePage} /><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
+    <Route path="/" component={HomePage} /><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/trajeto" component={TrajetoPage} /><Route path="/motorista/:code" component={DriverPage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos" component={PeoplePage} /><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil" component={ProfilePage} /><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
   </Switch></ErrorBoundary>;
 }
 

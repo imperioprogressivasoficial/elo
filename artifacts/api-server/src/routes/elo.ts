@@ -25,6 +25,7 @@ import {
   sessionsTable,
   sharesTable,
   usersTable,
+  vansTable,
 } from "@workspace/db";
 import {
   ConfirmAccessBody,
@@ -1141,6 +1142,140 @@ router.post("/notifications/read-all", async (req, res): Promise<void> => {
   if (!userId) return;
   await db.update(notificationsTable).set({ read: true }).where(inArray(notificationsTable.userId, await familyUserIds(userId)));
   res.sendStatus(204);
+});
+
+// ---------------------------------------------------------------------------
+// Vans: trajeto em tempo real (app dos pais) e app do motorista (sem login)
+// ---------------------------------------------------------------------------
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function newVanCode(): string {
+  return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+}
+function publicVan(van: typeof vansTable.$inferSelect) {
+  return {
+    code: van.code,
+    driverName: van.driverName,
+    lat: van.lat,
+    lng: van.lng,
+    heading: van.heading,
+    speed: van.speed,
+    locationAt: van.locationAt,
+    trail: Array.isArray(van.trail) ? van.trail : [],
+  };
+}
+function brTime(date = new Date()): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+}
+async function vanByCode(raw: unknown) {
+  const code = String(raw ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) return undefined;
+  const [van] = await db.select().from(vansTable).where(eq(vansTable.code, code));
+  return van;
+}
+
+router.post("/vans", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const driverName = String(req.body?.driverName ?? "").trim().slice(0, 80);
+  if (!driverName) {
+    res.status(400).json({ error: "Informe o nome do motorista" });
+    return;
+  }
+  const [van] = await db.insert(vansTable).values({ code: newVanCode(), driverName, createdBy: userId }).returning();
+  res.status(201).json(publicVan(van));
+});
+
+router.get("/children/:childId/van", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) {
+    res.status(404).json({ error: "Criança não encontrada" });
+    return;
+  }
+  const [van] = child.vanId ? await db.select().from(vansTable).where(eq(vansTable.id, child.vanId)) : [];
+  res.json({ van: van ? publicVan(van) : null });
+});
+
+router.put("/children/:childId/van", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
+  if (!child) {
+    res.status(404).json({ error: "Criança não encontrada" });
+    return;
+  }
+  if (req.body?.code === null) {
+    await db.update(childrenTable).set({ vanId: null }).where(eq(childrenTable.id, child.id));
+    res.json({ van: null });
+    return;
+  }
+  const van = await vanByCode(req.body?.code);
+  if (!van) {
+    res.status(404).json({ error: "Código de van não encontrado" });
+    return;
+  }
+  await db.update(childrenTable).set({ vanId: van.id }).where(eq(childrenTable.id, child.id));
+  res.json({ van: publicVan(van) });
+});
+
+router.get("/driver/:code", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) {
+    res.status(404).json({ error: "Van não encontrada" });
+    return;
+  }
+  const kids = await db.select({ id: childrenTable.id, name: childrenTable.name, preferredName: childrenTable.preferredName })
+    .from(childrenTable).where(eq(childrenTable.vanId, van.id)).orderBy(childrenTable.name);
+  res.json({ van: publicVan(van), children: kids.map((kid) => ({ id: kid.id, name: kid.preferredName || kid.name })) });
+});
+
+router.post("/driver/:code/location", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) {
+    res.status(404).json({ error: "Van não encontrada" });
+    return;
+  }
+  const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const lat = num(req.body?.lat);
+  const lng = num(req.body?.lng);
+  if (lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    res.status(400).json({ error: "Localização inválida" });
+    return;
+  }
+  // Rota percorrida: reinicia quando a van ficou mais de 30 min sem enviar posição (novo trajeto).
+  const stale = !van.locationAt || Date.now() - van.locationAt.getTime() > 30 * 60 * 1000;
+  const previous = stale || !Array.isArray(van.trail) ? [] : van.trail;
+  const trail = [...previous, [lat, lng] as [number, number]].slice(-400);
+  await db.update(vansTable).set({ lat, lng, heading: num(req.body?.heading), speed: num(req.body?.speed), locationAt: new Date(), trail }).where(eq(vansTable.id, van.id));
+  res.json({ ok: true });
+});
+
+router.post("/driver/:code/events", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) {
+    res.status(404).json({ error: "Van não encontrada" });
+    return;
+  }
+  const type = req.body?.type === "alight" ? "alight" : req.body?.type === "board" ? "board" : null;
+  const childId = Number(req.body?.childId);
+  if (!type || !Number.isInteger(childId)) {
+    res.status(400).json({ error: "Evento inválido" });
+    return;
+  }
+  const [child] = await db.select().from(childrenTable).where(and(eq(childrenTable.id, childId), eq(childrenTable.vanId, van.id)));
+  if (!child) {
+    res.status(404).json({ error: "Criança não vinculada a esta van" });
+    return;
+  }
+  const { date, time } = brTime();
+  const label = child.preferredName || child.name;
+  const title = type === "board" ? "Embarcou na van" : "Desembarcou da van";
+  await db.insert(routinesTable).values({ childId: child.id, title, description: `Bip do motorista ${van.driverName}`, date, time, category: "transport", status: "confirmed", place: "Van escolar" });
+  await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou na van" : "desembarcou da van"}`, `Registrado pelo motorista às ${time}.`, "trip");
+  res.status(201).json({ ok: true, time });
 });
 
 export default router;
