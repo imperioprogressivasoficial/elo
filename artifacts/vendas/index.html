@@ -58,7 +58,7 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .band-sh{position:absolute;left:-16.43%;top:-23.84%;width:132.86%;max-width:none;height:auto;z-index:-1;pointer-events:none}
 .bandshadow{position:absolute;left:18%;right:18%;bottom:-6%;height:9%;border-radius:50%;background:rgba(8,70,65,.28);filter:blur(18px);animation:bshadow 7s ease-in-out infinite;z-index:-1}
 @keyframes bshadow{50%{transform:scaleX(.86);opacity:.6}}
-.shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/pulseiras-6.webp?v=1) center/100% 100% no-repeat;mask:url(img/pulseiras-6.webp?v=1) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.42) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:sheen 6s ease-in-out infinite 3s}
+.shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:url(img/pulseiras-6-mask.png?v=1) center/100% 100% no-repeat;mask:url(img/pulseiras-6-mask.png?v=1) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.42) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:sheen 6s ease-in-out infinite 3s}
 @keyframes sheen{0%{background-position:160% 0}40%,100%{background-position:-60% 0}}
 .scan{position:absolute;left:46.5%;top:45.5%;width:20%;height:30%;pointer-events:none}
 .scan i{position:absolute;left:-6%;right:-6%;height:3px;top:0;border-radius:3px;background:#2fe0c8;box-shadow:0 0 14px 4px rgba(47,224,200,.75);opacity:0;animation:qlaser 4.8s ease-in-out infinite 3.2s}
@@ -70,12 +70,11 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .bip span{color:var(--mut);font-weight:600}
 @keyframes bip{0%,28%{opacity:0;transform:translate(-50%,10px) scale(.9)}34%,78%{opacity:1;transform:translate(-50%,0) scale(1)}88%,100%{opacity:0;transform:translate(-50%,-6px) scale(.97)}}
 /* pulseira principal (vertical) */
-.bandwrap-6{width:min(860px,96vw)}
-.bandwrap-6 .band{filter:drop-shadow(0 30px 30px rgba(8,70,65,.26)) drop-shadow(0 8px 10px rgba(8,70,65,.14))}
-.bandwrap-6 .scan{left:57.8%;top:33%;width:9%;height:15.5%}
-.bandwrap-6 .nfcpulse{left:62.3%;top:46%;width:22%}
+.bandwrap-6{width:min(940px,100vw)}
+.bandwrap-6 .scan{left:57.2%;top:35.8%;width:8.3%;height:13%}
+.bandwrap-6 .nfcpulse{left:61.3%;top:46.6%;width:20%}
 .bandwrap-6 .bip{left:50%;top:-2%}
-.bandwrap-6 .bandshadow{left:6%;right:6%;bottom:-3%}
+.bandwrap-6 .bandshadow{display:none}
 
 .bandwrap-v{width:min(400px,62vw)}
 .bandwrap-v .band{filter:drop-shadow(0 30px 34px rgba(8,70,65,.28)) drop-shadow(0 8px 12px rgba(8,70,65,.16))}
@@ -332,7 +331,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .nfc{background:#fff;overflow:hidden}
 .nfc .eyebrow{color:#1b8a80}
 .nfc .pic{position:relative;max-width:760px;margin:2.4rem auto 0}
-.nfc .pic-1{max-width:min(360px,60vw)}.nfc .pic-1 img{mix-blend-mode:normal;filter:drop-shadow(0 26px 28px rgba(8,70,65,.22))}.nfc .pic-1 .wave{left:76%;top:42%;width:58%;transform:translate(-50%,-50%)}
+.nfc .pic-1{max-width:min(400px,66vw)}.nfc .pic-1 img{mix-blend-mode:normal}.nfc .pic-1 .wave{left:72.2%;top:42.9%;width:50%;transform:translate(-50%,-50%)}
 .nfc .pic img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
 .nfc .wave{position:absolute;left:50%;top:-1%;width:min(150px,22vw);aspect-ratio:1;transform:translateX(-50%);pointer-events:none}
 .nfc .wave i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(79,191,181,.75);opacity:0;animation:nfcw 2.8s ease-out infinite}
@@ -378,7 +377,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <p class="from reveal d2">Apenas R$&nbsp;49,90 por mês · pulseira inclusa</p>
   <div class="bandwrap bandwrap-6 reveal d2">
     <div class="bandfloat">
-      <img class="band" src="img/pulseiras-6.webp?v=1" srcset="img/pulseiras-6-900.webp?v=1 900w, img/pulseiras-6.webp?v=1 1534w" sizes="(max-width:700px) 96vw, 860px" width="1534" height="716" alt="Pulseiras ELO de silicone com chip NFC e QR Code nas 6 cores: amarelo, verde, preto, azul, vermelho e Tiffany">
+      <img class="band" src="img/pulseiras-6.webp?v=2" srcset="img/pulseiras-6-900.webp?v=2 900w, img/pulseiras-6.webp?v=2 1674w" sizes="(max-width:700px) 100vw, 940px" width="1674" height="856" alt="Pulseiras ELO de silicone com chip NFC e QR Code nas 6 cores: amarelo, verde, preto, azul, vermelho e Tiffany">
       <span class="shine" aria-hidden="true"></span>
       <span class="scan" aria-hidden="true"><i></i></span><span class="nfcpulse" aria-hidden="true"><i></i><i></i><i></i></span>
       <span class="bip" aria-hidden="true"><b></b>Embarcou <span>· 07:12</span></span>
@@ -441,7 +440,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <p class="eyebrow reveal">Tecnologia NFC</p>
   <h2 class="reveal d1">Encostou,<br>registrou.</h2>
   <p class="sub reveal d2">Pulseira de silicone com chip NFC. O motorista encosta o celular e o horário fica registrado. O QR Code vem junto, como reserva.</p>
-  <div class="pic pic-1 reveal d1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><img src="img/pulseira-principal.webp?v=1" srcset="img/pulseira-principal-640.webp?v=1 640w, img/pulseira-principal.webp?v=1 708w" sizes="(max-width:700px) 60vw, 360px" width="708" height="1004" loading="lazy" alt="Pulseira ELO de silicone azul Tiffany com chip NFC e QR Code"></div>
+  <div class="pic pic-1 reveal d1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><img src="img/pulseira-principal.webp?v=2" srcset="img/pulseira-principal-640.webp?v=2 640w, img/pulseira-principal.webp?v=2 828w" sizes="(max-width:700px) 60vw, 360px" width="828" height="1124" loading="lazy" alt="Pulseira ELO de silicone azul Tiffany com chip NFC e QR Code"></div>
   <div class="swatches reveal d2" aria-label="Cores"><span><i style="background:#ffd21f"></i>Amarelo</span><span><i style="background:#3ed62a"></i>Verde</span><span><i style="background:#1d1d1f"></i>Preto</span><span><i style="background:#1769e8"></i>Azul</span><span><i style="background:#ee1f1f"></i>Vermelho</span><span><i style="background:#3fd8d4"></i>Tiffany</span></div>
   <div class="specs">
     <div class="reveal"><b>NFC</b><span>Chip gravado. Encostou o celular, registrou.</span></div>
