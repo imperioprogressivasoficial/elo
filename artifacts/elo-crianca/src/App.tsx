@@ -134,13 +134,14 @@ function HomePage() {
   ];
   return <AppShell hideHeader><div className="space-y-7 pb-16">
     <div className="flex items-center justify-between gap-3">
-      <Link href="/trajeto" className="flex min-w-0 items-center gap-2" data-testid="link-home-status">
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.live ? 'bg-[#16c2ac] shadow-[0_0_0_4px_rgba(22,194,172,.2)]' : 'bg-foreground/25'}`} />
-        <span className="truncate text-[15px] font-semibold">{kids.length ? (status.live ? status.headline : `Olá${firstName ? `, ${firstName}` : ''}`) : `Olá${firstName ? `, ${firstName}` : ''}`}</span>
-        <ChevronRight size={16} className="shrink-0 text-foreground/40" />
-      </Link>
+      <Logo />
       <Link href="/notificacoes" className="relative flex shrink-0 items-center gap-1.5 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[14px] font-semibold" data-testid="link-home-avisos"><IconBell size={17} />Avisos{unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#ff3b30]" />}</Link>
     </div>
+    <Link href="/trajeto" className="-mt-3 flex min-w-0 items-center gap-2" data-testid="link-home-status">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.live ? 'bg-[#16c2ac] shadow-[0_0_0_4px_rgba(22,194,172,.2)]' : 'bg-foreground/25'}`} />
+      <span className="truncate text-[15px] font-semibold">{kids.length ? (status.live ? status.headline : `Olá${firstName ? `, ${firstName}` : ''}`) : `Olá${firstName ? `, ${firstName}` : ''}`}</span>
+      <ChevronRight size={16} className="shrink-0 text-foreground/40" />
+    </Link>
 
     {kids.length === 0 ? <Card><p className="font-display text-[24px] font-bold tracking-[-.02em]">Comece pelo seu filho</p><p className="mt-1 text-[16px] text-muted-foreground">Crie o perfil da criança e acompanhe ao vivo cada leitura da pulseira: transporte, escola e passeios.</p><Link href="/criancas" className="mt-5 inline-flex rounded-2xl bg-foreground px-5 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Adicionar criança</Link></Card> : <>
       <div className="kid-tabs -mx-5 -mt-2 flex gap-1 overflow-x-auto border-b border-foreground/10 px-3">{kids.map(child => { const on = child.id === activeId; return <button key={child.id} onClick={() => setSelected(child.id)} className={`kid-tab flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-[15px] font-semibold ${on ? 'kid-tab-on text-foreground' : 'text-muted-foreground'}`} data-testid={`button-home-child-${child.id}`}><Face kid={child} size={30} />{kidName(child)}</button>; })}</div>
