@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
-import { Camera, Check, Keyboard, X } from 'lucide-react';
+import { Camera, Check, FileText, Keyboard, X } from 'lucide-react';
 import jsQR from 'jsqr';
 import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, Face, photoSrc, type Van } from '@/trajeto';
+import { DocsSheet, type SharedDoc } from '@/documentos';
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
-type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent };
+type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[] };
 type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
 type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string };
 
@@ -110,6 +111,7 @@ export function DriverPage() {
   const [flash, setFlash] = useState<Flash | null>(null);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
+  const [docsOf, setDocsOf] = useState<DriverKid | null>(null);
   const last = useRef(0);
   const watch = useRef<number | null>(null);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
@@ -225,11 +227,13 @@ export function DriverPage() {
                 <Face kid={kid} size={44} />
                 <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p>
                   <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p></div>
+                {!!kid.documents?.length && <button onClick={() => setDocsOf(kid)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label={`Documentos de ${kid.name}`} data-testid={`button-docs-${kid.id}`}><FileText size={16} /></button>}
                 <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-manual-${kid.id}`}>{board ? 'Desceu' : 'Embarcou'}</button>
               </div>;
             })}</div>}
-          <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome.</p>
+          <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. O ícone de documento abre o que os pais liberaram, como a liberação do colégio.</p>
         </section>
+        {docsOf && <DocsSheet title={docsOf.name} docs={docsOf.documents ?? []} onClose={() => setDocsOf(null)} />}
       </>}
     </div>
   </div>;

@@ -190,6 +190,10 @@ export const childDocumentsTable = pgTable("elo_child_documents", {
   objectPath: text("object_path").notNull().unique(),
   contentType: text("content_type").notNull(),
   size: integer("size").notNull(),
+  /** O motorista do transporte da criança pode abrir (ex.: liberação do colégio). */
+  forTransport: boolean("for_transport").notNull().default(false),
+  /** A escola pode abrir pelo acesso que os pais criam para ela. */
+  forSchool: boolean("for_school").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import {
   and,
   desc,
@@ -331,6 +332,9 @@ async function accessPayload(share: typeof sharesTable.$inferSelect) {
   const authorizedPeople = categories.has("exit")
     ? contacts.map((contact) => ({ name: contact.name, role: contact.relationship, status: "authorized", validUntil: null }))
     : [];
+  const documents = categories.has("documents")
+    ? await db.select().from(childDocumentsTable).where(and(eq(childDocumentsTable.childId, share.childId), eq(childDocumentsTable.forSchool, true))).orderBy(desc(childDocumentsTable.createdAt))
+    : [];
   const [confirmation] = await db
     .select({ id: confirmationsTable.id })
     .from(confirmationsTable)
@@ -348,6 +352,7 @@ async function accessPayload(share: typeof sharesTable.$inferSelect) {
     care,
     routines,
     authorizedPeople,
+    documents: documents.map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt })),
     confirmed: Boolean(confirmation),
   };
 }
@@ -548,6 +553,15 @@ router.post("/demo/seed", async (req, res): Promise<void> => {
     { familyId: user.id, name: "Helena", preferredName: "Helena", bandCode: newBandCode(), birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, ...places },
     { familyId: user.id, name: "Sofia", preferredName: "Sofia", bandCode: newBandCode(), birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", ...places },
   ]).returning();
+
+  // Documento de exemplo: a liberação do colégio da Helena, liberada para o transporte e a escola.
+  try {
+    const id = randomUUID();
+    await objectStorage.saveUpload(id, demoReleasePdf(helena.name), "application/pdf");
+    await db.insert(childDocumentsTable).values({ childId: helena.id, name: "Liberação do colégio", objectPath: `/objects/${id}`, contentType: "application/pdf", size: demoReleasePdf(helena.name).length, forTransport: true, forSchool: true });
+  } catch (error) {
+    req.log.warn({ err: error }, "Documento de exemplo não pôde ser criado");
+  }
 
   const { date } = brTime();
   const realMin = (() => { const [h, m] = brTime().time.split(":").map(Number); return h * 60 + m; })();
@@ -758,11 +772,51 @@ router.post("/children/:childId/documents", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Criança não encontrada" });
     return;
   }
-  const [document] = await db.insert(childDocumentsTable).values({ childId: params.data.childId, ...parsed.data }).returning();
+  const [document] = await db.insert(childDocumentsTable).values({ childId: params.data.childId, ...parsed.data, forTransport: req.body?.forTransport === true, forSchool: req.body?.forSchool === true }).returning();
   const child = await ownedChild(params.data.childId, userId);
   await addNotification(userId, "Documento adicionado", `${document.name} foi salvo nos documentos de ${child?.preferredName || child?.name || "a criança"}.`, "document");
   res.status(201).json({ ...document, url: objectUrl(document.objectPath) });
 });
+
+/** Os pais escolhem quem mais pode abrir o documento: o transporte e/ou a escola. */
+router.patch("/children/:childId/documents/:documentId", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const childId = Number(idParam(req.params.childId));
+  const documentId = Number(idParam(req.params.documentId));
+  if (!Number.isInteger(childId) || !Number.isInteger(documentId) || !(await ownedChild(childId, userId))) {
+    res.status(404).json({ error: "Documento não encontrado" });
+    return;
+  }
+  const set: { forTransport?: boolean; forSchool?: boolean } = {};
+  if (typeof req.body?.forTransport === "boolean") set.forTransport = req.body.forTransport;
+  if (typeof req.body?.forSchool === "boolean") set.forSchool = req.body.forSchool;
+  if (!Object.keys(set).length) {
+    res.status(400).json({ error: "Nada para alterar" });
+    return;
+  }
+  const [document] = await db.update(childDocumentsTable).set(set).where(and(eq(childDocumentsTable.id, documentId), eq(childDocumentsTable.childId, childId))).returning();
+  if (!document) {
+    res.status(404).json({ error: "Documento não encontrado" });
+    return;
+  }
+  res.json({ ...document, url: objectUrl(document.objectPath) });
+});
+
+async function sendDocument(req: Request, res: Response, document: typeof childDocumentsTable.$inferSelect): Promise<void> {
+  try {
+    const object = await objectStorage.openObjectEntity(document.objectPath);
+    res.setHeader("Content-Type", object.contentType);
+    res.setHeader("Content-Length", object.size);
+    res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(document.name)}`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    object.stream.pipe(res);
+  } catch (error) {
+    req.log.warn({ err: error, documentId: document.id }, "Documento não pôde ser aberto");
+    res.status(404).json({ error: "Arquivo não encontrado" });
+  }
+}
 
 router.delete("/children/:childId/documents/:documentId", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res);
@@ -1150,6 +1204,24 @@ router.post("/access/:token/verify-otp", async (req, res): Promise<void> => {
   res.json(await accessPayload({ ...share, verifiedPhone: parsed.data.phone }));
 });
 
+/** A escola (ou quem recebeu o acesso) abre os documentos que os pais marcaram, depois de confirmar o telefone. */
+router.get("/access/:token/documents/:documentId", async (req, res): Promise<void> => {
+  const params = GetAccessParams.safeParse({ token: idParam(req.params.token) });
+  const documentId = Number(idParam(req.params.documentId));
+  if (!params.success || !Number.isInteger(documentId)) { res.status(404).json({ error: "Documento não encontrado" }); return; }
+  const context = await accessContext(params.data.token);
+  if (context.reason !== "ok" || !context.share) { accessError(res, context.reason); return; }
+  const share = context.share;
+  if (!req.cookies?.[accessCookie(share.id)]) { res.status(401).json({ error: "Confirme o telefone antes de continuar" }); return; }
+  const [allowed] = await db.select({ id: permissionsTable.id }).from(permissionsTable).where(and(eq(permissionsTable.shareId, share.id), eq(permissionsTable.category, "documents"), eq(permissionsTable.allowed, true)));
+  const [document] = allowed
+    ? await db.select().from(childDocumentsTable).where(and(eq(childDocumentsTable.id, documentId), eq(childDocumentsTable.childId, share.childId), eq(childDocumentsTable.forSchool, true)))
+    : [];
+  if (!document) { res.status(404).json({ error: "Documento não encontrado" }); return; }
+  await addLog(share.id, "document_opened", share.recipientName, `${share.recipientName} abriu ${document.name}.`);
+  await sendDocument(req, res, document);
+});
+
 router.post("/access/:token/confirm", async (req, res): Promise<void> => {
   const params = GetAccessParams.safeParse({ token: idParam(req.params.token) });
   const parsed = ConfirmAccessBody.safeParse(req.body);
@@ -1212,6 +1284,35 @@ function newBandCode(): string {
   return Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 /** Lê o código da pulseira em qualquer texto de QR ("ELO-AB12CD34", um link que termina no código ou só o código). */
+/** PDF simples (uma página) para a demonstração: liberação do colégio. */
+function demoReleasePdf(childName: string): Buffer {
+  const esc = (t: string) => t.replace(/[\\()]/g, (c) => `\\${c}`);
+  const lines: [number, number, number, string][] = [
+    [72, 760, 20, "Liberação do colégio"],
+    [72, 728, 12, "Documento de exemplo · ELO Criança"],
+    [72, 680, 12, `Autorizo ${childName} a sair do colégio com o transporte escolar`],
+    [72, 662, 12, "cadastrado no app ELO, nos dias letivos deste ano."],
+    [72, 610, 12, "Responsável: Família Demonstração"],
+    [72, 592, 12, "Assinatura: ______________________________"],
+  ];
+  const content = lines.map(([x, y, size, text]) => `BT /F1 ${size} Tf ${x} ${y} Td (${esc(text)}) Tj ET`).join("\n");
+  const body = Buffer.from(content, "latin1");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${body.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((obj, i) => { offsets.push(Buffer.byteLength(pdf, "latin1")); pdf += `${i + 1} 0 obj\n${obj}\nendobj\n`; });
+  const xref = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
 function parseBandCode(raw: unknown): string | null {
   const text = String(raw ?? "").toUpperCase();
   const hits = text.match(/[A-Z0-9]{8}/g);
@@ -1433,10 +1534,39 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     kid.bandCode = updated.bandCode;
   }
   const last = await lastBandEvents(kids.map((kid) => kid.id));
+  const docs = kids.length
+    ? await db.select({ childId: childDocumentsTable.childId, id: childDocumentsTable.id, name: childDocumentsTable.name, contentType: childDocumentsTable.contentType, createdAt: childDocumentsTable.createdAt })
+      .from(childDocumentsTable)
+      .where(and(inArray(childDocumentsTable.childId, kids.map((kid) => kid.id)), eq(childDocumentsTable.forTransport, true)))
+      .orderBy(desc(childDocumentsTable.createdAt))
+    : [];
   res.json({
     van: publicVan(van),
-    children: kids.map((kid) => ({ id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(kid.photoUrl), last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null })),
+    children: kids.map((kid) => ({
+      id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(kid.photoUrl),
+      last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null,
+      documents: docs.filter((doc) => doc.childId === kid.id).map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt, url: `/api/driver/${van.code}/documents/${doc.id}` })),
+    })),
   });
+});
+
+/** O motorista abre só o que os pais liberaram para o transporte, e só de crianças deste transporte. */
+router.get("/driver/:code/documents/:documentId", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  const documentId = Number(idParam(req.params.documentId));
+  if (!van || !Number.isInteger(documentId)) {
+    res.status(404).json({ error: "Documento não encontrado" });
+    return;
+  }
+  const [row] = await db.select({ document: childDocumentsTable })
+    .from(childDocumentsTable)
+    .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id))
+    .where(and(eq(childDocumentsTable.id, documentId), eq(childDocumentsTable.forTransport, true), eq(childrenTable.vanId, van.id)));
+  if (!row) {
+    res.status(404).json({ error: "Documento não encontrado" });
+    return;
+  }
+  await sendDocument(req, res, row.document);
 });
 
 router.post("/driver/:code/scan", async (req, res): Promise<void> => {

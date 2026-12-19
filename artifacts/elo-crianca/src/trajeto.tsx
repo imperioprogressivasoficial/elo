@@ -545,12 +545,11 @@ export function TrajetoView() {
         </div>
         <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
-        {where && <div className="mt-4 grid grid-cols-2 gap-2">
+        <button onClick={() => setOpen(v => !v)} className="mt-4 flex w-full items-center justify-between border-t border-foreground/10 pt-3.5 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Hoje · {name}</span><span className="flex items-center gap-1 text-muted-foreground">{events.length} {events.length === 1 ? 'leitura' : 'leituras'}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
+        {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto">{where && <div className="grid grid-cols-2 gap-2">
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[15px] font-semibold text-background" href={`https://www.google.com/maps/search/?api=1&query=${where}`} target="_blank" rel="noreferrer" data-testid="link-google-maps"><Navigation size={16} />Google Maps</a>
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground/[.07] py-3.5 text-[15px] font-semibold" href={`https://maps.apple.com/?ll=${where}&q=${encodeURIComponent('Transporte de ' + name)}`} target="_blank" rel="noreferrer" data-testid="link-apple-maps"><Navigation size={16} />Apple Maps</a>
-        </div>}
-        <button onClick={() => setOpen(v => !v)} className="mt-4 flex w-full items-center justify-between border-t border-foreground/10 pt-3.5 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Hoje · {name}</span><span className="flex items-center gap-1 text-muted-foreground">{events.length} {events.length === 1 ? 'leitura' : 'leituras'}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
-        {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto"><Timeline events={events} />{places.home && places.school && childId !== null && <div className="border-t border-foreground/10 pt-1"><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}</div>}
+        </div>}<Timeline events={events} />{places.home && places.school && childId !== null && <div className="border-t border-foreground/10 pt-1"><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}</div>}
       </>}
     </div>
   </div>;

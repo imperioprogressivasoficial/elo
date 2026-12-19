@@ -2,7 +2,7 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>ELO Criança</title>
     <meta name="description" content="Rastreio da pulseira com QR Code: transporte, escola e passeios. Cada leitura registrada e o mapa ao vivo para os pais." />
     <meta name="robots" content="index, follow" />
@@ -32,6 +32,11 @@
         apply();
         if (m && m.addEventListener) m.addEventListener('change', function () { apply(); });
       })();
+    </script>
+    <script>
+      // Sem zoom de pinça na página (o mapa continua com o próprio zoom).
+      document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+      document.addEventListener('dblclick', function (e) { if (!(e.target && e.target.closest && e.target.closest('.maplibregl-canvas'))) e.preventDefault(); }, { passive: false });
     </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
