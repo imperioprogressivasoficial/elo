@@ -1,6 +1,6 @@
 {
   "packageId": "br.com.imperioprogressivas.elo",
-  "host": "elo.imperioprogressivas.com.br",
+  "host": "elo.imperioacademyoficial.com",
   "name": "ELO Criança",
   "launcherName": "ELO",
   "display": "standalone",
@@ -14,10 +14,10 @@
   "backgroundColor": "#F3F8FC",
   "enableNotifications": true,
   "startUrl": "/",
-  "fullScopeUrl": "https://elo.imperioprogressivas.com.br/",
-  "webManifestUrl": "https://elo.imperioprogressivas.com.br/manifest.webmanifest",
-  "iconUrl": "https://elo.imperioprogressivas.com.br/icon-512.png",
-  "maskableIconUrl": "https://elo.imperioprogressivas.com.br/icon-maskable-512.png",
+  "fullScopeUrl": "https://elo.imperioacademyoficial.com/",
+  "webManifestUrl": "https://elo.imperioacademyoficial.com/manifest.webmanifest",
+  "iconUrl": "https://elo.imperioacademyoficial.com/icon-512.png",
+  "maskableIconUrl": "https://elo.imperioacademyoficial.com/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",

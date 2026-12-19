@@ -29,7 +29,7 @@ export async function sendPush(userId: number, payload: { title: string; body: s
   const subs = await db.select().from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, userId));
   if (!subs.length) return;
   const keys = await vapidKeys();
-  const subject = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "") || "https://elo.imperioprogressivas.com.br";
+  const subject = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "") || "https://elo.imperioacademyoficial.com";
   await Promise.all(subs.map(async (sub) => {
     try {
       await webpush.sendNotification(

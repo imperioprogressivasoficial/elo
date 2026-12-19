@@ -7,8 +7,8 @@ sem barra do navegador, desde que o domínio prove que o app é dele pelo `/.wel
 | Item | Valor |
 | --- | --- |
 | Pacote Android | `br.com.imperioprogressivas.elo` |
-| Domínio | `https://elo.imperioprogressivas.com.br` |
-| Manifesto web | `https://elo.imperioprogressivas.com.br/manifest.webmanifest` |
+| Domínio | `https://elo.imperioacademyoficial.com` |
+| Manifesto web | `https://elo.imperioacademyoficial.com/manifest.webmanifest` |
 | Configuração da TWA | `store/android/twa-manifest.json` |
 | Ícone da Play Store (512×512) | `store/android/play-icon-512.png` |
 | Ícone da App Store (1024×1024, sem transparência) | `store/ios/app-icon-1024.png` |
@@ -19,9 +19,9 @@ Os ícones usam a logo oficial vetorizada (`artifacts/elo-crianca/public/brand/e
 ## Antes de gerar o app
 
 1. Publicar o site no domínio final, com HTTPS, e conferir que abrem:
-   - `https://elo.imperioprogressivas.com.br/manifest.webmanifest`
-   - `https://elo.imperioprogressivas.com.br/icon-512.png`
-   - `https://elo.imperioprogressivas.com.br/.well-known/assetlinks.json` (responde `[]` até configurar a chave)
+   - `https://elo.imperioacademyoficial.com/manifest.webmanifest`
+   - `https://elo.imperioacademyoficial.com/icon-512.png`
+   - `https://elo.imperioacademyoficial.com/.well-known/assetlinks.json` (responde `[]` até configurar a chave)
 2. Ter Node.js 18+ no computador que vai gerar o app. Na primeira vez, o Bubblewrap oferece baixar o JDK 17 e o Android SDK sozinho.
 
 ## Gerar o .aab — opção A: Bubblewrap (recomendado, usa o `twa-manifest.json` daqui)
@@ -38,7 +38,7 @@ npx @bubblewrap/cli build                         # compila e assina: gera app-r
 
 ## Gerar o .aab — opção B: PWABuilder
 
-1. Abrir https://www.pwabuilder.com, colar `https://elo.imperioprogressivas.com.br` e escolher **Package for stores → Android**.
+1. Abrir https://www.pwabuilder.com, colar `https://elo.imperioacademyoficial.com` e escolher **Package for stores → Android**.
 2. Em opções, usar os mesmos valores do `twa-manifest.json`: Package ID `br.com.imperioprogressivas.elo`, nome `ELO Criança`,
    launcher `ELO`, cores `#F3F8FC`, versão `1.0.0` / version code `1`, notificações ativadas, delegação de localização ativada.
 3. Em **Signing key**, escolher *New* na primeira vez (ou *Use mine* com a chave de upload já existente).
@@ -69,7 +69,7 @@ npx @bubblewrap/cli build                         # compila e assina: gera app-r
    TWA_PACKAGE="br.com.imperioprogressivas.elo"   # opcional, este já é o padrão
    ```
 
-4. Conferir `https://elo.imperioprogressivas.com.br/.well-known/assetlinks.json` e testar em
+4. Conferir `https://elo.imperioacademyoficial.com/.well-known/assetlinks.json` e testar em
    https://developers.google.com/digital-asset-links/tools/generator. Com o arquivo certo, o app abre sem a barra de endereço.
 
 ## App Store (iOS) — próximo passo, ainda não feito
