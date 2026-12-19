@@ -3,10 +3,33 @@ import { RequestUploadUrlBody, RequestUploadUrlResponse } from "@workspace/api-z
 import { and, eq } from "drizzle-orm";
 import { childDocumentsTable, childrenTable, db, usersTable } from "@workspace/db";
 import { getSessionUserId } from "../lib/auth";
-import { ObjectStorageService } from "../lib/objectStorage";
+import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 
 const router: IRouter = Router();
 const objectStorage = new ObjectStorageService();
+
+function publicOrigin(req: Request): string {
+  const configured = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "");
+  if (configured) return configured;
+  const protocol = (req.get("x-forwarded-proto") || req.protocol).split(",")[0];
+  return `${protocol}://${req.get("x-forwarded-host") || req.get("host")}`;
+}
+
+/** PUT assinado: montado antes do express.json() em app.ts para receber o corpo bruto. */
+export async function handleUpload(req: Request, res: Response): Promise<void> {
+  const id = String(req.params.id);
+  if (!objectStorage.verifyUpload(id, req.query.exp as string | undefined, req.query.sig as string | undefined)) {
+    res.status(403).json({ error: "URL de upload inválida ou expirada" });
+    return;
+  }
+  const body = req.body;
+  if (!Buffer.isBuffer(body) || body.length === 0) {
+    res.status(400).json({ error: "Arquivo vazio" });
+    return;
+  }
+  await objectStorage.saveUpload(id, body, req.get("content-type") || "application/octet-stream");
+  res.sendStatus(200);
+}
 
 router.post("/storage/uploads/request-url", async (req: Request, res: Response): Promise<void> => {
   if (!(await getSessionUserId(req))) {
@@ -19,7 +42,7 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response):
     return;
   }
   try {
-    const uploadURL = await objectStorage.getObjectEntityUploadURL();
+    const uploadURL = await objectStorage.getObjectEntityUploadURL(publicOrigin(req));
     const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
     res.json(RequestUploadUrlResponse.parse({ uploadURL, objectPath, metadata: parsed.data }));
   } catch (error) {
@@ -51,8 +74,17 @@ router.get("/storage/objects/*path", async (req: Request, res: Response): Promis
     return;
   }
   try {
-    res.redirect(302, await objectStorage.getObjectEntityDownloadURL(objectPath));
+    const object = await objectStorage.openObjectEntity(objectPath);
+    res.setHeader("Content-Type", object.contentType);
+    res.setHeader("Content-Length", object.size);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    object.stream.pipe(res);
   } catch (error) {
+    if (error instanceof ObjectNotFoundError) {
+      res.status(404).json({ error: "Arquivo não encontrado" });
+      return;
+    }
     req.log.error({ err: error }, "Erro ao abrir arquivo privado");
     res.status(500).json({ error: "Não foi possível abrir o arquivo" });
   }

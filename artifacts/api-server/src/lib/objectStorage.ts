@@ -1,6 +1,7 @@
-import { randomUUID } from "node:crypto";
-
-const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 export class ObjectNotFoundError extends Error {
   constructor() {
@@ -9,74 +10,73 @@ export class ObjectNotFoundError extends Error {
   }
 }
 
+const ID_PATTERN = /^[0-9a-f-]{36}$/;
+const UPLOAD_TTL_MS = 15 * 60 * 1000;
+
+function storageDir(): string {
+  return path.resolve(process.env.STORAGE_DIR || "./data/uploads");
+}
+
+function secret(): string {
+  return process.env.SESSION_SECRET ?? "elo-local-development";
+}
+
+function sign(id: string, exp: number): string {
+  return createHmac("sha256", secret()).update(`upload:${id}:${exp}`).digest("hex");
+}
+
 export class ObjectStorageService {
-  private getPrivateObjectDir(): string {
-    const dir = process.env.PRIVATE_OBJECT_DIR || "";
-    if (!dir) throw new Error("PRIVATE_OBJECT_DIR não configurado");
-    return dir.replace(/\/+$/, "");
+  /** URL de upload assinada (PUT) servida pela própria API, válida por 15 minutos. */
+  async getObjectEntityUploadURL(origin: string): Promise<string> {
+    const id = randomUUID();
+    const exp = Date.now() + UPLOAD_TTL_MS;
+    return `${origin.replace(/\/+$/, "")}/api/storage/upload/${id}?exp=${exp}&sig=${sign(id, exp)}`;
   }
 
-  async getObjectEntityUploadURL(): Promise<string> {
-    const fullPath = `${this.getPrivateObjectDir()}/uploads/${randomUUID()}`;
-    const { bucketName, objectName } = parseObjectPath(fullPath);
-    return signObjectURL({ bucketName, objectName, method: "PUT", ttlSec: 900 });
+  verifyUpload(id: string, exp: string | undefined, sig: string | undefined): boolean {
+    if (!ID_PATTERN.test(id) || !exp || !sig) return false;
+    const expNumber = Number(exp);
+    if (!Number.isFinite(expNumber) || expNumber < Date.now()) return false;
+    const expected = Buffer.from(sign(id, expNumber));
+    const received = Buffer.from(sig);
+    return expected.length === received.length && timingSafeEqual(expected, received);
   }
 
-  async getObjectEntityDownloadURL(objectPath: string): Promise<string> {
-    const { bucketName, objectName } = this.parseEntityPath(objectPath);
-    return signObjectURL({ bucketName, objectName, method: "GET", ttlSec: 300 });
-  }
-
-  async deleteObjectEntity(objectPath: string): Promise<void> {
-    const { bucketName, objectName } = this.parseEntityPath(objectPath);
-    const url = await signObjectURL({ bucketName, objectName, method: "DELETE", ttlSec: 300 });
-    const response = await fetch(url, { method: "DELETE", signal: AbortSignal.timeout(30_000) });
-    if (!response.ok && response.status !== 404) throw new Error(`Falha ao excluir objeto (${response.status})`);
+  async saveUpload(id: string, body: Buffer, contentType: string): Promise<void> {
+    const dir = storageDir();
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, id), body);
+    await writeFile(path.join(dir, `${id}.type`), contentType);
   }
 
   normalizeObjectEntityPath(rawPath: string): string {
-    if (!rawPath.startsWith("https://storage.googleapis.com/")) return rawPath;
-    const objectDir = `${this.getPrivateObjectDir()}/`;
-    const pathname = new URL(rawPath).pathname;
-    return pathname.startsWith(objectDir) ? `/objects/${pathname.slice(objectDir.length)}` : pathname;
+    const match = /\/api\/storage\/upload\/([0-9a-f-]{36})/.exec(rawPath);
+    return match ? `/objects/${match[1]}` : rawPath;
   }
 
-  private parseEntityPath(objectPath: string): { bucketName: string; objectName: string } {
-    if (!objectPath.startsWith("/objects/")) throw new ObjectNotFoundError();
-    return parseObjectPath(`${this.getPrivateObjectDir()}/${objectPath.slice("/objects/".length)}`);
+  private idFromPath(objectPath: string): string {
+    const id = objectPath.startsWith("/objects/") ? objectPath.slice("/objects/".length) : "";
+    if (!ID_PATTERN.test(id)) throw new ObjectNotFoundError();
+    return id;
   }
-}
 
-function parseObjectPath(path: string): { bucketName: string; objectName: string } {
-  const parts = path.replace(/^\/+/, "").split("/");
-  if (parts.length < 2 || !parts[0] || !parts.slice(1).join("/")) throw new Error("Caminho de objeto inválido");
-  return { bucketName: parts[0], objectName: parts.slice(1).join("/") };
-}
+  async openObjectEntity(objectPath: string): Promise<{ stream: NodeJS.ReadableStream; size: number; contentType: string }> {
+    const id = this.idFromPath(objectPath);
+    const file = path.join(storageDir(), id);
+    let info;
+    try {
+      info = await stat(file);
+    } catch {
+      throw new ObjectNotFoundError();
+    }
+    const contentType = await readFile(`${file}.type`, "utf8").catch(() => "application/octet-stream");
+    return { stream: createReadStream(file), size: info.size, contentType };
+  }
 
-async function signObjectURL({
-  bucketName,
-  objectName,
-  method,
-  ttlSec,
-}: {
-  bucketName: string;
-  objectName: string;
-  method: "GET" | "PUT" | "DELETE";
-  ttlSec: number;
-}): Promise<string> {
-  const response = await fetch(`${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      bucket_name: bucketName,
-      object_name: objectName,
-      method,
-      expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) throw new Error(`Falha ao assinar objeto (${response.status})`);
-  const body = await response.json() as { signed_url?: string };
-  if (!body.signed_url) throw new Error("URL assinada não retornada");
-  return body.signed_url;
+  async deleteObjectEntity(objectPath: string): Promise<void> {
+    const id = this.idFromPath(objectPath);
+    const file = path.join(storageDir(), id);
+    await rm(file, { force: true });
+    await rm(`${file}.type`, { force: true });
+  }
 }
