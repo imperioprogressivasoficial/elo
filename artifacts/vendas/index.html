@@ -41,8 +41,9 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .hero .wrap{position:relative}
 .hero .sub{color:#145a55;max-width:26ch;margin-inline:auto}
 .cta{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
-.band{width:min(480px,86vw);height:auto;margin:3.5rem auto 0;display:block;border-radius:40px;box-shadow:0 50px 80px -30px rgba(8,70,65,.5)}
-.bandimg{width:min(240px,80%);border-radius:28px;box-shadow:0 24px 40px -20px rgba(8,70,65,.45)}
+.band{width:min(640px,90vw);height:auto;margin:2.5rem auto 0;display:block;filter:drop-shadow(0 40px 36px rgba(8,70,65,.38));animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-12px)}}
+.bandimg{width:min(300px,90%);height:auto;filter:drop-shadow(0 24px 24px rgba(8,70,65,.35))}
 
 .demo{background:#fff}
 .stage{margin-top:5rem;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5rem;align-items:center}
@@ -115,6 +116,9 @@ footer{padding:2.2rem 0 5rem;font-size:.8rem;color:var(--mut);text-align:center;
 .sticky.show{transform:none}.sticky .btn{padding:.7rem 1.3rem;font-size:.95rem}
 @media(max-width:700px){.sticky{display:flex}section{padding:96px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;color:var(--mut);margin-top:1.2rem}
+.phone img{display:block;width:100%;height:auto;border-radius:36px}
+.stage{align-items:start}
 </style>
 </head>
 <body>
@@ -143,52 +147,20 @@ footer{padding:2.2rem 0 5rem;font-size:.8rem;color:var(--mut);text-align:center;
   <h1 class="reveal">Saiba onde seu<br>filho está.</h1>
   <p class="sub reveal d1">Uma pulseira com QR Code. O motorista bipa, você acompanha no app.</p>
   <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero o ELO</a><a class="btn btn-link" href="#demo">Ver como funciona</a></div>
-  <img class="band reveal d2" src="img/pulseira.jpg" alt="Pulseira ELO Criança de silicone azul Tiffany com QR Code" width="1100" height="1375">
+  <img class="band reveal d2" src="img/pulseira.png" alt="Pulseira ELO Criança de silicone azul Tiffany com QR Code">
 </div></header>
 
 <section class="demo" id="demo"><div class="wrap">
   <div class="center">
-    <h2 class="reveal">Bipou.<br>Você soube.</h2>
-    <p class="sub reveal d1">Aperte o botão e veja o que o motorista e os pais enxergam.</p>
+    <h2 class="reveal">Tudo em<br>um só app.</h2>
+    <p class="sub reveal d1">O app dos pais já está pronto. Rotina, crianças e pessoas autorizadas.</p>
   </div>
   <div class="stage reveal d1">
-    <div class="bandbox">
-      <div class="lbl">A pulseira</div>
-      <img src="img/pulseira.jpg" alt="" class="bandimg" loading="lazy">
-      <button class="btn btn-ink" id="bip">Bipar pulseira</button>
-      <div class="hint" id="hint">Embarque na van</div>
-    </div>
-    <div>
-      <div class="lbl">Celular do motorista</div>
-      <div class="phone"><div class="screen dscreen" id="dscreen">
-        <div class="laser"></div>
-        <div class="trip"><span>Rota da manhã</span><span class="on">EM ROTA</span></div>
-        <div class="kid" id="k1"><div class="av">L</div><div>Lucas<small id="k1s">Aguardando</small></div><span class="tg" id="k1t">AGUARDANDO</span></div>
-        <div class="kid"><div class="av">M</div><div>Maria<small>Embarcou 07:18</small></div><span class="tg on2">NA VAN</span></div>
-        <div class="kid"><div class="av">P</div><div>Pedro<small>Próxima parada</small></div><span class="tg">AGUARDANDO</span></div>
-        <div class="scanbox" id="sbox">Aproximar da pulseira</div>
-      </div></div>
-    </div>
-    <div>
-      <div class="lbl">Celular dos pais</div>
-      <div class="phone"><div class="screen">
-        <div class="toast" id="toast"><b id="tb">Lucas embarcou na van</b><small id="ts">07:12</small></div>
-        <div class="head"><span>Lucas</span><span class="chip">Ao vivo</span></div>
-        <div class="map">
-          <svg viewBox="0 0 300 210" preserveAspectRatio="none">
-            <rect width="300" height="210" fill="#e6f3f1"/>
-            <path d="M0 170 L300 100 M60 0 L100 210 M200 0 L170 210 M0 50 L300 36" stroke="#fff" stroke-width="12" fill="none"/>
-            <path d="M20 190 C 60 190, 75 135, 120 130 S 175 90, 215 62 S 245 30, 270 24" stroke="#4fbfb5" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9" fill="none"/>
-            <circle cx="20" cy="190" r="8" fill="#0b1f1e" stroke="#fff" stroke-width="3"/>
-            <circle cx="270" cy="24" r="9" fill="#81d8d0" stroke="#fff" stroke-width="3"/>
-          </svg>
-          <div class="van" id="van"><span></span></div>
-        </div>
-        <div class="tl"><h4>Hoje</h4><div id="tl"><div class="empty">Nenhum registro ainda.</div></div></div>
-      </div></div>
-    </div>
+    <figure><div class="phone"><img src="img/app-home.jpg" alt="Tela inicial do app ELO Criança"></div><figcaption>Início</figcaption></figure>
+    <figure><div class="phone"><img src="img/app-rotina.jpg" alt="Tela de rotina do app ELO Criança"></div><figcaption>Rotina</figcaption></figure>
+    <figure><div class="phone"><img src="img/app-crianca.jpg" alt="Perfil da criança no app ELO Criança"></div><figcaption>Perfil da criança</figcaption></figure>
   </div>
-  <p class="note">Demonstração com dados de exemplo.</p>
+  <p class="note">Telas reais do app, com dados de exemplo.</p>
 </div></section>
 
 <section class="three"><div class="wrap center">
@@ -239,31 +211,6 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
   const near=(x,y)=>x<8&&y<8||x>=n-8&&y<8||x<8&&y>=n-8;
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=fin(x,y);const on=f!==null?f:(near(x,y)?false:rnd()>.52);if(on)out+=`<rect x="${x*s}" y="${y*s}" width="${s+.4}" height="${s+.4}" fill="#0b1f1e"/>`}
   document.querySelectorAll('.qrg').forEach(g=>g.innerHTML=out);
-})();
-
-(function(){ // demo do bip
-  const steps=[
-    {tag:'NA VAN',sub:'Embarcou 07:12',ev:['07:12','Embarcou na van','Bip do motorista'],toast:['Lucas embarcou na van','07:12'],pos:'30%',hint:'Chegada na escola',next:'Bipar: escola'},
-    {tag:'NA ESCOLA',sub:'Desembarcou 07:41',ev:['07:41','Chegou à escola','Desembarque'],toast:['Lucas chegou à escola','07:41'],pos:'100%',hint:'Volta para casa',next:'Bipar: volta'},
-    {tag:'NA VAN',sub:'Embarcou 13:05',ev:['13:05','Embarcou na van','Volta para casa'],toast:['Lucas embarcou na van','13:05'],pos:'60%',hint:'Chegada em casa',next:'Bipar: casa'},
-    {tag:'EM CASA',sub:'Desembarcou 13:31',ev:['13:31','Chegou em casa','Desembarque'],toast:['Lucas chegou em casa','13:31'],pos:'0%',hint:'Toque para reiniciar',next:'Reiniciar'}
-  ];
-  let i=0,busy=false,tt;const $=id=>document.getElementById(id);
-  const btn=$('bip'),tl=$('tl'),van=$('van'),toast=$('toast'),sbox=$('sbox'),ds=$('dscreen');
-  function reset(){i=0;tl.innerHTML='<div class="empty">Nenhum registro ainda.</div>';van.style.offsetDistance='0%';$('k1s').textContent='Aguardando';const t=$('k1t');t.textContent='AGUARDANDO';t.className='tg';$('k1').classList.remove('hl');$('hint').textContent='Embarque na van';btn.textContent='Bipar pulseira'}
-  btn.addEventListener('click',()=>{
-    if(busy)return;if(i>=steps.length){reset();return}
-    busy=true;const st=steps[i];ds.classList.add('scanning');sbox.textContent='Lendo…';
-    setTimeout(()=>{
-      ds.classList.remove('scanning');sbox.textContent='Lucas registrado '+st.ev[0];sbox.classList.add('ok');
-      const t=$('k1t');t.textContent=st.tag;t.className='tg on2';$('k1s').textContent=st.sub;$('k1').classList.add('hl');
-      van.style.offsetDistance=st.pos;if(i===0)tl.innerHTML='';
-      const d=document.createElement('div');d.className='ev';d.innerHTML=`<time>${st.ev[0]}</time><div>${st.ev[1]}<small>${st.ev[2]}</small></div>`;tl.prepend(d);
-      $('tb').textContent=st.toast[0];$('ts').textContent=st.toast[1]+' · agora';toast.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('show'),3000);
-      $('hint').textContent=st.hint;btn.textContent=st.next;i++;
-      setTimeout(()=>{sbox.classList.remove('ok');sbox.textContent='Aproximar da pulseira';busy=false},1400);
-    },900);
-  });
 })();
 
 (function(){ // formulário
