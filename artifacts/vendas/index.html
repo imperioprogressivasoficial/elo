@@ -428,12 +428,16 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .bip-live .bt{font-style:normal}
 .bip-live .bt,.bip-live .bh{transition:opacity .25s ease,transform .25s ease}
 .bip-live.swap .bt,.bip-live.swap .bh{opacity:0;transform:translateY(4px)}
-.bip-live b{transition:background .3s,box-shadow .3s;animation:livedot 1.6s ease-in-out infinite}
+.bip-live{padding-left:.4rem}
+.bip-live b{width:1.75rem;height:1.75rem;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;color:#fff;transition:background .3s,box-shadow .3s,transform .3s}
+.bip-live b svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .25s,transform .25s}
+.bip-live.swap b svg{opacity:0;transform:scale(.6)}
+.bip-live[data-s="caminho"] b svg{animation:navgo 1.4s ease-in-out infinite}
+@keyframes navgo{50%{transform:translate(1.5px,-1.5px)}}
 .bip-live[data-s="saiu"] b{background:#f5a524;box-shadow:0 0 0 4px rgba(245,165,36,.22)}
 .bip-live[data-s="embarcou"] b{background:#1fbfa9;box-shadow:0 0 0 4px rgba(31,191,169,.22)}
 .bip-live[data-s="caminho"] b{background:#2f7cf6;box-shadow:0 0 0 4px rgba(47,124,246,.22)}
-.bip-live[data-s="chegou"] b{background:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.22);animation:none}
-@keyframes livedot{50%{transform:scale(.7)}}
+.bip-live[data-s="chegou"] b{background:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.22)}
 @media(prefers-reduced-motion:reduce){.drop{opacity:1}.dsh{opacity:1}}
 /* A: juntas em leque, depois se abrem */
 .drop{--fl:2.4s;--sh:1.7s}
@@ -490,7 +494,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
       <span class="drop d-vermelho"><span class="dfl"><img src="img/cores/pulseira-vermelho.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
       <span class="drop d-tiffany"><span class="dfl"><img src="img/cores/pulseira-tiffany.webp?v=1" width="419" height="600" alt="" decoding="async"></span><i class="dsh" aria-hidden="true"></i></span>
     </div>
-    <span class="bip bip-live" id="bipLive" aria-hidden="true"><b></b><i class="bt">Saiu do colégio</i><span class="bh">· 12:05</span></span>
+    <span class="bip bip-live" id="bipLive" aria-hidden="true"><b><svg viewBox="0 0 24 24"><path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="m18 10 3.4 1.7a1 1 0 0 1 .6.9V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.4a1 1 0 0 1 .6-.9L6 10"/><path d="M18 5v17"/><path d="m4 6 7.1-3.6a2 2 0 0 1 1.8 0L20 6"/><path d="M6 5v17"/><circle cx="12" cy="9" r="2"/></svg></b><i class="bt">Saiu do colégio</i><span class="bh">· 12:05</span></span>
   </div>
 </div></header>
 
@@ -693,9 +697,9 @@ document.querySelectorAll('.vstage video').forEach(v=>{const io=new Intersection
 </script>
 <script>
 (function(){var el=document.getElementById('bipLive');if(!el)return;var w=el.closest('.bandwrap-drop');
-var st=[['saiu','Saiu do colégio','12:05'],['embarcou','Embarcou','12:07'],['caminho','A caminho de casa','12:09'],['chegou','Chegou em casa','12:31']];
-var i=0,t=el.querySelector('.bt'),h=el.querySelector('.bh');el.setAttribute('data-s',st[0][0]);
-function next(){el.classList.add('swap');setTimeout(function(){i=(i+1)%st.length;el.setAttribute('data-s',st[i][0]);t.textContent=st[i][1];h.textContent='· '+st[i][2];el.classList.remove('swap');},260);setTimeout(next,i===st.length-2?3600:2400);}
+var st=[['saiu','Saiu do colégio','12:05','<path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="m18 10 3.4 1.7a1 1 0 0 1 .6.9V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.4a1 1 0 0 1 .6-.9L6 10"/><path d="M18 5v17"/><path d="m4 6 7.1-3.6a2 2 0 0 1 1.8 0L20 6"/><path d="M6 5v17"/><circle cx="12" cy="9" r="2"/>'],['embarcou','Embarcou','12:07','<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>'],['caminho','A caminho de casa','12:09','<path d="M3 11 22 2l-9 19-2-8z"/>'],['chegou','Chegou em casa','12:31','<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>']];
+var i=0,t=el.querySelector('.bt'),h=el.querySelector('.bh'),ic=el.querySelector('b svg');el.setAttribute('data-s',st[0][0]);
+function next(){el.classList.add('swap');setTimeout(function(){i=(i+1)%st.length;el.setAttribute('data-s',st[i][0]);t.textContent=st[i][1];ic.innerHTML=st[i][3];h.textContent='· '+st[i][2];el.classList.remove('swap');},260);setTimeout(next,i===st.length-2?3600:2400);}
 (function wait(){if(w&&w.classList.contains('in'))setTimeout(next,4200);else setTimeout(wait,300);})();})();
 </script>
 </body>
