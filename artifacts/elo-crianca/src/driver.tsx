@@ -9,6 +9,7 @@ import { DocsSheet, type SharedDoc } from '@/documentos';
 import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { DriverReferral } from '@/indique';
+import { PublicBand } from '@/achados';
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
 type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[] };
@@ -420,13 +421,7 @@ export function BandTapPage() {
             <div className="mt-3 space-y-2">{state.kids.map(k => <button key={k.id} onClick={() => linkTo(k.id, k.name)} className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-4 py-3.5 text-left text-[16px] font-semibold" data-testid={`tap-link-${k.id}`}>{k.name}<span className="text-[13px] font-semibold text-[#0f8f80]">Vincular</span></button>)}</div></>}
         <a href="/" className="mt-5 inline-flex font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Abrir o ELO</a>
       </Card>}
-      {state.kind === 'public' && <Card data-testid="tap-public">
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Nfc size={26} /></span>
-        <h1 className="mt-4 font-display text-[24px] font-bold leading-tight">Pulseira ELO</h1>
-        <p className="mt-2 text-[15px] text-muted-foreground">Esta pulseira registra o embarque, o desembarque e a saída da escola. Os dados ficam só com a família.</p>
-        <p className="mt-3 text-[15px] text-muted-foreground">É motorista ou da escola? Abra uma vez neste celular o link que recebeu. Depois é só encostar o celular na pulseira.</p>
-        <a href="/vendas/" className="mt-5 inline-flex font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Conhecer o ELO</a>
-      </Card>}
+      {state.kind === 'public' && <PublicBand code={code} />}
     </div>
   </div>;
 }

@@ -107,6 +107,23 @@ export const childrenTable = pgTable("elo_children", {
   docPinHash: text("doc_pin_hash"),
   cardFails: integer("card_fails").notNull().default(0),
   cardLockedUntil: timestamp("card_locked_until", { withTimezone: true }),
+  /** Modo perdido: ligado pelos pais. Enquanto ligado, quem lê a pulseira vê nome, foto, recado e o botão de ligar. */
+  lostSince: timestamp("lost_since", { withTimezone: true }),
+  lostPhone: text("lost_phone"),
+  lostNote: text("lost_note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Avisos de quem encontrou a criança: leu a pulseira num celular de fora e avisou a família (com ou sem localização). */
+export const foundReportsTable = pgTable("elo_found_reports", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  accuracy: doublePrecision("accuracy"),
+  finderName: text("finder_name"),
+  finderPhone: text("finder_phone"),
+  message: text("message"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -207,6 +224,8 @@ export const notificationsTable = pgTable("elo_notifications", {
   title: text("title").notNull(),
   message: text("message").notNull(),
   type: text("type").notNull(),
+  /** Tela do app que o aviso abre (ex.: /achado/12). Vazio: a lista de notificações. */
+  link: text("link"),
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

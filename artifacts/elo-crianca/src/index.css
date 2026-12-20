@@ -670,6 +670,15 @@ h1, h2 { font-family: var(--app-font-serif); }
 .tap-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 28px; padding: 34px 22px; text-align: center; color: #fff; }
 .tap-card strong { margin-top: 10px; font-family: var(--app-font-serif); font-size: 26px; font-weight: 700; line-height: 1.15; }
 .tap-card small { font-size: 14px; opacity: .85; }
+/* Achou a criança: página pública da pulseira */
+.found-lost { position: relative; overflow: hidden; border-radius: 28px; padding: 22px; color: #fff; background: radial-gradient(120% 90% at 100% 0%, #ff6b5e 0%, transparent 55%), linear-gradient(150deg, #c8322a 0%, #8f1d17 100%); box-shadow: 0 24px 48px -26px rgba(143, 29, 23, .7); }
+.found-lost::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); animation: found-pulse 2.4s ease-in-out infinite; pointer-events: none; }
+@keyframes found-pulse { 50% { box-shadow: inset 0 0 0 6px rgba(255,255,255,.08); } }
+.found-lost-tag { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: rgba(255,255,255,.16); padding: 6px 12px; font-size: 13px; font-weight: 700; letter-spacing: .01em; }
+.found-card { background-image: radial-gradient(90% 70% at 100% 0%, rgba(15,143,128,.10), transparent 60%); }
+.found-input { width: 100%; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 12px 14px; font-size: 16px; color: inherit; }
+.found-input:focus { outline: 2px solid #0f8f80; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .found-lost::after { animation: none; } }
 .scan-ctas { position: absolute; z-index: 3; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 10px; padding: 0 14px; }
 .scan-ctas .scan-cta { position: static; transform: none; }
 .scan-cta-alt { background: rgba(0, 0, 0, .55) !important; color: #fff !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }

@@ -203,13 +203,13 @@ async function addLog(shareId: number, eventType: string, actor: string, descrip
 
 /** Grupo de preferência de cada tipo de aviso. "security" e conta sempre chegam. */
 const NOTIFY_GROUP: Record<string, string> = {
-  van: "van", trip: "band", missed: "missed",
+  van: "van", trip: "band", tap: "band", missed: "missed",
   access: "access", share: "access", confirmation: "access", incident: "access", document: "access",
   reminder: "routine", routine: "routine",
 };
 export const NOTIFY_KEYS = ["van", "band", "missed", "access", "routine", "push"] as const;
 
-export async function addNotification(userId: number, title: string, message: string, type: string, eventKey?: string) {
+export async function addNotification(userId: number, title: string, message: string, type: string, eventKey?: string, link?: string) {
   const family = await familyUserIds(userId);
   const group = NOTIFY_GROUP[type];
   const people = await db.select({ id: usersTable.id, prefs: usersTable.notifyPrefs }).from(usersTable).where(inArray(usersTable.id, family));
@@ -230,9 +230,9 @@ export async function addNotification(userId: number, title: string, message: st
       ))
       .limit(1);
     if (duplicate.length) return;
-    await db.insert(notificationsTable).values({ userId: recipientId, eventKey: eventKey ?? null, title, message, type });
+    await db.insert(notificationsTable).values({ userId: recipientId, eventKey: eventKey ?? null, title, message, type, link: link ?? null });
     if (prefsOf.get(recipientId)?.push !== false) {
-      const url = type === "van" || type === "trip" || type === "missed" || type === "onboard" ? "/trajeto" : "/notificacoes";
+      const url = link ?? (type === "van" || type === "trip" || type === "missed" || type === "onboard" ? "/trajeto" : "/notificacoes");
       sendPush(recipientId, { title, body: message, url, tag: eventKey ?? type }).catch(() => {});
     }
   }));
@@ -1365,7 +1365,7 @@ function demoReleasePdf(childName: string): Buffer {
   return Buffer.from(pdf, "latin1");
 }
 
-function parseBandCode(raw: unknown): string | null {
+export function parseBandCode(raw: unknown): string | null {
   const text = String(raw ?? "").toUpperCase();
   const hits = text.match(/[A-Z0-9]{8}/g);
   return hits ? hits[hits.length - 1] : null;

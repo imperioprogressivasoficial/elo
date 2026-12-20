@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { nfcSupported, useNfc, bandCodeFrom } from '@/nfc';
 import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc, Wallet, ChevronRight } from 'lucide-react';
 import { api } from '@/trajeto';
+import { LostModeCard } from '@/achados';
 import { Card, SectionTitle, Button, Field, PageHeader } from '@/components/elo-ui';
 
 type Prefs = { van: boolean; band: boolean; missed: boolean; access: boolean; routine: boolean; push: boolean };
@@ -249,5 +250,6 @@ export function BandCard({ childId, name }: { childId: number; name: string }) {
     {!confirming ? !linking && <button onClick={() => { setConfirming(true); setMsg(''); }} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-destructive" data-testid="button-band-lost"><RefreshCw size={15} /> Perdeu a pulseira? Bloquear e trocar</button>
       : <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Bloquear a pulseira atual?</p><p className="mt-1 text-[13px] text-muted-foreground">O motorista não consegue mais bipar a antiga. Um código novo é gerado na hora.</p>
         <div className="mt-3 flex gap-2"><Button variant="danger" onClick={replace} data-testid="button-band-replace">Bloquear e gerar novo</Button><Button variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button></div></div>}
+    <LostModeCard childId={childId} name={name} />
   </Card>;
 }
