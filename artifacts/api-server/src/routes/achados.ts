@@ -11,13 +11,13 @@ import { objectStorage } from "./storage";
  */
 const router: IRouter = Router();
 
-const firstName = (child: typeof childrenTable.$inferSelect) => (child.preferredName || child.name).trim().split(/\s+/)[0];
-const ipOf = (req: Request) => String(req.headers["x-forwarded-for"] ?? req.ip ?? "?").split(",")[0].trim();
+export const firstName = (child: typeof childrenTable.$inferSelect) => (child.preferredName || child.name).trim().split(/\s+/)[0];
+export const ipOf = (req: Request) => String(req.headers["x-forwarded-for"] ?? req.ip ?? "?").split(",")[0].trim();
 const digits = (raw: unknown, max = 20) => String(raw ?? "").replace(/\D/g, "").slice(0, max);
 const text = (raw: unknown, max: number) => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-const coord = (raw: unknown, limit: number) => { const n = Number(raw); return Number.isFinite(n) && Math.abs(n) <= limit && raw !== null && raw !== "" ? n : null; };
+export const coord = (raw: unknown, limit: number) => { const n = Number(raw); return Number.isFinite(n) && Math.abs(n) <= limit && raw !== null && raw !== "" ? n : null; };
 
-async function childByBand(raw: unknown) {
+export async function childByBand(raw: unknown) {
   const code = parseBandCode(raw);
   if (!code) return { code: null, child: undefined };
   const [child] = await db.select().from(childrenTable).where(eq(childrenTable.bandCode, code));
@@ -26,13 +26,33 @@ async function childByBand(raw: unknown) {
 
 /** Janela simples em memória: no máximo `max` vezes por `ms` para a mesma chave. */
 const windows = new Map<string, number[]>();
-function allowed(key: string, max: number, ms: number) {
+export function allowed(key: string, max: number, ms: number) {
   const now = Date.now();
   const recent = (windows.get(key) ?? []).filter((at) => now - at < ms);
   if (recent.length >= max) { windows.set(key, recent); return false; }
   recent.push(now); windows.set(key, recent);
   if (windows.size > 5000) for (const [k, v] of windows) if (!v.some((at) => now - at < ms)) windows.delete(k);
   return true;
+}
+
+/** Guarda o aviso de quem encontrou (localização, nome, telefone e recado são opcionais). */
+export async function createFoundReport(child: typeof childrenTable.$inferSelect, body: Record<string, unknown>) {
+  const lat = coord(body.lat, 90), lng = coord(body.lng, 180);
+  const hasPlace = lat !== null && lng !== null;
+  const phone = digits(body.phone);
+  const [report] = await db.insert(foundReportsTable).values({
+    childId: child.id, lat: hasPlace ? lat : null, lng: hasPlace ? lng : null, accuracy: hasPlace ? coord(body.accuracy, 1e6) : null,
+    finderName: text(body.name, 60) || null, finderPhone: phone.length >= 10 ? phone : null, message: text(body.message, 280) || null,
+  }).returning();
+  return report;
+}
+
+/** A localização chegou depois (o GPS demora): completa o aviso. */
+export async function placeFoundReport(reportId: number, body: Record<string, unknown>) {
+  const lat = coord(body.lat, 90), lng = coord(body.lng, 180);
+  if (lat === null || lng === null) return null;
+  const [report] = await db.update(foundReportsTable).set({ lat, lng, accuracy: coord(body.accuracy, 1e6) }).where(eq(foundReportsTable.id, reportId)).returning();
+  return report;
 }
 
 function publicView(child: typeof childrenTable.$inferSelect) {
@@ -79,14 +99,9 @@ router.post("/pulseira/:code/encontrei", async (req, res): Promise<void> => {
   if (!allowed(`achei-ip:${ipOf(req)}`, 6, 10 * 60_000) || !allowed(`achei-band:${child.id}`, 20, 60 * 60_000)) {
     res.status(429).json({ error: "A família já recebeu vários avisos. Aguarde alguns minutos." }); return;
   }
-  const lat = coord(req.body?.lat, 90), lng = coord(req.body?.lng, 180);
-  const hasPlace = lat !== null && lng !== null;
-  const accuracy = hasPlace ? coord(req.body?.accuracy, 1e6) : null;
-  const finderName = text(req.body?.name, 60) || null;
-  const phone = digits(req.body?.phone);
-  const finderPhone = phone.length >= 10 ? phone : null;
-  const message = text(req.body?.message, 280) || null;
-  const [report] = await db.insert(foundReportsTable).values({ childId: child.id, lat: hasPlace ? lat : null, lng: hasPlace ? lng : null, accuracy, finderName, finderPhone, message }).returning();
+  const report = await createFoundReport(child, req.body ?? {});
+  const { finderName, finderPhone } = report;
+  const hasPlace = report.lat !== null && report.lng !== null;
   const who = finderName ?? "Uma pessoa";
   const did = ["leu a pulseira", hasPlace ? "mandou a localização" : null, finderPhone ? "deixou o telefone" : null].filter(Boolean) as string[];
   const said = did.length > 1 ? `${did.slice(0, -1).join(", ")} e ${did[did.length - 1]}` : did[0];

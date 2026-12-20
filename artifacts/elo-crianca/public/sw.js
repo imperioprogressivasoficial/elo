@@ -4,7 +4,7 @@
  * - /api/*, /vendas e qualquer outra coisa: direto na rede, nunca em cache.
  * Para forçar a troca do cache em todos os aparelhos, aumente a versão abaixo.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = `elo-shell-${VERSION}`;
 const ASSET_CACHE = `elo-assets-${VERSION}`;
 const SHELL_URL = '/';
@@ -86,6 +86,9 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192.png',
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
+    // Chamada de vídeo: fica na tela até a pessoa tocar e vibra como ligação.
+    requireInteraction: String(data.url || '').startsWith('/chamada/'),
+    vibrate: String(data.url || '').startsWith('/chamada/') ? [600, 250, 600, 250, 600, 250, 600] : undefined,
     data: { url: data.url || '/notificacoes' },
   }));
 });

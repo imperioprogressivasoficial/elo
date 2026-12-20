@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
-import { Check, MapPin, MessageCircle, Phone, Search, ShieldAlert } from 'lucide-react';
+import { Check, MapPin, MessageCircle, Phone, Search, ShieldAlert, Video } from 'lucide-react';
 import { Button, Card, PageHeader, SectionTitle } from '@/components/elo-ui';
 import { api, Face, photoSrc } from '@/trajeto';
+import { FinderCall } from '@/chamada';
 
 /**
  * Achou a criança? Quem não é da família lê a pulseira e avisa os pais na hora, com a localização, sem instalar nada.
@@ -34,6 +35,8 @@ export function PublicBand({ code }: { code: string }) {
   const [info, setInfo] = useState<PublicBand | null>(null);
   const [form, setForm] = useState({ name: '', phone: '', message: '' });
   const [step, setStep] = useState<'idle' | 'form' | 'sending' | 'sent'>('idle');
+  const [calling, setCalling] = useState(false);
+  const [callEnd, setCallEnd] = useState<{ kind: 'missed' | 'ended' | 'error'; message?: string } | null>(null);
   const [sentPlace, setSentPlace] = useState(false);
   const [error, setError] = useState('');
   const told = useRef(false);
@@ -55,6 +58,7 @@ export function PublicBand({ code }: { code: string }) {
   const lost = info.lost;
   const who = info.name ?? 'esta criança';
 
+  if (calling) return <FinderCall code={code} childName={info.name ?? ''} onClose={end => { setCalling(false); setCallEnd(end); }} />;
   return <div className="space-y-4" data-testid="tap-public">
     {lost && <div className="found-lost" data-testid="found-lost">
       <span className="found-lost-tag"><ShieldAlert size={15} />Procurada pela família</span>
@@ -76,11 +80,18 @@ export function PublicBand({ code }: { code: string }) {
       <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{sentPlace ? 'Chegou com a sua localização.' : 'A localização não foi enviada. Se puder, diga onde vocês estão pelo telefone.'} {form.phone ? 'Eles podem ligar para o número que você deixou.' : ''}</p>
       <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">Fique com a criança num lugar seguro e movimentado. Se precisar, procure um segurança ou ligue 190.</p>
     </Card> : <Card className={lost ? '' : 'found-card'}>
-      {!lost && <><span className="grid h-14 w-14 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Search size={26} /></span>
+      {!lost && !callEnd && <><span className="grid h-14 w-14 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Search size={26} /></span>
         <h1 className="mt-4 text-[26px] font-bold leading-tight tracking-[-.02em]">Encontrou esta criança?</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Avise a família agora. Eles recebem no celular, com a sua localização. Você não precisa instalar nada.</p></>}
-      {lost && <h2 className="text-[20px] font-bold">Mandar sua localização</h2>}
-      {step === 'idle' && <button onClick={() => setStep('form')} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-[18px] px-5 py-4 text-[16px] font-semibold ${lost ? 'bg-foreground text-background' : 'bg-[#0f8f80] text-white'}`} data-testid="found-start"><MapPin size={19} />{lost ? 'Mandar onde estamos' : 'Avisar a família'}</button>}
+        <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Chame a família por vídeo agora. Eles atendem no celular e veem vocês. Você não precisa instalar nada.</p></>}
+      {callEnd && <div data-testid="call-end">
+        <h2 className="text-[22px] font-bold leading-tight">{callEnd.kind === 'missed' ? 'Ninguém atendeu agora.' : callEnd.kind === 'ended' ? 'Chamada encerrada.' : 'A chamada não completou.'}</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{callEnd.kind === 'error' ? callEnd.message : callEnd.kind === 'missed' ? 'A família recebeu o aviso no celular. Mande também onde vocês estão e um telefone para eles retornarem.' : 'Fique com a criança num lugar seguro e movimentado. Se precisar, procure um segurança ou ligue 190.'}</p>
+      </div>}
+      {lost && !callEnd && <h2 className="text-[20px] font-bold">Fale com a família</h2>}
+      {step === 'idle' && <>
+        {callEnd?.kind !== 'ended' && <button onClick={() => { setCallEnd(null); setCalling(true); }} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-[18px] px-5 py-4 text-[16px] font-semibold ${lost ? 'bg-foreground text-background' : 'bg-[#0f8f80] text-white'}`} data-testid="call-start"><Video size={20} />{callEnd ? 'Chamar de novo' : 'Chamar a família por vídeo'}</button>}
+        <button onClick={() => setStep('form')} className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-[18px] border border-border px-5 py-3.5 text-[15px] font-semibold" data-testid="found-start"><MapPin size={18} />{callEnd?.kind === 'missed' ? 'Mandar localização e telefone' : 'Só mandar a localização'}</button>
+      </>}
       {(step === 'form' || step === 'sending') && <div className="mt-4 space-y-3" data-testid="found-form">
         <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Seu nome (opcional)" autoComplete="name" className="found-input" data-testid="found-name" />
         <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="Seu telefone com DDD (opcional)" inputMode="tel" autoComplete="tel" className="found-input" data-testid="found-phone" />
