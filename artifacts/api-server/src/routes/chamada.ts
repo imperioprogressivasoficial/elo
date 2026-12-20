@@ -20,6 +20,7 @@ type Status = "chamando" | "atendida" | "encerrada" | "perdida";
 type Call = {
   id: string; token: string; childId: number; familyId: number; reportId: number; childName: string;
   finderName: string | null; finderPhone: string | null; message: string | null; lat: number | null; lng: number | null;
+  accuracy: number | null; locAt: number | null;
   status: Status; offer: string | null; answer: string | null; answeredBy: string | null;
   createdAt: number; answeredAt: number | null; endedAt: number | null;
 };
@@ -107,6 +108,7 @@ router.post("/pulseira/:code/chamada", async (req, res): Promise<void> => {
     id: randomBytes(9).toString("base64url"), token: randomBytes(18).toString("base64url"),
     childId: child.id, familyId: child.familyId, reportId: report.id, childName: firstName(child),
     finderName: report.finderName, finderPhone: report.finderPhone, message: report.message, lat: report.lat, lng: report.lng,
+    accuracy: report.accuracy, locAt: report.lat !== null ? Date.now() : null,
     status: "chamando", offer: null, answer: null, answeredBy: null, createdAt: Date.now(), answeredAt: null, endedAt: null,
   };
   calls.set(call.id, call);
@@ -133,8 +135,9 @@ router.put("/chamada/:id/oferta", (req, res): void => {
 router.put("/chamada/:id/local", async (req, res): Promise<void> => {
   const c = calls.get(String(req.params.id));
   if (!finderOk(c, req)) { res.status(404).json({ error: "Chamada não encontrada" }); return; }
+  if (c!.locAt && Date.now() - c!.locAt < 3000) { res.json({ ok: true }); return; }
   const report = await placeFoundReport(c!.reportId, req.body ?? {});
-  if (report) { c!.lat = report.lat; c!.lng = report.lng; }
+  if (report) { c!.lat = report.lat; c!.lng = report.lng; c!.accuracy = report.accuracy; c!.locAt = Date.now(); }
   res.json({ ok: Boolean(report) });
 });
 
@@ -144,12 +147,12 @@ router.get("/chamada/:id/estado", async (req, res): Promise<void> => {
   if (finderOk(c, req)) { res.json({ status: c!.status, answer: c!.answer, answeredBy: c!.answeredBy }); return; }
   const fam = await familyCall(req, String(req.params.id));
   if (!fam.c) { res.status(404).json({ error: "Chamada não encontrada" }); return; }
-  res.json({ status: fam.c.status, answeredBy: fam.c.answeredBy });
+  res.json({ status: fam.c.status, answeredBy: fam.c.answeredBy, lat: fam.c.lat, lng: fam.c.lng, accuracy: fam.c.accuracy, locAt: fam.c.locAt ? new Date(fam.c.locAt).toISOString() : null });
 });
 
 /* ---------- Família ---------- */
 function familyView(c: Call) {
-  return { id: c.id, status: c.status, childId: c.childId, childName: c.childName, finderName: c.finderName, finderPhone: c.finderPhone, message: c.message, lat: c.lat, lng: c.lng, reportId: c.reportId, answeredBy: c.answeredBy, createdAt: new Date(c.createdAt).toISOString(), ringMs: RING_MS };
+  return { id: c.id, status: c.status, childId: c.childId, childName: c.childName, finderName: c.finderName, finderPhone: c.finderPhone, message: c.message, lat: c.lat, lng: c.lng, accuracy: c.accuracy, locAt: c.locAt ? new Date(c.locAt).toISOString() : null, reportId: c.reportId, answeredBy: c.answeredBy, createdAt: new Date(c.createdAt).toISOString(), ringMs: RING_MS };
 }
 
 /** O app aberto pergunta a cada poucos segundos se tem chamada tocando para a família. */

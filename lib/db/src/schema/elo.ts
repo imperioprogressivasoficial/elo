@@ -121,6 +121,8 @@ export const foundReportsTable = pgTable("elo_found_reports", {
   lat: doublePrecision("lat"),
   lng: doublePrecision("lng"),
   accuracy: doublePrecision("accuracy"),
+  /** Última vez que a localização chegou: durante a chamada ela vai sendo atualizada. */
+  locatedAt: timestamp("located_at", { withTimezone: true }),
   finderName: text("finder_name"),
   finderPhone: text("finder_phone"),
   message: text("message"),

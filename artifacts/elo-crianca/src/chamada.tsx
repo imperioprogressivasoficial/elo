@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { MapPin, Mic, MicOff, Phone, PhoneOff, RefreshCw, Video } from 'lucide-react';
 import { api, Face } from '@/trajeto';
+import { LiveMap, gmapsRoute, meters } from '@/mapa';
 
 /**
  * Chamada de vídeo de quem encontrou a criança. O celular de quem achou chama; o primeiro responsável que atender fala por
@@ -81,10 +82,13 @@ export function FinderCall({ code, childName, onClose }: { code: string; childNa
   const call = useRef<{ id: string; token: string } | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const closed = useRef(false);
+  const watch = useRef<number | null>(null);
+  const [sharing, setSharing] = useState(false);
   const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
 
   const stop = useCallback((end: FinderEnd, tell = true) => {
     if (closed.current) return; closed.current = true;
+    if (watch.current !== null) { navigator.geolocation?.clearWatch(watch.current); watch.current = null; }
     if (tell && call.current) fetch(`/api/chamada/${call.current.id}/encerrar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: call.current.token }) }).catch(() => {});
     stream.current?.getTracks().forEach(t => t.stop());
     pc.current?.close();
@@ -104,10 +108,15 @@ export function FinderCall({ code, childName, onClose }: { code: string; childNa
       catch (e) { stop({ kind: 'error', message: (e as Error).message }, false); return; }
       call.current = created; setStatus('chamando');
       const t = encodeURIComponent(created.token);
-      // Localização chega quando o GPS responder, sem segurar a chamada.
-      navigator.geolocation?.getCurrentPosition(p => {
-        api(`/chamada/${created.id}/local`, { method: 'PUT', body: JSON.stringify({ t: created.token, lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }) }).catch(() => {});
-      }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+      // Localização ao vivo: vai para a família durante toda a chamada (a cada 8 s, ou antes se a pessoa andar 15 m).
+      let sent: { lat: number; lng: number; at: number } | null = null;
+      if (navigator.geolocation && !closed.current) watch.current = navigator.geolocation.watchPosition(p => {
+        if (closed.current) return;
+        const here = { lat: p.coords.latitude, lng: p.coords.longitude }, now = Date.now();
+        if (sent && now - sent.at < 8000 && !(now - sent.at >= 3000 && meters(sent, here) > 15)) return;
+        sent = { ...here, at: now }; setSharing(true);
+        api(`/chamada/${created.id}/local`, { method: 'PUT', body: JSON.stringify({ t: created.token, ...here, accuracy: Math.round(p.coords.accuracy) }) }).catch(() => {});
+      }, () => setSharing(false), { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 });
       const { iceServers } = await api<Ice>(`/chamada/${created.id}/ice?t=${t}`).catch(() => ({ iceServers: [] as RTCIceServer[] }));
       const peer = new RTCPeerConnection({ iceServers });
       pc.current = peer;
@@ -156,12 +165,14 @@ export function FinderCall({ code, childName, onClose }: { code: string; childNa
   return <CallScreen local={local} remote={talking ? remote : null} muted={muted} onMute={mute} onFlip={local?.getVideoTracks().length ? flip : undefined}
     onHang={() => stop({ kind: talking ? 'ended' : 'missed' })} ringing={!talking}
     title={talking ? `${who ?? 'A família'} atendeu` : status === 'abrindo' ? 'Abrindo a câmera…' : `Chamando a família${childName ? ` de ${childName}` : ''}`}
-    sub={talking ? 'Mostre onde vocês estão' : status === 'abrindo' ? 'Permita a câmera e o microfone' : `Eles recebem no celular agora · ${left}s`} />;
+    sub={talking ? 'Mostre onde vocês estão' : status === 'abrindo' ? 'Permita a câmera e o microfone' : `Eles recebem no celular agora · ${left}s`}
+    extra={sharing ? <span className="call-chip" data-testid="finder-sharing"><MapPin size={15} />Sua localização vai ao vivo para a família</span> : undefined} />;
 }
 
 /* ---------------------------------------------------------------- Família */
 
-type FamilyCall = { id: string; status: Status; childId: number; childName: string; childPhotoUrl: string | null; finderName: string | null; finderPhone: string | null; message: string | null; lat: number | null; lng: number | null; reportId: number; answeredBy: string | null; offer: string | null };
+type FamilyCall = { id: string; status: Status; childId: number; childName: string; childPhotoUrl: string | null; finderName: string | null; finderPhone: string | null; message: string | null; lat: number | null; lng: number | null; accuracy: number | null; locAt: string | null; reportId: number; answeredBy: string | null; offer: string | null };
+type CallState = { status: Status; answeredBy: string | null; lat: number | null; lng: number | null; accuracy: number | null; locAt: string | null };
 
 /** Página que o aviso abre: tocando → atender → vídeo. */
 export function ParentCallPage() {
@@ -174,6 +185,7 @@ export function ParentCallPage() {
   const [remote, setRemote] = useState<MediaStream | null>(null);
   const [muted, setMuted] = useState(false);
   const [endNote, setEndNote] = useState('');
+  const [showMap, setShowMap] = useState(false);
   const pc = useRef<RTCPeerConnection | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const phaseRef = useRef(phase); phaseRef.current = phase;
@@ -190,7 +202,11 @@ export function ParentCallPage() {
     const load = async () => {
       try {
         if (phaseRef.current === 'tocando') { const data = await api<FamilyCall>(`/chamada/${id}`); setC(data); if (data.status !== 'chamando') end(data.status === 'atendida' ? `${data.answeredBy ?? 'Outra pessoa da família'} atendeu esta chamada.` : 'Esta chamada já acabou.', false); }
-        else if (phaseRef.current === 'falando') { const s = await api<{ status: Status }>(`/chamada/${id}/estado`); if (s.status === 'encerrada' || s.status === 'perdida') end('A pessoa desligou.', false); }
+        else if (phaseRef.current === 'falando') {
+          const s = await api<CallState>(`/chamada/${id}/estado`);
+          if (s.lat !== null && s.lng !== null) setC(cur => cur && { ...cur, lat: s.lat, lng: s.lng, accuracy: s.accuracy, locAt: s.locAt });
+          if (s.status === 'encerrada' || s.status === 'perdida') end('A pessoa desligou.', false);
+        }
       } catch (e) {
         const msg = (e as Error).message;
         if (msg === 'Sessão necessária') { go(`/login?volta=${encodeURIComponent(`/chamada/${id}`)}`); return; }
@@ -228,20 +244,27 @@ export function ParentCallPage() {
   };
   const mute = () => { const on = !muted; stream.current?.getAudioTracks().forEach(t => { t.enabled = !on; }); setMuted(on); };
   const who = c?.finderName ?? 'Uma pessoa';
-  const map = c && c.lat !== null && c.lng !== null ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : null;
+  const here = c && c.lat !== null && c.lng !== null ? { lat: c.lat, lng: c.lng } : null;
 
   if (phase === 'conectando' || phase === 'falando') return <CallScreen local={local} remote={remote} muted={muted} onMute={mute} onHang={() => end('Você desligou.', true)} ringing={phase === 'conectando'}
     title={`${who} está com ${c?.childName ?? 'a criança'}`} sub={phase === 'conectando' ? 'Conectando…' : 'Chamada de vídeo'}
-    extra={map ? <a href={map} target="_blank" rel="noreferrer" className="call-chip"><MapPin size={15} />Ver no mapa</a> : undefined} />;
+    extra={here ? <>
+      {showMap && <div className="call-map"><LiveMap lat={here.lat} lng={here.lng} accuracy={c?.accuracy} at={c?.locAt} height={200} dark testId="call-map" /></div>}
+      <div className="call-chips">
+        <button onClick={() => setShowMap(v => !v)} className={`call-chip${showMap ? ' call-chip-on' : ''}`} data-testid="call-map-toggle"><MapPin size={15} />{showMap ? 'Esconder mapa' : 'Onde estão agora'}</button>
+        {!showMap && <a href={gmapsRoute(here.lat, here.lng)} target="_blank" rel="noreferrer" className="call-chip">Como chegar</a>}
+      </div>
+    </> : <span className="call-chip">Esperando a localização do celular dele…</span>} />;
 
-  return <div className="call-incoming" data-testid="call-incoming">
+  return <div className={`call-incoming${here ? ' call-incoming-map' : ''}`} data-testid="call-incoming">
     <div className="call-incoming-in">
       {phase === 'fim' ? <p className="call-kicker">Chamada encerrada</p> : <p className="call-kicker"><Video size={16} />Chamada de vídeo</p>}
-      {c && <span className="call-face"><Face kid={{ id: c.childId, name: c.childName, photoUrl: c.childPhotoUrl }} size={132} />{phase === 'tocando' && <span className="call-halo" aria-hidden="true" />}</span>}
+      {c && <span className="call-face"><Face kid={{ id: c.childId, name: c.childName, photoUrl: c.childPhotoUrl }} size={here ? 92 : 132} />{phase === 'tocando' && <span className="call-halo" aria-hidden="true" />}</span>}
       <h1>{c ? `${who} está com ${c.childName}` : err ? 'Chamada' : 'Carregando…'}</h1>
       {c?.message && <p className="call-msg">“{c.message}”</p>}
       {phase === 'fim' ? <p className="call-sub">{endNote}</p> : <p className="call-sub">Leu a pulseira e está chamando vocês agora.</p>}
       {err && <p className="call-err" data-testid="call-error">{err}</p>}
+      {here && <LiveMap lat={here.lat} lng={here.lng} accuracy={c?.accuracy} at={c?.locAt} height={phase === 'fim' ? 200 : 128} dark compact={phase !== 'fim'} testId="incoming-map" />}
     </div>
     {phase === 'tocando' && c?.status === 'chamando' ? <div className="call-answer">
       <button onClick={() => end('Você recusou. A pessoa vê a opção de mandar a localização.', true)} className="call-round call-decline" aria-label="Recusar" data-testid="call-decline"><PhoneOff size={30} /></button>

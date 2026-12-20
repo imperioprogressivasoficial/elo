@@ -41,7 +41,7 @@ export async function createFoundReport(child: typeof childrenTable.$inferSelect
   const hasPlace = lat !== null && lng !== null;
   const phone = digits(body.phone);
   const [report] = await db.insert(foundReportsTable).values({
-    childId: child.id, lat: hasPlace ? lat : null, lng: hasPlace ? lng : null, accuracy: hasPlace ? coord(body.accuracy, 1e6) : null,
+    childId: child.id, lat: hasPlace ? lat : null, lng: hasPlace ? lng : null, accuracy: hasPlace ? coord(body.accuracy, 1e6) : null, locatedAt: hasPlace ? new Date() : null,
     finderName: text(body.name, 60) || null, finderPhone: phone.length >= 10 ? phone : null, message: text(body.message, 280) || null,
   }).returning();
   return report;
@@ -51,7 +51,7 @@ export async function createFoundReport(child: typeof childrenTable.$inferSelect
 export async function placeFoundReport(reportId: number, body: Record<string, unknown>) {
   const lat = coord(body.lat, 90), lng = coord(body.lng, 180);
   if (lat === null || lng === null) return null;
-  const [report] = await db.update(foundReportsTable).set({ lat, lng, accuracy: coord(body.accuracy, 1e6) }).where(eq(foundReportsTable.id, reportId)).returning();
+  const [report] = await db.update(foundReportsTable).set({ lat, lng, accuracy: coord(body.accuracy, 1e6), locatedAt: new Date() }).where(eq(foundReportsTable.id, reportId)).returning();
   return report;
 }
 

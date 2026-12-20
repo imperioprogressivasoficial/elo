@@ -4,6 +4,7 @@ import { Check, MapPin, MessageCircle, Phone, Search, ShieldAlert, Video } from 
 import { Button, Card, PageHeader, SectionTitle } from '@/components/elo-ui';
 import { api, Face, photoSrc } from '@/trajeto';
 import { FinderCall } from '@/chamada';
+import { LiveMap } from '@/mapa';
 
 /**
  * Achou a criança? Quem não é da família lê a pulseira e avisa os pais na hora, com a localização, sem instalar nada.
@@ -106,19 +107,29 @@ export function PublicBand({ code }: { code: string }) {
   </div>;
 }
 
-type Report = { id: number; lat: number | null; lng: number | null; accuracy: number | null; finderName: string | null; finderPhone: string | null; message: string | null; createdAt: string };
+type Report = { id: number; lat: number | null; lng: number | null; accuracy: number | null; finderName: string | null; finderPhone: string | null; message: string | null; locatedAt: string | null; createdAt: string };
 type FoundData = { report: Report; child: { id: number; name: string; photoUrl: string | null; lost: boolean }; recent: Report[] };
 
 const clock = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const mapEmbed = (lat: number, lng: number) => { const d = 0.004; return `https://www.openstreetmap.org/export/embed.html?bbox=${lng - d},${lat - d},${lng + d},${lat + d}&layer=mapnik&marker=${lat},${lng}`; };
-const mapsLink = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
 /** Pais: o aviso de quem encontrou, com mapa e contato. */
 export function FoundReportPage({ AppShell }: { AppShell: React.ComponentType<{ children: React.ReactNode }> }) {
   const { id = '' } = useParams<{ id: string }>();
   const [data, setData] = useState<FoundData | null>(null);
   const [err, setErr] = useState('');
-  useEffect(() => { api<FoundData>(`/achados/${id}`).then(setData).catch(e => setErr((e as Error).message)); }, [id]);
+  useEffect(() => {
+    // Enquanto o aviso é recente (2 h), a localização continua chegando: confere a cada 8 s.
+    let timer: ReturnType<typeof setTimeout>, alive = true;
+    const load = async () => {
+      try {
+        const d = await api<FoundData>(`/achados/${id}`); if (!alive) return;
+        setData(d); setErr('');
+        if (Date.now() - new Date(d.report.createdAt).getTime() < 2 * 3600_000) timer = setTimeout(load, document.visibilityState === 'visible' ? 8000 : 30000);
+      } catch (e) { if (alive) setErr((e as Error).message); }
+    };
+    load();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [id]);
   const r = data?.report;
   return <AppShell><div className="stagger"><PageHeader eyebrow="pulseira" title={data ? `Encontraram ${data.child.name}` : 'Aviso da pulseira'} description="Alguém leu a pulseira e avisou você pelo ELO." />
     <div className="max-w-2xl space-y-4">
@@ -134,11 +145,8 @@ export function FoundReportPage({ AppShell }: { AppShell: React.ComponentType<{ 
           </div> : <p className="mt-4 text-[14px] text-muted-foreground">A pessoa não deixou telefone.{data.child.lost ? ' Ela vê o seu número na pulseira, pelo modo perdido.' : ' Ligue o modo perdido para ela ver o seu número.'}</p>}
           {r.finderPhone && <p className="mt-2 text-center font-data text-[14px] text-muted-foreground">{prettyPhone(r.finderPhone)}</p>}
         </Card>
-        {r.lat !== null && r.lng !== null ? <Card className="overflow-hidden p-0">
-          <iframe title="Onde a pulseira foi lida" src={mapEmbed(r.lat, r.lng)} className="h-64 w-full border-0" loading="lazy" />
-          <div className="flex items-center justify-between gap-3 p-4"><p className="text-[13.5px] text-muted-foreground">Precisão de cerca de {Math.round(r.accuracy ?? 0)} m</p>
-            <a href={mapsLink(r.lat, r.lng)} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#0f8f80] px-4 py-2.5 text-[14px] font-semibold text-white" data-testid="report-route"><MapPin size={16} />Abrir no mapa</a></div>
-        </Card> : <Card><p className="text-[14.5px] text-muted-foreground">A pessoa não liberou a localização do celular.</p></Card>}
+        {r.lat !== null && r.lng !== null ? <LiveMap lat={r.lat} lng={r.lng} accuracy={r.accuracy} at={r.locatedAt ?? r.createdAt} height={280} testId="report-map" />
+          : <Card><p className="text-[14.5px] text-muted-foreground">A pessoa não liberou a localização do celular.</p></Card>}
         {data.recent.length > 0 && <Card><SectionTitle title="Outros avisos recentes" />
           <div className="space-y-2">{data.recent.map(o => <a key={o.id} href={`/achado/${o.id}`} className="flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3 text-[14.5px]"><span className="font-semibold">{o.finderName || 'Uma pessoa'}{o.lat !== null ? ' · com localização' : ''}</span><span className="text-muted-foreground">{clock(o.createdAt)}</span></a>)}</div>
         </Card>}
