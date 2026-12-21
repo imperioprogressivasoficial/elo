@@ -176,7 +176,7 @@ export async function ownedChild(childId: number, userId: number) {
   return child;
 }
 
-async function familyOwnerId(userId: number): Promise<number> {
+export async function familyOwnerId(userId: number): Promise<number> {
   const user = await getUser(userId);
   return user?.familyOwnerId ?? userId;
 }

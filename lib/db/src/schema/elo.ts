@@ -67,6 +67,24 @@ export const vansTable = pgTable("elo_vans", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Livro de ocorrências da van: o motorista registra o que aconteceu no trajeto (atraso, objeto esquecido, criança que
+ * passou mal...). Fica com hora e local, não pode ser apagado e a família marca "ciente". Sem criança = vale para a van toda.
+ */
+export const vanLogTable = pgTable("elo_van_log", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  childId: integer("child_id").references(() => childrenTable.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  note: text("note").notNull().default(""),
+  driverName: text("driver_name").notNull(),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  ackAt: timestamp("ack_at", { withTimezone: true }),
+  ackBy: text("ack_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Contatos deixados nas páginas de vendas (pais e empresas de transporte). */
 export const leadsTable = pgTable("elo_leads", {
   id: serial("id").primaryKey(),

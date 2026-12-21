@@ -10,6 +10,7 @@ import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { DriverReferral } from '@/indique';
 import { PublicBand } from '@/achados';
+import { DriverLog } from '@/ocorrencias';
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
 type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[] };
@@ -313,6 +314,7 @@ export function DriverPage() {
             })}</div>}
           <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. O ícone de documento abre o que os pais liberaram, como a liberação do colégio.</p>
         </section>
+        <DriverLog code={code} kids={kids} />
         <DriverReferral code={code} driverName={info.van.driverName} />
         {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
           <div className="w-full max-w-md rounded-[28px] bg-background p-5 shadow-2xl">

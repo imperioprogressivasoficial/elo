@@ -8,6 +8,7 @@ import cartaoDocsRouter from "./cartao-docs";
 import parceirosRouter from "./parceiros";
 import achadosRouter from "./achados";
 import chamadaRouter from "./chamada";
+import ocorrenciasRouter from "./ocorrencias";
 
 const router: IRouter = Router();
 
@@ -20,6 +21,7 @@ router.use(cartaoDocsRouter);
 router.use(parceirosRouter);
 router.use(achadosRouter);
 router.use(chamadaRouter);
+router.use(ocorrenciasRouter);
 router.use(storageRouter);
 
 export default router;
