@@ -60,13 +60,16 @@ router.get("/storage/objects/*path", async (req: Request, res: Response): Promis
   const rawPath = req.params.path;
   const wildcardPath = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
   const objectPath = `/objects/${wildcardPath}`;
+  // Pai, mãe e avós da mesma família veem as fotos e os documentos das crianças.
+  const [me] = await db.select({ root: usersTable.familyOwnerId }).from(usersTable).where(eq(usersTable.id, userId));
+  const familyId = me?.root ?? userId;
   const [profilePhoto, childPhoto, document] = await Promise.all([
     db.select({ id: usersTable.id }).from(usersTable).where(and(eq(usersTable.id, userId), eq(usersTable.photoUrl, objectPath))).limit(1),
-    db.select({ id: childrenTable.id }).from(childrenTable).where(and(eq(childrenTable.familyId, userId), eq(childrenTable.photoUrl, objectPath))).limit(1),
+    db.select({ id: childrenTable.id }).from(childrenTable).where(and(eq(childrenTable.familyId, familyId), eq(childrenTable.photoUrl, objectPath))).limit(1),
     db.select({ id: childDocumentsTable.id })
       .from(childDocumentsTable)
       .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id))
-      .where(and(eq(childrenTable.familyId, userId), eq(childDocumentsTable.objectPath, objectPath)))
+      .where(and(eq(childrenTable.familyId, familyId), eq(childDocumentsTable.objectPath, objectPath)))
       .limit(1),
   ]);
   if (!profilePhoto.length && !childPhoto.length && !document.length) {

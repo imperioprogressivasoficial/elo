@@ -39,6 +39,7 @@ import {
   vansTable,
 } from "@workspace/db";
 import { DEMO_ROUTE } from "./demo-route";
+import { gateNear } from "./portaria";
 import {
   ConfirmAccessBody,
   CreateCareBody,
@@ -115,7 +116,8 @@ const MAX_OTP_REQUESTS_PER_WINDOW = 3;
 const otpRequestWindows = new Map<string, { count: number; resetAt: number }>();
 const accessCookie = (shareId: number) => `elo_access_${shareId}`;
 const objectUrl = (path: string) => `/api/storage${path}`;
-const isUploadPath = (path: string) => /^\/objects\/uploads\/[a-z0-9-]+$/i.test(path);
+/** Caminho devolvido pelo envio de arquivo: em disco é /objects/<uuid>. */
+const isUploadPath = (path: string) => /^\/objects\/(uploads\/)?[a-f0-9-]{36}$/i.test(path);
 
 export function idParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] : value ?? "";
@@ -548,6 +550,14 @@ router.post("/auth/profile/photo", async (req, res): Promise<void> => {
 });
 
 export const DEMO_DOMAIN = "@demo.elocrianca.app";
+/** Família e frota fictícias existem só para gerar as telas das páginas de venda, na máquina de desenvolvimento. No ar, só conta real. */
+export const DEMO_ON = process.env.ELO_DEMO === "1";
+export async function clearDemo() {
+  if (DEMO_ON) return;
+  await db.delete(orgsTable).where(eq(orgsTable.isDemo, true));
+  await db.delete(usersTable).where(like(usersTable.email, `%${DEMO_DOMAIN}`));
+  await db.delete(vansTable).where(eq(vansTable.isDemo, true));
+}
 const demoSeeds = new Map<string, number[]>();
 
 /**
@@ -556,6 +566,7 @@ const demoSeeds = new Map<string, number[]>();
  * Famílias de demonstração com mais de 6 horas são apagadas.
  */
 router.post("/demo/seed", async (req, res): Promise<void> => {
+  if (!DEMO_ON) { res.status(404).json({ error: "Não encontrado" }); return; }
   const ip = req.ip ?? "?";
   const recent = (demoSeeds.get(ip) ?? []).filter((at) => Date.now() - at < 60 * 60 * 1000);
   if (recent.length >= 30) {
@@ -1614,7 +1625,8 @@ export async function lastBandEvents(ids: number[]) {
   return out;
 }
 /** Só fotos públicas (as do demo) vão para a tela do motorista; as fotos enviadas pelos pais são privadas. */
-const driverPhoto = (url: string | null) => (url && url.startsWith("/demo/") ? url : null);
+/** O motorista vê a foto de quem ele leva, para reconhecer a criança. O link usa a chave dele e só vale para as crianças da van. */
+const driverPhoto = (req: Request, kid: Kid) => (kid.photoUrl?.startsWith("/objects/") ? `/api/driver/${encodeURIComponent(String(req.params.code))}/criancas/${kid.id}/foto?k=${encodeURIComponent(String(req.get("x-driver-key") ?? req.query.k ?? ""))}` : kid.photoUrl);
 
 async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual", byName: string, at?: Date) {
   const { date, time } = brTime(at);
@@ -1658,7 +1670,7 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     van: publicVan(van), trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo,
     children: kids.map((kid) => ({
       ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,
-      id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(kid.photoUrl),
+      id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(req, kid),
       last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null,
       absent: absent.has(kid.id) ? { period: absent.get(kid.id)!.period, note: absent.get(kid.id)!.note, byName: absent.get(kid.id)!.byName } : null,
       absentTomorrow: tomorrow.get(kid.id)?.period ?? null,
@@ -1713,7 +1725,7 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
   const previous = (await lastBandEvents([child.id])).get(child.id);
   // Aproximou de novo logo em seguida: é a mesma leitura, não um desembarque.
   if (previous && Date.now() - previous.at.getTime() < 90_000) {
-    res.json({ ok: true, repeated: true, type: previous.type, time: previous.time, childId: child.id, name, photoUrl: driverPhoto(child.photoUrl) });
+    res.json({ ok: true, repeated: true, type: previous.type, time: previous.time, childId: child.id, name, photoUrl: driverPhoto(req, child) });
     return;
   }
   const type = previous?.type === "board" ? "alight" : "board";
@@ -1721,7 +1733,7 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
   const sentAt = typeof req.body?.at === "string" ? new Date(req.body.at) : null;
   const at = sentAt && !Number.isNaN(sentAt.getTime()) && sentAt.getTime() <= Date.now() + 60_000 && Date.now() - sentAt.getTime() < 12 * 3600_000 ? sentAt : undefined;
   const time = await recordBandEvent(child, type, "band", (res.locals.access as DriverAccess).name, at);
-  res.status(201).json({ ok: true, repeated: false, type, time, childId: child.id, name, photoUrl: driverPhoto(child.photoUrl) });
+  res.status(201).json({ ok: true, repeated: false, type, time, childId: child.id, name, photoUrl: driverPhoto(req, child) });
 });
 
 const OSRM_URL = (process.env.OSRM_URL || "https://router.project-osrm.org").replace(/\/$/, "");
@@ -1790,6 +1802,7 @@ router.post("/driver/:code/location", async (req, res): Promise<void> => {
   const trail = [...previous, ...(await roadSegment(previous.at(-1) ?? null, [lat, lng]))].slice(-TRAIL_MAX);
   await db.update(vansTable).set({ lat, lng, heading: num(req.body?.heading), speed: num(req.body?.speed), locationAt: new Date(), trail }).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
+  gateNear(van, [lat, lng]).catch((error) => req.log.warn({ err: error }, "Aviso da portaria falhou"));
   tripAlerts(van, [lat, lng], num(req.body?.speed), stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
 });
 
@@ -2039,9 +2052,11 @@ router.delete("/auth/account", async (req, res): Promise<void> => {
   if (!user.familyOwnerId) {
     const docs = await db.select({ objectPath: childDocumentsTable.objectPath }).from(childDocumentsTable)
       .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id)).where(eq(childrenTable.familyId, userId));
+    const photos = [...await db.select({ p: childrenTable.photoUrl }).from(childrenTable).where(eq(childrenTable.familyId, userId)), ...await db.select({ p: usersTable.photoUrl }).from(usersTable).where(eq(usersTable.familyOwnerId, userId))].map((r) => r.p).filter((x): x is string => !!x?.startsWith("/objects/"));
     await db.delete(usersTable).where(eq(usersTable.familyOwnerId, userId));
-    for (const doc of docs) await objectStorage.deleteObjectEntity(doc.objectPath).catch(() => {});
+    for (const path of [...docs.map((d) => d.objectPath), ...photos]) await objectStorage.deleteObjectEntity(path).catch(() => {});
   }
+  if (user.photoUrl?.startsWith("/objects/")) await objectStorage.deleteObjectEntity(user.photoUrl).catch(() => {});
   await destroySession(req, res);
   await db.delete(usersTable).where(eq(usersTable.id, userId));
   res.sendStatus(204);

@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, like, ne } from "drizzle-orm";
 import { childrenTable, db, ordersTable, partnerPayoutsTable, partnersTable, routinesTable, usersTable } from "@workspace/db";
 import { BAND_READS, brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
 import { commissionRules } from "../lib/comissao";
+import { covers, paidOrders } from "../lib/plano";
 import { clean, isAdmin, MONTHLY_CENTS, PLANS, type Plan } from "./loja";
 
 /**
@@ -100,10 +101,12 @@ export async function statement(p: Partner, now = new Date()) {
     for (const r of rows) bipped.add(`${r.childId}:${r.date.slice(0, 7)}`);
   }
 
-  const people = bands.map(({ order, item }) => {
+  // Renovação antes do vencimento conta a partir do fim do período anterior: nenhum mês é pago duas vezes.
+  const cover = new Map(covers(await paidOrders()).map((c) => [`${c.orderId}:${c.bandCode}`, c]));
+  const terms = bands.map(({ order, item }) => {
     const plan: Plan = item.plan ?? "anual";
     const paidAt = order.paidAt ?? order.createdAt;
-    const start = monthOf(paidAt);
+    const start = monthOf(cover.get(`${order.id}:${item.bandCode}`)?.from ?? paidAt);
     const kid = kidByCode.get(item.bandCode);
     const total = Math.round((plan === "anual" ? PLANS.anual.cents : MONTHLY_CENTS) * p.sharePct / 100);
     const parts = plan === "anual" ? 12 : 1;
@@ -123,8 +126,16 @@ export async function statement(p: Partner, now = new Date()) {
     const name = kid ? (kid.preferredName || kid.name).split(" ")[0] : item.childName.split(" ")[0];
     const thisMonth = entries.find((e) => e.month === current);
     const biptThisMonth = !!kid && bipped.has(`${kid.id}:${current}`);
-    return { name, family: order.customerName.split(" ")[0], plan, since: start, linked: !!kid, bippedThisMonth: biptThisMonth, thisMonthCents: thisMonth?.cents ?? 0, entries };
+    return { bandCode: item.bandCode, name, family: order.customerName.split(" ")[0], plan, since: start, linked: !!kid, bippedThisMonth: biptThisMonth, thisMonthCents: thisMonth?.cents ?? 0, entries };
   });
+
+  // Uma linha por criança, com todas as renovações somadas.
+  const byBand = new Map<string, (typeof terms)[number]>();
+  for (const t of terms) {
+    const had = byBand.get(t.bandCode);
+    byBand.set(t.bandCode, had ? { ...had, plan: t.plan, thisMonthCents: had.thisMonthCents + t.thisMonthCents, entries: [...had.entries, ...t.entries] } : t);
+  }
+  const people = [...byBand.values()].map(({ bandCode: _band, ...rest }) => rest);
 
   // Escola: parte da mensalidade de cada motorista que ela trouxe, só nos meses em que ele esteve ativo e a mensalidade foi acertada.
   const rules = p.kind === "escola" ? await commissionRules() : null;

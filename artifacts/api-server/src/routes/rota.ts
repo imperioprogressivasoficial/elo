@@ -7,13 +7,14 @@ import { brTime, demoLive, driverPhotoUrl, lastBandEvents, meters, newDriverKey,
 import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
+import { gateStatus } from "./portaria";
 
 /** App do transporte: rota com as paradas em ordem, auxiliares e crachá. O acesso (motorista ou auxiliar) é conferido em elo.ts. */
 const router: IRouter = Router();
 
 /* ---------- Rota do motorista ---------- */
 
-type Stop = { key: string; kind: "home" | "school"; lat: number; lng: number; label: string; kids: { id: number; name: string; action: "board" | "alight" }[] };
+type Stop = { key: string; kind: "home" | "school"; lat: number; lng: number; label: string; kids: { id: number; name: string; action: "board" | "alight"; unit: string | null }[]; spot: string | null; gateId: number | null; gate: { name: string; status: string; byName: string | null; time: string | null } | null };
 type OsrmStep = { distance: number; name: string; ref?: string; maneuver: { type: string; modifier?: string; exit?: number; location: [number, number] } };
 type OsrmRoute = { code?: string; routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] }; legs: { distance: number; duration: number; steps: OsrmStep[] }[] }[] };
 
@@ -85,10 +86,11 @@ router.get("/driver/:code/rota", async (req, res): Promise<void> => {
     const at: Point | null = kind === "home" ? (kid.homeLat != null && kid.homeLng != null ? [kid.homeLat, kid.homeLng] : null) : (kid.schoolLat != null && kid.schoolLng != null ? [kid.schoolLat, kid.schoolLng] : null);
     const name = kid.preferredName || kid.name;
     if (!at) { missing.push({ id: kid.id, name, place: kind === "home" ? "casa" : "escola" }); return; }
+    const unit = kind === "home" ? [kid.homeUnit, kid.homeNote].filter(Boolean).join(" · ") || null : null;
     // Irmãos e vizinhos de porta viram uma parada só; a mesma escola também.
-    const same = stops.find((s) => s.kind === kind && meters([s.lat, s.lng], at) < (kind === "home" ? 30 : 90));
-    if (same) { if (!same.kids.some((k) => k.id === kid.id)) same.kids.push({ id: kid.id, name, action }); return; }
-    stops.push({ key: `${kind[0]}${kid.id}`, kind, lat: at[0], lng: at[1], label: (kind === "home" ? kid.homeLabel : kid.schoolLabel) || (kind === "home" ? `Casa de ${name}` : "Escola"), kids: [{ id: kid.id, name, action }] });
+    const same = stops.find((s) => s.kind === kind && ((kind === "home" && kid.gateId !== null && s.gateId === kid.gateId) || meters([s.lat, s.lng], at) < (kind === "home" ? 30 : 90)));
+    if (same) { if (!same.kids.some((k) => k.id === kid.id)) same.kids.push({ id: kid.id, name, action, unit }); return; }
+    stops.push({ key: `${kind[0]}${kid.id}`, kind, lat: at[0], lng: at[1], label: (kind === "home" ? kid.homeLabel : kid.schoolLabel) || (kind === "home" ? `Casa de ${name}` : "Escola"), kids: [{ id: kid.id, name, action, unit }], spot: kind === "home" ? kid.homeKind : null, gateId: kind === "home" ? kid.gateId : null, gate: null });
   };
   // Quem não apareceu no ponto: o motorista pula e a rota segue. Se já embarcou, continua na rota.
   const skip = new Set(String(req.query.pular ?? "").split(",").map(Number).filter(Number.isInteger).slice(0, 60));
@@ -102,6 +104,8 @@ router.get("/driver/:code/rota", async (req, res): Promise<void> => {
     if (!onboard) put(kid, ida ? "home" : "school", "board");
     put(kid, ida ? "school" : "home", "alight");
   }
+  const gates = await gateStatus([...new Set(stops.map((s) => s.gateId).filter((x): x is number => x !== null))], van.id);
+  for (const s of stops) if (s.gateId !== null) { s.gate = gates.get(s.gateId) ?? null; if (s.gate) s.label = s.gate.name; }
   const base = { sentido: ida ? "ida" : "volta", demo: van.isDemo, start: lat != null && lng != null ? { lat, lng } : null, missing, absent: out, done };
   if (!stops.length || lat == null || lng == null) { res.json({ ...base, stops, route: null }); return; }
   const points: Point[] = [[lat, lng], ...stops.map((s) => [s.lat, s.lng] as Point)];

@@ -3,13 +3,14 @@ import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { nfcSupported, useNfc, bandCodeFrom } from '@/nfc';
 import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc, Wallet, ChevronRight } from 'lucide-react';
-import { api } from '@/trajeto';
+import { ThemeSwitch } from '@/tema';
+import { api, photoSrc } from '@/trajeto';
 import { LostModeCard } from '@/achados';
 import { SO_TRANSPORTE } from '@/foco';
 import { Card, SectionTitle, Button, Field, PageHeader } from '@/components/elo-ui';
 
 type Prefs = { van: boolean; band: boolean; missed: boolean; access: boolean; routine: boolean; push: boolean };
-type User = { id: number; name: string; email: string; phone: string };
+type User = { id: number; name: string; email: string; phone: string; photoUrl?: string | null };
 
 const TOPICS: { key: keyof Prefs; icon: React.ElementType; title: string; text: string }[] = [
   { key: 'van', icon: Bus, title: 'A van saiu e está chegando', text: 'Quando o trajeto começa e uns 5 minutos antes de chegar.' },
@@ -94,6 +95,12 @@ export function PushCard({ pushKey, devices, onChanged }: { pushKey: string | nu
   </div>;
 }
 
+async function sendPhoto(file: File) {
+  const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>('/storage/uploads/request-url', { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }) });
+  if (!(await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })).ok) throw new Error('Não foi possível enviar a foto.');
+  return objectPath;
+}
+
 export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ children: React.ReactNode }> }) {
   const [, setLocation] = useLocation();
   const qc = useQueryClient();
@@ -126,8 +133,10 @@ export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ chil
     catch { setPrefs(p => p && { ...p, [key]: !value }); }
   };
 
-  return <AppShell><div className="stagger max-w-2xl">
-    <PageHeader eyebrow="sua conta" title="Conta e notificações" description="Seus dados, o que você quer receber e a segurança da conta." />
+  return <AppShell><div className="stagger">
+    <PageHeader title="Conta" description="Sua foto, seus dados, os avisos e a segurança." />
+    <div className="grid items-start gap-6 lg:grid-cols-2"><div>
+    <Card className="mb-6"><div className="flex items-center gap-4"><label className="relative grid h-[84px] w-[84px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-foreground text-[30px] font-bold text-background">{user?.photoUrl ? <img src={photoSrc(user.photoUrl)} alt="Sua foto" className="h-full w-full object-cover" /> : (user?.name ?? '').slice(0, 1).toUpperCase()}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Trocar foto" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run('photo', async () => { if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024) throw new Error('Use uma foto JPG, PNG ou WebP de até 5 MB.'); const objectPath = await sendPhoto(f); const u = await api<User>('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); setUser(u); qc.invalidateQueries(); return 'Foto salva.'; }); }} data-testid="input-account-photo" /></label><div className="min-w-0"><p className="truncate text-[20px] font-bold tracking-[-.02em]">{user?.name}</p><p className="text-[14.5px] text-muted-foreground">{saving === 'photo' ? 'Enviando a foto…' : 'Toque na foto para trocar'}</p></div></div><Note where="photo" /><div className="mt-5"><p className="mb-2 text-[13px] font-semibold text-muted-foreground">Aparência</p><ThemeSwitch /></div></Card>
 
     <section className="mb-7">
       <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-[.06em] text-muted-foreground">Notificações</h2>
@@ -146,6 +155,7 @@ export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ chil
       <p className="mt-2 px-1 text-[12.5px] text-muted-foreground">Cada responsável escolhe os próprios avisos, no próprio celular. Mudanças de segurança da conta sempre avisam.</p>
     </section>
 
+    </div><div>
     <Card className="mb-6"><SectionTitle title="Seus dados" />
       <div className="space-y-3.5">
         <Field label="Nome" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoComplete="name" data-testid="input-account-name" />
@@ -176,7 +186,7 @@ export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ chil
       <Button variant="danger" className="mt-3" disabled={!del.password || saving === 'del'} onClick={() => run('del', async () => { await api('/auth/account', { method: 'DELETE', body: JSON.stringify({ password: del.password }) }); qc.clear(); setLocation('/login'); return 'Conta excluída.'; })} data-testid="button-delete-account"><Trash2 size={15} /> Excluir minha conta</Button>
       <Note where="del" />
     </Card>}
-  </div></AppShell>;
+  </div></div>  </div></AppShell>;
 }
 
 /** Pulseira da criança: mostra o código e troca se perder (a antiga deixa de valer na hora). */

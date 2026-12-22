@@ -1,21 +1,21 @@
 import { Link, useLocation } from 'wouter';
-import { BookOpenText, Heart } from 'lucide-react';
+import { CreditCard, HandCoins, Heart, LogOut, MapPinned, Settings } from 'lucide-react';
+import { Alfa, ThemeSwitch } from '@/tema';
 import { SO_TRANSPORTE } from '@/foco';
 import { EloSymbol, EloWordmark } from '@/components/brand';
-import { IconBell, IconCasa, IconHistory, IconHome, IconMenu, IconTrack } from '@/components/icons';
+import { IconBell, IconCasa, IconHeart, IconHistory, IconHome, IconMenu, IconPeople, IconTrack } from '@/components/icons';
 
-/** Livro da van na barra (mesmo traço dos outros ícones). */
-function IconBook({ size = 25, filled, strokeWidth }: { size?: number; filled?: boolean; strokeWidth?: number }) { return <BookOpenText size={size} strokeWidth={filled ? 2.3 : strokeWidth} />; }
+function IconPlace({ size = 25, filled, strokeWidth }: { size?: number; filled?: boolean; strokeWidth?: number }) { return <MapPinned size={size - 1} strokeWidth={filled ? 2.3 : strokeWidth} />; }
 
 export const navItems = [
   { href: '/', label: 'Início', icon: IconHome, test: 'inicio' },
-  { href: '/trajeto', label: 'Rastreio', icon: IconTrack, test: 'rastreio' },
-  SO_TRANSPORTE ? { href: '/ocorrencias', label: 'Livro', icon: IconBook, test: 'livro' } : { href: '/casa', label: 'Casa', icon: IconCasa, test: 'casa' },
+  { href: '/trajeto', label: 'Ao vivo', icon: IconTrack, test: 'rastreio' },
+  SO_TRANSPORTE ? { href: '/embarque', label: 'Embarque', icon: IconPlace, test: 'embarque' } : { href: '/casa', label: 'Casa', icon: IconCasa, test: 'casa' },
   { href: '/rotina', label: 'Histórico', icon: IconHistory, test: 'historico' },
   { href: '/menu', label: 'Menu', icon: IconMenu, test: 'menu' },
 ];
 /** Quem cuida em casa (babá, cuidadora) vê só o que usa. */
-export const caregiverNavItems = (SO_TRANSPORTE ? ['/trajeto', '/ocorrencias', '/menu'] : ['/casa', '/trajeto', '/menu']).map(href => navItems.find(item => item.href === href)!);
+export const caregiverNavItems = (SO_TRANSPORTE ? ['/trajeto', '/rotina', '/menu'] : ['/casa', '/trajeto', '/menu']).map(href => navItems.find(item => item.href === href)!);
 
 export function Logo({ light = false, animateMark = false, label = 'Criança', href = '/' }: { light?: boolean; animateMark?: boolean; label?: string; href?: string }) {
   return <Link href={href} className="flex items-center gap-2.5" data-testid="link-logo" aria-label={`ELO ${label}`}>
@@ -25,23 +25,31 @@ export function Logo({ light = false, animateMark = false, label = 'Criança', h
   </Link>;
 }
 
-export function Shell({ children, userName = 'Responsável', unread = 0, bare = false, hideHeader = false, caregiver = false }: { children: React.ReactNode; userName?: string; unread?: number; onLogout?: () => void; bare?: boolean; hideHeader?: boolean; caregiver?: boolean }) {
+/** Menu lateral do computador. */
+const SIDE = [...navItems.filter(i => i.href !== '/menu'), { href: '/criancas', label: 'Crianças', icon: IconHeart, test: 'criancas' }, { href: '/pessoas', label: 'Pessoas', icon: IconPeople, test: 'pessoas' }, { href: '/plano', label: 'Plano', icon: CreditCard, test: 'plano' }, { href: '/indique', label: 'Indique e ganhe', icon: HandCoins, test: 'indique' }, { href: '/notificacoes', label: 'Notificações', icon: IconBell, test: 'notificacoes' }, { href: '/configuracoes', label: 'Conta', icon: Settings, test: 'conta' }];
+const SIDE_CARE = ['/trajeto', '/rotina', '/criancas', '/notificacoes', '/configuracoes'];
+
+export function Shell({ children, userName = 'Responsável', photo = '', unread = 0, onLogout, bare = false, hideHeader = false, caregiver = false }: { children: React.ReactNode; userName?: string; photo?: string; unread?: number; onLogout?: () => void; bare?: boolean; hideHeader?: boolean; caregiver?: boolean }) {
   const [location] = useLocation();
   const tabs = caregiver ? caregiverNavItems : navItems;
-  return <div className={`min-h-[100dvh] bg-background text-foreground ${bare ? 'trip-page' : ''}`}>
+  const side = caregiver ? SIDE.filter(i => SIDE_CARE.includes(i.href)) : SIDE;
+  const isOn = (href: string) => (href === '/' ? location === '/' : location.startsWith(href));
+  const avatar = photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : userName.slice(0, 1).toUpperCase();
+  return <div className={`min-h-[100dvh] bg-background text-foreground app-body ${bare ? 'trip-page' : ''}`}>
+    <aside className="app-side"><div className="mb-6 flex items-center gap-2.5 px-2.5"><Logo /><Alfa /></div><nav aria-label="Menu">{side.map(i => { const Icon = i.icon as React.ElementType; const on = isOn(i.href); return <Link key={i.href} href={i.href} className={`app-link ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} data-testid={`side-${i.test}`}><Icon size={20} strokeWidth={2} />{i.label}{i.href === '/notificacoes' && unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}</Link>; })}</nav><div className="mt-auto grid gap-3 pt-6"><ThemeSwitch compact /><div className="flex items-center gap-3 px-1.5"><Link href="/configuracoes" className="flex min-w-0 flex-1 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-[15px] font-semibold text-background">{avatar}</span><b className="truncate text-[14.5px]">{userName}</b></Link>{onLogout && <button onClick={onLogout} aria-label="Sair" title="Sair" className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.06]" data-testid="side-logout"><LogOut size={17} /></button>}</div></div></aside>
     {bare ? children : <main className="min-w-0">
-      {!hideHeader && <header className="sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
+      {!hideHeader && <header className="app-top sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto box-content flex h-[60px] max-w-[1100px] items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
-          <Logo />
+          <div className="flex items-center gap-2"><Logo /><Alfa /></div>
           <div className="ml-auto flex items-center gap-1.5">
             <Link href="/notificacoes" className="relative grid h-10 w-10 place-items-center rounded-full text-foreground/70 transition hover:bg-foreground/[.06]" aria-label="Notificações" data-testid="link-header-notifications"><IconBell size={22} />{unread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-background bg-[#ff3b30]" />}</Link>
-            <Link href="/perfil" className="grid h-9 w-9 place-items-center rounded-full bg-foreground text-[13px] font-semibold text-background" aria-label="Meu perfil" data-testid="link-header-profile">{userName.slice(0, 1).toUpperCase()}</Link>
+            <Link href="/configuracoes" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-foreground text-[13px] font-semibold text-background" aria-label="Meu perfil" data-testid="link-header-profile">{avatar}</Link>
           </div>
         </div>
       </header>}
-      <div className={`mx-auto max-w-[1100px] px-5 pb-36 md:px-8 md:pt-10 ${hideHeader ? 'pt-[calc(env(safe-area-inset-top)+14px)]' : 'pt-6'}`}>{children}</div>
+      <div className={`mx-auto max-w-[1180px] px-5 pb-36 md:px-8 md:pt-10 lg:pb-16 ${hideHeader ? 'pt-[calc(env(safe-area-inset-top)+14px)]' : 'pt-6'}`}>{children}</div>
     </main>}
-    <nav className="liquid-nav fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 items-center justify-around p-1.5" aria-label="Navegação principal" data-testid="bottom-navigation">
+    <nav className="liquid-nav app-tabs fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 items-center justify-around p-1.5" aria-label="Navegação principal" data-testid="bottom-navigation">
       {tabs.map(item => {
         const active = item.href === '/' ? location === '/' : location.startsWith(item.href);
         const Icon = item.icon;

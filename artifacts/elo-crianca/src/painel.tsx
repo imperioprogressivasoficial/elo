@@ -4,6 +4,7 @@ import { Bus, ClipboardList, GraduationCap, Map as MapIcon, Settings, Wallet, X 
 import QRCode from 'qrcode';
 import { Logo } from '@/components/elo-ui';
 import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
+import { Forgot } from '@/senha';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { bahiaToday, Face } from '@/trajeto';
 import { call, CopyButton, Drawer, Empty, Head, HttpError, money, monthLabel, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
@@ -23,24 +24,20 @@ export default function PainelPage() {
   const { tab = 'agora' } = useParams<{ tab?: string }>();
   const [org, setOrg] = useState<Org | null | undefined>(undefined);
   const [, go] = useLocation();
-  const [demoError, setDemoError] = useState('');
-  useEffect(() => {
-    const demo = new URLSearchParams(window.location.search).get('demo');
-    const start = demo ? call<{ org: Org }>('/painel/demo', { method: 'POST', body: JSON.stringify({ kind: demo }) }).then(r => { window.history.replaceState(null, '', window.location.pathname); return r; }) : call<{ org: Org }>('/painel/eu');
-    start.then(r => setOrg(r.org)).catch(e => { setOrg(null); if (demo) setDemoError((e as Error).message); });
-  }, []);
+  useEffect(() => { call<{ org: Org }>('/painel/eu').then(r => setOrg(r.org)).catch(() => setOrg(null)); }, []);
   if (org === undefined) return <div className="pn" />;
-  if (!org) return <Gate error={demoError} onIn={o => { setOrg(o); go('/painel'); }} />;
+  if (!org) return <Gate onIn={o => { setOrg(o); go('/painel'); }} />;
   const out = () => { call('/painel/sair', { method: 'POST' }).catch(() => undefined).finally(() => { setOrg(null); go('/painel'); }); };
   return <Panel org={org} setOrg={setOrg} tab={tab} onLogout={out} />;
 }
 
-function Gate({ onIn, error: initial }: { onIn: (o: Org) => void; error: string }) {
+function Gate({ onIn }: { onIn: (o: Org) => void }) {
   const q = new URLSearchParams(window.location.search);
   const [mode, setMode] = useState<'entrar' | 'criar'>(q.get('criar') ? 'criar' : 'entrar');
   const [kind, setKind] = useState<'escola' | 'empresa'>(q.get('criar') === 'escola' ? 'escola' : 'empresa');
   const [f, setF] = useState({ name: '', contactName: '', email: '', phone: '', city: '', password: '', escola: (q.get('escola') ?? '').toUpperCase(), termsAccepted: false });
-  const [error, setError] = useState(initial);
+  const [error, setError] = useState('');
+  const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF(v => ({ ...v, [k]: e.target.value }));
   const send = async (e: React.FormEvent) => {
@@ -52,7 +49,8 @@ function Gate({ onIn, error: initial }: { onIn: (o: Org) => void; error: string 
   return <div className="pn pn-gate">
     <div className="pic"><img src="/vendas/img/motorista2.jpg" alt="" /><p>Quem embarcou, quem chegou e onde cada van está.</p></div>
     <div className="form"><Logo label="Painel" href="/painel" />
-      <h1 className="mt-8 text-[30px] font-bold leading-tight tracking-[-.03em]">{mode === 'entrar' ? 'Entrar no painel' : 'Criar conta'}</h1>
+      <h1 className="mt-8 text-[30px] font-bold leading-tight tracking-[-.03em]">{forgot ? 'Esqueci minha senha' : mode === 'entrar' ? 'Entrar no painel' : 'Criar conta'}</h1>
+      {forgot ? <Forgot kind="painel" email={f.email} onBack={() => setForgot(false)} /> : <>
       <form onSubmit={send}>
         {mode === 'criar' && <><div className="pn-seg"><button type="button" className={kind === 'empresa' ? 'on' : ''} onClick={() => setKind('empresa')} data-testid="gate-empresa">Transporte</button><button type="button" className={kind === 'escola' ? 'on' : ''} onClick={() => setKind('escola')} data-testid="gate-escola">Escola</button></div>
           {input('name', kind === 'escola' ? 'Nome da escola' : 'Nome da empresa ou do transporte', { required: true })}{input('contactName', 'Seu nome e sobrenome', { required: true, autoComplete: 'name' })}
@@ -65,7 +63,7 @@ function Gate({ onIn, error: initial }: { onIn: (o: Org) => void; error: string 
         <button className="pn-btn !py-3.5" disabled={busy} data-testid="gate-submit">{busy ? 'Aguarde…' : mode === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
       </form>
       <p className="mt-5 text-[14.5px] text-muted-foreground">{mode === 'entrar' ? 'Ainda não tem conta? ' : 'Já tem conta? '}<button className="font-semibold text-foreground underline" onClick={() => { setMode(mode === 'entrar' ? 'criar' : 'entrar'); setError(''); }} data-testid="gate-switch">{mode === 'entrar' ? 'Criar conta' : 'Entrar'}</button></p>
-      <p className="mt-2 text-[14.5px] text-muted-foreground">Ver como funciona: <a className="font-semibold text-foreground underline" href="/painel?demo=empresa">transporte</a> ou <a className="font-semibold text-foreground underline" href="/painel?demo=escola">escola</a></p>
+      {mode === 'entrar' && <button className="mt-2 text-[14.5px] font-semibold text-foreground underline" onClick={() => setForgot(true)} data-testid="gate-forgot">Esqueci minha senha</button>}</>}
     </div>
   </div>;
 }

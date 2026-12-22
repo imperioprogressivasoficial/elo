@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from "../lib/auth";
 import { absencesOn } from "../lib/faltas";
 import { createOrgSession, dayBoard, destroyOrgSession, orgScope, sessionOrg, type Org } from "../lib/painel";
 import { allowed, ipOf } from "./achados";
-import { BAND_READ, brTime, DEMO_DOMAIN, geocode, newBandCode, newDriverKey, newVanCode, sendDocument, vanByCode } from "./elo";
+import { BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, sendDocument, vanByCode } from "./elo";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
@@ -262,6 +262,7 @@ const DEMO_PHOTO: Record<string, string> = { Lucas: "/demo/lucas.jpg", Helena: "
 
 /** Painel de exemplo, com frota andando no mapa. Some sozinho em 6 horas. */
 router.post("/painel/demo", async (req, res): Promise<void> => {
+  if (!DEMO_ON) { res.status(404).json({ error: "Não encontrado" }); return; }
   if (!allowed(`painel-demo:${ipOf(req)}`, 30, 60 * 60_000)) { res.status(429).json({ error: "Muitas demonstrações seguidas. Tente de novo em alguns minutos." }); return; }
   const kind = req.body?.kind === "escola" ? "escola" : "empresa";
   const stale = new Date(Date.now() - 6 * 3600_000);

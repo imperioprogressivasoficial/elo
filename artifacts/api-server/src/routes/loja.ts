@@ -1,11 +1,12 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, ordersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { newBandCode, ownedChild, ownerId } from "./elo";
 import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
+import { afterPaid } from "./plano";
 
 /**
  * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
@@ -68,7 +69,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
   return {
     code: o.code, status: o.status, statusLabel: STATUS_LABEL[o.status] ?? o.status,
     firstName: o.customerName.split(" ")[0], city: o.city, state: o.state,
-    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard, plan: i.plan ?? null, extra: !!i.extra })),
+    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard, plan: i.plan ?? null, extra: !!i.extra, renew: !!i.renew, driverFee: !!i.driverFee })),
     totalCents: o.totalCents, checkoutUrl: o.status === "pending" ? o.checkoutUrl : null,
     receiptUrl: o.receiptUrl, trackingCode: o.trackingCode, captureMethod: o.captureMethod,
     history: o.history, createdAt: o.createdAt, paidAt: o.paidAt,
@@ -77,7 +78,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
 
 export function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
-type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string };
+export type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[] };
 
 /** Dados de entrega, iguais no carrinho e no pedido de cartão pelo app. */
 function readCustomer(b: Record<string, unknown>) {
@@ -96,15 +97,25 @@ function readCustomer(b: Record<string, unknown>) {
 }
 
 /** Salva o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
-async function createOrder(req: Request, customer: ReturnType<typeof readCustomer>["customer"], items: Item[], partnerId: number | null = null) {
-  const code = newOrderCode();
+export type Customer = ReturnType<typeof readCustomer>["customer"];
+export async function createOrder(req: Request, customer: Customer, items: Item[], partnerId: number | null = null) {
   const bands = items.filter((i) => !i.onlyCard);
   const cards = items.filter((i) => i.card).length;
   const extras = bands.filter((i) => i.extra).length;
-  const planCents = (i: Item) => PLANS[i.plan ?? "anual"].cents;
+  // Na renovação não tem adesão nem pulseira nova.
+  const planCents = (i: Item) => (i.renew && i.plan === "mensal" ? MONTHLY_CENTS : PLANS[i.plan ?? "anual"].cents);
   const totalCents = bands.reduce((n, i) => n + planCents(i), 0) + CARD_CENTS * cards + EXTRA_CENTS * extras;
-  const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }] }).returning();
+  return openOrder(req, customer, items, totalCents, [
+    ...bands.map((i) => ({ description: i.renew ? `Renovação ELO, plano ${i.plan}: ${i.childName}` : `${PLANS[i.plan ?? "anual"].label}: ${i.color} ${i.size} mm (${i.childName})`, price: planCents(i), quantity: 1 })),
+    ...(cards ? [{ description: "Cartão de documentos ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
+    ...(extras ? [{ description: "Pulseira extra ELO (reserva)", price: EXTRA_CENTS, quantity: extras }] : []),
+  ], partnerId);
+}
 
+/** Grava o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
+export async function openOrder(req: Request, customer: Customer, items: Item[], totalCents: number, lines: { description: string; price: number; quantity: number }[], partnerId: number | null = null) {
+  const code = newOrderCode();
+  const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }] }).returning();
   const handle = await setting("infinitepay_handle");
   if (!handle) return { code, checkoutUrl: null };
   const digits = customer.phone.replace(/\D/g, "");
@@ -112,13 +123,10 @@ async function createOrder(req: Request, customer: ReturnType<typeof readCustome
     handle, order_nsu: code,
     redirect_url: `${origin(req)}/vendas/pedido?c=${code}`,
     webhook_url: `${origin(req)}/api/loja/infinitepay/webhook`,
-    items: [
-      ...bands.map((i) => ({ description: `${PLANS[i.plan ?? "anual"].label}: ${i.color} ${i.size} mm (${i.childName})`, price: planCents(i), quantity: 1 })),
-      ...(cards ? [{ description: "Cartão de documentos ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
-      ...(extras ? [{ description: "Pulseira extra ELO (reserva)", price: EXTRA_CENTS, quantity: extras }] : []),
-    ],
+    items: lines,
     customer: { name: customer.customerName, email: customer.email, phone_number: `+${digits.startsWith("55") ? digits : `55${digits}`}` },
-    address: { cep: customer.cep, street: customer.street, number: customer.number, neighborhood: customer.neighborhood, city: customer.city, state: customer.state, complement: customer.complement },
+    // Renovação e mensalidade não têm entrega: sem endereço completo, nem manda.
+    ...(customer.cep && customer.street ? { address: { cep: customer.cep, street: customer.street, number: customer.number, neighborhood: customer.neighborhood, city: customer.city, state: customer.state, complement: customer.complement } } : {}),
   };
   try {
     const r = await fetch(`${API}/links`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(12_000) });
@@ -186,8 +194,9 @@ async function confirmPayment(code: string, transactionNsu: string, slug: string
   const [updated] = await db.update(ordersTable).set({
     status: "paid", paidAt: new Date(), transactionNsu, captureMethod: check.capture_method ?? extra.captureMethod ?? null,
     receiptUrl: extra.receiptUrl ?? order.receiptUrl, history: [...order.history, { status: "paid", at: nowIso() }], updatedAt: new Date(),
-  }).where(eq(ordersTable.id, order.id)).returning();
-  return updated;
+  }).where(and(eq(ordersTable.id, order.id), eq(ordersTable.status, "pending"))).returning();
+  if (updated) await afterPaid(updated);
+  return updated ?? order;
 }
 
 router.post("/loja/pedidos/:code/confirmar", async (req, res): Promise<void> => {
@@ -228,8 +237,9 @@ router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {
   if (!(STATUS as readonly string[]).includes(status)) { res.status(400).json({ error: "Situação inválida." }); return; }
   const trackingCode = req.body?.trackingCode !== undefined ? clean(req.body.trackingCode, 40).toUpperCase() || null : order.trackingCode;
   const history = status !== order.status ? [...order.history, { status, at: nowIso() }] : order.history;
-  const [updated] = await db.update(ordersTable).set({ status, trackingCode, history, updatedAt: new Date(), ...(status === "paid" && !order.paidAt ? { paidAt: new Date() } : {}) })
+  const [updated] = await db.update(ordersTable).set({ status, trackingCode, history, updatedAt: new Date(), ...(status !== "pending" && status !== "canceled" && !order.paidAt ? { paidAt: new Date() } : {}) })
     .where(eq(ordersTable.id, order.id)).returning();
+  if (order.status === "pending" && status !== "pending" && status !== "canceled") await afterPaid(updated);
   res.json(updated);
 });
 

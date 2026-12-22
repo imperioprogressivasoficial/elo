@@ -41,3 +41,10 @@
 @media (max-height: 640px) { .rt-side { bottom: calc(env(safe-area-inset-bottom) + 200px); } .rt-turn .ic { width: 48px; height: 48px; } .rt-turn b { font-size: 23px; } }
 .rt .maplibregl-ctrl-top-left { top: auto; bottom: calc(env(safe-area-inset-bottom) + 220px); z-index: 1; }
 .rt .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: 0 0 0 12px; }
+
+.rt-gate { display: flex; align-items: center; gap: 11px; margin-top: 12px; border-radius: 16px; background: hsl(var(--foreground) / .06); padding: 11px 14px; }
+.rt-gate b, .rt-gate small { display: block; } .rt-gate b { font-size: 15.5px; line-height: 1.25; } .rt-gate small { font-size: 13.5px; }
+.rt-gate a { flex: none; border-radius: 11px; background: hsl(var(--card)); padding: 9px 13px; font-size: 14px; font-weight: 700; }
+.rt-gate.liberado { background: #dff6f1; color: #0b5f57; } .rt-gate.negado { background: #fde4e1; color: #8f1d13; } .rt-gate.chegando { background: #fff0cf; color: #6b4300; }
+.rt-gate.liberado a, .rt-gate.negado a, .rt-gate.chegando a { background: #fff; }
+.rt-spot { margin-top: 10px; font-size: 14.5px; }

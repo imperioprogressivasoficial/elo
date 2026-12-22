@@ -191,7 +191,8 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
 
 /* ---------------------------------------------------------------- Família */
 
-export function LogBookPage({ AppShell }: { AppShell: React.ComponentType<{ children: React.ReactNode }> }) {
+/** Registros do motorista, dentro do Histórico. */
+export function LogBook() {
   const [items, setItems] = useState<LogItem[] | null>(null);
   const [vans, setVans] = useState<{ id: number; driverName: string }[]>([]);
   const [err, setErr] = useState('');
@@ -204,12 +205,12 @@ export function LogBookPage({ AppShell }: { AppShell: React.ComponentType<{ chil
     catch (e) { setErr((e as Error).message); }
   };
   const pending = items?.filter(i => i.childId && !i.ackAt).length ?? 0;
-  return <AppShell><div className="stagger"><PageHeader eyebrow="transporte" title="Livro da van" description={vans.length ? `O que ${vans.map(v => v.driverName).join(' e ')} registrou no trajeto. Marque ciente para o motorista saber que você viu.` : 'O que o motorista registra no trajeto aparece aqui.'} />
+  return <div className="max-w-2xl">
     <div className="max-w-2xl space-y-4">
       {err && <Card><p className="font-semibold">{err}</p></Card>}
       {pending > 0 && <p className="rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14px] font-semibold text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="log-pending">{pending === 1 ? '1 ocorrência esperando seu ciente' : `${pending} ocorrências esperando seu ciente`}</p>}
       {items && items.length === 0 && <Card data-testid="log-empty"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><BookOpenText size={24} /></span>
         <p className="mt-3 text-[17px] font-bold">Nenhuma ocorrência</p><p className="mt-1 text-[14.5px] text-muted-foreground">{vans.length ? 'Quando o motorista registrar algo no trajeto (um atraso, um objeto esquecido), aparece aqui e você recebe um aviso na hora.' : 'Conecte a criança à van em Crianças para receber as ocorrências do transporte.'}</p></Card>}
       {items && items.length > 0 && <Card className="p-3 md:p-4"><Book items={items} side="family" onAck={ack} focus={focus} photo={id => `/api/ocorrencias/${id}/foto`} /></Card>}
-    </div></div></AppShell>;
+    </div></div>;
 }

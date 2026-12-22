@@ -15,6 +15,10 @@ import painelRouter from "./painel";
 import adminRouter from "./admin";
 import rotaRouter from "./rota";
 import kitRouter from "./kit";
+import portariaRouter from "./portaria";
+import senhaRouter from "./senha";
+import planoRouter from "./plano";
+import negocioRouter from "./negocio";
 
 const router: IRouter = Router();
 
@@ -31,9 +35,13 @@ router.use(ocorrenciasRouter);
 router.use(faltasRouter);
 router.use(fichaRouter);
 router.use(rotaRouter);
+router.use(portariaRouter);
+router.use(senhaRouter);
+router.use(planoRouter);
 router.use(painelRouter);
 router.use(adminRouter);
 router.use(kitRouter);
+router.use(negocioRouter);
 router.use(storageRouter);
 
 export default router;

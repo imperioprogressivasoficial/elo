@@ -192,6 +192,47 @@ export const leadsTable = pgTable("elo_leads", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Portaria do condomínio. O primeiro morador cria e manda o link para a portaria; os outros entram com o código.
+ * O porteiro vê só o transporte que vem buscar as crianças do condomínio e libera a entrada.
+ */
+export const gatesTable = pgTable("elo_gates", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  key: text("key").notNull(),
+  name: text("name").notNull(),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  createdBy: integer("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Passagem do transporte pela portaria: uma por veículo, dia e período. */
+export const gateVisitsTable = pgTable("elo_gate_visits", {
+  id: serial("id").primaryKey(),
+  gateId: integer("gate_id").notNull().references(() => gatesTable.id, { onDelete: "cascade" }),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  period: text("period").notNull(),
+  status: text("status").notNull().default("esperado"),
+  nearAt: timestamp("near_at", { withTimezone: true }),
+  byName: text("by_name"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("elo_gate_visits_once").on(t.gateId, t.vanId, t.date, t.period)]);
+
+/** Pedido de senha nova. O link vale uma vez, por tempo curto; no banco fica só o resumo (hash) do link. */
+export const passwordResetsTable = pgTable("elo_password_resets", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(),
+  accountId: integer("account_id").notNull(),
+  tokenHash: text("token_hash"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  sentBy: text("sent_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const childrenTable = pgTable("elo_children", {
   id: serial("id").primaryKey(),
   familyId: integer("family_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
@@ -212,6 +253,12 @@ export const childrenTable = pgTable("elo_children", {
   homeLat: doublePrecision("home_lat"),
   homeLng: doublePrecision("home_lng"),
   homeLabel: text("home_label"),
+  /** Onde o transporte pega a criança: casa, condominio (passa pela portaria) ou ponto (ponto de encontro). */
+  homeKind: text("home_kind").notNull().default("casa"),
+  /** Bloco e apartamento. Aparece só para o motorista e para a portaria do condomínio. */
+  homeUnit: text("home_unit"),
+  homeNote: text("home_note"),
+  gateId: integer("gate_id").references(() => gatesTable.id, { onDelete: "set null" }),
   schoolLat: doublePrecision("school_lat"),
   schoolLng: doublePrecision("school_lng"),
   schoolLabel: text("school_label"),
@@ -415,7 +462,7 @@ export const ordersTable = pgTable("elo_orders", {
   neighborhood: text("neighborhood").notNull(),
   city: text("city").notNull(),
   state: text("state").notNull(),
-  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean; cardCode?: string; plan?: "anual" | "mensal"; extra?: boolean; extraCode?: string }[]>().notNull(),
+  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean; cardCode?: string; plan?: "anual" | "mensal"; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[] }[]>().notNull(),
   totalCents: integer("total_cents").notNull(),
   checkoutUrl: text("checkout_url"),
   checkoutData: jsonb("checkout_data"),

@@ -378,7 +378,7 @@ export function DriverPage() {
             </>}
           </div>
         </div>}
-        {nav && <Suspense fallback={null}><RotaPage code={code} fix={fix} kids={kids} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); window.scrollTo({ top: 0 }); if (hasNfc) nfc.start(); else camera.start(); }} /></Suspense>}
+        {nav && <Suspense fallback={null}><RotaPage badge={info.badge} code={code} fix={fix} kids={kids} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); window.scrollTo({ top: 0 }); if (hasNfc) nfc.start(); else camera.start(); }} /></Suspense>}
         {docsOf && <KidSheet kid={docsOf} onClose={() => setDocsOf(null)} />}
       </>}
     </div>

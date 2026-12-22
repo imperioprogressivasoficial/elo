@@ -1,0 +1,56 @@
+.tema { display: flex; gap: 3px; border-radius: 14px; background: hsl(var(--foreground) / .06); padding: 4px; }
+.tema button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; border-radius: 11px; padding: 9px 12px; font-size: 14px; font-weight: 600; color: hsl(var(--foreground) / .7); transition: background .2s, color .2s; }
+.tema button:hover { color: hsl(var(--foreground)); }
+.tema .on { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 3px rgba(11, 31, 30, .16); }
+.dark .tema .on { background: #3a3a3c; }
+.tema-sm button { padding: 9px 0; }
+.alfa { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 700; line-height: 1; background: #0b1f1e; color: #a6efe6; }
+.dark .alfa { background: #a6efe6; color: #0b1f1e; }
+.alfa-light { background: rgba(255, 255, 255, .18); color: #fff; }
+
+/* App do pai no computador: menu na lateral, conteúdo usando a largura. */
+.app-side { display: none; }
+@media (min-width: 1024px) {
+  .app-side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: 272px; flex-direction: column; overflow-y: auto; border-right: 1px solid hsl(var(--foreground) / .08); background: hsl(var(--card)); padding: 24px 14px 16px; }
+  .app-side nav { display: grid; gap: 2px; }
+  .app-link { display: flex; align-items: center; gap: 12px; border-radius: 13px; padding: 10px 12px; font-size: 15px; font-weight: 600; color: hsl(var(--foreground) / .74); transition: background .16s, color .16s; }
+  .app-link:hover { background: hsl(var(--foreground) / .05); color: hsl(var(--foreground)); }
+  .app-link.on { background: linear-gradient(120deg, #0f8f80, #17b3a0); color: #fff; box-shadow: 0 10px 22px -14px rgba(15, 143, 128, .9); }
+  .app-link .n { margin-left: auto; min-width: 22px; border-radius: 999px; background: #ff3b30; padding: 3px 7px; text-align: center; font-size: 11.5px; line-height: 1.2; color: #fff; }
+  .app-body { padding-left: 272px; }
+  .liquid-nav.app-tabs, .app-top { display: none; }
+  .map-stage { left: 272px !important; }
+  .map-stage .sheet { inset: 84px auto auto 24px; width: 392px; max-height: calc(100dvh - 116px); overflow-y: auto; border-radius: 26px; padding: 20px; scrollbar-width: thin; }
+  .map-stage .sheet > button:first-child { display: none; }
+  .map-stage .recenter { right: 24px; bottom: 32px !important; }
+  .promo-pill { left: calc(50% + 136px) !important; bottom: 24px !important; }
+}
+
+/* Mapa da família: todas as crianças juntas. */
+.fam-van { display: flex; flex-direction: column; align-items: center; }
+.fam-van .fs { display: flex; border-radius: 999px; background: #fff; padding: 4px; box-shadow: 0 10px 24px -8px rgba(11, 31, 30, .5); }
+.fam-van .face-avatar + .face-avatar { margin-left: -12px; }
+.fam-van .face-avatar { border: 2px solid #fff; }
+.fam-van.live .fs { background: #12b5a2; }
+.fam-van b { margin-top: 4px; border-radius: 999px; background: #0b1f1e; padding: 4px 9px; font-size: 12px; line-height: 1; color: #fff; white-space: nowrap; }
+.dark .fam-van b { background: #fff; color: #0b1f1e; }
+.fam-row { display: flex; width: 100%; align-items: center; gap: 13px; padding: 12px 2px; text-align: left; }
+.fam-row + .fam-row { border-top: 1px solid hsl(var(--foreground) / .09); }
+
+/* Portaria */
+.gate { min-height: 100dvh; background: #0b1412; color: #fff; }
+.gate-in { margin: 0 auto; max-width: 1040px; padding: max(20px, env(safe-area-inset-top)) 18px 40px; }
+.gate-car { min-width: 0; border-radius: 26px; background: #14211f; padding: 18px; }
+.gate-car.near { background: linear-gradient(140deg, #0f8f80, #0b5f57); box-shadow: 0 24px 60px -28px #12b5a2; }
+.gate-car .ph { height: 74px; width: 74px; flex: none; border-radius: 20px; object-fit: cover; background: #24332f; }
+.gate-plate { display: inline-block; border-radius: 9px; background: #fff; padding: 6px 12px; font-family: var(--app-font-mono, monospace); font-size: 21px; font-weight: 700; letter-spacing: .07em; color: #0b1f1e; }
+.gate-go { flex: 2; border-radius: 18px; background: #fff; padding: 20px 14px; font-size: 20px; font-weight: 700; color: #0b1f1e; }
+.gate-no { flex: 1; border-radius: 18px; background: rgba(255, 255, 255, .16); padding: 20px 10px; font-size: 16.5px; font-weight: 600; color: #fff; }
+.gate-go:active, .gate-no:active { transform: scale(.98); }
+@keyframes gate-in { from { transform: translateY(14px); opacity: 0; } }
+.gate-car.near { animation: gate-in .45s cubic-bezier(.2, .9, .3, 1.1); }
+@media (prefers-reduced-motion: reduce) { .gate-car.near { animation: none; } }
+.opt { display: flex; width: 100%; align-items: center; gap: 14px; border-radius: 18px; border: 1.5px solid hsl(var(--foreground) / .12); background: hsl(var(--card)); padding: 14px 16px; text-align: left; transition: border-color .2s, box-shadow .2s; }
+.opt.on { border-color: #12a392; box-shadow: 0 0 0 3px rgba(18, 163, 146, .16); }
+.opt .ico { display: grid; height: 44px; width: 44px; flex: none; place-items: center; border-radius: 14px; background: hsl(var(--foreground) / .06); }
+.opt.on .ico { background: linear-gradient(140deg, #0f8f80, #1fc2ad); color: #fff; }

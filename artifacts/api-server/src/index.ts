@@ -1,4 +1,6 @@
 import app from "./app";
+import { clearDemo } from "./routes/elo";
+import { planReminders } from "./routes/plano";
 import { logger } from "./lib/logger";
 
 const rawPort = process.env["PORT"];
@@ -22,4 +24,8 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  clearDemo().catch((e) => logger.warn({ err: e }, "Limpeza das contas de demonstração falhou"));
+  const remind = () => planReminders().catch((e) => logger.warn({ err: e }, "Avisos de renovação falharam"));
+  setTimeout(remind, 60_000);
+  setInterval(remind, 60 * 60_000);
 });

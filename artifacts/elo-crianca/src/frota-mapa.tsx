@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { isDark } from '@/trajeto';
+import { useDark } from '@/tema';
 
 export type FleetVan = { id: number; driverName: string; plate: string | null; live: boolean; lat: number | null; lng: number | null; onboard: number };
 const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 
 /** Todos os veículos em rota no mesmo mapa. O marcador mostra quantas crianças estão a bordo. */
-export function FleetMap({ vans, selected, onSelect }: { vans: FleetVan[]; selected: number | null; onSelect: (id: number | null) => void }) {
+type Props = { vans: FleetVan[]; selected: number | null; onSelect: (id: number | null) => void };
+export function FleetMap(props: Props) { const dark = useDark(); return <Inner key={dark ? 'e' : 'c'} {...props} />; }
+function Inner({ vans, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const lib = useRef<typeof import('maplibre-gl') | null>(null);

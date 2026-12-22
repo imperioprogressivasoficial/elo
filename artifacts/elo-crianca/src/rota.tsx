@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
-import { ArrowUp, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { IconBand } from '@/components/icons';
 import { telHref } from '@/ficha';
 import { api, isDark } from '@/trajeto';
@@ -9,7 +9,7 @@ import './rota.css';
 export type Fix = { lat: number; lng: number; heading: number | null; speed: number | null };
 export type RouteKid = { id: number; name: string; last: { type: 'board' | 'alight'; time: string } | null; ficha?: { phone?: string | null; allergies?: string | null } | null };
 type LL = [number, number];
-type Stop = { key: string; kind: 'home' | 'school'; lat: number; lng: number; label: string; kids: { id: number; name: string; action: 'board' | 'alight' }[]; seconds: number | null; meters: number | null };
+type Stop = { key: string; kind: 'home' | 'school'; lat: number; lng: number; label: string; kids: { id: number; name: string; action: 'board' | 'alight'; unit?: string | null }[]; spot?: string | null; gate?: { name: string; status: string; byName: string | null; time: string | null } | null; seconds: number | null; meters: number | null };
 type Step = { leg: number; text: string; type: string; modifier: string | null; street: string; at: LL };
 export type Plan = { sentido: 'ida' | 'volta'; demo: boolean; start: { lat: number; lng: number } | null; missing: { id: number; name: string; place: 'casa' | 'escola' }[]; absent: string[]; done: number; stops: Stop[]; route: { distance: number; duration: number; coords: LL[]; steps: Step[] } | null };
 
@@ -67,7 +67,7 @@ function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
 }
 
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
-export default function RotaPage({ code, fix, kids, scanning, onManual, onScan, onClose }: { code: string; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
+export default function RotaPage({ code, badge, fix, kids, scanning, onManual, onScan, onClose }: { code: string; badge?: string; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -234,7 +234,9 @@ export default function RotaPage({ code, fix, kids, scanning, onManual, onScan, 
           <div className="min-w-0 flex-1"><p className="truncate text-[18px] font-bold leading-tight">{target.kind === 'school' ? target.label : target.kids.map(k => k.name).join(', ')}</p><p className="truncate text-[14px] text-muted-foreground">{arrived ? 'Você chegou' : plan?.route ? `${km(toStop)} · ${mins(toStop * pace)}` : target.label}{` · ${stops.length === 1 ? 'última parada' : `${stops.length} paradas`}`}</p></div>
           <button onClick={onClose} className="rt-x" aria-label="Voltar para a lista" data-testid="rota-close"><X size={19} /></button>
         </div>
-        {target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy} onClick={() => manual(k.id)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
+        {target.gate && <div className={`rt-gate ${target.gate.status}`} data-testid="rota-gate"><Building2 size={19} /><span className="min-w-0 flex-1"><b>{target.gate.name}</b><small>{target.gate.status === 'liberado' ? `Entrada liberada${target.gate.byName ? ` por ${target.gate.byName}` : ''}` : target.gate.status === 'negado' ? 'A portaria não liberou. Fale com a família.' : target.gate.status === 'chegando' ? 'A portaria já foi avisada' : 'A portaria é avisada quando você chegar perto'}</small></span>{badge && <a href={`/cracha/${badge}`} target="_blank" rel="noreferrer">Crachá</a>}</div>}
+        {target.spot && <p className="rt-spot">{target.spot}</p>}
+        {target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{k.unit && <small>{k.unit}</small>}{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy} onClick={() => manual(k.id)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
           : <p className="mt-3 text-[14.5px] text-muted-foreground">{target.kids.length} crianças para {target.kids[0].action === 'board' ? 'embarcar' : 'desembarcar'} aqui. Aproxime cada pulseira.</p>}
         <div className="mt-3 flex gap-2">
           <button className="rt-main" onClick={onScan} data-testid="rota-scan"><IconBand size={20} />Aproximar pulseira</button>
@@ -249,7 +251,7 @@ export default function RotaPage({ code, fix, kids, scanning, onManual, onScan, 
       <ol>{stops.map((s, i) => <li key={s.key} data-testid={`rota-stop-${i}`}><span className={`rt-badge ${s.kind}`}>{i + 1}</span><div className="min-w-0 flex-1"><b className="block truncate">{s.kind === 'school' ? s.label : s.kids.map(k => k.name).join(', ')}</b><small className="block truncate">{s.kind === 'school' ? `${s.kids.length} ${s.kids[0].action === 'board' ? 'para embarcar' : 'para desembarcar'}` : s.label}{s.seconds ? ` · ${mins(s.seconds)}` : ''}</small></div>{i > 0 && s.kind === stops[0].kind && <button onClick={() => { setFirst(s.key); setList(false); }} data-testid={`rota-first-${i}`}>Ir agora</button>}</li>)}</ol>
       {skipped.length > 0 && <button className="rt-alt w-full" onClick={() => setSkipped([])}>Voltar quem não apareceu ({skipped.length})</button>}
       {!!plan?.absent.length && <p className="rt-note">Não vai hoje: <b>{plan.absent.join(', ')}</b></p>}
-      {!!plan?.missing.length && <p className="rt-note"><MapPinOff size={16} className="mt-0.5 shrink-0" /><span>Sem endereço: <b>{[...new Set(plan.missing.map(m => `${m.name} (${m.place})`))].join(', ')}</b>. Os pais marcam no app, em Rastreio.</span></p>}
+      {!!plan?.missing.length && <p className="rt-note"><MapPinOff size={16} className="mt-0.5 shrink-0" /><span>Sem endereço: <b>{[...new Set(plan.missing.map(m => `${m.name} (${m.place})`))].join(', ')}</b>. Os pais marcam no app, em Embarque.</span></p>}
     </div></>}
   </div>;
 }

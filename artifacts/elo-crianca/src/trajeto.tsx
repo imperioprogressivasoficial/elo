@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
 import { IconBand, ReadIcon, readSentence } from '@/components/icons';
+import { Alfa, useDark } from '@/tema';
+import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
@@ -333,7 +335,10 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     destroy() { cancelAnimationFrame(raf); map.remove(); },
   };
 }
-export function LiveMap({ van, kid, places, route, inset = 0, interactive = true, onAway, controls }: { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> }) {
+type LiveMapProps = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> };
+/** Troca de claro para escuro monta o mapa de novo com o outro estilo. */
+export function LiveMap(props: LiveMapProps) { const dark = useDark(); return <LiveMapInner key={dark ? 'e' : 'c'} {...props} />; }
+function LiveMapInner({ van, kid, places, route, inset = 0, interactive = true, onAway, controls }: LiveMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<MapApi | null>(null);
   const latest = useRef({ van, kid, places, route, inset });
@@ -376,7 +381,7 @@ export function routeLabel(route: TripRoute | null | undefined, name: string) {
 type Hit = { label: string; full: string; lat: number; lng: number };
 
 /** Casa e escola da criança: aparecem no mapa e definem o caminho do transporte. */
-function PlacesEditor({ childId, places, onSaved }: { childId: number; places: Places; onSaved: () => void }) {
+export function PlacesEditor({ childId, places, onSaved }: { childId: number; places: Places; onSaved: () => void }) {
   const [editing, setEditing] = useState<'home' | 'school' | null>(null);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
@@ -459,7 +464,34 @@ function Timeline({ events }: { events: Routine[] }) {
   })}</ol>;
 }
 
+/** Ao vivo: com mais de uma criança, abre em "Todos" e mostra a família inteira no mesmo mapa. */
 export function TrajetoView() {
+  const { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
+  const [view, setView] = useState<string>(() => sessionStorage.getItem('elo.trajeto') ?? 'todos');
+  const pick = (v: string) => { sessionStorage.setItem('elo.trajeto', v); if (v !== 'todos') sessionStorage.setItem('elo.kid', v); setView(v); };
+  if ((data?.length ?? 0) > 1 && view === 'todos') return <FamilyView kids={data as Kid[]} onKid={id => pick(String(id))} />;
+  return <TrajetoKid key={view} onAll={(data?.length ?? 0) > 1 ? () => pick('todos') : undefined} />;
+}
+
+function FamilyView({ kids, onKid }: { kids: Kid[]; onKid: (id: number) => void }) {
+  const list = useFamilyLive(kids);
+  const wide = window.matchMedia('(min-width: 1024px)').matches;
+  return <div className="map-bg map-stage fixed inset-0 overflow-hidden" data-testid="view-todos">
+    <FamilyMap list={list ?? []} onKid={onKid} pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
+    <KidBar kids={kids} active={null} onKid={onKid} onAll={() => {}} />
+    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos ao vivo</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
+  </div>;
+}
+function KidBar({ kids, active, onKid, onAll }: { kids: Kid[] | undefined; active: number | null; onKid: (id: number) => void; onAll?: () => void }) {
+  const chip = (on: boolean) => `glass flex h-11 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-[15px] font-semibold transition ${on ? '!bg-foreground text-background' : 'text-foreground'}`;
+  return <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-6 lg:pt-6"><div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+    {onAll && <button onClick={onAll} aria-pressed={active === null} className={`${chip(active === null)} !pl-4`} data-testid="button-child-todos">Todos</button>}
+    {kids?.map(item => <button key={item.id} onClick={() => onKid(item.id)} aria-pressed={item.id === active} className={chip(item.id === active)} data-testid={`button-child-${item.id}`}><Face kid={item} size={32} />{kidName(item)}</button>)}
+    <span className="ml-auto shrink-0 lg:hidden"><Alfa /></span>
+  </div></div>;
+}
+
+function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const { data: kids } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
   const [childId, setChildId] = useState<number | null>(null);
   useEffect(() => {
@@ -476,7 +508,8 @@ export function TrajetoView() {
   const [inset, setInset] = useState(320);
   useEffect(() => {
     if (!sheet.current) return;
-    const ro = new ResizeObserver(() => setInset((sheet.current?.offsetHeight ?? 320) + 8));
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const ro = new ResizeObserver(() => setInset(wide.matches ? 40 : (sheet.current?.offsetHeight ?? 320) + 8));
     ro.observe(sheet.current);
     return () => ro.disconnect();
   }, []);
@@ -505,17 +538,12 @@ export function TrajetoView() {
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
-  return <div className="map-bg fixed inset-0 overflow-hidden">
+  return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
     <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={inset} onAway={setAway} controls={controls} />
 
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))]">
-      <div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        <Link href="/" className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full" aria-label="Voltar ao início" data-testid="link-trajeto-home"><svg viewBox="0 0 64 34" width="26" height="14" fill="none"><circle cx="16" cy="17" r="13" stroke="#0b1f1e" strokeWidth="5"/><circle cx="48" cy="17" r="13" stroke="#0b1f1e" strokeWidth="5"/></svg></Link>
-        {kids?.map(item => { const active = item.id === childId; return <button key={item.id} onClick={() => setChildId(item.id)} className={`glass flex h-11 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-[15px] font-semibold transition ${active ? '!bg-foreground text-background' : 'text-foreground'}`} data-testid={`button-child-${item.id}`}><Face kid={item as Kid} size={32} />{item.preferredName || item.name}</button>; })}
-      </div>
-    </div>
+    <KidBar kids={kids as Kid[] | undefined} active={childId} onKid={id => { sessionStorage.setItem('elo.trajeto', String(id)); setChildId(id); }} onAll={onAll} />
 
-    {away && (van || places.home || places.school) && <button onClick={recenter} className="glass absolute right-4 z-20 grid h-12 w-12 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
+    {away && (van || places.home || places.school) && <button onClick={recenter} className="recenter glass absolute right-4 z-20 grid h-12 w-12 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
 
     <div ref={sheet} className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+104px)]" data-testid="sheet-van">
       <button onClick={() => setOpen(v => !v)} className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-foreground/20" aria-label={open ? 'Recolher' : 'Expandir'} />
@@ -540,7 +568,7 @@ export function TrajetoView() {
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 truncate text-[15px] text-muted-foreground">Rastreio da pulseira · Código {van.code}</p>
+            <p className="mt-0.5 truncate text-[15px] text-muted-foreground">Código do transporte: {van.code}</p>
           </div>
         </div>
         <div className="mt-3.5 flex items-center gap-3 rounded-[18px] bg-foreground/[.045] p-2.5 pr-3.5" data-testid="card-driver">

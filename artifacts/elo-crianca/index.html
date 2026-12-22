@@ -20,16 +20,18 @@
     <meta name="application-name" content="ELO" />
     <meta name="theme-color" content="#F6F7F8" />
     <script>
-      // Aparência clara ou escura, seguindo o celular (como o Uber).
+      // Aparência: a escolha da pessoa vale; sem escolha, segue o aparelho.
       (function () {
         var m = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-        function apply() {
-          var dark = !!(m && m.matches);
+        function apply(mode) {
+          var v = mode; if (typeof v !== 'string') { try { v = localStorage.getItem('elo.tema'); } catch (e) { v = null; } }
+          var dark = v === 'escuro' || (v !== 'claro' && !!(m && m.matches));
           document.documentElement.classList.toggle('dark', dark);
           var t = document.querySelector('meta[name="theme-color"]');
           if (t) t.setAttribute('content', dark ? '#0A0A0A' : '#F6F7F8');
+          window.dispatchEvent(new Event('elo-tema'));
         }
-        apply();
+        window.__eloTema = apply; apply();
         if (m && m.addEventListener) m.addEventListener('change', function () { apply(); });
       })();
     </script>

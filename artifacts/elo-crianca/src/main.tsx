@@ -4,6 +4,7 @@ import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
+import './tema.css';
 
 // iPhone ignora user-scalable=no: bloqueia o pinça-zoom e o toque duplo na página.
 // O mapa (MapLibre) continua com o próprio zoom.

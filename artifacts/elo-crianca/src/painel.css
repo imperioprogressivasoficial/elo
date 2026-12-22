@@ -63,3 +63,6 @@
 @media(prefers-reduced-motion:reduce){.pn-drawer{animation:none}}
 
 @media (max-width:900px){.pn-tabs:has(a:nth-child(7)){overflow-x:auto;scrollbar-width:none}.pn-tabs:has(a:nth-child(7)) a{flex:0 0 66px}}/* adm-scroll: menu do administrador rola de lado no celular */
+
+.pn-side{overflow-y:auto}.pn-side .pn-theme{margin-top:auto;padding:14px 4px 6px}.pn-side .pn-theme+.out{margin-top:0}
+.pn-side .tema{background:rgba(255,255,255,.1)}.pn-side .tema button{color:rgba(255,255,255,.82)}.pn-side .tema .on{background:rgba(255,255,255,.22);color:#fff}

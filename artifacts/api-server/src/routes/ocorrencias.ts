@@ -101,6 +101,12 @@ router.post("/driver/:code/ocorrencias/foto-url", async (req, res): Promise<void
   res.json(await issueUpload(req, van.id));
 });
 
+router.get("/driver/:code/criancas/:id/foto", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code), id = Number(req.params.id);
+  const [kid] = van && Number.isInteger(id) ? await db.select({ photoUrl: childrenTable.photoUrl }).from(childrenTable).where(and(eq(childrenTable.id, id), eq(childrenTable.vanId, van.id))) : [];
+  await sendPhoto(res, kid?.photoUrl?.startsWith("/objects/") ? kid.photoUrl : null);
+});
+
 router.get("/driver/:code/ocorrencias/:id/foto", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   const id = Number(req.params.id);

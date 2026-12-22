@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, ne, notLike } from "drizzle-orm";
 import { childrenTable, db, ordersTable, orgsTable, partnersTable, routinesTable, usersTable, vanLogTable, vansTable } from "@workspace/db";
 import { commissionRules, saveCommissionRules } from "../lib/comissao";
 import { dayBoard } from "../lib/painel";
+import { covers, planState, type Cover } from "../lib/plano";
 import { brTime, DEMO_DOMAIN } from "./elo";
 import { isAdmin } from "./loja";
 import { KINDS } from "./ocorrencias";
@@ -10,11 +11,6 @@ import { KINDS } from "./ocorrencias";
 /** Painel geral do ELO: vê famílias, crianças, escolas, empresas e veículos em tempo real. Contas de demonstração ficam fora. */
 const router: IRouter = Router();
 router.use("/admin", (req, res, next) => { if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; } next(); });
-
-/** Até quando o plano da criança está pago. */
-function paidUntil(paidAt: Date, plan: "anual" | "mensal") {
-  const d = new Date(paidAt); d.setUTCMonth(d.getUTCMonth() + (plan === "anual" ? 12 : 1)); return d;
-}
 
 router.get("/admin/geral", async (_req, res): Promise<void> => {
   const users = await db.select({ id: usersTable.id, familyOwnerId: usersTable.familyOwnerId, name: usersTable.name, email: usersTable.email, phone: usersTable.phone, role: usersTable.role, createdAt: usersTable.createdAt })
@@ -25,11 +21,8 @@ router.get("/admin/geral", async (_req, res): Promise<void> => {
   const orgs = await db.select().from(orgsTable).where(eq(orgsTable.isDemo, false)).orderBy(desc(orgsTable.createdAt));
   const orders = await db.select().from(ordersTable).where(and(ne(ordersTable.status, "pending"), ne(ordersTable.status, "canceled")));
   const board = await dayBoard(kids, vans);
-  const until = new Map<string, Date>();
-  for (const o of orders) for (const i of o.items) if (i.bandCode && !i.onlyCard && o.paidAt) {
-    const end = paidUntil(o.paidAt, i.plan ?? "anual"); const cur = until.get(i.bandCode);
-    if (!cur || end > cur) until.set(i.bandCode, end);
-  }
+  const byBand = new Map<string, Cover[]>();
+  for (const c of covers(orders)) byBand.set(c.bandCode, [...(byBand.get(c.bandCode) ?? []), c]);
   const orgName = new Map(orgs.map((o) => [o.id, o.name])), vanName = new Map(vans.map((v) => [v.id, v.driverName]));
   const kidName = new Map(kids.map((k) => [k.id, k.name]));
   const today = brTime().date;
@@ -40,7 +33,7 @@ router.get("/admin/geral", async (_req, res): Promise<void> => {
     vans: board.vans.map((v) => { const row = vans.find((x) => x.id === v.id)!; return { ...v, org: row.orgId ? orgName.get(row.orgId) ?? null : null }; }),
     orgs: orgs.map((o) => ({ id: o.id, kind: o.kind, name: o.name, code: o.code, contactName: o.contactName, email: o.email, phone: o.phone, city: o.city, active: o.active, createdAt: o.createdAt, children: o.kind === "escola" ? kids.filter((k) => k.schoolId === o.id).length : kids.filter((k) => vans.some((v) => v.id === k.vanId && v.orgId === o.id)).length, vans: vans.filter((v) => v.orgId === o.id).length })),
     families: users.filter((u) => !u.familyOwnerId).map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, createdAt: u.createdAt, people: users.filter((x) => x.familyOwnerId === u.id).length + 1, children: kids.filter((k) => k.familyId === u.id).length })),
-    children: kids.map((k) => { const end = k.bandCode ? until.get(k.bandCode) : undefined; return { id: k.id, name: k.name, family: users.find((u) => u.id === k.familyId)?.name ?? "", school: k.schoolId ? orgName.get(k.schoolId) ?? null : k.schoolLabel, van: k.vanId ? vanName.get(k.vanId) ?? null : null, status: board.status.get(k.id), paidUntil: end ?? null, active: !!end && end > new Date() }; }),
+    children: kids.map((k) => { const p = planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []); const owner = users.find((u) => u.id === k.familyId); return { id: k.id, name: k.name, family: owner?.name ?? "", phone: owner?.phone ?? "", school: k.schoolId ? orgName.get(k.schoolId) ?? null : k.schoolLabel, van: k.vanId ? vanName.get(k.vanId) ?? null : null, status: board.status.get(k.id), paidUntil: p.until, active: p.state === "ativo" || p.state === "vencendo", plan: p.state }; }),
     events: [
       ...reads.map((r) => ({ id: `r${r.id}`, at: r.createdAt, title: r.title, who: kidName.get(r.childId) ?? "", note: "" })),
       ...logs.map((l) => ({ id: `o${l.id}`, at: l.createdAt, title: KINDS[l.kind as keyof typeof KINDS]?.label ?? "Ocorrência", who: l.childId ? kidName.get(l.childId) ?? "" : l.driverName, note: l.note })),
