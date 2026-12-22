@@ -36,6 +36,8 @@ const PCT: [Key, string][] = [['taxa', 'Taxa do pagamento'], ['imposto', 'Impost
 const VOL: [Key, string][] = [['anuais', 'Famílias no anual'], ['mensais', 'Famílias no mensal'], ['motoristas', 'Motoristas ativos'], ['kitsMes', 'Kits enviados no mês']];
 const COUNT = new Set(VOL.map(([k]) => k));
 const ANUAL = 17990, MENSAL = 1990, ADESAO = 2990, FEE = 9700;
+/** Preços abertos nas páginas dos fornecedores em 22/12/2026, sem frete. Lote de 25, salvo indicação. */
+const SUPPLIER: [Key, number, string, string][] = [['cracha', 716, 'Cordão de crachá (falta o cartão impresso)', 'https://www.printi.com.br/cordao-para-cracha/'], ['blusa', 5406, 'Camiseta com silk', 'https://www.printi.com.br/camiseta-unissex-classica/'], ['caneta', 447, 'Caneta (lote de 50)', 'https://www.printi.com.br/caneta-plastica-color/'], ['caderno', 4171, 'Caderneta grande', 'https://www.printi.com.br/caderneta-grande/'], ['caixa', 1298, 'Caixa para envio', 'https://www.printi.com.br/embalagem-correios/']];
 type Rules = { motorista: number; escola: number; pai: number; escolaMotorista: number | null };
 
 export function CustosTab({ headers }: { headers: Record<string, string> }) {
@@ -66,7 +68,7 @@ export function CustosTab({ headers }: { headers: Record<string, string> }) {
     {R.miss.length > 0 && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] text-[#7a4b00]" data-testid="cost-miss"><b>Falta preencher:</b> {R.miss.join(', ')}. Enquanto isso, a sobra aparece maior do que é.</p>}
     <div className="grid items-start gap-4 lg:grid-cols-3">
       <div className="grid gap-4">{block('Por família', BAND, R.band)}{block('Descontos', PCT, undefined, '%')}{block('Adesivo do motorista', STICKER, R.sticker)}</div>
-      <div className="grid gap-4">{block('Kit do motorista', KIT, R.kit)}{block('Gastos do mês', FIXED, R.fixed)}</div>
+      <div className="grid gap-4">{block('Kit do motorista', KIT, R.kit)}{block('Gastos do mês', FIXED, R.fixed)}<div className="pn-card"><h2>Preços de fornecedor</h2><p className="mt-1 text-[14px] text-muted-foreground">Vistos em 22/12/2026, sem frete.</p><ul className="mt-2">{SUPPLIER.map(([k, n, l, url]) => <li key={k} className="flex justify-between gap-3 border-b border-border py-2 text-[14.5px] last:border-0"><a className="underline underline-offset-2" href={url} target="_blank" rel="noreferrer">{l}</a><b className="whitespace-nowrap">{money(n)}</b></li>)}</ul><button type="button" className="pn-btn alt mt-3 w-full" onClick={() => { setMsg(''); setV({ ...v, ...Object.fromEntries(SUPPLIER.filter(([k]) => !v[k]?.trim()).map(([k, n]) => [k, text(n)])) }); }} data-testid="cost-fill">Preencher os campos vazios</button></div></div>
       <div className="grid gap-4">
         <div className="pn-card"><h2>Plano anual</h2>{line('Família paga no ano', ANUAL)}{line(`Motorista (${rules.motorista}%)`, -R.an.partner)}{line('Taxa e imposto', -R.an.fee)}{line('Pulseira e envio', -R.band)}{line('Sobra no ano', R.anLeft, true)}</div>
         <div className="pn-card"><h2>Plano mensal</h2>{line('Sobra no 1º mês, com adesão', R.firstLeft)}{line('Sobra nos meses seguintes', R.laterLeft, true)}</div>

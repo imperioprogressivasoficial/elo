@@ -19,6 +19,7 @@ import portariaRouter from "./portaria";
 import senhaRouter from "./senha";
 import planoRouter from "./plano";
 import negocioRouter from "./negocio";
+import analiseRouter from "./analise";
 
 const router: IRouter = Router();
 
@@ -42,6 +43,7 @@ router.use(painelRouter);
 router.use(adminRouter);
 router.use(kitRouter);
 router.use(negocioRouter);
+router.use(analiseRouter);
 router.use(storageRouter);
 
 export default router;

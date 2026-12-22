@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'wouter';
-import { Building2, Calculator, Gift, GraduationCap, Map as MapIcon, Percent, Users } from 'lucide-react';
+import { useLocation, useParams } from 'wouter';
+import { Briefcase, Building2, Gift, GraduationCap, LayoutDashboard, Map as MapIcon, Settings, Users, Wallet } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { fmtPhone } from '@/ficha';
+import { AjustesTab } from '@/ajustes';
+import { CenariosTab } from '@/cenarios';
 import { CustosTab, KitsTab } from '@/custos';
+import { NegocioTab } from '@/negocio';
+import { ResumoTab } from '@/resumo';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { call, Empty, Head, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
 
@@ -12,13 +16,13 @@ const KEY = 'elo.adminKey';
 const stored = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
 type Van = FleetVan & { code: string; children: number; org: string | null };
 type OrgRow = { id: number; kind: string; name: string; code: string; contactName: string; email: string; phone: string; city: string; active: boolean; createdAt: string; children: number; vans: number };
-type Geral = { time: string; vans: Van[]; orgs: OrgRow[]; families: { id: number; name: string; email: string; phone: string; createdAt: string; people: number; children: number }[]; children: { id: number; name: string; family: string; school: string | null; van: string | null; status: string; paidUntil: string | null; active: boolean }[]; events: { id: string; at: string; title: string; who: string; note: string }[] };
+type Geral = { time: string; vans: Van[]; orgs: OrgRow[]; families: { id: number; name: string; email: string; phone: string; createdAt: string; people: number; children: number }[]; children: { id: number; name: string; family: string; school: string | null; van: string | null; phone: string; plan: string; status: string; paidUntil: string | null; active: boolean }[]; events: { id: string; at: string; title: string; who: string; note: string }[] };
 const day = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'America/Bahia' }).format(new Date(iso));
 const clock = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }).format(new Date(iso));
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function AdminPage() {
-  const { tab = 'agora' } = useParams<{ tab?: string }>();
+  const { tab = 'resumo' } = useParams<{ tab?: string }>();
   const [key, setKey] = useState(stored);
   const [typed, setTyped] = useState(''); const [error, setError] = useState('');
   const out = () => { try { localStorage.removeItem(KEY); } catch { /* modo privado */ } setKey(''); };
@@ -32,15 +36,19 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   const [van, setVan] = useState<number | null>(null);
   const [q, setQ] = useState('');
   useEffect(() => setQ(''), [tab]);
-  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'comissao', label: 'Comissão', icon: Percent }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'custos', label: 'Custos', icon: Calculator }];
+  const [, go] = useLocation();
+  const tabs: Tab[] = [{ id: 'resumo', label: 'Resumo', icon: LayoutDashboard }, { id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'cenarios', label: 'Dinheiro', icon: Wallet }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'negocio', label: 'Negócio', icon: Briefcase }, { id: 'ajustes', label: 'Ajustes', icon: Settings }];
+  const MONEY: [string, string][] = [['cenarios', 'Cenários'], ['custos', 'Custos'], ['comissao', 'Comissão']];
   const has = (...v: (string | null)[]) => !q || v.some(x => x && norm(x).includes(norm(q)));
   const search = <div className="pn-bar"><input className="pn-in flex-1" placeholder="Buscar" aria-label="Buscar" value={q} onChange={e => setQ(e.target.value)} data-testid="admin-search" /></div>;
   const body = () => {
-    if (tab === 'comissao') return <Rules headers={headers} />;
+    if (tab === 'resumo') return <ResumoTab headers={headers} onDenied={onDenied} />;
+    if (MONEY.some(([id]) => id === tab)) return <><div className="pn-opts mb-5" role="group" aria-label="Dinheiro">{MONEY.map(([id, l]) => <button key={id} className={tab === id ? 'on' : ''} aria-pressed={tab === id} onClick={() => go(`/admin/${id}`)} data-testid={`money-${id}`}>{l}</button>)}</div>{tab === 'comissao' ? <Rules headers={headers} /> : tab === 'custos' ? <CustosTab headers={headers} /> : <><Head title="Cenários" text="Troque o custo, o preço ou a comissão e veja o que muda." /><CenariosTab headers={headers} goTo={t => go(`/admin/${t}`)} /></>}</>;
     if (tab === 'brindes') return <KitsTab headers={headers} />;
-    if (tab === 'custos') return <CustosTab headers={headers} />;
+    if (tab === 'negocio') return <NegocioTab headers={headers} />;
+    if (tab === 'ajustes') return <AjustesTab headers={headers} />;
     if (!data) return <div className="skeleton h-[60dvh] rounded-[22px]" />;
-    if (tab === 'criancas') { const list = data.children.filter(c => has(c.name, c.family, c.school, c.van)); return <><Head title="Crianças" text={`${data.children.length} cadastradas · ${data.children.filter(c => c.active).length} com plano pago`} />{search}<div className="pn-list">{list.map(c => <div key={c.id} className="pn-row"><span className="tx"><b>{c.name}</b><small>{[c.family, c.school, c.van].filter(Boolean).join(' · ')}</small></span><span className="pn-st max-sm:hidden">{c.paidUntil ? `${c.active ? 'Pago até' : 'Venceu em'} ${day(c.paidUntil)}` : 'Sem plano'}</span><span className={`pn-st ${c.status}`}>{STATUS[c.status]}</span></div>)}{!list.length && <Empty title="Nenhuma criança" text="As crianças aparecem quando as famílias cadastram." />}</div></>; }
+    if (tab === 'criancas') { const list = data.children.filter(c => has(c.name, c.family, c.school, c.van)); return <><Head title="Crianças" text={`${data.children.length} cadastradas · ${data.children.filter(c => c.active).length} com plano pago`} />{search}<div className="pn-list">{list.map(c => <div key={c.id} className="pn-row"><span className="tx"><b>{c.name}</b><small>{[c.family, c.school, c.van].filter(Boolean).join(' · ')}</small></span>{(c.plan === 'vencendo' || c.plan === 'vencido') && c.phone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" target="_blank" rel="noreferrer" href={`https://wa.me/55${c.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Oi! O plano de ${c.name.split(' ')[0]} no ELO ${c.plan === 'vencido' ? 'venceu' : 'vence'} em ${day(c.paidUntil!)}. Você renova pelo app, em Plano.`)}`}>Avisar</a>}<span className={`pn-st max-sm:hidden ${c.plan === 'vencendo' || c.plan === 'vencido' ? 'falta' : ''}`}>{c.paidUntil ? `${c.active ? 'Pago até' : 'Venceu em'} ${day(c.paidUntil)}` : 'Sem plano'}</span><span className={`pn-st ${c.status}`}>{STATUS[c.status]}</span></div>)}{!list.length && <Empty title="Nenhuma criança" text="As crianças aparecem quando as famílias cadastram." />}</div></>; }
     if (tab === 'familias') { const list = data.families.filter(f => has(f.name, f.email, f.phone)); return <><Head title="Famílias" text={`${data.families.length} contas`} />{search}<div className="pn-list">{list.map(f => <div key={f.id} className="pn-row"><span className="tx"><b>{f.name}</b><small>{f.email} · {fmtPhone(f.phone)}</small></span><span className="pn-st">{f.children} {f.children === 1 ? 'criança' : 'crianças'}</span><span className="text-[13px] text-muted-foreground max-sm:hidden">desde {day(f.createdAt)}</span></div>)}{!list.length && <Empty title="Nenhuma família" text="Os cadastros aparecem aqui na hora." />}</div></>; }
     if (tab === 'contas') { const list = data.orgs.filter(o => has(o.name, o.contactName, o.email, o.city)); const flip = async (o: OrgRow) => { if (o.active && !confirm(`Pausar ${o.name}? Ela perde o acesso ao painel até você reativar.`)) return; await call(`/admin/orgs/${o.id}`, { method: 'PATCH', headers, body: JSON.stringify({ active: !o.active }) }); reload(); }; return <><Head title="Escolas e empresas" text={`${data.orgs.filter(o => o.kind === 'escola').length} escolas · ${data.orgs.filter(o => o.kind === 'empresa').length} empresas de transporte`} />{search}<div className="pn-list">{list.map(o => <div key={o.id} className="pn-row flex-wrap"><span className="tx"><b>{o.name}</b><small>{[o.kind === 'escola' ? 'Escola' : 'Transporte', o.city, o.contactName, fmtPhone(o.phone), o.email].filter(Boolean).join(' · ')}</small></span><span className="pn-st">{o.children} alunos{o.kind === 'empresa' ? ` · ${o.vans} veículos` : ''}</span><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => flip(o)}>{o.active ? 'Pausar' : 'Reativar'}</button></div>)}{!list.length && <Empty title="Nenhuma conta ainda" text="Escolas e empresas que criarem conta no painel aparecem aqui." />}</div></>; }
     const live = data.vans.filter(v => v.live);
@@ -48,7 +56,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
       <div className="pn-nums"><div><b>{live.length}</b><small>em rota</small></div><div><b>{live.reduce((n, v) => n + v.onboard, 0)}</b><small>a bordo</small></div><div><b>{data.children.length}</b><small>crianças</small></div><div><b>{data.families.length}</b><small>famílias</small></div><div><b>{data.vans.length}</b><small>veículos</small></div><div><b>{data.orgs.length}</b><small>escolas e empresas</small></div></div>
       <div className="pn-live"><div className="pn-mapbox"><FleetMap vans={data.vans} selected={van} onSelect={setVan} />{!live.length && <p className="pn-empty-map">Nenhum veículo em rota agora</p>}</div><div className="pn-list">{live.map(v => <button key={v.id} className={`pn-row ${van === v.id ? 'on' : ''}`} onClick={() => setVan(v.id)}><span className="tx"><b>{v.driverName}</b><small>{[v.org, v.plate, `${v.children} alunos`].filter(Boolean).join(' · ')}</small></span><span className="pn-st van">{v.onboard} a bordo</span></button>)}{data.events.map(e => <div key={e.id} className="pn-row"><span className="tx"><b>{e.who || 'Registro'}</b><small>{e.title}{e.note ? ` · ${e.note}` : ''}</small></span><span className="text-[13px] text-muted-foreground">{clock(e.at)}</span></div>)}{!live.length && !data.events.length && <Empty title="Nada acontecendo agora" text="Embarques, desembarques e ocorrências aparecem aqui na hora." />}</div></div></>;
   };
-  return <PanelFrame base="/admin" tabs={tabs} tab={tab} title="Administrador" name="ELO" detail="Administrador" onLogout={onOut}>{offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}{body()}</PanelFrame>;
+  return <PanelFrame base="/admin" tabs={tabs} tab={MONEY.some(([id]) => id === tab) ? 'cenarios' : tab} title="Administrador" name="ELO" detail="Administrador" onLogout={onOut}>{offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}{body()}</PanelFrame>;
 }
 
 function Rules({ headers }: { headers: Record<string, string> }) {

@@ -39,6 +39,8 @@ export function useLive<T>(load: () => Promise<T>, every: number, onDenied?: () 
 export function PanelFrame({ base, tabs, tab, title, name, detail, onLogout, children }: { base: string; tabs: Tab[]; tab: string; title: string; name: string; detail: string; onLogout: () => void; children: React.ReactNode }) {
   const href = (id: string) => (id === tabs[0].id ? base : `${base}/${id}`);
   useEffect(() => { const prev = document.title; document.title = `${title} · ELO`; return () => { document.title = prev; }; }, [title]);
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => { const on = bar.current?.querySelector<HTMLElement>('.on'); if (on && bar.current) bar.current.scrollLeft = on.offsetLeft - bar.current.clientWidth / 2 + on.clientWidth / 2; }, [tab]);
   return <div className="pn">
     <aside className="pn-side"><div className="flex items-center gap-2 px-3"><Logo light label="Painel" href={base} /><Alfa light /></div>
       <div className="who"><b>{name}</b><small>{detail}</small></div>
@@ -47,7 +49,7 @@ export function PanelFrame({ base, tabs, tab, title, name, detail, onLogout, chi
     </aside>
     <div className="pn-top"><span className="flex items-center gap-2"><Logo label="Painel" href={base} /><Alfa /></span><button onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Sair"><LogOut size={17} /></button></div>
     <main className="pn-main">{children}</main>
-    <nav className="pn-tabs" aria-label="Painel">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} data-testid={`tab-${t.id}`}><t.icon size={21} />{t.label}</Link>)}</nav>
+    <nav ref={bar} className="pn-tabs" aria-label="Painel">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} data-testid={`tab-${t.id}`}><t.icon size={21} />{t.label}</Link>)}</nav>
   </div>;
 }
 
