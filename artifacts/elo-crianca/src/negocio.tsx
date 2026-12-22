@@ -2,25 +2,26 @@ import { useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { Rows } from '@/graficos';
 import { call, Head } from '@/painel-ui';
+import { Modelo } from '@/modelo';
 
 type Boxes = Record<string, string[]>;
 /** Texto inicial. O que for editado no painel fica no banco e substitui o daqui. */
 const CANVAS: [string, string, string, string[]][] = [
-  ['parceiros', 'pa', 'Parceiros principais', ['Motoristas autônomos e empresas de transporte escolar', 'Escolas particulares que indicam motoristas', 'Condomínios, pela portaria', 'Fornecedor da pulseira com chip', 'Apple, Google e InfinitePay para receber']],
+  ['parceiros', 'pa', 'Parceiros principais', ['Motoristas autônomos e empresas de transporte escolar', 'Escolas particulares que indicam motoristas', 'Condomínios, pela portaria', 'Gráficas: adesivo, crachá, blusa e caixa do kit', 'Fornecedor da pulseira com chip', 'Apple, Google e InfinitePay para receber']],
   ['atividades', 'at', 'Atividades principais', ['Manter app, mapa e avisos no ar', 'Trazer e treinar motoristas', 'Gravar e enviar pulseiras', 'Atender famílias e proteger os dados das crianças']],
   ['recursos', 'rc', 'Recursos principais', ['App do pai, do motorista, da escola e da portaria', 'Pulseira com NFC e QR Code', 'Rede de motoristas ativos', 'Confiança: dado de criança bem guardado']],
   ['valor', 'va', 'Proposta de valor', ['Motorista: rota pronta, ninguém esquecido e carteira com renda extra', 'Escola: cada aluno na tela e receita por motorista ativo', 'Pai: sabe onde o filho está e quando embarcou', 'Portaria: sabe quem chega antes de abrir', 'Só a pulseira prova que a criança embarcou de fato']],
   ['relacao', 're', 'Relacionamento', ['O motorista apresenta o app às famílias dele', 'Aviso na hora em cada embarque', 'Aviso de renovação antes de vencer', 'Suporte por WhatsApp']],
   ['canais', 'ca', 'Canais', ['Motorista, com código próprio e adesivo no carro', 'Escola, para todos os motoristas dela', 'Portaria do condomínio', 'App Store e Google Play', 'Blog e redes sociais']],
   ['clientes', 'se', 'Segmentos de clientes', ['Para quem o ELO vende: motoristas e empresas de transporte escolar', 'Para quem o ELO vende: escolas particulares', 'Quem assina: famílias das classes A e B, trazidas pelo motorista ou pela escola', 'Começo por Salvador e região']],
-  ['custos', 'cu', 'Estrutura de custos', ['Pulseira, embalagem e entrega', 'Comissão de motoristas e escolas', 'Taxa das lojas e do pagamento, impostos', 'Kit e adesivo do motorista', 'Servidor, equipe e suporte']],
-  ['receitas', 'fo', 'Fontes de receita', ['Plano da família: anual ou mensal', 'Mensalidade do motorista', 'Pulseira extra e cartão de documentos', 'Mais tarde: contrato direto com escolas e empresas']],
+  ['custos', 'cu', 'Estrutura de custos', ['Pulseira entregue: até R$\u00a025,00 por criança', 'Comissão: 30% do motorista, 20% da escola', 'Lojas 15% e imposto até 15,5%', 'Gráfica: adesivo de R$\u00a014,91 e kit de R$\u00a0165,38', 'Servidor, lojas e contador: perto de R$\u00a0505 por mês']],
+  ['receitas', 'fo', 'Fontes de receita', ['Família: R$\u00a0239,90 por ano ou R$\u00a029,90 por mês', 'Motorista: R$\u00a049,00 por mês', 'Pulseira extra R$\u00a039,90 e cartão de documentos R$\u00a029,90', 'Mais tarde: contrato direto com escolas e empresas']],
 ];
 const SWOT: [string, string, string[]][] = [
   ['forcas', 'Forças', ['Leitura por aproximação ou QR Code: prova o embarque de cada criança', 'Pai, motorista, escola e portaria no mesmo sistema', 'Todos ganham quando indicam', 'Rota e navegação dentro do próprio app', 'Alerta antes de encerrar com criança a bordo']],
-  ['fraquezas', 'Fraquezas', ['Versão alfa, ainda sem famílias pagantes de verdade', 'No navegador, o GPS para quando o motorista fecha a tela', 'Custo real da pulseira ainda não fechado', 'Comissão de 50% deixa pouca sobra depois da loja e dos impostos', 'Textos legais ainda sem revisão de advogado']],
+  ['fraquezas', 'Fraquezas', ['Versão alfa, ainda sem famílias pagantes de verdade', 'No navegador, o GPS para quando o motorista fecha a tela', 'Pulseira ainda sem compra feita: o custo é um limite, não uma nota', 'O pai paga aqui e não paga no concorrente', 'Textos legais ainda sem revisão de advogado']],
   ['oportunidades', 'Oportunidades', ['9,5 milhões de matrículas em escolas particulares no Brasil', 'Nenhum concorrente brasileiro encontrado une pulseira, escola e portaria', 'Casos de criança esquecida em van seguem no noticiário', 'Projeto de lei quer alarme em van escolar', 'Cada motorista apresenta o app a todas as famílias dele']],
-  ['ameacas', 'Ameaças', ['VanEscola tem mais de 400 motoristas e pode copiar a pulseira', 'O pai do concorrente não paga; aqui ele paga', 'Lojas ficam com 15% de cada assinatura', 'ECA Digital e LGPD: vazamento de dado de criança é gravíssimo', 'Transporte sem autorização da prefeitura usando a marca']],
+  ['ameacas', 'Ameaças', ['VanEscola tem mais de 400 motoristas e pode copiar a pulseira', 'Lojas ficam com 15% de cada assinatura', 'ECA Digital e LGPD: vazamento de dado de criança é gravíssimo', 'Transporte sem autorização da prefeitura usando a marca']],
 ];
 /** Cada item é "Título: explicação". A ordem das colunas é a ordem de fazer. */
 const ROADMAP: [string, string, string, string[]][] = [
@@ -39,16 +40,17 @@ const RIVALS: { name: string; who: string; has: string; miss: string; src: Src }
 ];
 
 export function NegocioTab({ headers }: { headers: Record<string, string> }) {
-  const [view, setView] = useState<'canvas' | 'swot' | 'roadmap' | 'mercado'>('canvas'); const [boxes, setBoxes] = useState<Boxes | null>(null); const [edit, setEdit] = useState<string | null>(null); const [text, setText] = useState(''); const [error, setError] = useState('');
+  const [view, setView] = useState<'modelo' | 'canvas' | 'swot' | 'roadmap' | 'mercado'>('canvas'); const [boxes, setBoxes] = useState<Boxes | null>(null); const [edit, setEdit] = useState<string | null>(null); const [text, setText] = useState(''); const [error, setError] = useState('');
   useEffect(() => { call<{ boxes: Boxes }>('/admin/negocio', { headers }).then(r => setBoxes(r.boxes)).catch(e => setError((e as Error).message)); }, []);
   if (!boxes) return error ? <p className="pn-err">{error}</p> : <div className="skeleton h-[60dvh] rounded-[22px]" />;
   const save = async (key: string) => { setError(''); const next = { ...boxes, [key]: text.split('\n').map(x => x.trim()).filter(Boolean) }; if (!next[key].length) delete next[key]; try { const r = await call<{ boxes: Boxes }>('/admin/negocio', { method: 'PUT', headers, body: JSON.stringify({ boxes: next }) }); setBoxes(r.boxes); setEdit(null); } catch (e) { setError((e as Error).message); } };
   const box = (key: string, title: string, base: string[], area?: string, note?: string) => { const items = boxes[key] ?? base; return <section key={key} className={area ? `cv-${area}` : ''}><div className="mb-1.5 flex items-center justify-between gap-2"><h2>{title}</h2>{edit !== key && <button className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label={`Editar ${title}`} onClick={() => { setEdit(key); setText(items.join('\n')); }} data-testid={`edit-${key}`}><Pencil size={16} /></button>}</div>
     {edit === key ? <div className="grid gap-2.5"><textarea className="pn-in w-full" rows={Math.max(5, text.split('\n').length + 2)} value={text} onChange={e => setText(e.target.value)} aria-label={title} autoFocus /><p className="text-[13.5px] text-muted-foreground">Um item por linha{note ? ', no formato "Título: explicação"' : ''}. Vazio volta ao texto inicial.</p>{error && <p className="pn-err" role="alert">{error}</p>}<div className="flex flex-wrap gap-2"><button className="pn-btn !px-4 !py-2" onClick={() => save(key)} data-testid="box-save">Salvar</button><button className="pn-btn alt !px-4 !py-2" onClick={() => setEdit(null)}>Cancelar</button></div></div> : <>{note && <p className="note">{note}</p>}<ul>{items.map((x, i) => { const at = note ? x.indexOf(': ') : -1; return <li key={i}>{at < 0 ? (note ? <b>{x}</b> : x) : <><b>{x.slice(0, at)}</b><span>{x.slice(at + 2, at + 3).toUpperCase() + x.slice(at + 3)}</span></>}</li>; })}</ul></>}</section>; };
-  return <><Head title="Negócio" text={view === 'mercado' ? 'Pesquisa feita em dezembro de 2026' : 'Rascunho para você ajustar. Toque no lápis para editar.'}><div className="pn-opts max-sm:[&>button]:!px-3" role="group" aria-label="Negócio">{([['canvas', 'Canvas'], ['swot', 'SWOT'], ['roadmap', 'Roadmap'], ['mercado', 'Mercado']] as const).map(([v, l]) => <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => { setView(v); setEdit(null); }} data-testid={`biz-${v}`}>{l}</button>)}</div></Head>
+  return <><Head title="Negócio" text={view === 'modelo' ? 'Preço, comissão e custo com as contas abertas' : view === 'mercado' ? 'Pesquisa feita em dezembro de 2026' : 'Rascunho para você ajustar. Toque no lápis para editar.'}><div className="pn-opts max-sm:[&>button]:!px-3" role="group" aria-label="Negócio">{([['canvas', 'Canvas'], ['modelo', 'Modelo'], ['swot', 'SWOT'], ['roadmap', 'Roadmap'], ['mercado', 'Mercado']] as const).map(([v, l]) => <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => { setView(v); setEdit(null); }} data-testid={`biz-${v}`}>{l}</button>)}</div></Head>
     {view === 'canvas' && <div className="cv canvas">{CANVAS.map(([k, area, t, base]) => box(`canvas.${k}`, t, base, area))}</div>}
     {view === 'swot' && <div className="cv swot">{SWOT.map(([k, t, base]) => box(`swot.${k}`, t, base))}</div>}
     {view === 'roadmap' && <><div className="cv road">{ROADMAP.map(([k, t, note, base]) => box(`roadmap.${k}`, t, base, `r-${k}`, note))}</div><Cobranca /></>}
+    {view === 'modelo' && <Modelo />}
     {view === 'mercado' && <Mercado />}</>;
 }
 

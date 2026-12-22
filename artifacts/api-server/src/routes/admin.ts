@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, ne, notLike } from "drizzle-orm";
 import { childrenTable, db, ordersTable, orgsTable, partnersTable, routinesTable, usersTable, vanLogTable, vansTable } from "@workspace/db";
 import { commissionRules, saveCommissionRules } from "../lib/comissao";
+import { DRIVER_FEE_CENTS, shareCeiling } from "../lib/precos";
 import { dayBoard } from "../lib/painel";
 import { covers, planState, type Cover } from "../lib/plano";
 import { brTime, DEMO_DOMAIN } from "./elo";
@@ -54,16 +55,21 @@ router.patch("/admin/parceiros/:id", async (req, res): Promise<void> => {
   res.json({ ok: true, active: p.active });
 });
 
-router.get("/admin/comissao", async (_req, res): Promise<void> => { res.json(await commissionRules()); });
+router.get("/admin/comissao", async (_req, res): Promise<void> => { res.json({ ...(await commissionRules()), teto: await shareCeiling() }); });
 router.put("/admin/comissao", async (req, res): Promise<void> => {
   const pct = (raw: unknown) => { const n = Number(raw); return Number.isInteger(n) && n >= 0 && n <= 100 ? n : NaN; };
   const b = req.body ?? {};
   const rules = { motorista: pct(b.motorista), escola: pct(b.escola), pai: pct(b.pai), escolaMotorista: b.escolaMotorista === null || b.escolaMotorista === "" ? null : pct(b.escolaMotorista) };
   if (Object.values(rules).some((n) => n !== null && Number.isNaN(n))) { res.status(400).json({ error: "Use números inteiros de 0 a 100." }); return; }
+  // Trava: nenhuma comissão pode comer a sobra do ELO.
+  const teto = await shareCeiling();
+  const over = Math.max(rules.motorista, rules.escola, rules.pai) > teto.familia ? `Pela família, o máximo sem prejuízo é ${teto.familia}%.` : (rules.escolaMotorista ?? 0) > teto.motorista ? `Pelo motorista, o máximo sem prejuízo é ${teto.motorista}%.` : null;
+  if (over) { res.status(400).json({ error: over }); return; }
   await saveCommissionRules(rules);
   // Parceiros atuais só mudam quando o administrador pede; o que já foi acertado não muda.
   if (b.aplicarAtuais === true) for (const kind of ["motorista", "escola", "pai"] as const) await db.update(partnersTable).set({ sharePct: rules[kind] }).where(eq(partnersTable.kind, kind));
-  res.json(rules);
+  if (b.aplicarAtuais === true) await db.update(partnersTable).set({ monthlyFeeCents: DRIVER_FEE_CENTS }).where(eq(partnersTable.kind, "motorista"));
+  res.json({ ...rules, teto });
 });
 
 export default router;

@@ -4,6 +4,7 @@ import { Alfa, ThemeSwitch } from '@/tema';
 import { SO_TRANSPORTE } from '@/foco';
 import { EloSymbol, EloWordmark } from '@/components/brand';
 import { IconBell, IconCasa, IconHeart, IconHistory, IconHome, IconMenu, IconPeople, IconTrack } from '@/components/icons';
+import { TabBar } from '@/components/tab-bar';
 
 function IconPlace({ size = 25, filled, strokeWidth }: { size?: number; filled?: boolean; strokeWidth?: number }) { return <MapPinned size={size - 1} strokeWidth={filled ? 2.3 : strokeWidth} />; }
 
@@ -34,6 +35,7 @@ export function Shell({ children, userName = 'Responsável', photo = '', unread 
   const tabs = caregiver ? caregiverNavItems : navItems;
   const side = caregiver ? SIDE.filter(i => SIDE_CARE.includes(i.href)) : SIDE;
   const isOn = (href: string) => (href === '/' ? location === '/' : location.startsWith(href));
+  const here = tabs.findIndex(t => isOn(t.href));
   const avatar = photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : userName.slice(0, 1).toUpperCase();
   return <div className={`min-h-[100dvh] bg-background text-foreground app-body ${bare ? 'trip-page' : ''}`}>
     <aside className="app-side"><div className="mb-6 flex items-center gap-2.5 px-2.5"><Logo /><Alfa /></div><nav aria-label="Menu">{side.map(i => { const Icon = i.icon as React.ElementType; const on = isOn(i.href); return <Link key={i.href} href={i.href} className={`app-link ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} data-testid={`side-${i.test}`}><Icon size={20} strokeWidth={2} />{i.label}{i.href === '/notificacoes' && unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}</Link>; })}</nav><div className="mt-auto grid gap-3 pt-6"><ThemeSwitch compact /><div className="flex items-center gap-3 px-1.5"><Link href="/configuracoes" className="flex min-w-0 flex-1 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-[15px] font-semibold text-background">{avatar}</span><b className="truncate text-[14.5px]">{userName}</b></Link>{onLogout && <button onClick={onLogout} aria-label="Sair" title="Sair" className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.06]" data-testid="side-logout"><LogOut size={17} /></button>}</div></div></aside>
@@ -49,16 +51,7 @@ export function Shell({ children, userName = 'Responsável', photo = '', unread 
       </header>}
       <div className={`mx-auto max-w-[1180px] px-5 pb-36 md:px-8 md:pt-10 lg:pb-16 ${hideHeader ? 'pt-[calc(env(safe-area-inset-top)+14px)]' : 'pt-6'}`}>{children}</div>
     </main>}
-    <nav className="liquid-nav app-tabs fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 items-center justify-around p-1.5" aria-label="Navegação principal" data-testid="bottom-navigation">
-      {tabs.map(item => {
-        const active = item.href === '/' ? location === '/' : location.startsWith(item.href);
-        const Icon = item.icon;
-        return <Link key={item.href} href={item.href} className={`nav-tab relative flex min-w-0 flex-1 flex-col items-center gap-[3px] rounded-[24px] px-1 pb-[7px] pt-[9px] text-center ${active ? 'nav-tab-on text-[#0b8f7f]' : 'text-foreground/50 hover:text-foreground/80'}`} data-testid={`link-nav-${item.test}`} aria-label={item.label} aria-current={active ? 'page' : undefined}>
-          <span className="nav-ico"><Icon size={25} filled={active} strokeWidth={1.75} /></span>
-          <span className={`max-w-full truncate text-[10.5px] leading-none tracking-[.01em] ${active ? 'font-bold' : 'font-semibold'}`}>{item.label}</span>
-        </Link>;
-      })}
-    </nav>
+    <TabBar className="app-tabs" label="Navegação principal" testId="bottom-navigation" active={here < 0 ? tabs.findIndex(t => t.href === '/menu') : here} items={tabs.map(t => ({ href: t.href, label: t.label, test: `link-nav-${t.test}`, icon: on => <t.icon size={24} filled={on} strokeWidth={1.75} /> }))} />
   </div>;
 }
 

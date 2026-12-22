@@ -9,7 +9,7 @@
 .pn-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
 .pn-head h1{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.03em}.pn-head p{color:hsl(var(--muted-foreground));font-size:14.5px;margin-top:4px}
 .pn-top{display:none}
-.pn-tabs{display:none}
+.tb.pn-tabs{display:none}
 .pn-nums{display:flex;flex-wrap:wrap;gap:0;background:hsl(var(--card));border-radius:20px;overflow:hidden;margin-bottom:16px}
 .pn-nums>button,.pn-nums>div{flex:1 1 120px;padding:16px 20px;text-align:left;border-right:1px solid hsl(var(--border));transition:background .18s}
 .pn-nums>:last-child{border-right:0}.pn-nums>button:hover,.pn-nums>button.on{background:hsl(var(--muted))}
@@ -52,8 +52,7 @@
 @media(max-width:900px){
   .pn-side{display:none}.pn-main{margin-left:0;padding:16px 16px calc(100px + env(safe-area-inset-bottom))}
   .pn-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 14px) 16px 0}
-  .pn-tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:hsl(var(--card)/.94);backdrop-filter:blur(20px);border-top:1px solid hsl(var(--border));padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
-  .pn-tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:hsl(var(--muted-foreground));padding:5px 0;min-width:0}.pn-tabs a.on{color:#0b8f7f}.dark .pn-tabs a.on{color:#5fd3c4}
+  .tb.pn-tabs{display:block}
   .pn-head h1{font-size:26px}.pn-live{grid-template-columns:minmax(0,1fr);height:auto}.pn-mapbox{height:46dvh}.pn-list{overflow:visible}
   .pn-nums>button,.pn-nums>div{flex:1 1 33%;padding:12px 14px;border-bottom:1px solid hsl(var(--border))}.pn-nums b{font-size:22px}
   .pn-gate{grid-template-columns:1fr}.pn-gate .pic{display:none}.pn-gate .form{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 28px)}
@@ -62,7 +61,6 @@
 @keyframes pn-up{from{transform:translateY(40px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pn-drawer{animation:none}}
 
-@media (max-width:900px){.pn-tabs:has(a:nth-child(7)){overflow-x:auto;scrollbar-width:none}.pn-tabs:has(a:nth-child(7)) a{flex:0 0 66px}}/* adm-scroll: menu do administrador rola de lado no celular */
 
 .pn-side{overflow-y:auto}.pn-side .pn-theme{margin-top:auto;padding:14px 4px 6px}.pn-side .pn-theme+.out{margin-top:0}
 .pn-side .tema{background:rgba(255,255,255,.1)}.pn-side .tema button{color:rgba(255,255,255,.82)}.pn-side .tema .on{background:rgba(255,255,255,.22);color:#fff}

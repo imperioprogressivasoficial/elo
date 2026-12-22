@@ -396,7 +396,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <section class="pnl wal" id="numeros"><div class="wrap center">
   <h2 class="reveal">O mês da escola,<br>em números.</h2>
   <p class="sub reveal d1">Quem mais falta, que horas cada transporte chega e quanto a escola tem a receber.</p>
-  <div class="duo reveal d1"><div class="win"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola-resumo.webp?v=1" width="1800" height="1125" loading="lazy" alt="Resumo da escola no computador: embarques, faltas, ocorrências, chegada média e gráficos por dia"></div><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-escola-carteira.webp?v=1" alt="Carteira da escola no celular com o valor a receber e a chave Pix" loading="lazy" width="780" height="1688"></div></div></div>
+  <div class="duo reveal d1"><div class="win"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola-resumo-2.webp?v=1" width="1800" height="1125" loading="lazy" alt="Resumo da escola no computador: embarques, faltas, ocorrências, chegada média e gráficos por dia"></div><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-escola-carteira-2.webp?v=1" alt="Carteira da escola no celular com o valor a receber e a chave Pix" loading="lazy" width="780" height="1688"></div></div></div>
   <ul class="can reveal d2"><li><b>Faltas</b><span>Por dia e por aluno, com o que os pais avisaram.</span></li><li><b>Pontualidade</b><span>Chegada média de cada motorista, pelo GPS.</span></li><li><b>Ocorrências</b><span>Atraso, objeto esquecido e o que mais foi registrado.</span></li><li><b>Carteira</b><span>Saldo, extrato e Pix da escola.</span></li></ul>
   <p class="note">Painel ELO com dados de exemplo.</p>
 </div></section>
@@ -405,8 +405,8 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <h2 class="reveal">A escola<br><span class="grad">também ganha.</span></h2>
   <p class="sub reveal d1">Trouxe o motorista? A escola recebe enquanto ele estiver ativo no ELO.</p>
   <div class="plans">
-    <div class="plan hl reveal"><p class="who">Por motorista</p><p class="val grad txt" id="escMot">Todo mês</p><p id="escMotTx">Uma parte da mensalidade de cada motorista que a escola trouxer, em cada mês que ele pagar.</p></div>
-    <div class="plan reveal d1"><p class="who">Por família</p><p class="val"><i data-pct="escola" style="font-style:normal">50%</i><span>da mensalidade</span></p><p>Quando a família assina direto pelo código da escola, enquanto ela estiver ativa.</p></div>
+    <div class="plan hl reveal"><p class="who">Por motorista</p><p class="val grad"><i data-pct="escolaMotorista" style="font-style:normal">20%</i><span>da mensalidade</span></p><p id="escMotTx">Uma parte da mensalidade de cada motorista que a escola trouxer, em cada mês que ele pagar.</p></div>
+    <div class="plan reveal d1"><p class="who">Por família</p><p class="val"><i data-pct="escola" style="font-style:normal">20%</i><span>da mensalidade</span></p><p>Quando a família assina direto pelo código da escola, enquanto ela estiver ativa.</p></div>
   </div>
   <p class="pnote reveal d2">Pagamento por Pix. A escola não paga mensalidade. Cada família rende para um código só: o da escola ou o do motorista.</p>
   <div class="cta reveal d2"><a class="btn btn-tf" href="/painel?criar=escola">Quero o código da escola</a></div>
@@ -476,6 +476,5 @@ document.querySelectorAll('.vstage video').forEach(v=>{const io=new Intersection
 </script>
 <script>(function(){var r=new URLSearchParams(location.search).get("ref");if(r&&/^[A-Za-z0-9]{6}$/.test(r))localStorage.setItem("elo.ref",r.toUpperCase());})();</script>
 <script src="regras.js" defer></script>
-<script>document.addEventListener('regras',function(){var v=window.ELO_REGRAS.escolaMotorista;if(v!=null){var e=document.getElementById('escMot');e.textContent=v+'%';e.classList.remove('txt');document.getElementById('escMotTx').textContent='Da mensalidade de cada motorista que a escola trouxer, em cada mês que ele pagar.'}})</script>
 </body>
 </html>

@@ -7,7 +7,7 @@ import { db, settingsTable } from "@workspace/db";
  * escolaMotorista: parte da mensalidade do motorista que a escola trouxe. null = ainda não definido (não paga nada).
  */
 export type CommissionRules = { motorista: number; escola: number; pai: number; escolaMotorista: number | null };
-const DEFAULTS: CommissionRules = { motorista: 50, escola: 50, pai: 50, escolaMotorista: null };
+const DEFAULTS: CommissionRules = { motorista: 30, escola: 20, pai: 20, escolaMotorista: 20 };
 const KEY = "comissao";
 
 export async function commissionRules(): Promise<CommissionRules> {

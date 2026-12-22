@@ -10,7 +10,7 @@ import { clean } from "./loja";
  */
 const router: IRouter = Router();
 type KitRules = { adesivoMeta: number; kitMeta: number | null; itens: string[] };
-const DEFAULTS: KitRules = { adesivoMeta: 1, kitMeta: null, itens: ["Crachá", "Blusa", "Pulseira", "Caneta", "Caderno"] };
+const DEFAULTS: KitRules = { adesivoMeta: 1, kitMeta: 10, itens: ["Crachá", "Blusa", "Pulseira", "Caneta", "Caderno"] };
 const LEVELS = ["adesivo", "kit"] as const;
 type Level = (typeof LEVELS)[number];
 
@@ -24,13 +24,14 @@ async function saveSetting(key: string, data: unknown) {
   await db.insert(settingsTable).values({ key, value }).onConflictDoUpdate({ target: settingsTable.key, set: { value } });
 }
 
-/** Famílias que pagaram pelo código do motorista, por veículo. */
-async function familiesByVan(vanIds: number[]) {
+/** Famílias que pagaram pelo código do motorista, por veículo. Para o kit só conta quem já passou dos 30 dias de desistência. */
+async function familiesByVan(vanIds: number[], settled = false) {
   const out = new Map<number, number>();
   if (!vanIds.length) return out;
-  const rows = await db.select({ vanId: partnersTable.vanId, email: ordersTable.email }).from(ordersTable).innerJoin(partnersTable, eq(ordersTable.partnerId, partnersTable.id))
+  const limit = Date.now() - 30 * 86_400_000;
+  const rows = await db.select({ vanId: partnersTable.vanId, email: ordersTable.email, paidAt: ordersTable.paidAt }).from(ordersTable).innerJoin(partnersTable, eq(ordersTable.partnerId, partnersTable.id))
     .where(and(inArray(partnersTable.vanId, vanIds), ne(ordersTable.status, "pending"), ne(ordersTable.status, "canceled")));
-  for (const id of vanIds) out.set(id, new Set(rows.filter((r) => r.vanId === id).map((r) => r.email.toLowerCase())).size);
+  for (const id of vanIds) out.set(id, new Set(rows.filter((r) => r.vanId === id && (!settled || (r.paidAt !== null && r.paidAt.getTime() <= limit))).map((r) => r.email.toLowerCase())).size);
   return out;
 }
 const goalOf = (rules: KitRules, level: Level) => (level === "adesivo" ? rules.adesivoMeta : rules.kitMeta);
@@ -39,8 +40,9 @@ router.get("/driver/:code/kit", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
   const rules = await readSetting("kit", DEFAULTS);
   const families = van.isDemo ? 1 : (await familiesByVan([van.id])).get(van.id) ?? 0;
+  const settled = van.isDemo ? 0 : (await familiesByVan([van.id], true)).get(van.id) ?? 0;
   const sent = await db.select().from(vanKitsTable).where(eq(vanKitsTable.vanId, van.id));
-  res.json({ families, items: rules.itens, levels: LEVELS.filter((l) => goalOf(rules, l) !== null).map((level) => { const goal = goalOf(rules, level)!; const row = sent.find((s) => s.level === level); return { level, goal, reached: families >= goal, request: row ? { status: row.status, trackingCode: row.trackingCode } : null }; }) });
+  res.json({ families, items: rules.itens, levels: LEVELS.filter((l) => goalOf(rules, l) !== null).map((level) => { const goal = goalOf(rules, level)!; const count = level === "kit" ? settled : families; const row = sent.find((s) => s.level === level); return { level, goal, count, reached: count >= goal, request: row ? { status: row.status, trackingCode: row.trackingCode } : null }; }) });
 });
 
 router.post("/driver/:code/kit", async (req, res): Promise<void> => {
@@ -50,7 +52,7 @@ router.post("/driver/:code/kit", async (req, res): Promise<void> => {
   const rules = await readSetting("kit", DEFAULTS);
   const goal = level ? goalOf(rules, level) : null;
   if (!level || goal === null) { res.status(400).json({ error: "Brinde inválido." }); return; }
-  if (((await familiesByVan([van.id])).get(van.id) ?? 0) < goal) { res.status(403).json({ error: "Você ainda não chegou nesta meta." }); return; }
+  if (((await familiesByVan([van.id], level === "kit")).get(van.id) ?? 0) < goal) { res.status(403).json({ error: "Você ainda não chegou nesta meta." }); return; }
   const b = req.body ?? {};
   const digits = (raw: unknown, max: number) => String(raw ?? "").replace(/\D/g, "").slice(0, max);
   const address = { name: clean(b.name, 120), phone: digits(b.phone, 13), cep: digits(b.cep, 8), street: clean(b.street, 160), number: clean(b.number, 20), complement: clean(b.complement, 80), neighborhood: clean(b.neighborhood, 80), city: clean(b.city, 80), state: clean(b.state, 2).toUpperCase(), ...(level === "kit" ? { size: clean(b.size, 4).toUpperCase() } : {}) };

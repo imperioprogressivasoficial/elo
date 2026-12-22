@@ -8,23 +8,21 @@ import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
 import { afterPaid } from "./plano";
 
+import { ANNUAL_CENTS, CARD_CENTS, EXTRA_CENTS, MONTHLY_CENTS, SETUP_CENTS } from "../lib/precos";
 /**
  * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
- * Preço: o app é a assinatura e a pulseira vai de presente. Plano anual R$ 179,90 (sem adesão) ou mensal R$ 19,90 + adesão de R$ 29,90
- * (cobrados hoje: adesão + 1º mês). Cartão de documentos R$ 19,90 e pulseira extra (reserva) R$ 19,90, pagos uma vez.
+ * Preço: o app é a assinatura e a pulseira vai de presente. Plano anual R$ 239,90 (sem adesão) ou mensal R$ 29,90 + adesão de R$ 29,90
+ * (cobrados hoje: adesão + 1º mês). Cartão de documentos R$ 29,90 e pulseira extra (reserva) R$ 39,90, pagos uma vez.
  * O cartão tem código próprio (QR → /d/CÓDIGO) e abre os documentos só com o PIN dos pais; o cartão no celular é grátis no app. A InfiniteTag fica no banco (elo_settings),
  * configurada pela página de pedidos; sem ela o pedido é salvo e o pagamento é combinado depois.
  */
 const router: IRouter = Router();
 
 export const PLANS = {
-  anual: { cents: 17990, label: "Plano anual ELO (12 meses), pulseira de presente" },
-  mensal: { cents: 1990 + 2990, label: "Plano mensal ELO: adesão R$ 29,90 + 1º mês R$ 19,90, pulseira de presente" },
+  anual: { cents: ANNUAL_CENTS, label: "Plano anual ELO (12 meses), pulseira de presente" },
+  mensal: { cents: MONTHLY_CENTS + SETUP_CENTS, label: "Plano mensal ELO: adesão R$ 29,90 + 1º mês R$ 29,90, pulseira de presente" },
 } as const;
 export type Plan = keyof typeof PLANS;
-export const MONTHLY_CENTS = 1990;
-export const CARD_CENTS = 1990;
-export const EXTRA_CENTS = 1990;
 const COLORS = ["amarelo", "verde", "preto", "azul", "vermelho", "tiffany"] as const;
 const SIZES = ["180", "202", "210"] as const;
 const STATUS = ["pending", "paid", "production", "shipped", "delivered", "canceled"] as const;
@@ -78,7 +76,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
 
 export function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
-export type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[] };
+export type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[]; planCents?: number };
 
 /** Dados de entrega, iguais no carrinho e no pedido de cartão pelo app. */
 function readCustomer(b: Record<string, unknown>) {
@@ -98,7 +96,9 @@ function readCustomer(b: Record<string, unknown>) {
 
 /** Salva o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
 export type Customer = ReturnType<typeof readCustomer>["customer"];
-export async function createOrder(req: Request, customer: Customer, items: Item[], partnerId: number | null = null) {
+export async function createOrder(req: Request, customer: Customer, list: Item[], partnerId: number | null = null) {
+  // A comissão sai do preço que a família pagou, mesmo que a tabela mude depois.
+  const items = list.map((i) => (i.onlyCard || i.driverFee ? i : { ...i, planCents: i.plan === "mensal" ? MONTHLY_CENTS : ANNUAL_CENTS }));
   const bands = items.filter((i) => !i.onlyCard);
   const cards = items.filter((i) => i.card).length;
   const extras = bands.filter((i) => i.extra).length;

@@ -18,7 +18,7 @@
   .app-link.on { background: linear-gradient(120deg, #0f8f80, #17b3a0); color: #fff; box-shadow: 0 10px 22px -14px rgba(15, 143, 128, .9); }
   .app-link .n { margin-left: auto; min-width: 22px; border-radius: 999px; background: #ff3b30; padding: 3px 7px; text-align: center; font-size: 11.5px; line-height: 1.2; color: #fff; }
   .app-body { padding-left: 272px; }
-  .liquid-nav.app-tabs, .app-top { display: none; }
+  .tb.app-tabs, .app-top { display: none; }
   .map-stage { left: 272px !important; }
   .map-stage .sheet { inset: 84px auto auto 24px; width: 392px; max-height: calc(100dvh - 116px); overflow-y: auto; border-radius: 26px; padding: 20px; scrollbar-width: thin; }
   .map-stage .sheet > button:first-child { display: none; }

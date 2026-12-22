@@ -63,7 +63,7 @@ export function DriverOffer({ code, driverName, onDone }: { code: string; driver
           {([['name', 'Nome completo', 'name'], ['phone', 'Celular (WhatsApp)', 'tel'], ['pixKey', 'Chave Pix para receber', 'off']] as const).map(([k, label, ac]) =>
             <label key={k} className="block"><span className="mb-1 block text-[12.5px] font-semibold text-[#cfe9e6]">{label}</span>
               <input value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} autoComplete={ac} inputMode={k === 'phone' ? 'tel' : undefined} className="w-full rounded-xl border-0 bg-white/12 px-3.5 py-3 text-[16px] text-white outline-none placeholder:text-white/40 focus:bg-white/20" data-testid={`input-referral-${k}`} /></label>)}
-          <p className="text-[12.5px] text-[#cfe9e6]">App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos.</p>
+          <p className="text-[12.5px] text-[#cfe9e6]">App do transporte: R$&nbsp;49 por mês, descontados dos seus ganhos.</p>
           {err && <p className="rounded-xl bg-[#ffe5e2] px-3 py-2 text-[13.5px] font-semibold text-[#8a1c12]">{err}</p>}
           <button onClick={activate} disabled={busy} className="w-full rounded-2xl bg-[#81d8d0] py-3.5 text-[16px] font-semibold text-[#0b1f1e] disabled:opacity-60" data-testid="button-referral-activate">{busy ? 'Gerando…' : 'Gerar meu código'}</button>
         </div>}
@@ -82,8 +82,8 @@ export function IndiquePage({ AppShell }: { AppShell: React.ComponentType<{ chil
       {!s && !err && <Card><div className="h-28 animate-pulse rounded-2xl bg-foreground/[.05]" /></Card>}
       {s && <>
         <div className="overflow-hidden rounded-[24px] bg-gradient-to-br from-[#9fe5de] via-[#81d8d0] to-[#4fbfb5] p-5 text-[#0b1f1e]">
-          <p className="font-display text-[24px] font-bold leading-tight">Indique 2 famílias.<br />Seu plano sai de graça.</p>
-          <p className="mt-1.5 text-[14px] text-[#14403c]">No plano mensal, cada família que assinar pelo seu código rende R$&nbsp;9,95 de desconto para você. Duas cobrem os R$&nbsp;19,90 do seu mês. A família indicada paga o mesmo preço.</p>
+          <p className="font-display text-[24px] font-bold leading-tight">Indique 5 famílias.<br />Seu plano sai de graça.</p>
+          <p className="mt-1.5 text-[14px] text-[#14403c]">Cada família com o mesmo plano que o seu desconta {s.partner.sharePct}% da sua mensalidade. Com cinco, você não paga. A família indicada paga o mesmo preço.</p>
         </div>
         <Card><ShareBox s={s} /></Card>
         <div className="grid grid-cols-2 gap-3">

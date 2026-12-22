@@ -92,7 +92,7 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
 <header class="hero"><div class="wrap">
   <span class="eb" id="eb">Indique e ganhe</span>
   <h1 id="h1">Parte da<br>mensalidade é sua.</h1>
-  <p id="hp"><span data-pct="motorista">50%</span> de cada família que assinar o ELO pelo seu código, todo mês, enquanto ela continuar.</p>
+  <p id="hp"><span data-pct="motorista">30%</span> de cada família que assinar o ELO pelo seu código, todo mês, enquanto ela continuar.</p>
 </div></header>
 
 <main class="main">
@@ -114,7 +114,7 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
         </div>
         <div id="fVan"><label for="van">Código da van no app (opcional)</label><input id="van" maxlength="6" placeholder="Ex.: S8779L" style="text-transform:uppercase"></div>
         <div id="fEsc"><label for="esc">Código da escola que indicou (opcional)</label><input id="esc" maxlength="6" style="text-transform:uppercase"></div>
-        <p class="fee" id="fee">App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos. O que você ganha com as crianças que embarcam com você vem primeiro.</p>
+        <p class="fee" id="fee">App do transporte: R$&nbsp;49 por mês, descontados dos seus ganhos. O que você ganha com as crianças que embarcam com você vem primeiro.</p>
         <div class="err" id="err" role="alert"></div>
         <button class="btn" id="go" type="submit">Quero meu código</button>
       </form>
@@ -163,7 +163,7 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
     document.querySelectorAll('#kind button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
     $('fSchool').hidden = k !== 'escola'; $('fVan').hidden = $('fEsc').hidden = k !== 'motorista';
     $('lName').textContent = k === 'escola' ? 'Nome do responsável' : 'Seu nome completo';
-    $('fee').innerHTML = k === 'escola' ? 'Sem mensalidade para a escola. Vocês ficam com ' + (window.ELO_REGRAS?.escola ?? 50) + '% de cada família que entrar pelo código.' : 'App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos. O que você ganha com as crianças que embarcam com você vem primeiro.';
+    $('fee').innerHTML = k === 'escola' ? 'Sem mensalidade para a escola. Vocês ficam com ' + (window.ELO_REGRAS?.escola ?? 50) + '% de cada família que entrar pelo código.' : 'App do transporte: R$&nbsp;49 por mês, descontados dos seus ganhos. O que você ganha com as crianças que embarcam com você vem primeiro.';
   }
   document.querySelectorAll('#kind button').forEach(b => b.onclick = () => setKind(b.dataset.k));
   if (qs.get('tipo') === 'escola') setKind('escola'); else $('kind').style.display = 'none';

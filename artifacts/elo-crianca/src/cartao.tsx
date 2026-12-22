@@ -67,7 +67,7 @@ const ADDR_KEY = 'elo.entrega';
 
 type DocCard = { cardCode: string | null; hasPin: boolean; locked: boolean; documents: { id: number; name: string; onCard: boolean }[] };
 
-/** Cartão de documentos (R$ 19,90, pago uma vez): fica com os pais. O QR abre os documentos marcados só com o PIN. */
+/** Cartão de documentos (R$ 29,90, pago uma vez): fica com os pais. O QR abre os documentos marcados só com o PIN. */
 function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<Addr>(() => ({ ...EMPTY, ...JSON.parse(localStorage.getItem(ADDR_KEY) || '{}') }));
@@ -125,7 +125,7 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
       <div className="min-w-0 flex-1">
         <p className="text-[16px] font-bold leading-tight">{dc?.cardCode ? 'Cartão ativo' : 'Cartão físico com chip'}</p>
         <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{dc?.cardCode ? <>Código <span className="font-data tracking-[.12em]">{dc.cardCode}</span> · {onCard} {onCard === 1 ? 'documento' : 'documentos'} no cartão</> : 'Mesmo tamanho de um cartão de banco.'}</p>
-        {!dc?.cardCode && <p className="mt-1 text-[15px] font-bold">R$&nbsp;19,90 <span className="text-[12.5px] font-medium text-muted-foreground">pago uma vez</span></p>}
+        {!dc?.cardCode && <p className="mt-1 text-[15px] font-bold">R$&nbsp;29,90 <span className="text-[12.5px] font-medium text-muted-foreground">pago uma vez</span></p>}
       </div>
     </div>
 
@@ -151,7 +151,7 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
         : <p className="mt-1 text-[13.5px] text-muted-foreground">Nenhum documento salvo ainda. <Link href={`/criancas/${card.childId}`} className="font-semibold text-[#0f8f80]">Adicionar RG, certidão, vacina, plano de saúde</Link></p>}
     </div>}
 
-    {!open && <button onClick={() => setOpen(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background" data-testid="button-order-card"><CreditCard size={18} />{dc?.cardCode ? 'Pedir outro cartão · R$\u00a019,90' : 'Pedir cartão físico · R$\u00a019,90'}</button>}
+    {!open && <button onClick={() => setOpen(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background" data-testid="button-order-card"><CreditCard size={18} />{dc?.cardCode ? 'Pedir outro cartão · R$\u00a029,90' : 'Pedir cartão físico · R$\u00a029,90'}</button>}
     {open && <div className="mt-4 rounded-[24px] bg-card p-4">
       <p className="text-[15px] font-bold">Para onde enviamos?</p>
       <div className="mt-2 grid grid-cols-2 gap-x-3">
@@ -163,7 +163,7 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
         </label>)}
       </div>
       {error && <p className="mt-3 text-[13.5px] font-semibold text-destructive">{error}</p>}
-      <button onClick={order} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background disabled:opacity-60" data-testid="button-pay-card"><Check size={18} />{busy ? 'Enviando…' : 'Ir para o pagamento · R$\u00a019,90'}</button>
+      <button onClick={order} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background disabled:opacity-60" data-testid="button-pay-card"><Check size={18} />{busy ? 'Enviando…' : 'Ir para o pagamento · R$\u00a029,90'}</button>
       <p className="mt-2 text-center text-[12.5px] text-muted-foreground">Pix ou cartão pela InfinitePay. {dc?.cardCode ? 'Sai com o mesmo QR. Perdeu o antigo? Troque o PIN.' : ''}</p>
     </div>}
   </section>;

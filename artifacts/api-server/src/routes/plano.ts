@@ -6,7 +6,8 @@ import { sessionOrg } from "../lib/painel";
 import { sendEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 import { addNotification, brTime, DEMO_DOMAIN, familyOwnerId, ownerId, vanByCode } from "./elo";
-import { createOrder, MONTHLY_CENTS, openOrder, PLANS, setting, type Customer } from "./loja";
+import { MONTHLY_CENTS } from "../lib/precos";
+import { createOrder, openOrder, PLANS, setting, type Customer } from "./loja";
 import { statement } from "./parceiros";
 
 /**
