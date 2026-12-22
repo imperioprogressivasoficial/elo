@@ -80,6 +80,8 @@ export const vanLogTable = pgTable("elo_van_log", {
   driverName: text("driver_name").notNull(),
   lat: doublePrecision("lat"),
   lng: doublePrecision("lng"),
+  /** Foto tirada pelo motorista na hora (objeto esquecido, machucado...). Só a família da criança e a van veem. */
+  photoPath: text("photo_path"),
   ackAt: timestamp("ack_at", { withTimezone: true }),
   ackBy: text("ack_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

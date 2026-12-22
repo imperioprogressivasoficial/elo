@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Backpack, BookOpenText, Check, Clock3, HeartPulse, MapPin, MessageSquareWarning, PenLine, Users, Wrench, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Backpack, BookOpenText, Camera, Check, Clock3, HeartPulse, MapPin, MessageSquareWarning, PenLine, Users, Wrench, X } from 'lucide-react';
 import { Card, PageHeader } from '@/components/elo-ui';
 import { api, Face } from '@/trajeto';
 import { gmapsOpen } from '@/mapa';
@@ -11,7 +12,7 @@ import { gmapsOpen } from '@/mapa';
 export type LogItem = {
   id: number; kind: string; label: string; alert: boolean; note: string; driverName: string;
   childId: number | null; childName: string | null; childPhotoUrl: string | null;
-  lat: number | null; lng: number | null; ackAt: string | null; ackBy: string | null; createdAt: string; date: string; time: string;
+  lat: number | null; lng: number | null; hasPhoto: boolean; ackAt: string | null; ackBy: string | null; createdAt: string; date: string; time: string;
 };
 type Kind = { id: string; label: string; van: boolean; alert: boolean };
 
@@ -41,13 +42,37 @@ function byDay(items: LogItem[]) {
   return out;
 }
 
+/** Reduz a foto no próprio celular (lado maior 1280 px, JPEG): sobe rápido mesmo no 4G fraco. */
+function shrink(file: File, max = 1280): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => (b ? resolve(b) : reject(new Error('Não deu para ler a foto'))), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não deu para ler a foto')); };
+    img.src = url;
+  });
+}
+
+/** Foto da ocorrência: miniatura que abre em tela cheia. */
+function Photo({ src, id }: { src: string; id: number }) {
+  const [big, setBig] = useState(false);
+  return <>
+    <button onClick={() => setBig(true)} className="log-photo" data-testid={`log-photo-${id}`}><img src={src} alt="Foto da ocorrência" loading="lazy" /></button>
+    {big && createPortal(<div className="log-zoom" role="dialog" aria-modal="true" onClick={() => setBig(false)} data-testid="log-zoom"><img src={src} alt="Foto da ocorrência" /><button className="log-zoom-x" aria-label="Fechar"><X size={22} /></button></div>, document.body)}
+  </>;
+}
+
 function KindTag({ item }: { item: Pick<LogItem, 'kind' | 'label'> }) {
   const Icon = ICON[item.kind] ?? PenLine;
   return <span className={`log-tag ${TONE[item.kind] ?? 'log-gray'}`}><Icon size={14} />{item.label}</span>;
 }
 
 /** Uma ocorrência no livro (usada pelos dois lados). */
-function Entry({ item, side, onAck, focus }: { item: LogItem; side: 'driver' | 'family'; onAck?: (id: number) => void; focus?: boolean }) {
+function Entry({ item, side, onAck, focus, photo }: { item: LogItem; side: 'driver' | 'family'; onAck?: (id: number) => void; focus?: boolean; photo: (id: number) => string }) {
   return <div className={`log-entry${focus ? ' log-focus' : ''}`} id={`o-${item.id}`} data-testid={`log-${item.id}`}>
     <div className="log-time"><b>{item.time}</b></div>
     <div className="min-w-0 flex-1">
@@ -56,6 +81,7 @@ function Entry({ item, side, onAck, focus }: { item: LogItem; side: 'driver' | '
           : <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted-foreground"><Users size={15} />Van toda</span>}
       </div>
       {item.note && <p className="mt-2 text-[15px] leading-snug">“{item.note}”</p>}
+      {item.hasPhoto && <Photo src={photo(item.id)} id={item.id} />}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
         {side === 'family' && <span>{item.driverName}, motorista</span>}
         {item.lat !== null && item.lng !== null && <a href={gmapsOpen(item.lat, item.lng)} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-semibold text-[#0f8f80] dark:text-[#4fe0c9]"><MapPin size={13} />Onde foi</a>}
@@ -68,10 +94,10 @@ function Entry({ item, side, onAck, focus }: { item: LogItem; side: 'driver' | '
   </div>;
 }
 
-function Book({ items, side, onAck, focus }: { items: LogItem[]; side: 'driver' | 'family'; onAck?: (id: number) => void; focus?: number }) {
+function Book({ items, side, onAck, focus, photo }: { items: LogItem[]; side: 'driver' | 'family'; onAck?: (id: number) => void; focus?: number; photo: (id: number) => string }) {
   return <div className="space-y-4">{byDay(items).map(group => <div key={group.day}>
     <p className="log-day">{dayLabel(group.day)}</p>
-    <div className="log-book">{group.items.map(item => <Entry key={item.id} item={item} side={side} onAck={onAck} focus={focus === item.id} />)}</div>
+    <div className="log-book">{group.items.map(item => <Entry key={item.id} item={item} side={side} onAck={onAck} focus={focus === item.id} photo={photo} />)}</div>
   </div>)}</div>;
 }
 
@@ -90,18 +116,35 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
   const [error, setError] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   const sentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [shot, setShot] = useState<{ preview: string; path?: string; busy: boolean; error?: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const takePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (shot?.preview) URL.revokeObjectURL(shot.preview);
+    let blob: Blob;
+    try { blob = await shrink(file); } catch (e) { setShot(null); setError((e as Error).message); return; }
+    const preview = URL.createObjectURL(blob);
+    setShot({ preview, busy: true });
+    try {
+      const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>(`/driver/${code}/ocorrencias/foto-url`, { method: 'POST', body: '{}' });
+      const put = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      if (!put.ok) throw new Error('A foto não subiu. Tente de novo.');
+      setShot(s => s?.preview === preview ? { preview, path: objectPath, busy: false } : s);
+    } catch (e) { setShot(s => s?.preview === preview ? { preview, busy: false, error: (e as Error).message || 'A foto não subiu. Tente de novo.' } : s); }
+  };
+  const dropPhoto = () => { if (shot?.preview) URL.revokeObjectURL(shot.preview); setShot(null); if (fileRef.current) fileRef.current.value = ''; };
 
   const load = useCallback(() => api<{ kinds: Kind[]; items: LogItem[] }>(`/driver/${code}/ocorrencias`).then(d => { setKinds(d.kinds); setItems(d.items); }).catch(() => {}), [code]);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
-  const reset = () => { setKind(null); setPicked([]); setNote(''); setError(''); setBusy(false); };
+  const reset = () => { setKind(null); setPicked([]); setNote(''); setError(''); setBusy(false); dropPhoto(); };
   const close = () => { setOpen(false); reset(); };
   const needKid = kind && !kind.van && picked.length === 0;
   const send = async () => {
     if (!kind || needKid) return;
     setBusy(true); setError('');
     try {
-      await api(`/driver/${code}/ocorrencias`, { method: 'POST', body: JSON.stringify({ kind: kind.id, childIds: picked, note }) });
+      await api(`/driver/${code}/ocorrencias`, { method: 'POST', body: JSON.stringify({ kind: kind.id, childIds: picked, note, photo: shot?.path }) });
       const who = picked.length ? kids.filter(k => picked.includes(k.id)).map(k => k.name).join(', ') : 'todas as famílias da van';
       setSent(`Enviado para ${picked.length ? `a família de ${who}` : who}.`); close(); load();
       clearTimeout(sentTimer.current); sentTimer.current = setTimeout(() => setSent(null), 6000);
@@ -114,7 +157,7 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
     <button onClick={() => { setSent(null); setOpen(true); }} className="log-new" data-testid="log-new"><span className="log-new-icon"><BookOpenText size={22} /></span>
       <span className="min-w-0 flex-1 text-left"><strong>Registrar ocorrência</strong><small>Atraso, objeto esquecido, criança que passou mal… os pais recebem na hora</small></span></button>
     {sent && <p className="mt-2.5 flex items-center gap-2 rounded-2xl bg-[#e9f8f6] px-4 py-3 text-[14px] font-semibold text-[#0b6f63] dark:bg-[#12302d] dark:text-[#4fe0c9]" data-testid="log-sent"><Check size={16} strokeWidth={3} />{sent}</p>}
-    {items.length > 0 && <div className="mt-3"><Book items={items.slice(0, 12)} side="driver" /></div>}
+    {items.length > 0 && <div className="mt-3"><Book items={items.slice(0, 12)} side="driver" photo={id => `/api/driver/${code}/ocorrencias/${id}/foto`} /></div>}
 
     {open && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="log-title" data-testid="log-sheet">
       <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-background p-5 shadow-2xl">
@@ -128,10 +171,16 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
           </div>
           {QUICK[kind.id]?.length > 0 && <><p className="mt-4 text-[14px] font-semibold">Toque para escrever</p>
             <div className="mt-2 flex flex-wrap gap-2">{QUICK[kind.id].map(q => <button key={q} onClick={() => setNote(q)} className={`log-quick ${note === q ? 'is-on' : ''}`}>{q}</button>)}</div></>}
+          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => takePhoto(e.target.files?.[0])} data-testid="log-file" />
+          {shot ? <div className="log-shot" data-testid="log-shot">
+            <img src={shot.preview} alt="Foto tirada" />
+            <div className="min-w-0 flex-1"><p className="text-[14.5px] font-semibold">{shot.busy ? 'Enviando a foto…' : shot.error ? shot.error : 'Foto pronta'}</p>
+              <div className="mt-1.5 flex gap-3 text-[13.5px] font-semibold"><button onClick={() => fileRef.current?.click()} className="text-[#0f8f80] dark:text-[#4fe0c9]">Tirar outra</button><button onClick={dropPhoto} className="text-muted-foreground" data-testid="log-shot-remove">Remover</button></div></div>
+          </div> : <button onClick={() => fileRef.current?.click()} className="log-photo-btn" data-testid="log-photo-btn"><Camera size={20} />Tirar foto <small>opcional</small></button>}
           <textarea value={note} onChange={e => setNote(e.target.value.slice(0, 400))} rows={3} placeholder={kind.id === 'outro' ? 'Escreva o que aconteceu' : 'Detalhes (opcional)'} className="mt-3 w-full rounded-2xl border border-input bg-card px-4 py-3 text-[15px] outline-none focus:border-primary" data-testid="log-note" />
           {kind.alert && <p className="mt-2 flex items-start gap-2 rounded-2xl bg-[#ffe5e2] px-3.5 py-2.5 text-[13.5px] font-semibold text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]"><HeartPulse size={16} className="mt-0.5 shrink-0" />Este aviso chega mesmo para quem desligou as notificações.</p>}
           {error && <p className="mt-2 text-[14px] font-semibold text-destructive" data-testid="log-error">{error}</p>}
-          <button onClick={send} disabled={busy || !!needKid || (kind.id === 'outro' && note.trim().length < 3)} className="mt-4 w-full rounded-2xl bg-foreground py-3.5 text-[16px] font-semibold text-background disabled:opacity-50" data-testid="log-send">{busy ? 'Enviando…' : needKid ? 'Escolha a criança' : 'Enviar aos pais'}</button>
+          <button onClick={send} disabled={busy || !!shot?.busy || !!needKid || (kind.id === 'outro' && note.trim().length < 3)} className="mt-4 w-full rounded-2xl bg-foreground py-3.5 text-[16px] font-semibold text-background disabled:opacity-50" data-testid="log-send">{busy ? 'Enviando…' : shot?.busy ? 'Enviando a foto…' : needKid ? 'Escolha a criança' : 'Enviar aos pais'}</button>
           <button onClick={reset} className="mt-2 w-full rounded-2xl py-3 text-[15px] font-semibold text-muted-foreground">Trocar o tipo</button>
           <p className="mt-1 text-center text-[12.5px] text-muted-foreground">Fica no livro com hora e local. Não dá para apagar.</p>
         </>}
@@ -161,6 +210,6 @@ export function LogBookPage({ AppShell }: { AppShell: React.ComponentType<{ chil
       {pending > 0 && <p className="rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14px] font-semibold text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="log-pending">{pending === 1 ? '1 ocorrência esperando seu ciente' : `${pending} ocorrências esperando seu ciente`}</p>}
       {items && items.length === 0 && <Card data-testid="log-empty"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><BookOpenText size={24} /></span>
         <p className="mt-3 text-[17px] font-bold">Nenhuma ocorrência</p><p className="mt-1 text-[14.5px] text-muted-foreground">{vans.length ? 'Quando o motorista registrar algo no trajeto (um atraso, um objeto esquecido), aparece aqui e você recebe um aviso na hora.' : 'Conecte a criança à van em Crianças para receber as ocorrências do transporte.'}</p></Card>}
-      {items && items.length > 0 && <Card className="p-3 md:p-4"><Book items={items} side="family" onAck={ack} focus={focus} /></Card>}
+      {items && items.length > 0 && <Card className="p-3 md:p-4"><Book items={items} side="family" onAck={ack} focus={focus} photo={id => `/api/ocorrencias/${id}/foto`} /></Card>}
     </div></div></AppShell>;
 }

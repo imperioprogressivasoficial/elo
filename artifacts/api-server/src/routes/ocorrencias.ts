@@ -1,9 +1,10 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childrenTable, db, vanLogTable, vansTable } from "@workspace/db";
 import { getUser } from "../lib/auth";
 import { addNotification, brTime, familyOwnerId, ownerId, vanByCode } from "./elo";
 import { allowed } from "./achados";
+import { objectStorage } from "./storage";
 
 /**
  * Livro de ocorrências da van. O motorista registra em dois toques o que aconteceu no trajeto; a família da criança
@@ -25,6 +26,29 @@ const isKind = (k: unknown): k is Kind => typeof k === "string" && k in KINDS;
 const clean = (raw: unknown, max: number) => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const nameOf = (kid: typeof childrenTable.$inferSelect) => kid.preferredName || kid.name;
 const LINK = (id: number) => `/ocorrencias?id=${id}`;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** Uploads liberados para cada van (só esses caminhos podem virar foto de ocorrência): caminho → van, por 30 min. */
+const issued = new Map<string, { vanId: number; at: number }>();
+function origin(req: Request) {
+  const configured = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "");
+  if (configured) return configured;
+  return `${(req.get("x-forwarded-proto") || req.protocol).split(",")[0]}://${req.get("x-forwarded-host") || req.get("host")}`;
+}
+/** Entrega a foto só se for imagem de verdade; nada de HTML servido pelo nosso domínio. */
+async function sendPhoto(res: Response, path: string | null) {
+  if (!path) { res.status(404).json({ error: "Sem foto" }); return; }
+  try {
+    const object = await objectStorage.openObjectEntity(path);
+    if (!PHOTO_TYPES.includes(object.contentType)) { res.status(415).json({ error: "Arquivo inválido" }); return; }
+    res.setHeader("Content-Type", object.contentType);
+    res.setHeader("Content-Length", object.size);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    object.stream.pipe(res);
+  } catch { res.status(404).json({ error: "Sem foto" }); }
+}
 
 type Row = typeof vanLogTable.$inferSelect;
 function view(row: Row, kids: Map<number, typeof childrenTable.$inferSelect>) {
@@ -32,7 +56,7 @@ function view(row: Row, kids: Map<number, typeof childrenTable.$inferSelect>) {
   return {
     id: row.id, kind: row.kind, label: isKind(row.kind) ? KINDS[row.kind].label : "Ocorrência", alert: isKind(row.kind) && KINDS[row.kind].alert,
     note: row.note, driverName: row.driverName, childId: row.childId, childName: kid ? nameOf(kid) : null, childPhotoUrl: kid?.photoUrl ?? null,
-    lat: row.lat, lng: row.lng, ackAt: row.ackAt, ackBy: row.ackBy, createdAt: row.createdAt, ...brTime(row.createdAt),
+    lat: row.lat, lng: row.lng, hasPhoto: Boolean(row.photoPath), ackAt: row.ackAt, ackBy: row.ackBy, createdAt: row.createdAt, ...brTime(row.createdAt),
   };
 }
 async function kidsById(ids: (number | null)[]) {
@@ -52,6 +76,26 @@ router.get("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   res.json({ kinds: Object.entries(KINDS).map(([id, k]) => ({ id, label: k.label, van: k.van, alert: k.alert })), items: rows.map((row) => view(row, kids)) });
 });
 
+/** O motorista pede onde enviar a foto (o celular já reduz a imagem antes). */
+router.post("/driver/:code/ocorrencias/foto-url", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
+  if (!allowed(`vanphoto:${van.id}`, 40, 60 * 60_000)) { res.status(429).json({ error: "Muitas fotos seguidas. Aguarde alguns minutos." }); return; }
+  const uploadURL = await objectStorage.getObjectEntityUploadURL(origin(req));
+  const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
+  const now = Date.now();
+  for (const [k, v] of issued) if (now - v.at > 30 * 60_000) issued.delete(k);
+  issued.set(objectPath, { vanId: van.id, at: now });
+  res.json({ uploadURL, objectPath });
+});
+
+router.get("/driver/:code/ocorrencias/:id/foto", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  const id = Number(req.params.id);
+  const [row] = van && Number.isInteger(id) ? await db.select().from(vanLogTable).where(and(eq(vanLogTable.id, id), eq(vanLogTable.vanId, van.id))) : [];
+  await sendPhoto(res, row?.photoPath ?? null);
+});
+
 router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
@@ -65,12 +109,20 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   if (kind === "outro" && note.length < 3) { res.status(400).json({ error: "Escreva o que aconteceu" }); return; }
   if (!allowed(`vanlog:${van.id}`, 30, 60 * 60_000)) { res.status(429).json({ error: "Muitas ocorrências seguidas. Aguarde alguns minutos." }); return; }
 
+  // Foto: só um caminho que esta van acabou de receber para enviar, e que já tem uma imagem salva.
+  let photoPath: string | null = null;
+  if (typeof req.body?.photo === "string" && req.body.photo) {
+    const ticket = issued.get(req.body.photo);
+    const ok = ticket?.vanId === van.id && await objectStorage.openObjectEntity(req.body.photo).then((o) => { (o.stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.(); return PHOTO_TYPES.includes(o.contentType); }).catch(() => false);
+    if (!ok) { res.status(400).json({ error: "A foto não chegou. Tire de novo." }); return; }
+    photoPath = req.body.photo; issued.delete(req.body.photo);
+  }
   const fresh = van.locationAt && Date.now() - van.locationAt.getTime() < 15 * 60_000;
-  const base = { vanId: van.id, kind, note, driverName: van.driverName, lat: fresh ? van.lat : null, lng: fresh ? van.lng : null };
+  const base = { vanId: van.id, kind, note, photoPath, driverName: van.driverName, lat: fresh ? van.lat : null, lng: fresh ? van.lng : null };
   const rows = await db.insert(vanLogTable).values(kids.length ? kids.map((kid) => ({ ...base, childId: kid.id })) : [{ ...base, childId: null }]).returning();
   const { time } = brTime();
   const label = KINDS[kind].label;
-  const said = note ? `: “${note}”` : ".";
+  const said = (note ? `: “${note}”` : ".") + (photoPath ? " Com foto." : "");
   // Aviso que não pode ser desligado (saúde) usa um tipo sem grupo de preferência.
   const type = KINDS[kind].alert ? "vanalert" : "van";
   if (kids.length) {
@@ -102,6 +154,17 @@ router.get("/ocorrencias", async (req, res): Promise<void> => {
   const rows = scope.length ? await db.select().from(vanLogTable).where(and(gt(vanLogTable.createdAt, since), or(...scope))).orderBy(desc(vanLogTable.createdAt)).limit(80) : [];
   const vans = vanIds.length ? await db.select({ id: vansTable.id, driverName: vansTable.driverName, code: vansTable.code }).from(vansTable).where(inArray(vansTable.id, vanIds)) : [];
   res.json({ items: rows.map((row) => view(row, new Map(kids.map((kid) => [kid.id, kid])))), vans: vans.map((v) => ({ id: v.id, driverName: v.driverName })) });
+});
+
+/** Foto da ocorrência para a família: da criança dela, ou da van toda em que a criança anda. */
+router.get("/ocorrencias/:id/foto", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const id = Number(req.params.id);
+  const [row] = Number.isInteger(id) ? await db.select().from(vanLogTable).where(eq(vanLogTable.id, id)) : [];
+  const root = await familyOwnerId(userId);
+  const kids = row ? await db.select().from(childrenTable).where(eq(childrenTable.familyId, root)) : [];
+  const mine = row && (row.childId ? kids.some((k) => k.id === row.childId) : kids.some((k) => k.vanId === row.vanId));
+  await sendPhoto(res, mine ? row!.photoPath : null);
 });
 
 router.post("/ocorrencias/:id/ciente", async (req, res): Promise<void> => {
