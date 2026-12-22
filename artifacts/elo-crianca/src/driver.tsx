@@ -372,23 +372,23 @@ export function DriverPage() {
         <DriverLog code={code} kids={kids} />
         </>}
         {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
-          <div className="w-full max-w-md rounded-[28px] bg-background p-5 shadow-2xl">
+          <div className="flex max-h-[calc(100dvh-24px)] w-full max-w-md flex-col rounded-[28px] bg-background p-5 shadow-2xl">
             {check.warned ? <>
-              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
               <h2 id="check-title" className="mt-3 font-display text-[22px] font-bold leading-tight">Trajeto encerrado</h2>
               <p className="mt-1.5 text-[15px] text-muted-foreground">Os pais de <b className="text-foreground">{check.warned.join(', ')}</b> foram avisados de que não houve desembarque registrado.</p>
               <button onClick={() => setCheck(null)} className="mt-5 w-full rounded-2xl bg-foreground py-3.5 text-[16px] font-semibold text-background" data-testid="button-check-close">Entendi</button>
             </> : <>
-              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
               <h2 id="check-title" className="mt-3 font-display text-[22px] font-bold leading-tight">{onboard ? 'Confira a van antes de encerrar' : 'Todos desceram'}</h2>
               <p className="mt-1.5 text-[15px] text-muted-foreground">{onboard ? 'Olhe os bancos, o fundo e o assoalho. Estas crianças embarcaram e ainda não desceram:' : 'Nenhuma criança a bordo. Pode encerrar o trajeto.'}</p>
-              {onboard > 0 && <div className="group-ios mt-3">{kids.filter(kid => kid.last?.type === 'board').map(kid => <div key={kid.id} className="flex items-center gap-3 px-4 py-3" data-testid={`check-kid-${kid.id}`}>
+              {onboard > 0 && <div className="group-ios mt-3 min-h-0 flex-1 !overflow-y-auto overscroll-contain" tabIndex={0} aria-label="Crianças a bordo">{kids.filter(kid => kid.last?.type === 'board').map(kid => <div key={kid.id} className="flex items-center gap-3 px-4 py-3" data-testid={`check-kid-${kid.id}`}>
                 <Face kid={kid} size={40} />
                 <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p><p className="text-[13px] font-semibold text-[#c0261a]">A bordo desde {kid.last?.time}</p></div>
                 <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground px-3.5 py-2 text-[13px] font-semibold text-background" data-testid={`button-check-alight-${kid.id}`}>Desceu</button>
               </div>)}</div>}
-              <button onClick={confirmFinish} disabled={check.busy} className={`mt-5 w-full rounded-2xl py-3.5 text-[16px] font-semibold disabled:opacity-60 ${onboard ? 'bg-[#c0261a] text-white' : 'bg-foreground text-background'}`} data-testid="button-check-finish">{check.busy ? 'Encerrando…' : onboard ? 'Conferi a van. Encerrar e avisar os pais' : 'Encerrar trajeto'}</button>
-              <button onClick={() => setCheck(null)} className="mt-2 w-full rounded-2xl py-3 text-[15px] font-semibold text-muted-foreground" data-testid="button-check-cancel">Voltar</button>
+              <button onClick={confirmFinish} disabled={check.busy} className={`mt-5 w-full shrink-0 rounded-2xl px-3 py-3.5 text-[15.5px] font-semibold leading-tight disabled:opacity-60 ${onboard ? 'bg-[#c0261a] text-white' : 'bg-foreground text-background'}`} data-testid="button-check-finish">{check.busy ? 'Encerrando…' : onboard ? 'Conferi a van. Encerrar e avisar os pais' : 'Encerrar trajeto'}</button>
+              <button onClick={() => setCheck(null)} className="mt-2 w-full shrink-0 rounded-2xl py-3 text-[15px] font-semibold text-muted-foreground" data-testid="button-check-cancel">Voltar</button>
             </>}
           </div>
         </div>}

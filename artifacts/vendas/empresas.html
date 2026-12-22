@@ -327,6 +327,17 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 @media(max-width:860px){.kit .grid{grid-template-columns:1fr;gap:3rem}.kit .pic{max-width:460px;width:100%;margin:0 auto;order:2}}
 .help .grid{direction:rtl}.help .grid>*{direction:ltr}
 @media(max-width:860px){.help .grid{direction:ltr}}
+
+/* ===== motivos, conferência e carteira ===== */
+.mot{background:#fff}.mot ul{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:1.1rem;margin-top:3.2rem}
+.mot a{display:flex;flex-direction:column;height:100%;min-height:236px;padding:1.6rem 1.5rem 1.5rem;border-radius:28px;background:var(--tf-l);color:var(--ink);text-decoration:none;transition:transform .35s cubic-bezier(.2,.8,.3,1),box-shadow .35s}
+.mot a:hover{transform:translateY(-5px);box-shadow:0 30px 50px -34px rgba(8,70,65,.6)}
+.mot svg{width:34px;height:34px;fill:none;stroke:#0f8f80;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mot b{margin-top:auto;padding-top:1.4rem;font-family:'Tsukimi Rounded',sans-serif;font-size:1.42rem;line-height:1.12;letter-spacing:-.02em}.mot span{margin-top:.5rem;color:var(--mut);line-height:1.42}
+.mot li:first-child a{background:linear-gradient(150deg,#0b1f1e,#12574f 70%,#17a08f);color:#fff}.mot li:first-child span{color:rgba(255,255,255,.84)}.mot li:first-child svg{stroke:#8ff0e2}
+@media(max-width:900px){.mot ul{grid-template-columns:1fr 1fr}}@media(max-width:520px){.mot ul{gap:.7rem;margin-top:2.2rem}.mot a{min-height:206px;padding:1.2rem 1.1rem;border-radius:24px}.mot b{font-size:1.2rem}.mot span{font-size:.95rem}}
+#confere{padding-bottom:6rem}
+.wal{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%)}
 </style>
 </head>
 <body>
@@ -360,6 +371,16 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <section class="banner" aria-label="Embarque seguro, pais tranquilos">
   <img class="reveal" src="img/embarque-seguro.jpg?v=5" srcset="img/embarque-seguro-1000.jpg?v=5 1000w, img/embarque-seguro.jpg?v=5 2048w" sizes="100vw" alt="Van e ônibus escolares e uma criança com a pulseira ELO de QR Code. Embarque seguro, pais tranquilos: cada criança identificada na entrada e na saída da van e do ônibus escolar." width="2048" height="1152">
 </section>
+
+<section class="mot" id="motivos"><div class="wrap">
+  <div class="center"><h2 class="reveal">Quatro motivos<br>para começar.</h2></div>
+  <ul>
+    <li class="reveal"><a href="#ganhe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h13.5A2.5 2.5 0 0 1 20 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.500z"/><path d="M4 7.5 15 4v3.500M16 13.800h.01"/></svg><b>Ganhe todo mês</b><span>Parte da mensalidade de cada família que você trouxer.</span></a></li>
+    <li class="reveal d1"><a href="#motorista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.500c0 4.6 3 7.9 7.5 9.5 4.5-1.6 7.5-4.9 7.5-9.500V6z"/><path d="m8.8 12 2.3 2.3 4.2-4.5"/></svg><b>Mais segurança</b><span>Hora certa de quem subiu e de quem desceu.</span></a></li>
+    <li class="reveal d2"><a href="#confere"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 19.500c.5-3.6 2.8-5.5 6-5.5 1.4 0 2.6.3 3.6 1M14.5 18l2.2 2.2 4.3-4.6"/></svg><b>Ninguém esquecido</b><span>O app confere a van antes de encerrar.</span></a></li>
+    <li class="reveal d2"><a href="#rota"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.3 18.500H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-6h6.7"/></svg><b>Rota pronta</b><span>Paradas na melhor ordem, com voz.</span></a></li>
+  </ul>
+</div></section>
 
 <section class="kit" id="kit"><div class="wrap grid">
   <div class="pic reveal"><img src="img/kit-adesivos.jpg?v=1" width="568" height="710" loading="lazy" alt="Cartela de adesivos ELO em frente a uma van e um ônibus escolar com o adesivo aplicado"></div>
@@ -416,6 +437,15 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <ul class="pts reveal d2"><li><b>1</b>Toca no nome da criança</li><li><b>2</b>Vê o que os pais liberaram</li><li><b>3</b>Liga com um toque</li></ul>
   </div>
   <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-ficha.webp?v=1" alt="Ficha da criança no app do motorista: botão Ligar para o responsável, alergia a amendoim e carteirinha do plano de saúde" loading="lazy" width="780" height="1688"></div></div></figure>
+</div></section>
+
+<section class="driver" id="confere"><div class="wrap grid">
+  <div class="txt">
+    <h2 class="reveal">Ninguém fica<br>na van.</h2>
+    <p class="sub reveal d1">Na hora de encerrar, o app mostra quem embarcou e ainda não desceu. Você olha os bancos e confirma.</p>
+    <ul class="pts reveal d2"><li><b>1</b>Vê os nomes na tela</li><li><b>2</b>Confere os bancos e o fundo</li><li><b>3</b>Sobrou alguém? Pais avisados</li></ul>
+  </div>
+  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-confere.webp?v=1" alt="Aviso no app do motorista: confira a van antes de encerrar, com duas crianças que ainda constam a bordo" loading="lazy" width="780" height="1688"></div></div></figure>
 </div></section>
 
 <section class="kit crew" id="equipe"><div class="wrap grid">
@@ -498,12 +528,20 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   </div>
 </div></section>
 
+<section class="pnl wal" id="carteira"><div class="wrap center">
+  <h2 class="reveal">Sua carteira,<br>no celular.</h2>
+  <p class="sub reveal d1">Quanto você tem a receber, o que já caiu no Pix e como foi o mês do seu transporte.</p>
+  <div class="duo reveal d1"><div class="win"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-motorista-resumo.webp?v=1" width="1800" height="1125" loading="lazy" alt="Resumo do motorista no computador: embarques, faltas, chegada média e gráficos por dia"></div><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-carteira.webp?v=1" alt="Carteira do motorista no celular com o valor a receber, os ganhos do mês e a chave Pix" loading="lazy" width="780" height="1688"></div></div></div>
+  <ul class="can reveal d2"><li><b>A receber</b><span>Os meses fechados que ainda vão para o seu Pix.</span></li><li><b>Extrato</b><span>Ganho, mensalidade e resultado de cada mês.</span></li><li><b>Por família</b><span>Quanto cada criança rende para você.</span></li><li><b>Resumo</b><span>Embarques, faltas e chegada média, em gráficos.</span></li></ul>
+  <p class="note">App ELO Transporte com dados de exemplo.</p>
+</div></section>
+
 <section class="price" id="ganhe"><div class="wrap center">
   <p class="eyebrow reveal">Indique e ganhe</p>
   <h2 class="reveal d1">Parte da<br><span class="grad">mensalidade é sua.</span></h2>
   <p class="sub reveal d2">Cada família que assina pelo seu código rende <span data-pct="motorista">50%</span> da mensalidade para você, todo mês, enquanto ela estiver ativa.</p>
   <div class="plans">
-    <div class="plan hl reveal"><p class="who">Motorista</p><p class="val grad"><i data-pct="motorista" style="font-style:normal">50%</i><span>por família</span></p><p>App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos. Com <b data-empata>10</b> crianças no plano mensal, o app já se paga.</p></div>
+    <div class="plan hl reveal"><p class="who">Motorista</p><p class="val grad"><i data-pct="motorista" style="font-style:normal">50%</i><span>por família</span></p><p>App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos. Com <b data-empata>10</b> crianças no plano mensal, o app já se paga. O que passar disso é seu.</p></div>
     <template data-fora-do-foco="escola"><div class="plan reveal d1"><p class="who">Escola</p><p class="val">50%<span>por família</span></p><p>Das famílias que entram pelo código da escola. Sem mensalidade.</p></div></template>
     <div class="plan reveal d2"><p class="who">Pais</p><p class="val">R$&nbsp;14,99<span>por mês</span></p><p>No plano anual. A pulseira vai de presente. Indicou, ganha desconto no próprio plano.</p></div>
   </div>
