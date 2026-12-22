@@ -61,3 +61,5 @@
 }
 @keyframes pn-up{from{transform:translateY(40px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pn-drawer{animation:none}}
+
+@media (max-width:900px){.pn-tabs:has(a:nth-child(7)){overflow-x:auto;scrollbar-width:none}.pn-tabs:has(a:nth-child(7)) a{flex:0 0 66px}}/* adm-scroll: menu do administrador rola de lado no celular */

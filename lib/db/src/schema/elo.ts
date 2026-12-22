@@ -63,6 +63,10 @@ export const orgsTable = pgTable("elo_orgs", {
   email: text("email").notNull().unique(),
   phone: text("phone").notNull().default(""),
   city: text("city").notNull().default(""),
+  /** Endereço da escola no mapa: marca a chegada do transporte e entra na rota do motorista. */
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  addressLabel: text("address_label"),
   passwordHash: text("password_hash").notNull(),
   pixKey: text("pix_key"),
   /** Cadastro de parceiro da escola (Indique e Ganhe). A empresa tem um por veículo. */
@@ -91,6 +95,8 @@ export const vansTable = pgTable("elo_vans", {
   orgId: integer("org_id").references(() => orgsTable.id, { onDelete: "set null" }),
   /** Chave do celular do motorista. O código da van os pais também têm; ficha, telefone e documentos exigem esta chave. */
   driverKey: text("driver_key"),
+  /** Código público do crachá (/cracha/CÓDIGO): mostra só o motorista e o veículo, nunca as crianças. */
+  badgeCode: text("badge_code"),
   /** Veículo de demonstração: a posição é calculada pelo servidor ao longo de um trajeto real. */
   isDemo: boolean("is_demo").notNull().default(false),
   createdBy: integer("created_by").references(() => usersTable.id, { onDelete: "set null" }),
@@ -101,7 +107,43 @@ export const vansTable = pgTable("elo_vans", {
   locationAt: timestamp("location_at", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode)]);
+
+/** Auxiliar do motorista: tem acesso próprio só para embarque, desembarque, rota e ocorrências. */
+export const vanHelpersTable = pgTable("elo_van_helpers", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  key: text("key").notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Chegada do veículo à escola, marcada pelo GPS. Uma por escola e período do dia. */
+export const vanArrivalsTable = pgTable("elo_van_arrivals", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  schoolId: integer("school_id").references(() => orgsTable.id, { onDelete: "cascade" }),
+  placeKey: text("place_key").notNull(),
+  label: text("label").notNull(),
+  date: date("date", { mode: "string" }).notNull(),
+  period: text("period").notNull(),
+  onboard: integer("onboard").notNull().default(0),
+  arrivedAt: timestamp("arrived_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("elo_van_arrivals_once").on(t.vanId, t.placeKey, t.date, t.period)]);
+
+/** Brindes do motorista: adesivo ao trazer a primeira família e o kit ao bater a meta. */
+export const vanKitsTable = pgTable("elo_van_kits", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  level: text("level").notNull(),
+  status: text("status").notNull().default("pedido"),
+  address: jsonb("address").$type<{ name: string; phone: string; cep: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string; size?: string }>().notNull(),
+  trackingCode: text("tracking_code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("elo_van_kits_once").on(t.vanId, t.level)]);
 
 /**
  * Livro de ocorrências da van: o motorista registra o que aconteceu no trajeto (atraso, objeto esquecido, criança que
@@ -236,6 +278,8 @@ export const routinesTable = pgTable("elo_routines", {
   category: text("category").notNull(),
   status: text("status").notNull().default("pending"),
   place: text("place"),
+  /** Quem fez a leitura (motorista ou auxiliar). */
+  byName: text("by_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

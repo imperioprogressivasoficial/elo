@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'wouter';
-import { Building2, GraduationCap, Map as MapIcon, Percent, Users } from 'lucide-react';
+import { Building2, Calculator, Gift, GraduationCap, Map as MapIcon, Percent, Users } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { fmtPhone } from '@/ficha';
+import { CustosTab, KitsTab } from '@/custos';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { call, Empty, Head, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
 
@@ -31,11 +32,13 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   const [van, setVan] = useState<number | null>(null);
   const [q, setQ] = useState('');
   useEffect(() => setQ(''), [tab]);
-  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'comissao', label: 'Comissão', icon: Percent }];
+  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'comissao', label: 'Comissão', icon: Percent }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'custos', label: 'Custos', icon: Calculator }];
   const has = (...v: (string | null)[]) => !q || v.some(x => x && norm(x).includes(norm(q)));
   const search = <div className="pn-bar"><input className="pn-in flex-1" placeholder="Buscar" aria-label="Buscar" value={q} onChange={e => setQ(e.target.value)} data-testid="admin-search" /></div>;
   const body = () => {
     if (tab === 'comissao') return <Rules headers={headers} />;
+    if (tab === 'brindes') return <KitsTab headers={headers} />;
+    if (tab === 'custos') return <CustosTab headers={headers} />;
     if (!data) return <div className="skeleton h-[60dvh] rounded-[22px]" />;
     if (tab === 'criancas') { const list = data.children.filter(c => has(c.name, c.family, c.school, c.van)); return <><Head title="Crianças" text={`${data.children.length} cadastradas · ${data.children.filter(c => c.active).length} com plano pago`} />{search}<div className="pn-list">{list.map(c => <div key={c.id} className="pn-row"><span className="tx"><b>{c.name}</b><small>{[c.family, c.school, c.van].filter(Boolean).join(' · ')}</small></span><span className="pn-st max-sm:hidden">{c.paidUntil ? `${c.active ? 'Pago até' : 'Venceu em'} ${day(c.paidUntil)}` : 'Sem plano'}</span><span className={`pn-st ${c.status}`}>{STATUS[c.status]}</span></div>)}{!list.length && <Empty title="Nenhuma criança" text="As crianças aparecem quando as famílias cadastram." />}</div></>; }
     if (tab === 'familias') { const list = data.families.filter(f => has(f.name, f.email, f.phone)); return <><Head title="Famílias" text={`${data.families.length} contas`} />{search}<div className="pn-list">{list.map(f => <div key={f.id} className="pn-row"><span className="tx"><b>{f.name}</b><small>{f.email} · {fmtPhone(f.phone)}</small></span><span className="pn-st">{f.children} {f.children === 1 ? 'criança' : 'crianças'}</span><span className="text-[13px] text-muted-foreground max-sm:hidden">desde {day(f.createdAt)}</span></div>)}{!list.length && <Empty title="Nenhuma família" text="Os cadastros aparecem aqui na hora." />}</div></>; }

@@ -411,6 +411,7 @@ function PlacesEditor({ childId, places, onSaved }: { childId: number; places: P
   return <div className="divide-y divide-foreground/10" data-testid="places-editor">
     {row('home')}
     {editing === 'home' && search()}
+    {(editing === 'home' || !places.home) && <p className="py-2.5 text-[13px] text-muted-foreground">O motorista do transporte conectado vê este ponto para montar a rota.</p>}
     {row('school')}
     {editing === 'school' && search()}
     {msg && <p className="pt-2 text-[13px] text-destructive">{msg}</p>}

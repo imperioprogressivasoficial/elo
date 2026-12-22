@@ -1,12 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, like, lt } from "drizzle-orm";
-import { absencesTable, childDocumentsTable, childrenTable, db, orgsTable, partnersTable, routinesTable, usersTable, vanLogTable, vansTable } from "@workspace/db";
+import { absencesTable, childDocumentsTable, childrenTable, db, orgsTable, partnersTable, routinesTable, usersTable, vanArrivalsTable, vanLogTable, vansTable } from "@workspace/db";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { absencesOn } from "../lib/faltas";
 import { createOrgSession, dayBoard, destroyOrgSession, orgScope, sessionOrg, type Org } from "../lib/painel";
 import { allowed, ipOf } from "./achados";
-import { BAND_READ, brTime, DEMO_DOMAIN, newBandCode, newDriverKey, newVanCode, sendDocument, vanByCode } from "./elo";
+import { BAND_READ, brTime, DEMO_DOMAIN, geocode, newBandCode, newDriverKey, newVanCode, sendDocument, vanByCode } from "./elo";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
@@ -18,7 +18,7 @@ import { objectStorage } from "./storage";
  * com o código dela; a empresa vê os veículos dela e as crianças que andam neles.
  */
 const router: IRouter = Router();
-const publicOrg = (o: Org) => ({ id: o.id, kind: o.kind, code: o.code, name: o.name, contactName: o.contactName, email: o.email, phone: o.phone, city: o.city, pixKey: o.pixKey, isDemo: o.isDemo });
+const publicOrg = (o: Org) => ({ id: o.id, kind: o.kind, code: o.code, name: o.name, contactName: o.contactName, email: o.email, phone: o.phone, city: o.city, pixKey: o.pixKey, isDemo: o.isDemo, place: o.lat != null && o.lng != null ? { lat: o.lat, lng: o.lng, label: o.addressLabel || o.name } : null });
 const digits = (raw: unknown) => String(raw ?? "").replace(/\D/g, "").slice(0, 13);
 const kidLabel = (k: { name: string; preferredName: string | null }) => k.preferredName || k.name;
 
@@ -73,6 +73,11 @@ router.patch("/painel/conta", async (req, res): Promise<void> => {
   if (b.phone !== undefined) { const phone = digits(b.phone); if (phone.length < 10) { res.status(400).json({ error: "Informe o celular com DDD." }); return; } set.phone = phone; }
   if (b.city !== undefined) set.city = clean(b.city, 80);
   if (b.pixKey !== undefined) set.pixKey = clean(b.pixKey, 120) || null;
+  if (b.place !== undefined) {
+    const p = b.place;
+    if (p !== null && (typeof p?.lat !== "number" || typeof p?.lng !== "number" || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180)) { res.status(400).json({ error: "Escolha o endereço na lista." }); return; }
+    set.lat = p ? p.lat : null; set.lng = p ? p.lng : null; set.addressLabel = p ? clean(p.label, 160) || null : null;
+  }
   if (b.newPassword) {
     if (!verifyPassword(String(b.password ?? ""), org.passwordHash)) { res.status(400).json({ error: "A senha atual não confere." }); return; }
     if (String(b.newPassword).length < 8) { res.status(400).json({ error: "A senha nova precisa de pelo menos 8 caracteres." }); return; }
@@ -89,12 +94,18 @@ router.patch("/painel/conta", async (req, res): Promise<void> => {
   res.json({ org: publicOrg(updated) });
 });
 
+router.get("/painel/endereco", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  if (!allowed(`painel-geo:${org.id}`, 60, 60 * 60_000)) { res.status(429).json({ error: "Muitas buscas seguidas. Aguarde alguns minutos." }); return; }
+  await geocode(req, res);
+});
+
 /* ---------- Ao vivo ---------- */
 
 router.get("/painel/resumo", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;
   const { kids, vans } = await orgScope(org);
-  const board = await dayBoard(kids, vans);
+  const board = await dayBoard(kids, vans, org.kind === "escola" ? org.id : undefined);
   const ids = kids.map((k) => k.id);
   const school = org.kind === "escola";
   const docs = ids.length ? await db.select({ id: childDocumentsTable.id, childId: childDocumentsTable.childId, name: childDocumentsTable.name })
@@ -147,8 +158,11 @@ router.get("/painel/historico", async (req, res): Promise<void> => {
   const reads = ids.length ? await db.select().from(routinesTable).where(and(inArray(routinesTable.childId, ids), eq(routinesTable.date, date), eq(routinesTable.category, "transport"))) : [];
   const absent = await absencesOn(ids, date);
   const logs = vans.length ? await db.select().from(vanLogTable).where(inArray(vanLogTable.vanId, vans.map((v) => v.id))).orderBy(desc(vanLogTable.createdAt)).limit(1000) : [];
+  const school = org.kind === "escola";
+  const arrivals = vans.length ? await db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), ...(school ? [eq(vanArrivalsTable.schoolId, org.id)] : []))) : [];
   const items = [
-    ...reads.map((r) => ({ id: `r${r.id}`, time: r.time, kind: r.title.startsWith("Embarcou") ? "embarque" : r.title.startsWith("Desembarcou") ? "desembarque" : "outro", title: r.title, note: r.description, child: name.get(r.childId) ?? null, van: null as string | null })),
+    ...reads.map((r) => ({ id: `r${r.id}`, time: r.time, kind: r.title.startsWith("Embarcou") ? "embarque" : r.title.startsWith("Desembarcou") ? "desembarque" : "outro", title: r.title, note: [r.description, r.byName ? `por ${r.byName}` : ""].filter(Boolean).join(" · "), child: name.get(r.childId) ?? null, van: null as string | null })),
+    ...arrivals.map((a) => ({ id: `c${a.id}`, time: brTime(a.arrivedAt).time, kind: "chegada", title: school ? "Transporte chegou" : `Chegou em ${a.label}`, note: a.onboard ? `${a.onboard} a bordo · marcado pelo GPS` : "Marcado pelo GPS", child: null as string | null, van: vanOf.get(a.vanId)?.driverName ?? null })),
     ...[...absent.values()].map((a) => ({ id: `f${a.id}`, time: brTime(a.createdAt).date === date ? brTime(a.createdAt).time : "00:00", kind: "falta", title: a.period === "dia" ? "Não vai hoje" : a.period === "ida" ? "Não vai na ida" : "Não vai na volta", note: a.note ?? "", child: name.get(a.childId) ?? null, van: null as string | null })),
     // A escola só vê ocorrência de aluno dela ou do veículo inteiro.
     ...logs.filter((l) => brTime(l.createdAt).date === date && (l.childId === null || name.has(l.childId))).map((l) => ({ id: `o${l.id}`, time: brTime(l.createdAt).time, kind: "ocorrencia", title: KINDS[l.kind as keyof typeof KINDS]?.label ?? "Ocorrência", note: l.note, child: l.childId ? name.get(l.childId) ?? null : null, van: vanOf.get(l.vanId)?.plate || l.driverName })),
@@ -185,7 +199,7 @@ router.post("/painel/vans", async (req, res): Promise<void> => {
   }
   const { error, values } = readVan(req.body ?? {});
   if (error || !values) { res.status(400).json({ error }); return; }
-  const [van] = await db.insert(vansTable).values({ ...values, code: newVanCode(), driverKey: newDriverKey(), orgId: org.id }).returning();
+  const [van] = await db.insert(vansTable).values({ ...values, code: newVanCode(), driverKey: newDriverKey(), badgeCode: newBandCode(), orgId: org.id }).returning();
   res.status(201).json({ id: van.id });
 });
 
@@ -207,7 +221,9 @@ router.post("/painel/vans/:id/acesso", async (req, res): Promise<void> => {
   if (!van) { res.status(404).json({ error: "Veículo não encontrado" }); return; }
   let key = van.driverKey;
   if (!key || (req.body?.nova === true && !org.isDemo)) { key = newDriverKey(); await db.update(vansTable).set({ driverKey: key }).where(eq(vansTable.id, van.id)); }
-  res.json({ code: van.code, url: `${siteOrigin(req)}/motorista/${van.code}?k=${encodeURIComponent(key)}` });
+  let badge = van.badgeCode;
+  if (!badge) { badge = newBandCode(); await db.update(vansTable).set({ badgeCode: badge }).where(eq(vansTable.id, van.id)); }
+  res.json({ code: van.code, badgeUrl: `${siteOrigin(req)}/cracha/${badge}`, url: `${siteOrigin(req)}/motorista/${van.code}?k=${encodeURIComponent(key)}` });
 });
 
 /* ---------- Ganhos ---------- */
@@ -256,14 +272,16 @@ router.post("/painel/demo", async (req, res): Promise<void> => {
   const [family] = await db.insert(usersTable).values({ name: "Famílias", email: `painel-${tag}${DEMO_DOMAIN}`, phone: "71999990000", passwordHash }).returning();
   const base = { contactName: "Conta de demonstração", phone: "71999990000", city: "Salvador", passwordHash, isDemo: true };
   const [school, company] = await db.insert(orgsTable).values([
-    { ...base, kind: "escola", code: newVanCode(), name: "Colégio Modelo", email: `escola-${tag}${DEMO_DOMAIN}` },
+    { ...base, kind: "escola", code: newVanCode(), name: "Colégio Modelo", email: `escola-${tag}${DEMO_DOMAIN}`, lat: DEMO_ROUTE[0][0], lng: DEMO_ROUTE[0][1], addressLabel: "Graça, Salvador" },
     { ...base, kind: "empresa", code: newVanCode(), name: "Transporte Modelo", email: `empresa-${tag}${DEMO_DOMAIN}` },
   ]).returning();
-  const vans = await db.insert(vansTable).values([["Seu João", "RKT4B21", "Sprinter"], ["Dona Márcia", "QWE7C35", "Master"], ["Paulo Reis", "PLM2D88", "Ducato"]].map(([driverName, plate, model], i) => ({ code: newVanCode(), driverKey: newDriverKey(), driverName, plate, model, driverPhone: "71999990000", driverPhotoUrl: i ? null : "/demo/motorista.jpg", isDemo: true, orgId: company.id, createdBy: family.id }))).returning();
-  const a = DEMO_ROUTE[0], h = DEMO_ROUTE[DEMO_ROUTE.length - 1];
+  const vans = await db.insert(vansTable).values([["Seu João", "RKT4B21", "Sprinter"], ["Dona Márcia", "QWE7C35", "Master"], ["Paulo Reis", "PLM2D88", "Ducato"]].map(([driverName, plate, model], i) => ({ code: newVanCode(), driverKey: newDriverKey(), badgeCode: newBandCode(), driverName, plate, model, driverPhone: "71999990000", driverPhotoUrl: i ? null : "/demo/motorista.jpg", isDemo: true, orgId: company.id, createdBy: family.id }))).returning();
+  const a = DEMO_ROUTE[0];
+  // Casas espalhadas pelo caminho, para a rota do motorista ter paradas de verdade.
+  const spots = DEMO_KIDS.map((_, i) => DEMO_ROUTE[Math.round((0.36 + (0.64 * ((i * 5) % 12)) / 11) * (DEMO_ROUTE.length - 1))]);
   const kids = await db.insert(childrenTable).values(DEMO_KIDS.map((name, i) => ({
     familyId: family.id, name, preferredName: name.split(" ")[0], bandCode: newBandCode(), photoUrl: DEMO_PHOTO[name.split(" ")[0]] ?? null, vanId: vans[i % 3].id, schoolId: school.id,
-    homeLat: h[0], homeLng: h[1], schoolLat: a[0], schoolLng: a[1], schoolLabel: "Colégio Modelo", fichaTransport: true, fichaSchool: true, fichaPhone: "71999990000",
+    homeLat: spots[i][0], homeLng: spots[i][1], homeLabel: `Casa de ${name.split(" ")[0]}`, schoolLat: a[0], schoolLng: a[1], schoolLabel: "Colégio Modelo", fichaTransport: true, fichaSchool: true, fichaPhone: "71999990000",
     allergies: i === 1 ? "Amendoim" : i === 6 ? "Leite" : null, notes: i === 1 ? "Usa bombinha para asma. Fica no bolso da frente da mochila." : null,
   }))).returning();
   const { date, time } = brTime();
@@ -274,7 +292,7 @@ router.post("/painel/demo", async (req, res): Promise<void> => {
   kids.forEach((k, i) => {
     if (i === 2) return;
     if (!morning) { rows.push({ childId: k.id, title: "Embarcou no transporte", description: BAND_READ, min: 380 + i * 2 }, { childId: k.id, title: "Desembarcou do transporte", description: BAND_READ, min: 425 + (i % 3) }); }
-    if (i % 6 !== 5) rows.push({ childId: k.id, title: "Embarcou no transporte", description: BAND_READ, min: Math.max(morning ? 0 : 720, now - 14 + (i % 7)) });
+    if (i % 6 !== 5 && i !== 6 && i !== 9) rows.push({ childId: k.id, title: "Embarcou no transporte", description: BAND_READ, min: Math.max(morning ? 0 : 720, now - 14 + (i % 7)) });
   });
   await db.insert(routinesTable).values(rows.sort((x, y) => x.min - y.min).map((r, i) => ({ childId: r.childId, title: r.title, description: r.description, date, time: at(r.min), category: "transport", status: "confirmed", place: "Transporte", createdAt: new Date(Date.now() - (rows.length - i) * 1000) })));
   await db.insert(absencesTable).values({ childId: kids[2].id, date, period: "dia", note: "Consulta médica", byName: "Responsável", seenAt: new Date() });

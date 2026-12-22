@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
 import { and, eq, gt, inArray } from "drizzle-orm";
-import { childrenTable, db, orgSessionsTable, orgsTable, vansTable } from "@workspace/db";
+import { childrenTable, db, orgSessionsTable, orgsTable, vanArrivalsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent, type Absence } from "./faltas";
-import { brTime, demoLive, lastBandEvents } from "../routes/elo";
+import { brTime, demoLive, driverPhotoUrl, lastBandEvents } from "../routes/elo";
 
 export type Org = typeof orgsTable.$inferSelect;
 type Kid = typeof childrenTable.$inferSelect;
@@ -60,17 +60,18 @@ export function vanLive(van: VanRow) {
 }
 
 /** Situação do dia de cada criança e de cada veículo. */
-export async function dayBoard(kids: Kid[], vans: VanRow[]) {
+export async function dayBoard(kids: Kid[], vans: VanRow[], schoolId?: number) {
   const { date, time } = brTime();
   const hour = Number(time.slice(0, 2));
   const ids = kids.map((k) => k.id);
-  const [last, absent] = await Promise.all([lastBandEvents(ids), absencesOn(ids, date)]);
+  const [last, absent, arrivals] = await Promise.all([lastBandEvents(ids), absencesOn(ids, date), vans.length ? db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), eq(vanArrivalsTable.period, hour < 12 ? "manha" : "tarde"), ...(schoolId ? [eq(vanArrivalsTable.schoolId, schoolId)] : []))) : Promise.resolve([] as (typeof vanArrivalsTable.$inferSelect)[])]);
   const status = new Map(kids.map((k) => [k.id, dayStatus(last.get(k.id), absent.get(k.id), hour)]));
   return {
     date, time, last, absent, status,
     vans: vans.map((van) => {
       const mine = kids.filter((k) => k.vanId === van.id);
-      return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: van.driverPhotoUrl, plate: van.plate, model: van.model, ...vanLive(van), children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
+      const arrival = arrivals.filter((a) => a.vanId === van.id).sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())[0];
+      return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: driverPhotoUrl(van), arrivedAt: arrival ? brTime(arrival.arrivedAt).time : null, arrivedLabel: arrival?.label ?? null, plate: van.plate, model: van.model, ...vanLive(van), children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
     }),
   };
 }

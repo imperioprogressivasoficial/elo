@@ -321,6 +321,9 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .kit{background:#fff}.kit .grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:5rem;align-items:center}
 .kit .pic{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 80px -44px rgba(8,70,65,.55)}.kit .pic img{display:block;width:100%;height:100%;object-fit:cover}
 .need{list-style:none;margin-top:2.6rem}.need li{display:flex;gap:1.1rem;align-items:flex-start;padding:1.25rem 0;border-top:1px solid #e6eceb}.need svg{width:26px;height:26px;flex:none;fill:none;stroke:#0f8f80;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-top:.1rem}.need b{display:block;font-size:1.15rem;letter-spacing:-.015em}.need span{color:var(--mut)}
+#rota{padding-bottom:6rem;overflow:hidden}#rota+.driver{padding-top:5rem}#rota+.driver{background:linear-gradient(180deg,#071413,#0b2220 60%,#071413)}
+.crew{background:var(--tf-l)}.crew .grid{grid-template-columns:1.1fr .9fr}.kit .badge{position:relative;display:grid;place-items:end center;background:radial-gradient(90% 60% at 50% 20%,#7fe3d6,#12a393 70%,#0c6f65);aspect-ratio:4/5}.kit .badge img{position:relative;width:54%;height:auto;margin-bottom:7%;border-radius:26px;object-fit:contain;filter:drop-shadow(0 34px 34px rgba(4,40,36,.5));transform-origin:50% -20%;animation:pend 6s ease-in-out infinite}
+.kit .badge:before{content:'';position:absolute;left:50%;top:-4%;width:26px;height:31%;margin-left:-13px;border-radius:0 0 7px 7px;background:linear-gradient(90deg,#0b2a28,#17544d 50%,#0b2a28);transform-origin:50% 0;animation:pend 6s ease-in-out infinite;z-index:1}@keyframes pend{0%,100%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}}@media(prefers-reduced-motion:reduce){.kit .badge img,.kit .badge:before{animation:none}}
 @media(max-width:860px){.kit .grid{grid-template-columns:1fr;gap:3rem}.kit .pic{max-width:460px;width:100%;margin:0 auto;order:2}}
 .help .grid{direction:rtl}.help .grid>*{direction:ltr}
 @media(max-width:860px){.help .grid{direction:ltr}}
@@ -361,12 +364,12 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <section class="kit" id="kit"><div class="wrap grid">
   <div class="pic reveal"><img src="img/kit-adesivos.jpg?v=1" width="568" height="710" loading="lazy" alt="Cartela de adesivos ELO em frente a uma van e um ônibus escolar com o adesivo aplicado"></div>
   <div>
-    <h2 class="reveal">Você recebe<br>o kit ELO.</h2>
-    <p class="sub reveal d1">O adesivo vai no carro, na van ou no ônibus. Os pais veem de longe que aquele transporte usa o ELO.</p>
+    <h2 class="reveal">Indicou,<br>ganhou o kit.</h2>
+    <p class="sub reveal d1">Cada família que assina pelo seu código conta. Você acompanha no app e pede a entrega por lá.</p>
     <ul class="need reveal d2">
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.4h3"/></svg><div><b>Celular com NFC ou câmera</b><span>Sem NFC, a câmera lê o QR Code da pulseira.</span></div></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.7a9 9 0 0 1 12 0M9.4 16.2a4.4 4.4 0 0 1 5.2 0"/><circle cx="12" cy="19.4" r=".9" fill="#0f8f80"/></svg><div><b>Internet no celular</b><span>Para avisar os pais e mostrar o trajeto ao vivo.</span></div></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v9l-7 7H4z"/><path d="M20 13h-7v7"/></svg><div><b>Adesivo no veículo</b><span>Vem no kit. Todo veículo com ELO usa.</span></div></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v9l-7 7H4z"/><path d="M20 13h-7v7"/></svg><div><b>Primeira família: adesivo</b><span>Vai para o seu carro, van ou ônibus.</span></div></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5V21"/></svg><div><b>Bateu a meta: caixa ELO</b><span>Crachá, blusa, pulseira, caneta e caderno.</span></div></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.4h3"/></svg><div><b>Para começar, só o celular</b><span>Com internet e NFC. Sem NFC, a câmera lê o QR Code.</span></div></li>
     </ul>
   </div>
 </div></section>
@@ -378,7 +381,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <p class="sub reveal d2">Mapa ao vivo com o rosto da criança, cada embarque com horário e os documentos que o motorista pode abrir.</p>
   </div>
   <div class="vstage reveal d1">
-    <div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><video src="img/app-elo-3.mp4?v=1" poster="img/app-elo-3-poster.jpg?v=1" autoplay muted loop playsinline preload="metadata" aria-label="Vídeo do app ELO Criança: aviso de falta, mapa ao vivo, histórico e o motorista aproximando o celular da pulseira"></video></div></div>
+    <div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><video src="img/app-elo-4.mp4?v=1" poster="img/app-elo-4-poster.jpg?v=1" autoplay muted loop playsinline preload="metadata" aria-label="Vídeo do app ELO Criança: aviso de falta, mapa ao vivo, histórico e o motorista aproximando o celular da pulseira"></video></div></div>
     <span class="vchip a" aria-hidden="true"><i></i><span>Mapa ao vivo<small>casa, escola e o caminho</small></span></span>
     <span class="vchip b" aria-hidden="true"><i></i><span>Helena embarcou<small>07:14 · os pais já sabem</small></span></span>
     <span class="vchip c" aria-hidden="true"><i></i><span>Liberação do colégio<small>o motorista abre se precisar</small></span></span>
@@ -388,13 +391,22 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <p class="note">App ELO Criança com dados de exemplo.</p>
 </div></section>
 
+<section class="driver help" id="rota"><div class="wrap grid">
+  <div class="txt">
+    <h2 class="reveal">A rota pronta,<br>dentro do app.</h2>
+    <p class="sub reveal d1">O ELO põe as casas e a escola na melhor ordem e guia o motorista curva a curva, com voz. Sem abrir outro mapa.</p>
+    <ul class="pts reveal d2"><li><b>1</b>Quem não vai hoje já fica fora</li><li><b>2</b>Aproxima a pulseira em cada parada</li><li><b>3</b>O GPS marca a chegada na escola</li></ul>
+  </div>
+  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-rota.webp?v=1" alt="Rota no app do motorista: próxima curva, caminho no mapa e a parada seguinte com o botão Aproximar pulseira" loading="lazy" width="780" height="1688"></div></div></figure>
+</div></section>
+
 <section class="driver" id="motorista"><div class="wrap grid">
   <div class="txt">
     <h2 class="reveal">O motorista aproxima.<br>Os pais sabem.</h2>
     <p class="sub reveal d1">Na entrada e na saída, o motorista aproxima o celular da pulseira. O app reconhece a criança e avisa a família na hora, com o horário.</p>
     <ul class="pts reveal d2"><li><b>1</b>Aproxima o celular da pulseira (NFC)</li><li><b>2</b>O app mostra quem embarcou</li><li><b>3</b>Os pais recebem o aviso</li></ul>
   </div>
-  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-2.jpg?v=1" alt="Tela do motorista no app ELO depois de aproximar a pulseira: Helena embarcou" loading="lazy"></div></div></figure>
+  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-3.jpg?v=1" alt="Tela do motorista no app ELO depois de aproximar a pulseira: Helena embarcou" loading="lazy"></div></div></figure>
 </div></section>
 
 <section class="driver help" id="ficha"><div class="wrap grid">
@@ -404,6 +416,19 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <ul class="pts reveal d2"><li><b>1</b>Toca no nome da criança</li><li><b>2</b>Vê o que os pais liberaram</li><li><b>3</b>Liga com um toque</li></ul>
   </div>
   <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-ficha.webp?v=1" alt="Ficha da criança no app do motorista: botão Ligar para o responsável, alergia a amendoim e carteirinha do plano de saúde" loading="lazy" width="780" height="1688"></div></div></figure>
+</div></section>
+
+<section class="kit crew" id="equipe"><div class="wrap grid">
+  <div>
+    <h2 class="reveal">Crachá e<br>auxiliar.</h2>
+    <p class="sub reveal d1">Quem está na porta da van tem nome e foto.</p>
+    <ul class="need reveal d2">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="6" width="14" height="15" rx="2.6"/><path d="M12 6V2.5M9 17.5c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4"/><circle cx="12" cy="11.6" r="1.9"/></svg><div><b>Crachá do motorista</b><span>Foto, placa e QR Code. Os pais apontam a câmera e conferem.</span></div></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2.8 20c.7-3.7 3.1-5.6 6.2-5.6s5.5 1.9 6.2 5.6M18.5 8v6M15.5 11h6"/></svg><div><b>Auxiliar com acesso próprio</b><span>Ele aproxima as pulseiras enquanto o motorista dirige.</span></div></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="M12 7v5.2l3.4 2"/></svg><div><b>Quem registrou, e a hora</b><span>Cada leitura fica no nome de quem fez.</span></div></li>
+    </ul>
+  </div>
+  <div class="pic badge reveal d1"><img src="img/cracha.webp?v=2" width="680" height="1114" loading="lazy" alt="Crachá ELO do motorista com foto, nome, placa, veículo e QR Code"></div>
 </div></section>
 
 <section class="pnl" id="painel"><div class="wrap center">

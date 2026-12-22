@@ -321,6 +321,9 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .kit{background:#fff}.kit .grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:5rem;align-items:center}
 .kit .pic{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 80px -44px rgba(8,70,65,.55)}.kit .pic img{display:block;width:100%;height:100%;object-fit:cover}
 .need{list-style:none;margin-top:2.6rem}.need li{display:flex;gap:1.1rem;align-items:flex-start;padding:1.25rem 0;border-top:1px solid #e6eceb}.need svg{width:26px;height:26px;flex:none;fill:none;stroke:#0f8f80;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-top:.1rem}.need b{display:block;font-size:1.15rem;letter-spacing:-.015em}.need span{color:var(--mut)}
+#rota{padding-bottom:6rem;overflow:hidden}#rota+.driver{padding-top:5rem}#rota+.driver{background:linear-gradient(180deg,#071413,#0b2220 60%,#071413)}
+.crew{background:var(--tf-l)}.crew .grid{grid-template-columns:1.1fr .9fr}.kit .badge{position:relative;display:grid;place-items:end center;background:radial-gradient(90% 60% at 50% 20%,#7fe3d6,#12a393 70%,#0c6f65);aspect-ratio:4/5}.kit .badge img{position:relative;width:54%;height:auto;margin-bottom:7%;border-radius:26px;object-fit:contain;filter:drop-shadow(0 34px 34px rgba(4,40,36,.5));transform-origin:50% -20%;animation:pend 6s ease-in-out infinite}
+.kit .badge:before{content:'';position:absolute;left:50%;top:-4%;width:26px;height:31%;margin-left:-13px;border-radius:0 0 7px 7px;background:linear-gradient(90deg,#0b2a28,#17544d 50%,#0b2a28);transform-origin:50% 0;animation:pend 6s ease-in-out infinite;z-index:1}@keyframes pend{0%,100%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}}@media(prefers-reduced-motion:reduce){.kit .badge img,.kit .badge:before{animation:none}}
 @media(max-width:860px){.kit .grid{grid-template-columns:1fr;gap:3rem}.kit .pic{max-width:460px;width:100%;margin:0 auto;order:2}}
 .help .grid{direction:rtl}.help .grid>*{direction:ltr}
 @media(max-width:860px){.help .grid{direction:ltr}}
@@ -355,7 +358,8 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <div class="center"><h2 class="reveal">A portaria<br>já sabe.</h2><p class="sub reveal d1">Sem ligar para o motorista e sem esperar resposta no grupo.</p></div>
   <div class="list">
     <div class="row reveal"><h3>Quem está chegando.</h3><p>Cada veículo no mapa, com o número de alunos a bordo.</p></div>
-    <div class="row reveal"><h3>Quem já chegou.</h3><p>O desembarque entra na lista com o horário, assim que o motorista aproxima o celular da pulseira.</p></div>
+    <div class="row reveal"><h3>O transporte chegou.</h3><p>O GPS do motorista marca a chegada sozinho. A escola não aperta nada.</p></div>
+    <div class="row reveal"><h3>Quem já desceu.</h3><p>Cada aluno entra na lista com o horário, assim que a pulseira é lida na porta.</p></div>
     <div class="row reveal"><h3>Quem não vai hoje.</h3><p>Os pais avisam a falta no app e a escola vê na mesma hora, com o motivo.</p></div>
     <div class="row reveal"><h3>O que aconteceu.</h3><p>Embarques, faltas e ocorrências ficam guardados por dia. Você baixa em planilha quando precisar.</p></div>
   </div>
@@ -371,7 +375,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <div class="grid">
     <div class="pic reveal"><img src="img/motorista2.jpg?v=5" alt="Monitora recebendo as crianças na porta do transporte escolar" width="1100" height="1375" loading="lazy"></div>
     <ol>
-      <li class="reveal"><span class="num">01</span><div><h3>Crie a conta.</h3><p>Você recebe o código da escola na hora.</p></div></li>
+      <li class="reveal"><span class="num">01</span><div><h3>Crie a conta.</h3><p>Marque o endereço da escola. O código sai na hora.</p></div></li>
       <li class="reveal d1"><span class="num">02</span><div><h3>Mande o código aos pais.</h3><p>Eles digitam no app e o aluno aparece no seu painel.</p></div></li>
       <li class="reveal d2"><span class="num">03</span><div><h3>Convide os motoristas.</h3><p>Pelo link da escola, o transporte entra no ELO já ligado a você.</p></div></li>
     </ol>

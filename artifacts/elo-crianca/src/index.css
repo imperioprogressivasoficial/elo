@@ -853,3 +853,10 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .falta-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:#a85c00;background:rgba(239,138,18,.15)}
 .dark .falta-chip{color:#ffc163}
 .contents>.text-destructive{width:100%}
+/* leitura parada: ondas do NFC, sem foto de pulseira */
+.scan-idle { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 44px; color: #fff; background: radial-gradient(90% 80% at 50% 38%, #18a493 0, #0b5f56 45%, #0a2422 100%); }
+.scan-idle .nfc-rings { width: 116px; height: 116px; }
+.route-btn { display: flex; align-items: center; gap: 14px; width: 100%; border-radius: 22px; padding: 13px 16px 13px 13px; text-align: left; background: hsl(var(--card)); box-shadow: 0 1px 2px rgba(11, 31, 30, .04), 0 14px 32px -22px rgba(11, 31, 30, .4); }
+.route-btn .ic { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; color: #fff; background: linear-gradient(145deg, #14343a, #0b1f1e); }
+.dark .route-btn .ic { background: linear-gradient(145deg, #1c5c55, #12302d); }
+.route-btn strong { display: block; font-size: 17px; font-weight: 600; } .route-btn small { display: block; font-size: 13.5px; color: hsl(var(--muted-foreground)); }

@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Map as MlMap, Marker } from 'maplibre-gl';
+import { ArrowUp, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { IconBand } from '@/components/icons';
+import { telHref } from '@/ficha';
+import { api, isDark } from '@/trajeto';
+import './rota.css';
+
+export type Fix = { lat: number; lng: number; heading: number | null; speed: number | null };
+export type RouteKid = { id: number; name: string; last: { type: 'board' | 'alight'; time: string } | null; ficha?: { phone?: string | null; allergies?: string | null } | null };
+type LL = [number, number];
+type Stop = { key: string; kind: 'home' | 'school'; lat: number; lng: number; label: string; kids: { id: number; name: string; action: 'board' | 'alight' }[]; seconds: number | null; meters: number | null };
+type Step = { leg: number; text: string; type: string; modifier: string | null; street: string; at: LL };
+export type Plan = { sentido: 'ida' | 'volta'; demo: boolean; start: { lat: number; lng: number } | null; missing: { id: number; name: string; place: 'casa' | 'escola' }[]; absent: string[]; done: number; stops: Stop[]; route: { distance: number; duration: number; coords: LL[]; steps: Step[] } | null };
+
+const dist = (a: LL, b: LL) => { const x = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180); return Math.hypot(x, b[0] - a[0]) * 111320; };
+const course = (a: LL, b: LL) => (Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI + 360) % 360;
+export const km = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+const spoken = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} metros` : `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} quilômetros`);
+export const mins = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
+export const loadPlan = (code: string, q: Record<string, string | number | undefined>) => api<Plan>(`/driver/${code}/rota?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`);
+
+/** Prepara a rota: distância acumulada de cada ponto e onde fica cada manobra. */
+function measure(plan: Plan | null) {
+  const coords = plan?.route?.coords ?? [];
+  const acc = [0]; for (let i = 1; i < coords.length; i++) acc.push(acc[i - 1] + dist(coords[i - 1], coords[i]));
+  let from = 0;
+  const steps = (plan?.route?.steps ?? []).map(step => {
+    let best = from, d = Infinity;
+    for (let i = from; i < coords.length; i++) { const x = dist(coords[i], step.at); if (x < d - 0.01) { d = x; best = i; } if (d < 3 && x > 200) break; }
+    from = best; return { ...step, pos: acc[best] ?? 0 };
+  });
+  return { coords, acc, steps, total: acc[acc.length - 1] ?? 0 };
+}
+type Line = ReturnType<typeof measure>;
+/** Encaixa a posição na rota, olhando perto de onde o veículo já estava. */
+function snap(line: Line, at: LL, near: number) {
+  let out = { along: near, off: Infinity, point: at, heading: 0 };
+  for (let i = 1; i < line.coords.length; i++) {
+    if (line.acc[i] < near - 120) continue; if (line.acc[i - 1] > near + 900) break;
+    const a = line.coords[i - 1], b = line.coords[i], k = Math.cos(at[0] * Math.PI / 180);
+    const vx = (b[1] - a[1]) * k, vy = b[0] - a[0], len = vx * vx + vy * vy || 1e-12;
+    const t = Math.max(0, Math.min(1, (((at[1] - a[1]) * k) * vx + (at[0] - a[0]) * vy) / len));
+    const p: LL = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d = dist(p, at);
+    if (d < out.off) out = { along: line.acc[i - 1] + (line.acc[i] - line.acc[i - 1]) * t, off: d, point: p, heading: course(a, b) };
+  }
+  return out;
+}
+function pointAt(line: Line, along: number): { point: LL; heading: number; i: number } {
+  let i = 1; while (i < line.acc.length - 1 && line.acc[i] < along) i++;
+  const a = line.coords[i - 1], b = line.coords[i] ?? a, seg = (line.acc[i] ?? 0) - line.acc[i - 1];
+  const t = seg > 0 ? Math.max(0, Math.min(1, (along - line.acc[i - 1]) / seg)) : 0;
+  return { point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], heading: course(a, b), i };
+}
+
+function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
+  const p = { size, strokeWidth: 2.6 };
+  if (!step) return <Navigation {...p} />;
+  if (step.type === 'arrive') return step.text.startsWith('Chegada') ? <GraduationCap {...p} /> : <House {...p} />;
+  if (step.type.includes('roundabout') || step.type === 'rotary') return <RotateCw {...p} />;
+  const m = step.modifier ?? '';
+  if (m === 'uturn') return <Undo2 {...p} />;
+  if (m.startsWith('slight') || step.type === 'fork') return m.includes('left') ? <MoveUpLeft {...p} /> : m.includes('right') ? <MoveUpRight {...p} /> : <ArrowUp {...p} />;
+  if (m.includes('left')) return <CornerUpLeft {...p} />;
+  if (m.includes('right')) return <CornerUpRight {...p} />;
+  return <ArrowUp {...p} />;
+}
+
+/** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
+export default function RotaPage({ code, fix, kids, scanning, onManual, onScan, onClose }: { code: string; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [list, setList] = useState(false);
+  const [way, setWay] = useState<'ida' | 'volta' | undefined>();
+  const [skipped, setSkipped] = useState<number[]>([]);
+  const [first, setFirst] = useState<string | undefined>();
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem('elo.voz') === '0'; } catch { return false; } });
+  const [free, setFree] = useState(false);
+  const [along, setAlong] = useState(0);
+  const line = useMemo(() => measure(plan), [plan]);
+  const live = useRef({ line, along: 0, off: 0, last: 0, fix, plan, free: false, muted, way, skipped, first }); Object.assign(live.current, { line, fix, plan, free, muted, way, skipped, first });
+  const seq = useRef(0);
+
+  const load = useCallback(async () => {
+    const id = ++seq.current; const s = live.current; s.last = Date.now(); setBusy(true);
+    try {
+      const next = await loadPlan(code, { lat: s.fix?.lat, lng: s.fix?.lng, sentido: s.way, primeiro: s.first, pular: s.skipped.join(',') });
+      if (id !== seq.current) return;
+      s.along = 0; s.off = 0; setAlong(0); said.current = ''; setPlan(next); setError('');
+    } catch (e) { if (id === seq.current) setError(e instanceof TypeError ? 'Sem internet. A rota volta quando a conexão voltar.' : (e as Error).message); }
+    if (id === seq.current) setBusy(false);
+  }, [code]);
+  // Recalcula quando alguém embarca ou desce, muda o sentido, pula ou escolhe outra parada.
+  const sig = kids.map(k => `${k.id}${k.last?.type ?? '-'}`).join();
+  const choice = `${way}|${skipped.join()}|${first}|${sig}|${fix ? 1 : 0}`;
+  useEffect(() => { load(); }, [choice, load]);
+  useEffect(() => { if (!error) return; const t = window.setTimeout(load, 8000); return () => window.clearTimeout(t); }, [error, load]);
+
+  const stops = plan?.stops ?? [];
+  const target = stops[0];
+  const targetPos = useMemo(() => line.steps.find(s => s.type === 'arrive' && s.leg === 0)?.pos ?? 0, [line]);
+
+  /* ---------- mapa ---------- */
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<MlMap | null>(null);
+  const lib = useRef<typeof import('maplibre-gl') | null>(null);
+  const car = useRef<Marker | null>(null);
+  const pins = useRef<Marker[]>([]);
+  const ready = useRef(false);
+  const draw = useCallback(() => {
+    const m = map.current, ml = lib.current; if (!m || !ml || !ready.current) return;
+    const { line: l, along: at } = live.current;
+    const feature = (coords: LL[]) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords.map(([y, x]) => [x, y]) } });
+    if (!l.coords.length) return;
+    const here = pointAt(l, at);
+    (m.getSource('ahead') as unknown as { setData: (d: unknown) => void })?.setData(feature([here.point, ...l.coords.slice(here.i)]));
+    (m.getSource('done') as unknown as { setData: (d: unknown) => void })?.setData(feature([...l.coords.slice(0, here.i), here.point]));
+  }, []);
+  const place = useCallback((point: LL, heading: number, ms: number) => {
+    const m = map.current, ml = lib.current; if (!m || !ml) return;
+    if (!car.current) { const el = document.createElement('div'); el.className = 'rt-car'; el.innerHTML = '<svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="18.5" fill="#0f9d8d"/><path d="M24 11.5 34 34l-10-5-10 5z" fill="#fff"/></svg>'; car.current = new ml.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([point[1], point[0]]).addTo(m); }
+    car.current.setLngLat([point[1], point[0]]).setRotation(heading);
+    if (live.current.free) return;
+    const h = m.getContainer().clientHeight;
+    m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: 52, zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
+  }, []);
+  useEffect(() => {
+    let dead = false;
+    (async () => {
+      const [ml, worker] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), import('maplibre-gl/dist/maplibre-gl.css')]);
+      if (dead || !box.current) return;
+      ml.setWorkerUrl(worker.default); lib.current = ml;
+      const dark = isDark(); const s = live.current.plan?.start ?? live.current.fix;
+      const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: s ? [s.lng, s.lat] : [-38.5014, -12.9714], zoom: 15.5, attributionControl: false });
+      m.addControl(new ml.AttributionControl({ compact: true }), 'top-left');
+      map.current = m;
+      m.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) setFree(true); });
+      m.once('load', () => {
+        const none = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as never;
+        const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+        m.addSource('done', { type: 'geojson', data: none }); m.addSource('ahead', { type: 'geojson', data: none });
+        m.addLayer({ id: 'done', type: 'line', source: 'done', layout, paint: { 'line-color': dark ? '#3b4a49' : '#b9c7c6', 'line-width': 8 } });
+        m.addLayer({ id: 'ahead-c', type: 'line', source: 'ahead', layout, paint: { 'line-color': dark ? '#06302b' : '#ffffff', 'line-width': 15 } });
+        m.addLayer({ id: 'ahead', type: 'line', source: 'ahead', layout, paint: { 'line-color': '#12b5a2', 'line-width': 9 } });
+        ready.current = true; m.resize(); draw(); window.dispatchEvent(new Event('elo-rota-mapa'));
+        m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+      });
+    })().catch(() => undefined);
+    return () => { dead = true; ready.current = false; car.current = null; pins.current = []; map.current?.remove(); map.current = null; };
+  }, [draw]);
+  // Números das paradas no mapa.
+  useEffect(() => {
+    const paint = () => {
+      const m = map.current, ml = lib.current; if (!m || !ml || !ready.current) return;
+      pins.current.forEach(p => p.remove());
+      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = `rt-pin ${s.kind}${i ? '' : ' next'}`; el.textContent = String(i + 1); return new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat([s.lng, s.lat]).addTo(m); });
+      draw();
+      const p = plan?.start; if (p && line.coords.length > 1) place(line.coords[0], pointAt(line, 0).heading, 600);
+    };
+    paint(); window.addEventListener('elo-rota-mapa', paint); return () => window.removeEventListener('elo-rota-mapa', paint);
+  }, [plan, line, draw, place]);
+
+  /* ---------- andamento ---------- */
+  const move = useCallback((at: number, ms: number) => { live.current.along = at; setAlong(at); const p = pointAt(live.current.line, at); place(p.point, p.heading, ms); draw(); }, [draw, place]);
+  useEffect(() => {
+    if (!fix || !line.coords.length || plan?.demo) return;
+    const s = live.current, hit = snap(line, [fix.lat, fix.lng], s.along);
+    if (hit.off <= 45) { s.off = 0; move(hit.along, 1100); return; }
+    place([fix.lat, fix.lng], fix.heading ?? hit.heading, 1100);
+    // Saiu da rota em três leituras seguidas: calcula outra a partir daqui.
+    if (++s.off >= 3 && Date.now() - s.last > 12_000) { say('Recalculando a rota.'); load(); }
+  }, [fix]);
+  // Demonstração: o veículo anda sozinho pela rota e espera em cada parada.
+  useEffect(() => {
+    if (!plan?.demo || !line.coords.length) return;
+    const t = window.setInterval(() => { const at = Math.min(targetPos, live.current.along + 6.5); if (at !== live.current.along) move(at, 460); }, 450);
+    return () => window.clearInterval(t);
+  }, [plan, line, targetPos, move]);
+
+  const next = line.steps.find(s => s.pos > along + 12) ?? line.steps.find(s => s.leg === 0 && s.type === 'arrive');
+  const after = next ? line.steps[line.steps.indexOf(next) + 1] : undefined;
+  const toNext = next ? Math.max(0, next.pos - along) : 0;
+  const toStop = Math.max(0, targetPos - along);
+  const arrived = !!target && !!plan?.route && toStop < 45;
+  const pace = plan?.route && plan.route.distance > 0 ? plan.route.duration / plan.route.distance : 0;
+
+  /* ---------- voz ---------- */
+  const said = useRef('');
+  const say = (text: string) => {
+    if (live.current.muted || !('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'pt-BR'; u.rate = 1.02;
+    const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').toLowerCase() === 'pt-br'); if (voice) u.voice = voice;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  };
+  useEffect(() => {
+    if (!plan?.route || !next) return;
+    const names = (s?: Stop) => s?.kids.map(k => k.name).join(' e ') ?? '';
+    const phase = next.type === 'arrive' ? (toNext < 45 ? 'aqui' : toNext < 320 ? 'perto' : '') : toNext < 55 ? 'aqui' : toNext < 320 ? 'perto' : '';
+    if (!phase) return;
+    const key = `${next.leg}:${next.pos}:${phase}`;
+    if (said.current === key) return; said.current = key;
+    if (next.type === 'arrive') say(phase === 'aqui' ? (target?.kind === 'school' ? 'Você chegou na escola.' : `Você chegou. Parada de ${names(target)}.`) : `Em ${spoken(toNext)}, ${target?.kind === 'school' ? 'chegada na escola' : `parada de ${names(target)}`}.`);
+    else say(phase === 'aqui' ? next.text : `Em ${spoken(toNext)}, ${next.text.charAt(0).toLowerCase()}${next.text.slice(1)}`);
+  }, [plan, next, toNext]);
+  useEffect(() => () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); }, []);
+  const flip = () => setMuted(v => { try { localStorage.setItem('elo.voz', v ? '1' : '0'); } catch { /* modo privado */ } if (!v && 'speechSynthesis' in window) speechSynthesis.cancel(); return !v; });
+
+  const kidOf = (id: number) => kids.find(k => k.id === id);
+  const manual = async (id: number) => { setBusy(true); await onManual(id); setBusy(false); };
+  const noShow = () => { if (target) { setFirst(undefined); setSkipped(v => [...v, ...target.kids.filter(k => k.action === 'board').map(k => k.id)]); } };
+  const direction = plan?.sentido ?? way ?? 'ida';
+
+  return <div className="rt" role="dialog" aria-modal="true" aria-label="Rota do trajeto" data-testid="rota">
+    <div ref={box} className="rt-map" />
+    <div className="rt-top">
+      {plan?.route && next ? <div className="rt-turn" data-testid="rota-turn">
+        <span className="ic"><Turn step={next} /></span>
+        <div className="min-w-0 flex-1"><b>{km(toNext)}</b><p>{next.text}</p></div>
+      </div> : <div className="rt-turn"><span className="ic"><Navigation size={30} strokeWidth={2.6} /></span><div className="min-w-0 flex-1"><p>{error || (busy ? 'Calculando a rota…' : !stops.length ? 'Nenhuma parada agora' : !plan?.start ? 'Procurando o GPS…' : 'Rota indisponível agora. Siga a ordem das paradas.')}</p></div></div>}
+      {plan?.route && after && next?.type !== 'arrive' && after.leg === next?.leg && after.pos - next.pos < 250 && <div className="rt-then">Depois <Turn step={after} size={17} /></div>}
+      {plan?.demo && <span className="rt-demo">Demonstração</span>}
+    </div>
+    <div className="rt-side">
+      <button onClick={flip} aria-label={muted ? 'Ligar a voz' : 'Desligar a voz'} aria-pressed={!muted} data-testid="rota-voice">{muted ? <VolumeX size={21} /> : <Volume2 size={21} />}</button>
+      <button onClick={() => setList(true)} aria-label="Ver paradas" data-testid="rota-list"><List size={21} /></button>
+      {free && <button onClick={() => { setFree(false); live.current.free = false; move(live.current.along, 500); }} aria-label="Centralizar" data-testid="rota-center"><LocateFixed size={21} /></button>}
+    </div>
+    <div className="rt-card" data-testid="rota-card">
+      {scanning && <p className="rt-ok" role="status"><Check size={17} strokeWidth={3} />{scanning}</p>}
+      {target ? <>
+        <div className="flex items-center gap-3">
+          <span className={`rt-badge ${target.kind}`}>{target.kind === 'school' ? <GraduationCap size={21} /> : <House size={20} />}</span>
+          <div className="min-w-0 flex-1"><p className="truncate text-[18px] font-bold leading-tight">{target.kind === 'school' ? target.label : target.kids.map(k => k.name).join(', ')}</p><p className="truncate text-[14px] text-muted-foreground">{arrived ? 'Você chegou' : plan?.route ? `${km(toStop)} · ${mins(toStop * pace)}` : target.label}{` · ${stops.length === 1 ? 'última parada' : `${stops.length} paradas`}`}</p></div>
+          <button onClick={onClose} className="rt-x" aria-label="Voltar para a lista" data-testid="rota-close"><X size={19} /></button>
+        </div>
+        {target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy} onClick={() => manual(k.id)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
+          : <p className="mt-3 text-[14.5px] text-muted-foreground">{target.kids.length} crianças para {target.kids[0].action === 'board' ? 'embarcar' : 'desembarcar'} aqui. Aproxime cada pulseira.</p>}
+        <div className="mt-3 flex gap-2">
+          <button className="rt-main" onClick={onScan} data-testid="rota-scan"><IconBand size={20} />Aproximar pulseira</button>
+          {target.kids.some(k => k.action === 'board') && arrived && <button className="rt-alt" onClick={noShow} data-testid="rota-skip">Não apareceu</button>}
+        </div>
+      </> : <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-[18px] font-bold">{busy && !plan ? 'Montando a rota' : 'Trajeto sem paradas'}</p><p className="text-[14px] text-muted-foreground">{plan?.done ? `${plan.done} ${plan.done === 1 ? 'criança já fez' : 'crianças já fizeram'} este trajeto.` : plan?.missing.length ? 'Faltam endereços. Veja a lista.' : 'As paradas aparecem quando os pais conectarem as crianças.'}</p></div><button onClick={onClose} className="rt-x" aria-label="Voltar para a lista" data-testid="rota-close"><X size={19} /></button></div>}
+    </div>
+    {list && <><div className="rt-veil" onClick={() => setList(false)} /><div className="rt-list" role="dialog" aria-label="Paradas" data-testid="rota-stops">
+      <div className="flex items-center justify-between gap-3"><h2 className="font-display text-[22px] font-bold">Paradas</h2><button onClick={() => setList(false)} className="rt-x" aria-label="Fechar"><X size={19} /></button></div>
+      <div className="rt-way" role="group" aria-label="Sentido">{(['ida', 'volta'] as const).map(w => <button key={w} aria-pressed={direction === w} className={direction === w ? 'on' : ''} onClick={() => { setFirst(undefined); setSkipped([]); setWay(w); }} data-testid={`rota-${w}`}>{w === 'ida' ? 'Ida para a escola' : 'Volta para casa'}</button>)}</div>
+      {plan?.route && <p className="text-[14px] text-muted-foreground">{km(plan.route.distance)} · {mins(plan.route.duration)} de rua</p>}
+      <ol>{stops.map((s, i) => <li key={s.key} data-testid={`rota-stop-${i}`}><span className={`rt-badge ${s.kind}`}>{i + 1}</span><div className="min-w-0 flex-1"><b className="block truncate">{s.kind === 'school' ? s.label : s.kids.map(k => k.name).join(', ')}</b><small className="block truncate">{s.kind === 'school' ? `${s.kids.length} ${s.kids[0].action === 'board' ? 'para embarcar' : 'para desembarcar'}` : s.label}{s.seconds ? ` · ${mins(s.seconds)}` : ''}</small></div>{i > 0 && s.kind === stops[0].kind && <button onClick={() => { setFirst(s.key); setList(false); }} data-testid={`rota-first-${i}`}>Ir agora</button>}</li>)}</ol>
+      {skipped.length > 0 && <button className="rt-alt w-full" onClick={() => setSkipped([])}>Voltar quem não apareceu ({skipped.length})</button>}
+      {!!plan?.absent.length && <p className="rt-note">Não vai hoje: <b>{plan.absent.join(', ')}</b></p>}
+      {!!plan?.missing.length && <p className="rt-note"><MapPinOff size={16} className="mt-0.5 shrink-0" /><span>Sem endereço: <b>{[...new Set(plan.missing.map(m => `${m.name} (${m.place})`))].join(', ')}</b>. Os pais marcam no app, em Rastreio.</span></p>}
+    </div></>}
+  </div>;
+}

@@ -13,6 +13,8 @@ import faltasRouter from "./faltas";
 import fichaRouter from "./ficha";
 import painelRouter from "./painel";
 import adminRouter from "./admin";
+import rotaRouter from "./rota";
+import kitRouter from "./kit";
 
 const router: IRouter = Router();
 
@@ -28,8 +30,10 @@ router.use(chamadaRouter);
 router.use(ocorrenciasRouter);
 router.use(faltasRouter);
 router.use(fichaRouter);
+router.use(rotaRouter);
 router.use(painelRouter);
 router.use(adminRouter);
+router.use(kitRouter);
 router.use(storageRouter);
 
 export default router;

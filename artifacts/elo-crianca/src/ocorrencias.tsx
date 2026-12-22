@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Backpack, BookOpenText, Camera, Check, Clock3, HeartPulse, MapPin, MessageSquareWarning, PenLine, Users, Wrench, X } from 'lucide-react';
 import { Card, PageHeader } from '@/components/elo-ui';
-import { api, Face } from '@/trajeto';
+import { api, driverKey, Face } from '@/trajeto';
 import { gmapsOpen } from '@/mapa';
 
 /**
@@ -43,7 +43,7 @@ function byDay(items: LogItem[]) {
 }
 
 /** Reduz a foto no próprio celular (lado maior 1280 px, JPEG): sobe rápido mesmo no 4G fraco. */
-function shrink(file: File, max = 1280): Promise<Blob> {
+export function shrink(file: File, max = 1280): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file); const img = new Image();
     img.onload = () => {
@@ -157,7 +157,7 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
     <button onClick={() => { setSent(null); setOpen(true); }} className="log-new" data-testid="log-new"><span className="log-new-icon"><BookOpenText size={22} /></span>
       <span className="min-w-0 flex-1 text-left"><strong>Registrar ocorrência</strong><small>Atraso, objeto esquecido, criança que passou mal… os pais recebem na hora</small></span></button>
     {sent && <p className="mt-2.5 flex items-center gap-2 rounded-2xl bg-[#e9f8f6] px-4 py-3 text-[14px] font-semibold text-[#0b6f63] dark:bg-[#12302d] dark:text-[#4fe0c9]" data-testid="log-sent"><Check size={16} strokeWidth={3} />{sent}</p>}
-    {items.length > 0 && <div className="mt-3"><Book items={items.slice(0, 12)} side="driver" photo={id => `/api/driver/${code}/ocorrencias/${id}/foto`} /></div>}
+    {items.length > 0 && <div className="mt-3"><Book items={items.slice(0, 12)} side="driver" photo={id => `/api/driver/${code}/ocorrencias/${id}/foto?k=${encodeURIComponent(driverKey(code) ?? '')}`} /></div>}
 
     {open && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="log-title" data-testid="log-sheet">
       <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-background p-5 shadow-2xl">

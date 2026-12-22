@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childrenTable, db, vanLogTable, vansTable } from "@workspace/db";
 import { getUser } from "../lib/auth";
-import { addNotification, brTime, familyOwnerId, ownerId, vanByCode } from "./elo";
+import { addNotification, brTime, familyOwnerId, ownerId, vanByCode, type DriverAccess } from "./elo";
 import { allowed } from "./achados";
 import { objectStorage } from "./storage";
 
@@ -36,7 +36,7 @@ function origin(req: Request) {
   return `${(req.get("x-forwarded-proto") || req.protocol).split(",")[0]}://${req.get("x-forwarded-host") || req.get("host")}`;
 }
 /** Entrega a foto só se for imagem de verdade; nada de HTML servido pelo nosso domínio. */
-async function sendPhoto(res: Response, path: string | null) {
+export async function sendPhoto(res: Response, path: string | null) {
   if (!path) { res.status(404).json({ error: "Sem foto" }); return; }
   try {
     const object = await objectStorage.openObjectEntity(path);
@@ -48,6 +48,23 @@ async function sendPhoto(res: Response, path: string | null) {
     res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
     object.stream.pipe(res);
   } catch { res.status(404).json({ error: "Sem foto" }); }
+}
+
+/** Endereço para o celular enviar uma foto; só este caminho vale depois, e só para esta van. */
+export async function issueUpload(req: Request, vanId: number) {
+  const uploadURL = await objectStorage.getObjectEntityUploadURL(origin(req));
+  const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
+  const now = Date.now();
+  for (const [k, v] of issued) if (now - v.at > 30 * 60_000) issued.delete(k);
+  issued.set(objectPath, { vanId, at: now });
+  return { uploadURL, objectPath };
+}
+export async function takeUpload(path: unknown, vanId: number): Promise<string | null> {
+  if (typeof path !== "string" || issued.get(path)?.vanId !== vanId) return null;
+  const ok = await objectStorage.openObjectEntity(path).then((o) => { (o.stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.(); return PHOTO_TYPES.includes(o.contentType); }).catch(() => false);
+  if (!ok) return null;
+  issued.delete(path);
+  return path;
 }
 
 type Row = typeof vanLogTable.$inferSelect;
@@ -81,12 +98,7 @@ router.post("/driver/:code/ocorrencias/foto-url", async (req, res): Promise<void
   const van = await vanByCode(req.params.code);
   if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
   if (!allowed(`vanphoto:${van.id}`, 40, 60 * 60_000)) { res.status(429).json({ error: "Muitas fotos seguidas. Aguarde alguns minutos." }); return; }
-  const uploadURL = await objectStorage.getObjectEntityUploadURL(origin(req));
-  const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
-  const now = Date.now();
-  for (const [k, v] of issued) if (now - v.at > 30 * 60_000) issued.delete(k);
-  issued.set(objectPath, { vanId: van.id, at: now });
-  res.json({ uploadURL, objectPath });
+  res.json(await issueUpload(req, van.id));
 });
 
 router.get("/driver/:code/ocorrencias/:id/foto", async (req, res): Promise<void> => {
@@ -112,13 +124,11 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   // Foto: só um caminho que esta van acabou de receber para enviar, e que já tem uma imagem salva.
   let photoPath: string | null = null;
   if (typeof req.body?.photo === "string" && req.body.photo) {
-    const ticket = issued.get(req.body.photo);
-    const ok = ticket?.vanId === van.id && await objectStorage.openObjectEntity(req.body.photo).then((o) => { (o.stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.(); return PHOTO_TYPES.includes(o.contentType); }).catch(() => false);
-    if (!ok) { res.status(400).json({ error: "A foto não chegou. Tire de novo." }); return; }
-    photoPath = req.body.photo; issued.delete(req.body.photo);
+    photoPath = await takeUpload(req.body.photo, van.id);
+    if (!photoPath) { res.status(400).json({ error: "A foto não chegou. Tire de novo." }); return; }
   }
   const fresh = van.locationAt && Date.now() - van.locationAt.getTime() < 15 * 60_000;
-  const base = { vanId: van.id, kind, note, photoPath, driverName: van.driverName, lat: fresh ? van.lat : null, lng: fresh ? van.lng : null };
+  const base = { vanId: van.id, kind, note, photoPath, driverName: (res.locals.access as DriverAccess).name, lat: fresh ? van.lat : null, lng: fresh ? van.lng : null };
   const rows = await db.insert(vanLogTable).values(kids.length ? kids.map((kid) => ({ ...base, childId: kid.id })) : [{ ...base, childId: null }]).returning();
   const { time } = brTime();
   const label = KINDS[kind].label;
@@ -128,11 +138,11 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   if (kids.length) {
     for (const row of rows) {
       const kid = kids.find((k) => k.id === row.childId)!;
-      await addNotification(kid.familyId, `${nameOf(kid)}: ${label.toLowerCase()}`, `${van.driverName} registrou às ${time}${said}`, type, `vanlog-${row.id}`, LINK(row.id));
+      await addNotification(kid.familyId, `${nameOf(kid)}: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${row.id}`, LINK(row.id));
     }
   } else {
     const families = [...new Set((await db.select({ familyId: childrenTable.familyId }).from(childrenTable).where(eq(childrenTable.vanId, van.id))).map((k) => k.familyId))];
-    for (const familyId of families) await addNotification(familyId, `Van: ${label.toLowerCase()}`, `${van.driverName} registrou às ${time}${said}`, type, `vanlog-${rows[0].id}`, LINK(rows[0].id));
+    for (const familyId of families) await addNotification(familyId, `Van: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${rows[0].id}`, LINK(rows[0].id));
   }
   const map = new Map(kids.map((kid) => [kid.id, kid]));
   res.status(201).json({ items: rows.map((row) => view(row, map)) });

@@ -1,0 +1,18 @@
+.cr-page { min-height: 100dvh; padding: calc(env(safe-area-inset-top) + 16px) 20px 40px; background: hsl(var(--background)); }
+.cr-bar { max-width: 340px; margin: 0 auto 18px; }
+.cr { position: relative; width: 100%; max-width: 340px; margin: 0 auto; overflow: hidden; border-radius: 30px; padding: 20px 24px 24px; text-align: center; color: #0b1f1e; background: linear-gradient(180deg, #0b2a28 0, #0f8f80 36%, #fff 36%); box-shadow: 0 40px 80px -40px rgba(6, 60, 54, .7); }
+.cr-hole { width: 62px; height: 11px; margin: 0 auto 16px; border-radius: 99px; background: rgba(255, 255, 255, .92); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .35); }
+.cr-brand { display: flex; justify-content: center; }
+.cr-ph { width: 148px; height: 148px; margin: 18px auto 14px; overflow: hidden; border-radius: 999px; border: 6px solid #fff; background: #d9f3ef; box-shadow: 0 18px 34px -18px rgba(0, 0, 0, .5); }
+.cr-ph img { width: 100%; height: 100%; object-fit: cover; }
+.cr-ph span { display: grid; place-items: center; height: 100%; font-size: 58px; font-weight: 800; color: #0f8f80; }
+.cr h1 { font-size: 28px; font-weight: 700; line-height: 1.1; text-wrap: balance; }
+.cr-role { margin-top: 4px; font-size: 15px; font-weight: 600; color: #52706d; }
+.cr dl { display: flex; justify-content: center; gap: 26px; margin: 16px 0 18px; }
+.cr dt { font-size: 12.5px; color: #6a8582; } .cr dd { font-size: 18px; font-weight: 800; letter-spacing: .02em; }
+.cr-qr img { width: 116px; height: 116px; margin: 0 auto; } .cr-qr p { margin-top: 8px; font-size: 12.5px; color: #6a8582; }
+.cr-ok { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 20px auto 0; font-size: 15.5px; font-weight: 700; color: #0f8f80; } .cr-ok.off { color: #c0261a; }
+.dark .cr-ok { color: #4fe0c9; }
+.cr-act { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.cr-act button { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 20px; font-size: 15px; font-weight: 700; background: hsl(var(--foreground) / .08); }
+@media print { @page { margin: 12mm; } .cr-bar, .cr-ok, .cr-act { display: none; } .cr-page { padding: 0; background: #fff; } .cr { width: 86mm; max-width: 86mm; box-shadow: none; border: .3mm solid #cfdedc; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
