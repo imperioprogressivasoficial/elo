@@ -61,7 +61,7 @@ export function DriverReferral({ code, driverName }: { code: string; driverName:
   if (!s) return <section data-testid="driver-referral-offer">
     <div className="overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0b1f1e] via-[#123b37] to-[#1b6f67] p-5 text-white">
       <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15"><HandCoins size={22} /></span>
-        <div><h2 className="font-display text-[21px] font-bold leading-tight">Ganhe 50% de cada família</h2><p className="mt-1 text-[14px] text-[#cfe9e6]">Os pais que assinarem pelo seu link rendem metade da mensalidade para você, todo mês, pela criança que embarca com você.</p></div></div>
+        <div><h2 className="font-display text-[21px] font-bold leading-tight">Ganhe com cada família</h2><p className="mt-1 text-[14px] text-[#cfe9e6]">Os pais que assinarem pelo seu link rendem uma parte da mensalidade para você, todo mês, enquanto estiverem ativos e a criança embarcar com você.</p></div></div>
       {!open ? <button onClick={() => setOpen(true)} className="mt-4 w-full rounded-2xl bg-[#81d8d0] py-3.5 text-[16px] font-semibold text-[#0b1f1e]" data-testid="button-referral-open">Quero meu código</button>
         : <div className="mt-4 space-y-2.5">
           {([['name', 'Nome completo', 'name'], ['phone', 'Celular (WhatsApp)', 'tel'], ['pixKey', 'Chave Pix para receber', 'off']] as const).map(([k, label, ac]) =>

@@ -40,7 +40,7 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;height:6
 nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .navr{display:flex;align-items:center;gap:1.4rem}
 .navl{font-size:.9rem;font-weight:600;text-decoration:none;opacity:.7;transition:opacity .3s}.navl:hover{opacity:1}
-@media(max-width:560px){.navl{display:none}}
+@media(max-width:820px){.navl{display:none}}
 
 .hero{background:var(--tf);min-height:100vh;padding:130px 0 80px;display:grid;place-items:center;text-align:center;position:relative;overflow:hidden}
 .hero::before{content:"";position:absolute;width:900px;height:900px;border-radius:50%;left:50%;top:48%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 65%);pointer-events:none}
@@ -249,10 +249,10 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
 .logo .cr{font-family:'Tsukimi Rounded',sans-serif;font-weight:700;font-size:1rem;color:var(--ink);opacity:.75}
 .logo small{margin-left:.15rem}
 
-/* motorista bipando a pulseira */
+/* motorista aproxima a pulseira */
 .driver{background:radial-gradient(120% 80% at 80% 0%,#12403c 0%,#0b1f1e 55%,#071413 100%);color:#fff}
 .driver .grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
-.driver h2{color:#fff;font-size:clamp(2rem,4.1vw,3.4rem);white-space:nowrap}
+.driver h2{color:#fff;font-size:clamp(1.75rem,3.6vw,3rem);white-space:nowrap}
 .driver .sub{color:rgba(255,255,255,.72);max-width:30ch}
 .driver .pts{list-style:none;margin:2rem 0 0;padding:0;display:grid;gap:.9rem}
 .driver .pts li{display:flex;align-items:center;gap:.8rem;font-weight:600;color:rgba(255,255,255,.9)}
@@ -508,7 +508,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <a class="logo" href="#top" aria-label="ELO Criança">
     <svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span>
   </a>
-  <div class="navr"><a class="navl" href="empresas.html">Para empresas</a><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
+  <div class="navr"><a class="navl" href="empresas">Transporte</a><a class="navl" href="escolas">Escolas</a><a class="navl" href="blog/">Blog</a><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap center">
@@ -560,10 +560,10 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <section class="demo" id="demo"><div class="wrap">
   <div class="center">
     <h2 class="reveal">Tudo em<br>um só app.</h2>
-    <p class="sub reveal d1">Mapa ao vivo estilo Uber, o bipe da pulseira na hora e o livro da van, com tudo o que o motorista registrou.</p>
+    <p class="sub reveal d1">Mapa ao vivo estilo Uber, o aviso da pulseira na hora e o livro da van, com tudo o que o motorista registrou.</p>
   </div>
   <div class="vstage reveal d1">
-    <div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><video src="img/app-elo-2.mp4?v=1" poster="img/app-elo-2-poster.jpg?v=1" autoplay muted loop playsinline preload="metadata" aria-label="Vídeo do app ELO Criança: aviso de falta, mapa ao vivo, histórico e o motorista bipando a pulseira"></video></div></div>
+    <div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><video src="img/app-elo-3.mp4?v=1" poster="img/app-elo-3-poster.jpg?v=1" autoplay muted loop playsinline preload="metadata" aria-label="Vídeo do app ELO Criança: aviso de falta, mapa ao vivo, histórico e o motorista aproximando o celular da pulseira"></video></div></div>
     <span class="vchip a" aria-hidden="true"><i></i><span>Mapa ao vivo<small>casa, escola e o caminho</small></span></span>
     <span class="vchip b" aria-hidden="true"><i></i><span>Helena embarcou<small>07:14 · os pais já sabem</small></span></span>
     <span class="vchip c" aria-hidden="true"><i></i><span>Liberação do colégio<small>o motorista abre se precisar</small></span></span>
@@ -575,11 +575,11 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 
 <section class="driver" id="motorista"><div class="wrap grid">
   <div class="txt">
-    <h2 class="reveal">O motorista bipa.<br>Os pais sabem.</h2>
-    <p class="sub reveal d1">Na entrada e na saída, o motorista encosta o celular na pulseira. O app reconhece a criança e avisa a família na hora, com o horário.</p>
-    <ul class="pts reveal d2"><li><b>1</b>Encosta o celular na pulseira (NFC)</li><li><b>2</b>O app mostra quem embarcou</li><li><b>3</b>Os pais recebem o aviso</li><li><b>4</b>Para encerrar, confere quem não desceu</li></ul>
+    <h2 class="reveal">O motorista aproxima.<br>Os pais sabem.</h2>
+    <p class="sub reveal d1">Na entrada e na saída, o motorista aproxima o celular da pulseira. O app reconhece a criança e avisa a família na hora, com o horário.</p>
+    <ul class="pts reveal d2"><li><b>1</b>Aproxima o celular da pulseira (NFC)</li><li><b>2</b>O app mostra quem embarcou</li><li><b>3</b>Os pais recebem o aviso</li><li><b>4</b>Para encerrar, confere quem não desceu</li></ul>
   </div>
-  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista.jpg?v=2" alt="Tela do motorista no app ELO bipando a pulseira: Helena embarcou às 07:14" loading="lazy"></div></div></figure>
+  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-motorista-2.jpg?v=1" alt="Tela do motorista no app ELO depois de aproximar a pulseira: Helena embarcou" loading="lazy"></div></div></figure>
 </div></section>
 
 <section class="wrist"><div class="wrap grid">
@@ -593,19 +593,21 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 
 <section class="nfc" id="pulseira"><div class="wrap center">
   <p class="eyebrow reveal">Tecnologia NFC</p>
-  <h2 class="reveal d1">Encostou,<br>registrou.</h2>
-  <p class="sub reveal d2">Pulseira de silicone com chip NFC. Um toque do celular serve para o motorista e para os pais. O QR Code vem junto, como reserva.</p>
+  <h2 class="reveal d1">Aproximou,<br>registrou.</h2>
+  <p class="sub reveal d2">Pulseira de silicone com chip NFC. O mesmo gesto serve para o motorista e para os pais. O QR Code vem junto, como reserva.</p>
   <div class="pic pic-1 reveal d1"><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span><img src="img/pulseira-principal.webp?v=2" srcset="img/pulseira-principal-640.webp?v=2 640w, img/pulseira-principal.webp?v=2 828w" sizes="(max-width:700px) 60vw, 360px" width="828" height="1124" loading="lazy" alt="Pulseira ELO de silicone azul Tiffany com chip NFC e QR Code"></div>
   <div class="swatches reveal d2" aria-label="Cores"><span><i style="background:#ffd21f"></i>Amarelo</span><span><i style="background:#3ed62a"></i>Verde</span><span><i style="background:#1d1d1f"></i>Preto</span><span><i style="background:#1769e8"></i>Azul</span><span><i style="background:#ee1f1f"></i>Vermelho</span><span><i style="background:#3fd8d4"></i>Tiffany</span></div>
   <div class="specs uses">
-    <div class="reveal"><b>Transporte</b><span>Encosta o celular na pulseira no embarque e no desembarque.</span></div>
+    <div class="reveal"><b>Transporte</b><span>Aproxima o celular da pulseira no embarque e no desembarque.</span></div>
     <template data-fora-do-foco="escola"><div class="reveal d1"><b>Escola</b><span>Encosta o celular e registra a saída. A família recebe o aviso na hora.</span></div></template>
     <div class="reveal d1"><b>Hoje não vai</b><span>Seu filho falta? Avise com um toque e o motorista vê na lista.</span></div>
-    <div class="reveal d2"><b>Pais</b><span>Pulseira nova? Encosta o celular e ela fica vinculada ao filho.</span></div>
+    <div class="reveal d2"><b>Pais</b><span>Pulseira nova? Aproxima o celular e ela fica vinculada ao filho.</span></div>
+    <div class="reveal d2"><b>Aviso de leitura</b><span>Outra pessoa leu a pulseira do seu filho, por QR Code ou NFC? O aviso chega no seu celular na hora.</span></div>
+    <div class="reveal d2"><b>Ficha de saúde</b><span>Alergia e telefone para o motorista ligar em uma emergência. Você decide quem vê.</span></div>
     <div class="reveal d2"><b>Cartão</b><span>No celular, grátis. Físico, com os documentos do filho protegidos por PIN: R$&nbsp;19,90, uma vez. Saia sem pasta de documentos.</span><a class="card-cta" href="carrinho?cartao=1">Adicionar ao pedido ›</a></div>
   </div>
   <div class="specs">
-    <div class="reveal"><b>NFC</b><span>Chip gravado. Encostou o celular, registrou.</span></div>
+    <div class="reveal"><b>NFC</b><span>Chip gravado. Aproximou o celular, registrou.</span></div>
     <div class="reveal d1"><b>QR Code</b><span>Reserva: o motorista também pode apontar a câmera.</span></div>
     <div class="reveal d2"><b>Silicone</b><span>6 cores, 12&nbsp;mm de largura.</span></div>
     <div class="reveal d2"><b>3 tamanhos</b><span>180, 202 e 210&nbsp;mm.</span></div>
@@ -643,15 +645,15 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 
 <section class="free"><div class="wrap">
   <h2 class="reveal">Indicou,<br>ganhou.</h2>
-  <p class="sub reveal d1">Motorista: 50% da mensalidade de cada família que entrar pelo seu código.</p>
-  <div class="cta reveal d2"><a class="btn btn-ink" href="empresas.html#ganhe"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero ganhar com o ELO</a></div>
+  <p class="sub reveal d1">Motorista: <span data-pct="motorista">50%</span> da mensalidade de cada família que entrar pelo seu código, enquanto ela estiver ativa.</p>
+  <div class="cta reveal d2"><a class="btn btn-ink" href="empresas#ganhe"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero ganhar com o ELO</a></div>
 </div></section>
 
 <section class="contact" id="contato"><div class="wrap center">
   <h2 class="reveal">Vamos conversar.</h2>
   <p class="sub reveal d1">Deixe seu WhatsApp. A gente chama você.</p>
   <div class="formcard reveal d1">
-    <div class="tabs" id="tabs"><button type="button" class="on" data-p="Pai, mãe ou responsável">Sou pai ou mãe</button><button type="button" data-p="Empresa de transporte escolar">Sou do transporte escolar</button></div>
+    <div class="tabs" id="tabs"><button type="button" class="on" data-p="Pai, mãe ou responsável">Sou pai ou mãe</button><button type="button" data-p="Empresa de transporte escolar">Sou do transporte</button><button type="button" data-p="Escola">Sou escola</button></div>
     <form id="lead" novalidate>
       <label>Seu nome<input name="nome" placeholder="Como podemos te chamar?" autocomplete="name"></label>
       <label>WhatsApp<input name="tel" inputmode="tel" placeholder="(71) 90000-0000" autocomplete="tel"></label>
@@ -665,9 +667,9 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <div class="top">
     <div class="col1"><a class="brand" href="#top" aria-label="ELO Criança"><svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span></a>
       <p class="about">Pulseira com NFC e rastreio ao vivo. Transporte escolar com segurança.</p><div class="stores"><a class="store" href="#contato" aria-label="Em breve na App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg><span><small>Em breve na</small>App Store</span><em>Em breve</em></a><a class="store" href="#contato" aria-label="Em breve no Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6 13.6 12l-9.4 9.4c-.4-.2-.7-.7-.7-1.3V3.9c0-.6.3-1.1.7-1.3z" fill="#2fd27a"/><path d="m16.7 8.9-3.1 3.1 3.1 3.1 3.6-2c1-.6 1-1.6 0-2.2z" fill="#ffc533"/><path d="M13.6 12 4.2 21.4c.4.2 1 .2 1.5-.1l11-6.2z" fill="#f2464c"/><path d="M13.6 12 16.7 8.9l-11-6.2c-.5-.3-1.1-.3-1.5-.1z" fill="#3aa6f5"/></svg><span><small>Em breve no</small>Google Play</span><em>Em breve</em></a></div></div>
-    <div><h4>ELO</h4><ul><li><a href="./">Para pais</a></li><li><a href="empresas.html">Para empresas de transporte</a></li><li><a href="carrinho">Comprar</a></li><li><a href="pedido">Acompanhar pedido</a></li><li><a href="#contato">Fale conosco</a></li></ul></div>
-    <div><h4>App</h4><ul><li><a href="/login">Entrar no app</a></li><li><a href="/cadastro">Criar conta</a></li><li><a href="empresas.html#motorista">Motorista</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="/termos">Termos de uso</a></li><li><a href="/privacidade">Privacidade</a></li></ul></div>
+    <div><h4>Conheça</h4><ul><li><a href="./">Para pais</a></li><li><a href="empresas">Para transporte escolar</a></li><li><a href="escolas">Para escolas</a></li><li><a href="blog/">Blog de segurança</a></li></ul></div>
+    <div><h4>Acesso</h4><ul><li><a href="/login">App dos pais</a></li><li><a href="/painel">Painel do transporte</a></li><li><a href="/painel?criar=escola">Painel da escola</a></li><li><a href="pedido">Acompanhar pedido</a></li></ul></div>
+    <div><h4>ELO</h4><ul><li><a href="carrinho">Comprar</a></li><li><a href="#contato">Fale conosco</a></li><li><a href="/termos">Termos de uso</a></li><li><a href="/privacidade">Privacidade</a></li></ul></div>
   </div>
   <div class="bottom"><span>© 2026 ELO Criança. Todos os direitos reservados.</span></div>
 </div></footer>
@@ -729,5 +731,6 @@ function next(){el.classList.add('swap');setTimeout(function(){i=(i+1)%st.length
 (function wait(){if(w&&w.classList.contains('in'))setTimeout(next,4200);else setTimeout(wait,300);})();})();
 </script>
 <script>(function(){var r=new URLSearchParams(location.search).get("ref");if(r&&/^[A-Za-z0-9]{6}$/.test(r))localStorage.setItem("elo.ref",r.toUpperCase());})();</script>
+<script src="regras.js" defer></script>
 </body>
 </html>

@@ -303,7 +303,7 @@ export function DriverPage() {
           </div>
           {(camera.error || nfc.error) && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error || nfc.error}</p>}
           <div className="mt-2.5 flex items-center justify-between gap-3 text-[13.5px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">{hasNfc ? <Nfc size={15} /> : <Camera size={15} />}Aproximou, os pais sabem na hora</span>
+            <span className="flex items-center gap-1.5">{hasNfc ? <Nfc size={15} /> : <Camera size={15} />}Os pais sabem na hora</span>
             <button onClick={() => setTyping(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold text-foreground" data-testid="button-type-code"><Keyboard size={15} />Digitar código</button>
           </div>
           {typing && <form className="mt-2.5 flex gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) { scan(typed.trim()); setTyped(''); setTyping(false); } }}>
@@ -325,7 +325,7 @@ export function DriverPage() {
                   {absent ? <p className="falta-tag" data-testid={`falta-kid-${kid.id}`}>{absentText(kid.absent!)}{kid.absent?.note ? ` · ${kid.absent.note}` : ''}</p> : <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p>}
                   {!absent && kid.absent?.period === 'volta' && !board && <p className="falta-next">Na volta não vai</p>}{kid.absentTomorrow && <p className="falta-next">Amanhã não vai{kid.absentTomorrow === 'ida' ? ' na ida' : kid.absentTomorrow === 'volta' ? ' na volta' : ''}</p>}</div></button>
                 {kid.ficha?.phone && <a href={telHref(kid.ficha.phone)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0f8f80] text-white" aria-label={`Ligar para o responsável de ${kid.name}`} data-testid={`call-${kid.id}`}><Phone size={17} /></a>}
-                {!!kid.documents?.length && <button onClick={() => setDocsOf(kid)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label={`Documentos de ${kid.name}`} data-testid={`button-docs-${kid.id}`}><FileText size={16} /></button>}
+                {!!kid.documents?.length && !kid.ficha?.phone && <button onClick={() => setDocsOf(kid)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label={`Documentos de ${kid.name}`} data-testid={`button-docs-${kid.id}`}><FileText size={16} /></button>}
                 <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-manual-${kid.id}`}>{board ? 'Desceu' : 'Embarcou'}</button>
               </div>;
             })}</div>}

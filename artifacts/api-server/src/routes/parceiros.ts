@@ -191,6 +191,11 @@ const demoLinks = (req: Request) => ({ shareUrl: `${siteOrigin(req)}/vendas/`, p
 /* ---------- Público ---------- */
 
 /** Carrinho: confere o código e mostra quem indicou. */
+// Percentuais que as páginas de venda mostram.
+router.get("/parceiros/regras", async (_req, res): Promise<void> => {
+  res.json(await commissionRules());
+});
+
 router.get("/parceiros/codigo/:code", async (req, res): Promise<void> => {
   const code = parseCode(req.params.code);
   const [p] = code ? await db.select().from(partnersTable).where(and(eq(partnersTable.code, code), eq(partnersTable.active, true))) : [];
