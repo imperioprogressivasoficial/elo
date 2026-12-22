@@ -214,7 +214,7 @@ export function BandCard({ childId, name }: { childId: number; name: string }) {
     catch (e) { setMsg((e as Error).message); }
   };
   const link = async (value = typed) => {
-    try { apply(await api<Band>(`/children/${childId}/band/link`, { method: 'POST', body: JSON.stringify({ code: value }) })); setLinking(false); setTyped(''); setMsg('Pulseira vinculada. Já pode bipar.'); }
+    try { apply(await api<Band>(`/children/${childId}/band/link`, { method: 'POST', body: JSON.stringify({ code: value }) })); setLinking(false); setTyped(''); setMsg('Pulseira vinculada. Já pode aproximar.'); }
     catch (e) { setMsg((e as Error).message); }
   };
   const [hasNfc] = useState(nfcSupported);
@@ -249,7 +249,7 @@ export function BandCard({ childId, name }: { childId: number; name: string }) {
         <div className="mt-3 flex gap-2"><Button onClick={() => link()} disabled={typed.length !== 8} data-testid="button-band-link">Vincular</Button><Button variant="ghost" onClick={() => setLinking(false)}>Cancelar</Button></div></div>
       : !confirming && <button onClick={() => { setLinking(true); setMsg(''); }} className="mt-4 flex items-center gap-2 text-[14px] font-semibold" data-testid="button-band-new"><Nfc size={15} /> Chegou a pulseira? Vincular código</button>}
     {!confirming ? !linking && <button onClick={() => { setConfirming(true); setMsg(''); }} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-destructive" data-testid="button-band-lost"><RefreshCw size={15} /> Perdeu a pulseira? Bloquear e trocar</button>
-      : <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Bloquear a pulseira atual?</p><p className="mt-1 text-[13px] text-muted-foreground">O motorista não consegue mais bipar a antiga. Um código novo é gerado na hora.</p>
+      : <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Bloquear a pulseira atual?</p><p className="mt-1 text-[13px] text-muted-foreground">O motorista não consegue mais ler a antiga. Um código novo é gerado na hora.</p>
         <div className="mt-3 flex gap-2"><Button variant="danger" onClick={replace} data-testid="button-band-replace">Bloquear e gerar novo</Button><Button variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button></div></div>}
     <LostModeCard childId={childId} name={name} />
   </Card>;

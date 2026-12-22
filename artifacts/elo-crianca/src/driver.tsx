@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
-import { Camera, Check, FileText, Keyboard, Nfc, TriangleAlert, X } from 'lucide-react';
+import { Camera, Check, FileText, Keyboard, Nfc, TriangleAlert, X, Phone } from 'lucide-react';
 import jsQR from 'jsqr';
 import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, Face, photoSrc, type Van } from '@/trajeto';
-import { DocsSheet, type SharedDoc } from '@/documentos';
+import type { SharedDoc } from '@/documentos';
+import { KidSheet, telHref, type Ficha } from '@/ficha';
 import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { DriverReferral } from '@/indique';
@@ -14,14 +15,14 @@ import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } f
 import { DriverLog } from '@/ocorrencias';
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
-type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
+type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; ficha?: Ficha | null; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
 type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
 type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string } | { kind: 'saved'; time: string };
 
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
 
-/** Bipe curto de confirmação (sem arquivo de áudio). */
+/** Som curto de confirmação (sem arquivo de áudio). */
 function beep(ok: boolean) {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -62,7 +63,7 @@ function useQrCamera(onCode: (text: string) => void) {
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
     } catch {
-      setError('Permita o uso da câmera para bipar as pulseiras');
+      setError('Permita o uso da câmera para ler as pulseiras');
       return;
     }
     setOn(true);
@@ -111,7 +112,12 @@ function useQrCamera(onCode: (text: string) => void) {
 
 export function DriverPage() {
   const { code = '' } = useParams<{ code: string }>();
-  const [info, setInfo] = useState<{ van: Van; children: DriverKid[] } | null>(null);
+  // O QR Code do painel traz a chave deste celular: guarda e tira do endereço.
+  useState(() => {
+    const k = new URLSearchParams(window.location.search).get('k');
+    if (k) { try { localStorage.setItem(`elo.chave.${code.toUpperCase()}`, k); } catch { /* modo privado */ } window.history.replaceState(null, '', window.location.pathname); }
+  });
+  const [info, setInfo] = useState<{ van: Van; trusted?: boolean; children: DriverKid[] } | null>(null);
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(false);
   const [status, setStatus] = useState('Localização desligada');
@@ -125,7 +131,7 @@ export function DriverPage() {
   const flashTimer = useRef<number | null>(null);
 
   useEffect(() => { const prev = document.title; document.title = 'ELO Transporte'; return () => { document.title = prev; }; }, []);
-  const load = useCallback(() => api<{ van: Van; children: DriverKid[] }>(`/driver/${code}`).then(setInfo).catch(e => setError((e as Error).message)), [code]);
+  const load = useCallback(() => api<{ van: Van; trusted?: boolean; children: DriverKid[] }>(`/driver/${code}`).then(setInfo).catch(e => setError((e as Error).message)), [code]);
   useEffect(() => { load(); const t = window.setInterval(load, 15_000); return () => window.clearInterval(t); }, [load]);
 
   const show = (next: Flash) => {
@@ -204,7 +210,7 @@ export function DriverPage() {
   const [check, setCheck] = useState<null | { busy: boolean; warned?: string[] }>(null);
   const finishTrip = async () => {
     let list = info?.children ?? [];
-    try { const fresh = await api<{ van: Van; children: DriverKid[] }>(`/driver/${code}`); setInfo(fresh); list = fresh.children; } catch { /* usa a lista da tela */ }
+    try { const fresh = await api<{ van: Van; trusted?: boolean; children: DriverKid[] }>(`/driver/${code}`); setInfo(fresh); list = fresh.children; } catch { /* usa a lista da tela */ }
     if (list.some(kid => kid.last?.type === 'board')) { setCheck({ busy: false }); return; }
     try { await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }); } catch { /* sem internet: encerra assim mesmo */ }
     stopGps();
@@ -262,7 +268,7 @@ export function DriverPage() {
 
         {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[18px] bg-[#fff4dc] px-4 py-3 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} />
-          <p className="text-[14px] font-semibold">{offline ? 'Sem internet. Pode continuar bipando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p>
+          <p className="text-[14px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p>
         </div>}
         <AbsentBanner out={out} changes={changes.list} onDismiss={changes.clear} />
         {!sharing && onboard > 0 && !check && <button onClick={() => setCheck({ busy: false })} className="flex w-full items-center gap-3 rounded-[18px] bg-[#ffe5e2] px-4 py-3 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner">
@@ -282,9 +288,9 @@ export function DriverPage() {
             <span className="scan-frame" aria-hidden="true"><i /><i /><i /><i />{camera.on && <b className="scan-line" />}</span>
             {!camera.on && !nfc.on && <div className="scan-ctas">
               {hasNfc && <button onClick={nfc.start} className="scan-cta" data-testid="button-start-nfc"><Nfc size={20} />Ler por NFC</button>}
-              <button onClick={camera.start} className={hasNfc ? 'scan-cta scan-cta-alt' : 'scan-cta'} data-testid="button-start-scan">{hasNfc ? <Camera size={20} /> : <IconBand size={20} />}{hasNfc ? 'Câmera' : 'Bipar pulseira'}</button>
+              <button onClick={camera.start} className={hasNfc ? 'scan-cta scan-cta-alt' : 'scan-cta'} data-testid="button-start-scan">{hasNfc ? <Camera size={20} /> : <IconBand size={20} />}{hasNfc ? 'Câmera' : 'Aproximar pulseira'}</button>
             </div>}
-            {nfc.on && !camera.on && !flash && <div className="nfc-live" data-testid="nfc-live"><span className="nfc-rings" aria-hidden="true"><i /><i /><i /><Nfc size={30} /></span><strong>Encoste o celular na pulseira</strong><small>NFC ligado · pode bipar uma atrás da outra</small><button onClick={nfc.stop} className="scan-close" aria-label="Desligar NFC"><X size={18} /></button></div>}
+            {nfc.on && !camera.on && !flash && <div className="nfc-live" data-testid="nfc-live"><span className="nfc-rings" aria-hidden="true"><i /><i /><i /><Nfc size={30} /></span><strong>Encoste o celular na pulseira</strong><small>NFC ligado · aproxime uma atrás da outra</small><button onClick={nfc.stop} className="scan-close" aria-label="Desligar NFC"><X size={18} /></button></div>}
             {camera.on && <button onClick={camera.stop} className="scan-close" aria-label="Fechar câmera"><X size={18} /></button>}
             {camera.on && <p className="scan-hint">Aponte para o QR Code da pulseira</p>}
             {flash?.kind === 'ok' && <div className={`scan-flash ${flash.result.type === 'board' ? 'scan-flash-board' : 'scan-flash-alight'}`} data-testid="scan-flash">
@@ -293,11 +299,11 @@ export function DriverPage() {
               <small>{flash.result.repeated ? `Leitura das ${flash.result.time}` : `${flash.result.time} · os pais já foram avisados`}</small>
             </div>}
             {flash?.kind === 'saved' && <div className="scan-flash scan-flash-saved" data-testid="scan-saved"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><Check size={30} strokeWidth={3} /></span><strong>Leitura guardada · {flash.time}</strong><small>Sem internet. Envia sozinha quando a conexão voltar.</small></div>}
-            {flash?.kind === 'error' && <div className="scan-flash scan-flash-error" data-testid="scan-error"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><X size={30} strokeWidth={3} /></span><strong>{flash.message}</strong><small>Confira a pulseira e bipe de novo</small></div>}
+            {flash?.kind === 'error' && <div className="scan-flash scan-flash-error" data-testid="scan-error"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><X size={30} strokeWidth={3} /></span><strong>{flash.message}</strong><small>Confira a pulseira e aproxime de novo</small></div>}
           </div>
           {(camera.error || nfc.error) && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error || nfc.error}</p>}
           <div className="mt-2.5 flex items-center justify-between gap-3 text-[13.5px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">{hasNfc ? <Nfc size={15} /> : <Camera size={15} />}Bipou, os pais sabem na hora</span>
+            <span className="flex items-center gap-1.5">{hasNfc ? <Nfc size={15} /> : <Camera size={15} />}Aproximou, os pais sabem na hora</span>
             <button onClick={() => setTyping(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold text-foreground" data-testid="button-type-code"><Keyboard size={15} />Digitar código</button>
           </div>
           {typing && <form className="mt-2.5 flex gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) { scan(typed.trim()); setTyped(''); setTyping(false); } }}>
@@ -313,15 +319,18 @@ export function DriverPage() {
               const board = kid.last?.type === 'board';
               const absent = out.includes(kid);
               return <div key={kid.id} className={`flex items-center gap-3.5 px-4 py-3 ${absent ? 'falta-row' : ''}`} data-testid={`row-driver-kid-${kid.id}`}>
-                <Face kid={kid} size={44} />
+                <button type="button" onClick={() => setDocsOf(kid)} className="flex min-w-0 flex-1 items-center gap-3.5 text-left" aria-label={`Ficha de ${kid.name}`} data-testid={`button-ficha-${kid.id}`}><Face kid={kid} size={44} />
                 <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p>
+                  {kid.ficha?.allergies && <p className="truncate text-[13px] font-semibold text-[#c0261a] dark:text-[#ffb4aa]" data-testid={`allergy-${kid.id}`}>Alergia: {kid.ficha.allergies}</p>}
                   {absent ? <p className="falta-tag" data-testid={`falta-kid-${kid.id}`}>{absentText(kid.absent!)}{kid.absent?.note ? ` · ${kid.absent.note}` : ''}</p> : <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p>}
-                  {!absent && kid.absent?.period === 'volta' && !board && <p className="falta-next">Na volta não vai</p>}{kid.absentTomorrow && <p className="falta-next">Amanhã não vai{kid.absentTomorrow === 'ida' ? ' na ida' : kid.absentTomorrow === 'volta' ? ' na volta' : ''}</p>}</div>
+                  {!absent && kid.absent?.period === 'volta' && !board && <p className="falta-next">Na volta não vai</p>}{kid.absentTomorrow && <p className="falta-next">Amanhã não vai{kid.absentTomorrow === 'ida' ? ' na ida' : kid.absentTomorrow === 'volta' ? ' na volta' : ''}</p>}</div></button>
+                {kid.ficha?.phone && <a href={telHref(kid.ficha.phone)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0f8f80] text-white" aria-label={`Ligar para o responsável de ${kid.name}`} data-testid={`call-${kid.id}`}><Phone size={17} /></a>}
                 {!!kid.documents?.length && <button onClick={() => setDocsOf(kid)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label={`Documentos de ${kid.name}`} data-testid={`button-docs-${kid.id}`}><FileText size={16} /></button>}
                 <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-manual-${kid.id}`}>{board ? 'Desceu' : 'Embarcou'}</button>
               </div>;
             })}</div>}
-          <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. O ícone de documento abre o que os pais liberaram, como a liberação do colégio.</p>
+          <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. Toque no nome para ver a ficha e os documentos que os pais liberaram.</p>
+          {info.trusted === false && kids.length > 0 && <p className="mt-2.5 rounded-2xl bg-foreground/[.05] p-3.5 text-[13.5px] text-muted-foreground" data-testid="driver-untrusted">Para ver alergias e ligar para os pais, abra esta tela pelo QR Code ou pelo link que a empresa gera para você.</p>}
         </section>
         <DriverLog code={code} kids={kids} />
         <DriverReferral code={code} driverName={info.van.driverName} />
@@ -346,7 +355,7 @@ export function DriverPage() {
             </>}
           </div>
         </div>}
-        {docsOf && <DocsSheet title={docsOf.name} docs={docsOf.documents ?? []} onClose={() => setDocsOf(null)} />}
+        {docsOf && <KidSheet kid={docsOf} onClose={() => setDocsOf(null)} />}
       </>}
     </div>
   </div>;

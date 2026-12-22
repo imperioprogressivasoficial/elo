@@ -2,7 +2,8 @@ import { randomBytes, randomInt } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { and, asc, desc, eq, inArray, like, ne } from "drizzle-orm";
 import { childrenTable, db, ordersTable, partnerPayoutsTable, partnersTable, routinesTable, usersTable } from "@workspace/db";
-import { brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
+import { BAND_READS, brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
+import { commissionRules } from "../lib/comissao";
 import { clean, isAdmin, MONTHLY_CENTS, PLANS, type Plan } from "./loja";
 
 /**
@@ -37,16 +38,26 @@ async function newPartnerCode() {
   }
 }
 
-async function createPartner(values: { kind: PartnerKind; name: string; company?: string | null; phone?: string; pixKey?: string | null; userId?: number | null; vanId?: number | null }) {
+export async function createPartner(values: { referredById?: number | null; kind: PartnerKind; name: string; company?: string | null; phone?: string; pixKey?: string | null; userId?: number | null; vanId?: number | null }) {
+  const rules = await commissionRules();
   const [p] = await db.insert(partnersTable).values({
+    referredById: values.referredById ?? null,
     code: await newPartnerCode(), token: randomBytes(12).toString("hex"), kind: values.kind, name: values.name, company: values.company ?? null,
     phone: values.phone ?? "", pixKey: values.pixKey ?? null, userId: values.userId ?? null, vanId: values.vanId ?? null,
-    sharePct: 50, monthlyFeeCents: values.kind === "motorista" ? DRIVER_FEE_CENTS : 0,
+    sharePct: rules[values.kind], monthlyFeeCents: values.kind === "motorista" ? DRIVER_FEE_CENTS : 0,
   }).returning();
   return p;
 }
 
 const parseCode = (raw: unknown) => { const c = String(raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""); return /^[A-Z0-9]{6}$/.test(c) ? c : null; };
+
+/** Escola que indicou o motorista (código da escola). Só escola ativa conta. */
+export async function schoolPartner(raw: unknown) {
+  const code = parseCode(raw);
+  if (!code) return null;
+  const [p] = await db.select().from(partnersTable).where(and(eq(partnersTable.code, code), eq(partnersTable.kind, "escola"), eq(partnersTable.active, true)));
+  return p ?? null;
+}
 
 /** Parceiro do código digitado no carrinho. O pai não indica a si mesmo. */
 export async function referralPartnerId(raw: unknown, customerEmail: string) {
@@ -85,7 +96,7 @@ export async function statement(p: Partner, now = new Date()) {
   const bipped = new Set<string>();
   if (p.kind === "motorista" && kids.length) {
     const rows = await db.select({ childId: routinesTable.childId, date: routinesTable.date }).from(routinesTable)
-      .where(and(inArray(routinesTable.childId, kids.map((k) => k.id)), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), eq(routinesTable.description, "Pulseira bipada pelo motorista")));
+      .where(and(inArray(routinesTable.childId, kids.map((k) => k.id)), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), inArray(routinesTable.description, BAND_READS)));
     for (const r of rows) bipped.add(`${r.childId}:${r.date.slice(0, 7)}`);
   }
 
@@ -115,12 +126,27 @@ export async function statement(p: Partner, now = new Date()) {
     return { name, family: order.customerName.split(" ")[0], plan, since: start, linked: !!kid, bippedThisMonth: biptThisMonth, thisMonthCents: thisMonth?.cents ?? 0, entries };
   });
 
+  // Escola: parte da mensalidade de cada motorista que ela trouxe, só nos meses em que ele esteve ativo e a mensalidade foi acertada.
+  const rules = p.kind === "escola" ? await commissionRules() : null;
+  const brought = p.kind === "escola" && p.id > 0 ? await db.select().from(partnersTable).where(and(eq(partnersTable.referredById, p.id), eq(partnersTable.kind, "motorista"))).orderBy(asc(partnersTable.createdAt)) : [];
+  const settled = brought.length ? new Set((await db.select({ partnerId: partnerPayoutsTable.partnerId, month: partnerPayoutsTable.month }).from(partnerPayoutsTable).where(inArray(partnerPayoutsTable.partnerId, brought.map((d) => d.id)))).map((x) => `${x.partnerId}:${x.month}`)) : new Set<string>();
+  const drivers = brought.map((d) => {
+    const cents = Math.round(d.monthlyFeeCents * (rules?.escolaMotorista ?? 0) / 100);
+    const entries: Entry[] = [];
+    for (let month = addMonths(monthOf(d.createdAt), 1); month <= current; month = addMonths(month, 1)) {
+      const paid = settled.has(`${d.id}:${month}`);
+      if (!paid && !d.active) continue;
+      entries.push({ month, cents, status: month === current ? "andamento" : paid ? "liberado" : "aguardando" });
+    }
+    return { name: publicName(d), active: d.active, since: monthOf(d.createdAt), monthlyCents: d.active ? cents : 0, entries };
+  });
+
   const payouts = await db.select().from(partnerPayoutsTable).where(eq(partnerPayoutsTable.partnerId, p.id));
   const paidBy = new Map(payouts.map((x) => [x.month, x]));
-  const first = [monthOf(p.createdAt), ...people.map((x) => x.since)].sort()[0];
+  const first = [monthOf(p.createdAt), ...people.map((x) => x.since), ...drivers.map((x) => x.since)].sort()[0];
   const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null }[] = [];
   for (let m = current; m >= first; m = addMonths(m, -1)) {
-    const all = people.flatMap((x) => x.entries.filter((e) => e.month === m));
+    const all = [...people, ...drivers].flatMap((x) => x.entries.filter((e) => e.month === m));
     const sum = (s: EntryStatus) => all.filter((e) => e.status === s).reduce((n, e) => n + e.cents, 0);
     const feeCents = p.monthlyFeeCents && m > monthOf(p.createdAt) ? p.monthlyFeeCents : 0;
     const earnedCents = sum("liberado");
@@ -137,25 +163,28 @@ export async function statement(p: Partner, now = new Date()) {
     activeThisMonth: people.filter((x) => x.thisMonthCents > 0).length,
     thisMonth: { month: current, runningCents: now0.runningCents, feeCents: now0.feeCents },
     balanceCents,
+    /** Quanto a escola ganha da mensalidade do motorista; null enquanto o percentual não foi definido. */
+    driverSharePct: rules?.escolaMotorista ?? null,
+    drivers: drivers.map(({ entries, ...rest }) => ({ ...rest, totalCents: entries.filter((e) => e.status === "liberado").reduce((n, e) => n + e.cents, 0) })),
     months,
     people: people.map(({ entries, ...rest }) => ({ ...rest, totalCents: entries.filter((e) => e.status === "liberado").reduce((n, e) => n + e.cents, 0) })),
   };
 }
 
-function siteOrigin(req: Request) {
+export function siteOrigin(req: Request) {
   const fixed = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "");
   if (fixed) return fixed;
   const proto = String(req.headers["x-forwarded-proto"] ?? req.protocol).split(",")[0];
   return `${proto}://${req.headers["x-forwarded-host"] ?? req.headers.host}`;
 }
-const links = (req: Request, p: Partner) => ({
+export const links = (req: Request, p: Partner) => ({
   shareUrl: `${siteOrigin(req)}/vendas/?ref=${p.code}`,
   panelUrl: `${siteOrigin(req)}/vendas/parceiro?c=${p.code}&t=${p.token}`,
 });
 
 /** Conta e van de demonstração: mostra a tela de verdade, zerada, sem gravar parceiro no banco. */
-function demoPartner(kind: PartnerKind, name: string): Partner {
-  return { id: -1, code: "DEMO26", token: "", kind, name, company: null, phone: "", pixKey: null, userId: null, vanId: null, sharePct: 50, monthlyFeeCents: kind === "motorista" ? DRIVER_FEE_CENTS : 0, active: true, createdAt: new Date() };
+export function demoPartner(kind: PartnerKind, name: string): Partner {
+  return { id: -1, code: "DEMO26", token: "", kind, name, company: null, phone: "", pixKey: null, userId: null, vanId: null, sharePct: 50, monthlyFeeCents: kind === "motorista" ? DRIVER_FEE_CENTS : 0, referredById: null, active: true, createdAt: new Date() };
 }
 const demoLinks = (req: Request) => ({ shareUrl: `${siteOrigin(req)}/vendas/`, panelUrl: `${siteOrigin(req)}/vendas/parceiro` });
 
@@ -195,7 +224,7 @@ router.post("/parceiros", async (req, res): Promise<void> => {
     vanId = van.id;
   }
   signups.set(ip, [...recent, Date.now()]);
-  const p = await createPartner({ kind, name, company: company || null, phone, pixKey, vanId });
+  const p = await createPartner({ kind, name, company: company || null, phone, pixKey, vanId, referredById: kind === "motorista" ? (await schoolPartner(b.escola))?.id : null });
   res.status(201).json({ code: p.code, ...links(req, p) });
 });
 
@@ -229,7 +258,7 @@ router.post("/driver/:code/parceiro", async (req, res): Promise<void> => {
   if (name.split(" ").filter(Boolean).length < 2) { res.status(400).json({ error: "Informe nome e sobrenome." }); return; }
   if (phone.replace(/\D/g, "").length < 10) { res.status(400).json({ error: "Informe o celular com DDD." }); return; }
   if (pixKey.length < 5) { res.status(400).json({ error: "Informe a chave Pix para receber." }); return; }
-  const p = await createPartner({ kind: "motorista", name, phone, pixKey, vanId: van.id, company: clean(req.body?.company, 80) || null });
+  const p = await createPartner({ kind: "motorista", name, phone, pixKey, vanId: van.id, company: clean(req.body?.company, 80) || null, referredById: (await schoolPartner(req.body?.escola))?.id });
   res.status(201).json({ ...(await statement(p)), ...links(req, p) });
 });
 

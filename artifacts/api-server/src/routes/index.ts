@@ -10,6 +10,9 @@ import achadosRouter from "./achados";
 import chamadaRouter from "./chamada";
 import ocorrenciasRouter from "./ocorrencias";
 import faltasRouter from "./faltas";
+import fichaRouter from "./ficha";
+import painelRouter from "./painel";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -24,6 +27,9 @@ router.use(achadosRouter);
 router.use(chamadaRouter);
 router.use(ocorrenciasRouter);
 router.use(faltasRouter);
+router.use(fichaRouter);
+router.use(painelRouter);
+router.use(adminRouter);
 router.use(storageRouter);
 
 export default router;

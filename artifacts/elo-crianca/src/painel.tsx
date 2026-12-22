@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useParams } from 'wouter';
+import { Bus, ClipboardList, GraduationCap, Map as MapIcon, Settings, Wallet, X } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Logo } from '@/components/elo-ui';
+import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
+import { FleetMap, type FleetVan } from '@/frota-mapa';
+import { bahiaToday, Face } from '@/trajeto';
+import { call, CopyButton, Drawer, Empty, Head, HttpError, money, monthLabel, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
+
+/** Painel da escola e da empresa de transporte. O mesmo endereço funciona no computador e no celular. */
+type Org = { id: number; kind: 'escola' | 'empresa'; code: string; name: string; contactName: string; email: string; phone: string; city: string; pixKey: string | null; isDemo: boolean };
+type VanRow = FleetVan & { code: string; driverPhone: string | null; model: string | null; speed: number | null; children: number };
+type KidRow = { id: number; name: string; shortName: string; photoUrl: string | null; vanId: number | null; school: string | null; status: string; last: { type: string; time: string } | null; absent: { period: string; note: string | null } | null; ficha: Ficha | null; documents: { id: number; name: string; url: string }[] };
+type Board = { org: Org; date: string; time: string; vans: VanRow[]; children: KidRow[] };
+
+const lastText = (k: KidRow) => (k.absent && k.status === 'falta' ? `${k.absent.period === 'dia' ? 'Dia todo' : k.absent.period === 'ida' ? 'Na ida' : 'Na volta'}${k.absent.note ? ` · ${k.absent.note}` : ''}` : k.last ? `${k.last.type === 'board' ? 'Embarcou' : 'Desembarcou'} às ${k.last.time}` : 'Sem leitura hoje');
+
+export default function PainelPage() {
+  const { tab = 'agora' } = useParams<{ tab?: string }>();
+  const [org, setOrg] = useState<Org | null | undefined>(undefined);
+  const [, go] = useLocation();
+  const [demoError, setDemoError] = useState('');
+  useEffect(() => {
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    const start = demo ? call<{ org: Org }>('/painel/demo', { method: 'POST', body: JSON.stringify({ kind: demo }) }).then(r => { window.history.replaceState(null, '', window.location.pathname); return r; }) : call<{ org: Org }>('/painel/eu');
+    start.then(r => setOrg(r.org)).catch(e => { setOrg(null); if (demo) setDemoError((e as Error).message); });
+  }, []);
+  if (org === undefined) return <div className="pn" />;
+  if (!org) return <Gate error={demoError} onIn={o => { setOrg(o); go('/painel'); }} />;
+  const out = () => { call('/painel/sair', { method: 'POST' }).catch(() => undefined).finally(() => { setOrg(null); go('/painel'); }); };
+  return <Panel org={org} setOrg={setOrg} tab={tab} onLogout={out} />;
+}
+
+function Gate({ onIn, error: initial }: { onIn: (o: Org) => void; error: string }) {
+  const q = new URLSearchParams(window.location.search);
+  const [mode, setMode] = useState<'entrar' | 'criar'>(q.get('criar') ? 'criar' : 'entrar');
+  const [kind, setKind] = useState<'escola' | 'empresa'>(q.get('criar') === 'escola' ? 'escola' : 'empresa');
+  const [f, setF] = useState({ name: '', contactName: '', email: '', phone: '', city: '', password: '', escola: (q.get('escola') ?? '').toUpperCase(), termsAccepted: false });
+  const [error, setError] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF(v => ({ ...v, [k]: e.target.value }));
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try { onIn((await call<{ org: Org }>(mode === 'entrar' ? '/painel/login' : '/painel/cadastro', { method: 'POST', body: JSON.stringify(mode === 'entrar' ? { email: f.email, password: f.password } : { ...f, kind }) })).org); }
+    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  };
+  const input = (k: 'name' | 'contactName' | 'email' | 'phone' | 'city' | 'password' | 'escola', label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" value={f[k]} onChange={set(k)} data-testid={`gate-${k}`} {...props} /></label>;
+  return <div className="pn pn-gate">
+    <div className="pic"><img src="/vendas/img/motorista2.jpg" alt="" /><p>Quem embarcou, quem chegou e onde cada van está.</p></div>
+    <div className="form"><Logo label="Painel" href="/painel" />
+      <h1 className="mt-8 text-[30px] font-bold leading-tight tracking-[-.03em]">{mode === 'entrar' ? 'Entrar no painel' : 'Criar conta'}</h1>
+      <form onSubmit={send}>
+        {mode === 'criar' && <><div className="pn-seg"><button type="button" className={kind === 'empresa' ? 'on' : ''} onClick={() => setKind('empresa')} data-testid="gate-empresa">Transporte</button><button type="button" className={kind === 'escola' ? 'on' : ''} onClick={() => setKind('escola')} data-testid="gate-escola">Escola</button></div>
+          {input('name', kind === 'escola' ? 'Nome da escola' : 'Nome da empresa ou do transporte', { required: true })}{input('contactName', 'Seu nome e sobrenome', { required: true, autoComplete: 'name' })}
+          <div className="grid grid-cols-2 gap-3">{input('phone', 'Celular com DDD', { type: 'tel', required: true, autoComplete: 'tel' })}{input('city', 'Cidade')}</div></>}
+        {input('email', 'E-mail', { type: 'email', required: true, autoComplete: 'username' })}
+        {input('password', 'Senha', { type: 'password', required: true, minLength: mode === 'criar' ? 8 : undefined, autoComplete: mode === 'criar' ? 'new-password' : 'current-password' })}
+        {mode === 'criar' && kind === 'empresa' && input('escola', 'Código da escola que indicou (opcional)', { maxLength: 6 })}
+        {mode === 'criar' && <label className="flex items-start gap-2.5 text-[14px]"><input type="checkbox" className="mt-1 h-4 w-4 accent-[#0f8f80]" checked={f.termsAccepted} onChange={e => setF(v => ({ ...v, termsAccepted: e.target.checked }))} data-testid="gate-terms" /><span>Li e aceito os <a href="/termos" target="_blank" className="font-semibold underline">termos</a> e a <a href="/privacidade" target="_blank" className="font-semibold underline">política de privacidade</a>.</span></label>}
+        {error && <p className="pn-err" role="alert">{error}</p>}
+        <button className="pn-btn !py-3.5" disabled={busy} data-testid="gate-submit">{busy ? 'Aguarde…' : mode === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
+      </form>
+      <p className="mt-5 text-[14.5px] text-muted-foreground">{mode === 'entrar' ? 'Ainda não tem conta? ' : 'Já tem conta? '}<button className="font-semibold text-foreground underline" onClick={() => { setMode(mode === 'entrar' ? 'criar' : 'entrar'); setError(''); }} data-testid="gate-switch">{mode === 'entrar' ? 'Criar conta' : 'Entrar'}</button></p>
+      <p className="mt-2 text-[14.5px] text-muted-foreground">Ver como funciona: <a className="font-semibold text-foreground underline" href="/painel?demo=empresa">transporte</a> ou <a className="font-semibold text-foreground underline" href="/painel?demo=escola">escola</a></p>
+    </div>
+  </div>;
+}
+
+function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | null) => void; tab: string; onLogout: () => void }) {
+  const school = org.kind === 'escola';
+  const { data, offline, reload } = useLive(() => call<Board>('/painel/resumo'), 6000, () => setOrg(null));
+  const [kid, setKid] = useState<number | null>(null);
+  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'ganhos', label: 'Ganhos', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
+  const open = data?.children.find(k => k.id === kid);
+  return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} onLogout={onLogout}>
+    {offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}
+    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'ganhos' ? <Earnings org={org} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
+    {open && data && <Drawer label={open.name} onClose={() => setKid(null)}>
+      <div className="mb-5 flex items-center gap-3.5"><Face kid={open} size={60} /><div className="min-w-0 flex-1"><h2 className="text-[22px] font-bold leading-tight">{open.name}</h2><span className={`pn-st mt-1.5 inline-block ${open.status}`}>{STATUS[open.status]}</span></div><button onClick={() => setKid(null)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted" aria-label="Fechar"><X size={18} /></button></div>
+      <dl className="mb-4 grid gap-2.5 text-[15px]">{[['Hoje', lastText(open)], ['Veículo', (() => { const v = data.vans.find(x => x.id === open.vanId); return v ? `${v.driverName}${v.plate ? ` · ${v.plate}` : ''}` : 'Sem transporte conectado'; })()], ...(open.school ? [['Escola', open.school]] : [])].map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-border pb-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
+      <FichaBody ficha={open.ficha} docs={open.documents} />
+    </Drawer>}
+  </PanelFrame>;
+}
+
+function KidLine({ k, van, onOpen }: { k: KidRow; van?: VanRow; onOpen: (id: number) => void }) {
+  return <button className="pn-row" onClick={() => onOpen(k.id)} data-testid={`kid-${k.id}`}><Face kid={k} size={40} /><span className="tx"><b>{k.name}</b><small>{lastText(k)}{van ? ` · ${van.driverName}` : ''}</small>{k.ficha?.allergies && <small className="al">Alergia: {k.ficha.allergies}</small>}</span><span className={`pn-st ${k.status}`}>{STATUS[k.status]}</span></button>;
+}
+
+function Now({ data, onOpen }: { data: Board; onOpen: (id: number) => void }) {
+  const [van, setVan] = useState<number | null>(null);
+  const [only, setOnly] = useState<string | null>(null);
+  const count = (s: string) => data.children.filter(k => k.status === s).length;
+  const live = data.vans.filter(v => v.live).length;
+  const list = data.children.filter(k => (van === null || k.vanId === van) && (only === null || k.status === only));
+  const picked = data.vans.find(v => v.id === van);
+  const nums = ['van', 'escola', 'casa', 'falta', 'aguardando'];
+  return <><Head title="Ao vivo" text={`Atualizado às ${data.time}`} />
+    <div className="pn-nums"><div><b data-testid="num-live">{live}</b><small>em rota</small></div>{nums.map(s => <button key={s} className={only === s ? 'on' : ''} aria-pressed={only === s} onClick={() => setOnly(only === s ? null : s)} data-testid={`num-${s}`}><b>{count(s)}</b><small>{STATUS[s].toLowerCase()}</small></button>)}</div>
+    <div className="pn-live"><div className="pn-mapbox"><FleetMap vans={data.vans} selected={van} onSelect={setVan} />{!live && <p className="pn-empty-map">Nenhum veículo em rota agora</p>}</div>
+      <div className="pn-list">
+        {picked && <div className="pn-row on"><span className="tx"><b>{picked.driverName}</b><small>{[picked.plate, picked.model, picked.live && picked.speed != null ? `${Math.round(picked.speed * 3.6)} km/h` : null].filter(Boolean).join(' · ')}</small></span><button className="text-[13.5px] font-semibold text-muted-foreground" onClick={() => setVan(null)}>Ver todos</button></div>}
+        {list.map(k => <KidLine key={k.id} k={k} van={van === null ? data.vans.find(v => v.id === k.vanId) : undefined} onOpen={onOpen} />)}
+        {!list.length && (data.children.length ? <Empty title="Ninguém aqui agora" text="Toque em outro número para ver os alunos." /> : <Start org={data.org} />)}
+      </div></div></>;
+}
+
+function Start({ org }: { org: Org }) {
+  if (org.kind === 'empresa') return <Empty title="Comece pelo primeiro veículo" text="Cadastre em Veículos, mande o QR Code ao motorista e o código aos pais. As crianças aparecem aqui quando os pais conectarem." />;
+  const msg = `Conecte seu filho à ${org.name} no ELO Criança. No app, abra a criança, toque em Escola e digite o código ${org.code}. https://elo.imperioacademyoficial.com`;
+  return <Empty title="Conecte os alunos" text="Mande o código para os pais. Cada aluno aparece aqui quando a família conectar."><p className="pn-code">{org.code}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><a className="pn-btn" href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a><CopyButton text={msg} label="Copiar mensagem" /></div></Empty>;
+}
+
+function Students({ data, onOpen }: { data: Board; onOpen: (id: number) => void }) {
+  const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [van, setVan] = useState('');
+  const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const list = data.children.filter(k => (!q || norm(k.name).includes(norm(q))) && (!st || k.status === st) && (!van || String(k.vanId) === van));
+  return <><Head title="Alunos" text={`${data.children.length} ${data.children.length === 1 ? 'aluno conectado' : 'alunos conectados'}`} />
+    <div className="pn-bar"><input className="pn-in flex-1" placeholder="Buscar pelo nome" aria-label="Buscar aluno" value={q} onChange={e => setQ(e.target.value)} data-testid="search-kid" /><select className="pn-in" value={st} onChange={e => setSt(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><select className="pn-in" value={van} onChange={e => setVan(e.target.value)} aria-label="Veículo"><option value="">Todos os veículos</option>{data.vans.map(v => <option key={v.id} value={v.id}>{v.driverName}</option>)}</select></div>
+    <div className="pn-list">{list.map(k => <KidLine key={k.id} k={k} van={data.vans.find(v => v.id === k.vanId)} onOpen={onOpen} />)}{!list.length && (data.children.length ? <Empty title="Nenhum aluno encontrado" text="Confira o nome ou limpe os filtros." /> : <Start org={data.org} />)}</div></>;
+}
+
+function Vehicles({ data, reload }: { data: Board; reload: () => void }) {
+  const mine = data.org.kind === 'empresa';
+  const [form, setForm] = useState<{ id?: number; driverName: string; driverPhone: string; plate: string; model: string; link?: string } | null>(null);
+  const [access, setAccess] = useState<VanRow | null>(null);
+  const [error, setError] = useState('');
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); if (!form) return; setError('');
+    try { await call(form.id ? `/painel/vans/${form.id}` : '/painel/vans', { method: form.id ? 'PATCH' : 'POST', body: JSON.stringify(form) }); setForm(null); reload(); } catch (err) { setError((err as Error).message); }
+  };
+  const blank = { driverName: '', driverPhone: '', plate: '', model: '' };
+  return <><Head title="Veículos" text={mine ? 'Cada motorista entra no celular dele pelo QR Code.' : 'Os transportes que levam os seus alunos.'}>{mine && <button className="pn-btn" onClick={() => { setError(''); setForm(blank); }} data-testid="button-new-van">Cadastrar veículo</button>}</Head>
+    <div className="pn-list">{data.vans.map(v => <div key={v.id} className="pn-row flex-wrap" data-testid={`van-${v.id}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${v.live ? 'bg-[#1fbfa9] text-white' : 'bg-muted text-muted-foreground'}`}><Bus size={20} /></span><span className="tx"><b>{v.driverName}</b><small>{[v.plate, v.model, `${v.children} ${v.children === 1 ? 'aluno' : 'alunos'}`].filter(Boolean).join(' · ')}</small></span><span className={`pn-st ${v.live ? 'van' : ''}`}>{v.live ? `Em rota · ${v.onboard} a bordo` : 'Parado'}</span>
+      <span className="flex gap-2 max-sm:w-full">{v.driverPhone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" href={telHref(v.driverPhone)}>Ligar</a>}{mine && <><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => { setError(''); setForm({ id: v.id, driverName: v.driverName, driverPhone: v.driverPhone ?? '', plate: v.plate ?? '', model: v.model ?? '' }); }}>Editar</button><button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => setAccess(v)} data-testid={`access-${v.id}`}>QR Code</button></>}</span></div>)}
+      {!data.vans.length && <Empty title={mine ? 'Nenhum veículo ainda' : 'Nenhum transporte ainda'} text={mine ? 'Cadastre a van ou o ônibus para gerar o acesso do motorista.' : 'Os veículos aparecem quando os alunos conectados usam um transporte com ELO.'} />}</div>
+    {form && <Drawer label="Veículo" onClose={() => setForm(null)}><h2 className="mb-4 text-[22px] font-bold">{form.id ? 'Editar veículo' : 'Cadastrar veículo'}</h2><form className="grid gap-3" onSubmit={save}>
+      {([['driverName', 'Nome do motorista', true], ['driverPhone', 'Celular do motorista', false], ['plate', 'Placa', false], ['model', 'Modelo', false]] as const).map(([k, label, req]) => <label key={k}><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" required={req && !form.link} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} data-testid={`van-${k}`} /></label>)}
+      {!form.id && <details className="text-[14.5px]"><summary className="cursor-pointer font-semibold">O veículo já usa o ELO</summary><label className="mt-3 block"><span className="mb-1.5 block text-[13.5px] text-muted-foreground">Cole o link do motorista. As crianças continuam conectadas.</span><input className="pn-in w-full" value={form.link ?? ''} onChange={e => setForm({ ...form, link: e.target.value })} data-testid="van-link" /></label></details>}
+      {error && <p className="pn-err" role="alert">{error}</p>}<div className="mt-2 flex gap-2"><button className="pn-btn flex-1" data-testid="van-save">Salvar</button><button type="button" className="pn-btn alt" onClick={() => setForm(null)}>Cancelar</button></div></form></Drawer>}
+    {access && <Access van={access} onClose={() => setAccess(null)} />}</>;
+}
+
+function Access({ van, onClose }: { van: VanRow; onClose: () => void }) {
+  const [url, setUrl] = useState(''); const [img, setImg] = useState(''); const [error, setError] = useState('');
+  const load = (nova = false) => call<{ url: string }>(`/painel/vans/${van.id}/acesso`, { method: 'POST', body: JSON.stringify({ nova }) }).then(async r => { setUrl(r.url); setImg(await QRCode.toDataURL(r.url, { margin: 1, width: 560, color: { dark: '#0b1f1e', light: '#ffffff' } })); }).catch(e => setError((e as Error).message));
+  useEffect(() => { load(); }, []);
+  return <Drawer label="Acesso do motorista" onClose={onClose}><h2 className="text-[22px] font-bold">Acesso de {van.driverName}</h2><p className="mt-1.5 text-[15px] text-muted-foreground">Aponte a câmera do celular do motorista. Ele entra direto, sem senha.</p>
+    {img ? <img src={img} alt={`QR Code do motorista ${van.driverName}`} className="mx-auto my-5 w-full max-w-[280px] rounded-2xl bg-white p-3" data-testid="driver-qr" data-url={url} /> : <div className="skeleton mx-auto my-5 aspect-square w-full max-w-[280px] rounded-2xl" />}
+    {error && <p className="pn-err">{error}</p>}
+    <div className="grid gap-2"><a className="pn-btn" href={`https://wa.me/${van.driverPhone ? `55${van.driverPhone.replace(/^55(?=\d{10,11}$)/, '')}` : ''}?text=${encodeURIComponent(`Seu acesso ao ELO Transporte. Não repasse este link: ${url}`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a><CopyButton text={url} label="Copiar link do motorista" /></div>
+    <div className="mt-6 rounded-2xl bg-muted p-4"><p className="text-[14px] text-muted-foreground">Código para os pais conectarem as crianças</p><p className="pn-code">{van.code}</p></div>
+    <button className="mt-5 text-[14.5px] font-semibold text-muted-foreground underline" onClick={() => { if (confirm('O acesso atual à ficha das crianças deixa de funcionar. Gerar outro?')) load(true); }}>Trocar o acesso (celular perdido ou outro motorista)</button>
+  </Drawer>;
+}
+
+const KIND: Record<string, string> = { embarque: 'van', desembarque: 'escola', falta: 'falta', ocorrencia: 'falta', outro: '' };
+const KIND_LABEL: Record<string, string> = { embarque: 'Embarque', desembarque: 'Desembarque', falta: 'Falta', ocorrencia: 'Ocorrência', outro: 'Registro' };
+function History() {
+  type Item = { id: string; time: string; kind: string; title: string; note: string; child: string | null; van: string | null };
+  const [day, setDay] = useState(bahiaToday()); const [kind, setKind] = useState('');
+  const [items, setItems] = useState<Item[] | null>(null); const [error, setError] = useState('');
+  useEffect(() => { let on = true; setItems(null); setError(''); call<{ items: Item[] }>(`/painel/historico?dia=${day}`).then(r => { if (on) setItems(r.items); }).catch(e => { if (on) setError((e as Error).message); }); return () => { on = false; }; }, [day]);
+  const list = (items ?? []).filter(i => !kind || i.kind === kind);
+  const csv = () => {
+    // Célula que começa com = + - @ vira fórmula na planilha: entra como texto.
+    const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+    const body = [['Hora', 'Tipo', 'Aluno', 'Registro', 'Observação', 'Veículo'], ...list.map(i => [i.time, KIND_LABEL[i.kind], i.child ?? '', i.title, i.note, i.van ?? ''])].map(r => r.map(cell).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', body], { type: 'text/csv' })); a.download = `historico-${day}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  return <><Head title="Histórico" text="Embarques, desembarques, faltas e ocorrências de cada dia."><button className="pn-btn alt" onClick={csv} disabled={!list.length}>Baixar planilha</button></Head>
+    <div className="pn-bar"><input type="date" className="pn-in" value={day} max={bahiaToday()} onChange={e => e.target.value && setDay(e.target.value)} aria-label="Dia" data-testid="history-day" /><select className="pn-in" value={kind} onChange={e => setKind(e.target.value)} aria-label="Tipo"><option value="">Tudo</option>{Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+    {error && <p className="pn-err">{error}</p>}
+    <div className="pn-list">{items === null && !error ? <div className="skeleton h-64" /> : list.map(i => <div key={i.id} className="pn-row"><span className="w-12 shrink-0 text-[15px] font-bold tabular-nums">{i.time === '00:00' ? '' : i.time}</span><span className="tx"><b>{i.child ?? 'Todos do veículo'}</b><small>{[i.title, i.note, i.van].filter(Boolean).join(' · ')}</small></span><span className={`pn-st ${KIND[i.kind]}`}>{KIND_LABEL[i.kind]}</span></div>)}{items && !list.length && <Empty title="Nada registrado neste dia" text="Escolha outro dia no calendário." />}</div></>;
+}
+
+type Statement = { balanceCents: number; children: number; families: number; driverSharePct: number | null; partner: { sharePct: number; monthlyFeeCents: number }; thisMonth: { runningCents: number; feeCents: number }; drivers: { name: string; active: boolean; since: string; monthlyCents: number; totalCents: number }[]; people: { name: string; family: string; plan: string; thisMonthCents: number; totalCents: number }[]; months: { month: string; netCents: number; earnedCents: number; waitingCents: number; feeCents: number; closed: boolean; settledCents: number | null }[] };
+type Gains = { kind: 'escola'; statement: Statement | null; links: { shareUrl: string; driverUrl: string } | null } | { kind: 'empresa'; vans: { vanId: number; driverName: string; plate: string | null; statement: Statement | null; links: { shareUrl: string } | null }[] };
+function Months({ s }: { s: Statement }) {
+  const rows = s.months.filter(m => m.closed);
+  return rows.length ? <div>{rows.map(m => <div key={m.month} className="flex items-center gap-3 border-b border-border py-2.5 text-[15px] last:border-0"><b className="w-16">{monthLabel(m.month)}</b><span className="flex-1 text-muted-foreground">{m.settledCents !== null ? 'Acertado' : m.waitingCents ? `${money(m.waitingCents)} aguardando` : 'Em aberto'}</span><b>{money(m.netCents)}</b></div>)}</div> : <p className="text-[14.5px] text-muted-foreground">O primeiro mês fechado aparece aqui.</p>;
+}
+function Earnings({ org }: { org: Org }) {
+  const { data, reload } = useLive(() => call<Gains>('/painel/ganhos'), 60_000);
+  const [error, setError] = useState('');
+  if (!data) return <div className="skeleton h-72 rounded-[22px]" />;
+  if (data.kind === 'escola') {
+    const s = data.statement;
+    return <><Head title="Ganhos" text="A escola ganha por motorista ativo e por família que entrar com o código dela." />
+      {!s || !data.links ? <div className="pn-card"><Empty title="Na sua conta, os ganhos aparecem aqui" text="Motoristas que a escola trouxe, valor do mês e o que já foi acertado." /></div> : <>
+        <div className="pn-nums"><div><b>{money(s.balanceCents)}</b><small>a receber</small></div><div><b>{money(s.thisMonth.runningCents)}</b><small>neste mês, até agora</small></div><div><b>{s.drivers.filter(d => d.active).length}</b><small>motoristas ativos</small></div><div><b>{s.children}</b><small>crianças pelo código</small></div></div>
+        <div className="grid gap-4 lg:grid-cols-2"><div className="pn-card"><h2>Convide os motoristas</h2><p className="mb-4 mt-1.5 text-[14.5px] text-muted-foreground">Quem se cadastrar por este link fica ligado à escola. {s.driverSharePct !== null ? `Você recebe ${s.driverSharePct}% da mensalidade dele em cada mês pago, enquanto ele estiver ativo.` : 'Você recebe uma parte da mensalidade dele em cada mês pago, enquanto ele estiver ativo.'}</p><CopyButton className="pn-btn" text={data.links.driverUrl} label="Copiar link para motoristas" />
+          <div className="mt-4">{s.drivers.map((d, i) => <div key={i} className="flex items-center gap-3 border-t border-border py-3 text-[15px]"><b className="flex-1">{d.name}</b><span className={`pn-st ${d.active ? 'van' : ''}`}>{d.active ? 'Ativo' : 'Pausado'}</span><b>{money(d.monthlyCents)}/mês</b></div>)}{!s.drivers.length && <p className="border-t border-border pt-3 text-[14.5px] text-muted-foreground">Nenhum motorista entrou pelo link ainda.</p>}</div></div>
+          <div className="pn-card"><h2>Mês a mês</h2><div className="mt-2"><Months s={s} /></div>{!org.pixKey && <p className="mt-3 rounded-2xl bg-[#fff4dc] p-3.5 text-[14px] font-semibold text-[#7a4b00]">Cadastre a chave Pix em Conta para receber.</p>}</div></div></>}</>;
+  }
+  const start = async (id: number) => { setError(''); try { await call(`/painel/vans/${id}/ganhos`, { method: 'POST' }); reload(); } catch (e) { setError((e as Error).message); } };
+  const list = data.vans.map(v => v.statement).filter((s): s is Statement => !!s);
+  const sum = (f: (s: Statement) => number) => list.reduce((n, s) => n + f(s), 0);
+  return <><Head title="Ganhos" text="O motorista ganha pela família que entrou pelo código dele, enquanto ela estiver ativa e a criança embarcar no mês." />
+    {list.length > 0 && <div className="pn-nums"><div><b>{money(sum(s => s.balanceCents))}</b><small>saldo dos meses fechados</small></div><div><b>{money(sum(s => s.thisMonth.runningCents))}</b><small>neste mês, até agora</small></div><div><b>{sum(s => s.children)}</b><small>crianças pelo código</small></div></div>}
+    {error && <p className="pn-err mb-3" role="alert">{error}</p>}
+    <div className="grid gap-4 lg:grid-cols-2">{data.vans.map(v => <div key={v.vanId} className="pn-card"><div className="flex items-center justify-between gap-3"><h2>{v.driverName}</h2>{v.plate && <span className="pn-st">{v.plate}</span>}</div>{v.statement && v.links ? <><p className="mb-3 mt-1 text-[14.5px] text-muted-foreground">{v.statement.partner.sharePct}% da mensalidade de cada família. App do transporte: {money(v.statement.partner.monthlyFeeCents)} por mês, descontado dos ganhos.</p><Months s={v.statement} /><CopyButton className="pn-btn mt-3" text={v.links.shareUrl} label="Copiar link para os pais" /></> : <><p className="mb-4 mt-1 text-[14.5px] text-muted-foreground">Ative para gerar o código deste motorista e receber pelas famílias.</p><button className="pn-btn" onClick={() => start(v.vanId)}>Ativar ganhos</button></>}</div>)}</div>
+    {!data.vans.length && <div className="pn-card"><Empty title="Cadastre um veículo primeiro" text="Os ganhos são separados por motorista." /></div>}</>;
+}
+
+function Account({ org, setOrg }: { org: Org; setOrg: (o: Org) => void }) {
+  const [f, setF] = useState({ contactName: org.contactName, phone: fmtPhone(org.phone), city: org.city, pixKey: org.pixKey ?? '', password: '', newPassword: '' });
+  const [msg, setMsg] = useState(''); const [error, setError] = useState('');
+  const save = async (e: React.FormEvent) => { e.preventDefault(); setMsg(''); setError(''); try { setOrg((await call<{ org: Org }>('/painel/conta', { method: 'PATCH', body: JSON.stringify({ ...f, newPassword: f.newPassword || undefined }) })).org); setF(v => ({ ...v, password: '', newPassword: '' })); setMsg('Dados salvos.'); } catch (err) { setError(err instanceof HttpError ? err.message : 'Sem conexão. Tente de novo.'); } };
+  const row = (k: keyof typeof f, label: string, type = 'text', auto?: string) => <label><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" type={type} autoComplete={auto} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} data-testid={`acc-${k}`} /></label>;
+  return <><Head title="Conta" text={org.email} /><div className="grid items-start gap-4 lg:grid-cols-2"><form className="pn-card grid gap-3" onSubmit={save}>{row('contactName', 'Responsável')}{row('phone', 'Celular', 'tel')}{row('city', 'Cidade')}{row('pixKey', 'Chave Pix para receber')}<details><summary className="cursor-pointer text-[14.5px] font-semibold">Trocar a senha</summary><div className="mt-3 grid gap-3">{row('password', 'Senha atual', 'password', 'current-password')}{row('newPassword', 'Senha nova', 'password', 'new-password')}</div></details>{error && <p className="pn-err" role="alert">{error}</p>}{msg && <p className="text-[14.5px] font-semibold text-primary" role="status">{msg}</p>}<button className="pn-btn" data-testid="acc-save">Salvar</button></form>
+    {org.kind === 'escola' && <div className="pn-card"><h2>Código da escola</h2><p className="mt-1.5 text-[14.5px] text-muted-foreground">Os pais digitam no app para conectar o aluno. Só aparece aqui quem os pais conectarem.</p><p className="pn-code mt-3">{org.code}</p></div>}</div></>;
+}

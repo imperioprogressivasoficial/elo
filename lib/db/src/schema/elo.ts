@@ -50,11 +50,47 @@ export const sessionsTable = pgTable("elo_sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+/**
+ * Escola ou empresa de transporte. Tem login próprio (painel no computador e no celular), separado das famílias.
+ * `code`: a escola passa aos pais para conectar a criança; nenhum dado aparece sem essa ligação feita pelos pais.
+ */
+export const orgsTable = pgTable("elo_orgs", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  contactName: text("contact_name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone").notNull().default(""),
+  city: text("city").notNull().default(""),
+  passwordHash: text("password_hash").notNull(),
+  pixKey: text("pix_key"),
+  /** Cadastro de parceiro da escola (Indique e Ganhe). A empresa tem um por veículo. */
+  partnerId: integer("partner_id"),
+  /** Escola que indicou esta empresa de transporte. */
+  referredById: integer("referred_by_id"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const orgSessionsTable = pgTable("elo_org_sessions", {
+  id: text("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => orgsTable.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
 export const vansTable = pgTable("elo_vans", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
   driverName: text("driver_name").notNull(),
   driverPhotoUrl: text("driver_photo_url"),
+  driverPhone: text("driver_phone"),
+  plate: text("plate"),
+  model: text("model"),
+  /** Empresa dona do veículo (frota). */
+  orgId: integer("org_id").references(() => orgsTable.id, { onDelete: "set null" }),
+  /** Chave do celular do motorista. O código da van os pais também têm; ficha, telefone e documentos exigem esta chave. */
+  driverKey: text("driver_key"),
   /** Veículo de demonstração: a posição é calculada pelo servidor ao longo de um trajeto real. */
   isDemo: boolean("is_demo").notNull().default(false),
   createdBy: integer("created_by").references(() => usersTable.id, { onDelete: "set null" }),
@@ -125,6 +161,12 @@ export const childrenTable = pgTable("elo_children", {
   notes: text("notes"),
   accent: text("accent").notNull().default("sage"),
   vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  /** Escola conectada pelos pais com o código dela. */
+  schoolId: integer("school_id").references(() => orgsTable.id, { onDelete: "set null" }),
+  /** Ficha (alergia, observação e telefone): só aparece para quem os pais liberarem. */
+  fichaTransport: boolean("ficha_transport").notNull().default(false),
+  fichaSchool: boolean("ficha_school").notNull().default(false),
+  fichaPhone: text("ficha_phone"),
   homeLat: doublePrecision("home_lat"),
   homeLng: doublePrecision("home_lng"),
   homeLabel: text("home_label"),
@@ -363,6 +405,8 @@ export const partnersTable = pgTable("elo_partners", {
   userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
   vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
   sharePct: integer("share_pct").notNull().default(50),
+  /** Parceiro (escola) que trouxe este motorista: ganha uma parte da mensalidade dele enquanto estiver ativo. */
+  referredById: integer("referred_by_id"),
   monthlyFeeCents: integer("monthly_fee_cents").notNull().default(0),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

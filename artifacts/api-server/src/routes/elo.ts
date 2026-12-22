@@ -579,7 +579,7 @@ router.post("/demo/seed", async (req, res): Promise<void> => {
   const places = { homeLat: home[0], homeLng: home[1], homeLabel: "Engenho Velho de Brotas", schoolLat: school[0], schoolLng: school[1], schoolLabel: "Escola · Graça" };
   const [lucas, helena, sofia] = await db.insert(childrenTable).values([
     { familyId: user.id, name: "Lucas", preferredName: "Lucas", bandCode: newBandCode(), birthDate: "2017-05-14", photoUrl: "/demo/lucas.jpg", accent: "sage", vanId: van.id, ...places },
-    { familyId: user.id, name: "Helena", preferredName: "Helena", bandCode: newBandCode(), birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, ...places },
+    { familyId: user.id, name: "Helena", preferredName: "Helena", bandCode: newBandCode(), birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, allergies: "Amendoim", notes: "Usa bombinha para asma. Fica no bolso da frente da mochila.", fichaTransport: true, fichaPhone: "71999990000", ...places },
     { familyId: user.id, name: "Sofia", preferredName: "Sofia", bandCode: newBandCode(), birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", vanId: van.id, ...places },
   ]).returning();
 
@@ -632,10 +632,11 @@ const demoSteps = (() => {
   return acc;
 })();
 
-function demoLive(van: typeof vansTable.$inferSelect) {
+export function demoLive(van: typeof vansTable.$inferSelect) {
   const morning = Number(brTime().time.slice(0, 2)) < 12;
   const total = demoSteps[demoSteps.length - 1];
-  const t = (Date.now() % DEMO_LOOP) / DEMO_LOOP;
+  // Frota de demonstração: cada veículo num ponto do caminho.
+  const t = ((Date.now() + (van.orgId ? (van.id % 3) * (DEMO_LOOP / 3) : 0)) % DEMO_LOOP) / DEMO_LOOP;
   const d = (0.04 + t * 0.9) * total;
   // De manhã o caminho é de casa para a escola (o trajeto ao contrário).
   const along = morning ? total - d : d;
@@ -1327,7 +1328,7 @@ router.post("/notifications/read-all", async (req, res): Promise<void> => {
 // Vans: trajeto em tempo real (app dos pais) e app do motorista (sem login)
 // ---------------------------------------------------------------------------
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-function newVanCode(): string {
+export function newVanCode(): string {
   return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 export function newBandCode(): string {
@@ -1393,6 +1394,16 @@ export async function vanByCode(raw: unknown) {
   return van;
 }
 
+export const newDriverKey = () => randomBytes(9).toString("base64url");
+/** O celular é mesmo o do motorista? (chave que veio no link ou no QR Code do painel) */
+export function driverKeyOk(req: Request, van: typeof vansTable.$inferSelect) {
+  if (van.isDemo) return true;
+  const given = String(req.get("x-driver-key") ?? req.query.k ?? "");
+  return !!van.driverKey && given.length === van.driverKey.length && timingSafeEqual(Buffer.from(given), Buffer.from(van.driverKey));
+}
+/** Documentos: veículos antigos, ainda sem chave, seguem como antes. */
+const driverDocsOk = (req: Request, van: typeof vansTable.$inferSelect) => !van.driverKey || driverKeyOk(req, van);
+
 router.post("/vans", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res);
   if (!userId) return;
@@ -1401,8 +1412,9 @@ router.post("/vans", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Informe o nome do motorista" });
     return;
   }
-  const [van] = await db.insert(vansTable).values({ code: newVanCode(), driverName, createdBy: userId }).returning();
-  res.status(201).json(publicVan(van));
+  const [van] = await db.insert(vansTable).values({ code: newVanCode(), driverName, createdBy: userId, driverKey: newDriverKey() }).returning();
+  // Quem cria o veículo recebe a chave para mandar ao motorista; os outros pais só têm o código.
+  res.status(201).json({ ...publicVan(van), driverKey: van.driverKey });
 });
 
 router.get("/children/:childId/van", async (req, res): Promise<void> => {
@@ -1546,9 +1558,13 @@ router.put("/children/:childId/van", async (req, res): Promise<void> => {
   res.json({ van: publicVan(van) });
 });
 
+/** Leitura da pulseira (NFC ou QR). As antigas foram gravadas como "Pulseira bipada pelo motorista". */
+export const BAND_READ = "Pulseira lida pelo motorista";
+export const BAND_READS = [BAND_READ, "Pulseira bipada pelo motorista"];
+
 type Kid = typeof childrenTable.$inferSelect;
 /** Último embarque/desembarque de hoje de cada criança (para o motorista ver quem está a bordo). */
-async function lastBandEvents(ids: number[]) {
+export async function lastBandEvents(ids: number[]) {
   const out = new Map<number, { type: "board" | "alight"; time: string; at: Date }>();
   if (!ids.length) return out;
   const rows = await db.select().from(routinesTable)
@@ -1566,7 +1582,7 @@ async function recordBandEvent(child: Kid, type: "board" | "alight", source: "ba
   const { date, time } = brTime(at);
   const label = child.preferredName || child.name;
   const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
-  await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? "Pulseira bipada pelo motorista" : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar" });
+  await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? BAND_READ : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar" });
   await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou no transporte" : "desembarcou do transporte"}`, `Registrado às ${time}.`, "trip");
   return time;
 }
@@ -1587,20 +1603,23 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
   const absent = await absencesOn(kids.map((kid) => kid.id), brTime().date);
   const tomorrow = await absencesOn(kids.map((kid) => kid.id), brTime(new Date(Date.now() + 86_400_000)).date);
   await markAbsencesSeen([...absent.values(), ...tomorrow.values()]);
-  const docs = kids.length
+  const trusted = driverKeyOk(req, van);
+  const k = trusted && van.driverKey ? `?k=${encodeURIComponent(van.driverKey)}` : "";
+  const docs = kids.length && driverDocsOk(req, van)
     ? await db.select({ childId: childDocumentsTable.childId, id: childDocumentsTable.id, name: childDocumentsTable.name, contentType: childDocumentsTable.contentType, createdAt: childDocumentsTable.createdAt })
       .from(childDocumentsTable)
       .where(and(inArray(childDocumentsTable.childId, kids.map((kid) => kid.id)), eq(childDocumentsTable.forTransport, true)))
       .orderBy(desc(childDocumentsTable.createdAt))
     : [];
   res.json({
-    van: publicVan(van),
+    van: publicVan(van), trusted,
     children: kids.map((kid) => ({
+      ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,
       id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(kid.photoUrl),
       last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null,
       absent: absent.has(kid.id) ? { period: absent.get(kid.id)!.period, note: absent.get(kid.id)!.note, byName: absent.get(kid.id)!.byName } : null,
       absentTomorrow: tomorrow.get(kid.id)?.period ?? null,
-      documents: docs.filter((doc) => doc.childId === kid.id).map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt, url: `/api/driver/${van.code}/documents/${doc.id}` })),
+      documents: docs.filter((doc) => doc.childId === kid.id).map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt, url: `/api/driver/${van.code}/documents/${doc.id}${k}` })),
     })),
   });
 });
@@ -1609,7 +1628,7 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
 router.get("/driver/:code/documents/:documentId", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   const documentId = Number(idParam(req.params.documentId));
-  if (!van || !Number.isInteger(documentId)) {
+  if (!van || !Number.isInteger(documentId) || !driverDocsOk(req, van)) {
     res.status(404).json({ error: "Documento não encontrado" });
     return;
   }
@@ -1641,12 +1660,15 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
     return;
   }
   if (child.vanId !== van.id) {
+    // Outro transporte leu a pulseira: não registra embarque e avisa os pais (no máximo um aviso a cada 10 min).
+    const who = child.preferredName || child.name;
+    await addNotification(child.familyId, `Outro transporte leu a pulseira de ${who}`, `${van.driverName} tentou registrar ${who} às ${brTime().time}, mas não é o transporte conectado. Nada foi registrado.`, "tap", `outra-van:${child.id}:${van.id}:${Math.floor(Date.now() / 600_000)}`);
     res.status(403).json({ error: "Esta pulseira não é deste transporte" });
     return;
   }
   const name = child.preferredName || child.name;
   const previous = (await lastBandEvents([child.id])).get(child.id);
-  // Bipou de novo logo em seguida: é a mesma leitura, não um desembarque.
+  // Aproximou de novo logo em seguida: é a mesma leitura, não um desembarque.
   if (previous && Date.now() - previous.at.getTime() < 90_000) {
     res.json({ ok: true, repeated: true, type: previous.type, time: previous.time, childId: child.id, name, photoUrl: driverPhoto(child.photoUrl) });
     return;

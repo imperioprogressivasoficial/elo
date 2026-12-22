@@ -23,8 +23,13 @@ export const isDark = () => typeof document !== 'undefined' && document.document
 const ink = () => (isDark() ? { casing: '#0d0e10', plan: '#f2f4f5', bg: '#16181b', water: '#0f2a33' } : { casing: '#ffffff', plan: '#0b1f1e', bg: '#eef1f3', water: '#cfe2ea' });
 const SALVADOR: [number, number] = [-38.5014, -12.9714];
 
+/** Chave do celular do motorista (veio no link ou no QR Code do painel). Fica só neste aparelho. */
+export const driverKey = (code: string) => { try { return localStorage.getItem(`elo.chave.${code.toUpperCase()}`); } catch { return null; } };
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...init });
+  const van = path.match(/^\/driver\/([A-Za-z0-9]{6})/)?.[1];
+  const key = van ? driverKey(van) : null;
+  const response = await fetch(`/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json', ...(key ? { 'x-driver-key': key } : {}) }, ...init });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error((data as { error?: string }).error || 'Não foi possível concluir');
   return data as T;
@@ -478,14 +483,14 @@ export function TrajetoView() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [driver, setDriver] = useState('');
-  const [created, setCreated] = useState<Van | null>(null);
+  const [created, setCreated] = useState<(Van & { driverKey?: string }) | null>(null);
   const link = async () => {
     setError('');
     try { await api(`/children/${childId}/van`, { method: 'PUT', body: JSON.stringify({ code }) }); setCode(''); reload(); } catch (e) { setError((e as Error).message); }
   };
   const createVan = async () => {
     setError('');
-    try { setCreated(await api<Van>('/vans', { method: 'POST', body: JSON.stringify({ driverName: driver }) })); } catch (e) { setError((e as Error).message); }
+    try { setCreated(await api<Van & { driverKey: string }>('/vans', { method: 'POST', body: JSON.stringify({ driverName: driver }) })); } catch (e) { setError((e as Error).message); }
   };
 
   const kid = kids?.find(item => item.id === childId) as Kid | undefined;
@@ -523,9 +528,9 @@ export function TrajetoView() {
         {error && <p className="text-sm text-destructive">{error}</p>}
         {childId !== null && <div className="rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Casa e escola</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
         <details className="rounded-2xl bg-foreground/[.04] p-4"><summary className="cursor-pointer text-[15px] font-semibold">Sou da empresa de transporte</summary>
-          <p className="mt-2 text-[14px] text-muted-foreground">Cadastre o veículo (van ou ônibus), passe o link ao motorista e o código aos pais. O transporte não paga e o motorista não precisa de conta.</p>
+          <p className="mt-2 text-[14px] text-muted-foreground">Cadastre o veículo (van ou ônibus), passe o link ao motorista e o código aos pais. Tem mais de um veículo? <a href="/painel" className="font-semibold text-foreground underline">Abra o painel da empresa</a>.</p>
           {!created ? <div className="mt-3 space-y-3"><Field label="Nome do motorista" value={driver} onChange={e => setDriver(e.target.value)} placeholder="Ex.: Seu João" data-testid="input-driver-name" /><Button variant="secondary" onClick={createVan} disabled={!driver.trim()} data-testid="button-create-van">Cadastrar veículo</Button></div>
-            : <div className="mt-3 space-y-2 text-sm"><p>Código do veículo: <b className="text-lg tracking-widest" data-testid="text-van-code">{created.code}</b></p><p className="break-all">Link do motorista:<br /><b>{window.location.origin}{import.meta.env.BASE_URL.replace(/\/$/, '')}/motorista/{created.code}</b></p></div>}
+            : <div className="mt-3 space-y-2 text-sm"><p>Código do veículo: <b className="text-lg tracking-widest" data-testid="text-van-code">{created.code}</b></p><p className="break-all">Link do motorista:<br /><b>{window.location.origin}{import.meta.env.BASE_URL.replace(/\/$/, '')}/motorista/{created.code}?k={created.driverKey}</b></p><p className="text-muted-foreground">Mande este link só para o motorista. Para os pais, mande o código.</p></div>}
         </details>
       </div>}
 

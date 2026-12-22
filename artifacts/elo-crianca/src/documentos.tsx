@@ -39,7 +39,7 @@ export function ChildDocs({ childId, documents, onChanged }: { childId: number; 
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [forTransport, setForTransport] = useState(true);
-  const [forSchool, setForSchool] = useState(!SO_TRANSPORTE);
+  const [forSchool, setForSchool] = useState(false);
 
   const send = async () => {
     if (!file) return;
@@ -64,13 +64,13 @@ export function ChildDocs({ childId, documents, onChanged }: { childId: number; 
 
   return <Card className="mt-6">
     <SectionTitle title="Documentos" action={<Button variant="ghost" className="px-2" onClick={() => input.current?.click()} data-testid="button-add-document"><Upload size={16} /> Adicionar</Button>} />
-    <p className="-mt-1 mb-4 text-sm text-muted-foreground">Liberação do colégio, autorização de saída, carteirinha. {SO_TRANSPORTE ? 'Você escolhe quais o motorista pode abrir.' : 'Você escolhe quem pode abrir cada um.'}</p>
+    <p className="-mt-1 mb-4 text-sm text-muted-foreground">Liberação do colégio, autorização de saída, carteirinha. {SO_TRANSPORTE ? 'Você escolhe se o motorista e a escola podem abrir.' : 'Você escolhe quem pode abrir cada um.'}</p>
     <input ref={input} type="file" accept="application/pdf,image/*" className="hidden" onChange={e => { const f = e.target.files?.[0] || null; setFile(f); if (f && !name) setName(f.name.replace(/\.[a-z0-9]+$/i, '')); }} data-testid="input-document-file" />
     {file && <div className="mb-4 space-y-3 rounded-2xl bg-muted/60 p-4">
       <label className="block"><span className="mb-1.5 block text-xs font-semibold text-foreground/75">Nome do documento</span>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Liberação do colégio" className="w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm outline-none focus:border-primary" data-testid="input-document-name" /></label>
       <div><p className="mb-2 text-xs font-semibold text-foreground/75">Quem mais pode abrir</p>
-        <div className="flex flex-wrap gap-2"><Toggle on={forTransport} label="Transporte" icon={Bus} onClick={() => setForTransport(v => !v)} testId="toggle-new-transport" />{!SO_TRANSPORTE && <Toggle on={forSchool} label="Escola" icon={School} onClick={() => setForSchool(v => !v)} testId="toggle-new-school" />}</div></div>
+        <div className="flex flex-wrap gap-2"><Toggle on={forTransport} label="Transporte" icon={Bus} onClick={() => setForTransport(v => !v)} testId="toggle-new-transport" />{<Toggle on={forSchool} label="Escola" icon={School} onClick={() => setForSchool(v => !v)} testId="toggle-new-school" />}</div></div>
       <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => { setFile(null); if (input.current) input.current.value = ''; }}>Cancelar</Button><Button onClick={send} disabled={busy} data-testid="button-save-document">{busy ? 'Enviando…' : 'Salvar'}</Button></div>
     </div>}
     {error && <p className="mb-3 text-sm font-semibold text-destructive">{error}</p>}

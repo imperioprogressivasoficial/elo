@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'wouter';
+import { LogOut } from 'lucide-react';
+import { Logo } from '@/components/elo-ui';
+import './painel.css';
+
+export type Tab = { id: string; label: string; icon: React.ElementType };
+export const STATUS: Record<string, string> = { van: 'Na van', escola: 'Na escola', casa: 'Em casa', falta: 'Não vai', aguardando: 'Aguardando' };
+export const money = (cents: number) => `R$\u00a0${(cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+export const monthLabel = (m: string) => { const [y, n] = m.split('-').map(Number); return `${MES[n - 1]}/${String(y).slice(2)}`; };
+
+export class HttpError extends Error { constructor(message: string, public status: number) { super(message); } }
+export async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`/api${path}`, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HttpError((data as { error?: string }).error || 'Não foi possível concluir', r.status);
+  return data as T;
+}
+
+/** Busca e repete. Pausa com a aba escondida e mostra quando ficou sem conexão. */
+export function useLive<T>(load: () => Promise<T>, every: number, onDenied?: () => void) {
+  const [data, setData] = useState<T | null>(null);
+  const [offline, setOffline] = useState(false);
+  const fn = useRef(load); fn.current = load;
+  const denied = useRef(onDenied); denied.current = onDenied;
+  const reload = useCallback(() => fn.current().then(d => { setData(d); setOffline(false); }).catch(e => { if (e instanceof HttpError && e.status === 401) denied.current?.(); else setOffline(true); }), []);
+  useEffect(() => {
+    reload();
+    const t = window.setInterval(() => { if (!document.hidden) reload(); }, every);
+    const back = () => { if (!document.hidden) reload(); };
+    document.addEventListener('visibilitychange', back);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', back); };
+  }, [every, reload]);
+  return { data, offline, reload };
+}
+
+export function PanelFrame({ base, tabs, tab, title, name, detail, onLogout, children }: { base: string; tabs: Tab[]; tab: string; title: string; name: string; detail: string; onLogout: () => void; children: React.ReactNode }) {
+  const href = (id: string) => (id === tabs[0].id ? base : `${base}/${id}`);
+  useEffect(() => { const prev = document.title; document.title = `${title} · ELO`; return () => { document.title = prev; }; }, [title]);
+  return <div className="pn">
+    <aside className="pn-side"><div className="px-3"><Logo light label="Painel" href={base} /></div>
+      <div className="who"><b>{name}</b><small>{detail}</small></div>
+      <nav aria-label="Painel" className="grid gap-1">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={`pn-link ${tab === t.id ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} data-testid={`side-${t.id}`}><t.icon size={19} />{t.label}</Link>)}</nav>
+      <button onClick={onLogout} className="pn-link out" data-testid="button-panel-logout"><LogOut size={19} />Sair</button>
+    </aside>
+    <div className="pn-top"><Logo label="Painel" href={base} /><button onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Sair"><LogOut size={17} /></button></div>
+    <main className="pn-main">{children}</main>
+    <nav className="pn-tabs" aria-label="Painel">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} data-testid={`tab-${t.id}`}><t.icon size={21} />{t.label}</Link>)}</nav>
+  </div>;
+}
+
+export function Head({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) { return <div className="pn-head"><div><h1>{title}</h1>{text && <p>{text}</p>}</div>{children}</div>; }
+export function Drawer({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, [onClose]);
+  return <><div className="pn-veil" onClick={onClose} /><div className="pn-drawer" role="dialog" aria-modal="true" aria-label={label} data-testid="drawer">{children}</div></>;
+}
+export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) { return <div className="px-6 py-12 text-center"><p className="text-[18px] font-bold">{title}</p><p className="mx-auto mt-1.5 max-w-[44ch] text-[14.5px] text-muted-foreground">{text}</p>{children && <div className="mt-5">{children}</div>}</div>; }
+export function CopyButton({ text, label = 'Copiar', className = 'pn-btn alt' }: { text: string; label?: string; className?: string }) {
+  const [ok, setOk] = useState(false);
+  return <button className={className} onClick={() => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1800); })}>{ok ? 'Copiado' : label}</button>;
+}
