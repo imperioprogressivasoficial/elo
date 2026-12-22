@@ -103,7 +103,7 @@ export function PublicBand({ code }: { code: string }) {
       </div>}
     </Card>}
 
-    {!lost && step !== 'sent' && <p className="px-1 text-[13px] leading-relaxed text-muted-foreground">Esta pulseira não mostra dados da criança. É motorista ou da escola? Abra uma vez neste celular o link que recebeu e depois é só encostar o celular na pulseira. <a href="/vendas/" className="font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Conhecer o ELO</a></p>}
+    {!lost && step !== 'sent' && <p className="px-1 text-[13px] leading-relaxed text-muted-foreground">Esta pulseira não mostra dados da criança. É o motorista? Abra uma vez neste celular o link que recebeu e depois é só encostar o celular na pulseira. <a href="/vendas/" className="font-semibold text-[#0f8f80] dark:text-[#4fe0c9]">Conhecer o ELO</a></p>}
   </div>;
 }
 

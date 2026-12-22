@@ -87,6 +87,21 @@ export const vanLogTable = pgTable("elo_van_log", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * "Hoje não vai": o responsável avisa que a criança falta (dia todo, só a ida ou só a volta) e o motorista vê na lista.
+ * Um aviso por criança e dia. `seenAt` marca quando chegou ao celular do motorista.
+ */
+export const absencesTable = pgTable("elo_absences", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  period: text("period").notNull(),
+  note: text("note"),
+  byName: text("by_name").notNull(),
+  seenAt: timestamp("seen_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("elo_absences_child_date").on(table.childId, table.date)]);
+
 /** Contatos deixados nas páginas de vendas (pais e empresas de transporte). */
 export const leadsTable = pgTable("elo_leads", {
   id: serial("id").primaryKey(),

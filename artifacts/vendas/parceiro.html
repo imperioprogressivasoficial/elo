@@ -98,7 +98,7 @@ td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{text-al
   <!-- Cadastro -->
   <section id="signup" hidden>
     <div class="card">
-      <div class="seg" id="kind"><button type="button" class="on" data-k="motorista">Sou motorista</button><button type="button" data-k="escola">Sou escola</button></div>
+      <div class="seg" id="kind"><button type="button" class="on" data-k="motorista">Sou motorista</button><button type="button" data-k="escola">Sou escola</button></div><!-- só transporte por enquanto: a escola aparece apenas por ?tipo=escola -->
       <ol class="steps">
         <li><b>1</b><span>Cadastre e receba seu código</span></li>
         <li><b>2</b><span>Mande o link para as famílias</span></li>
@@ -163,7 +163,7 @@ td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{text-al
     $('fee').innerHTML = k === 'escola' ? 'Sem mensalidade para a escola. Vocês ficam com 50% de cada família que entrar pelo código.' : 'App do transporte: R$&nbsp;97 por mês, descontados dos seus ganhos. O que você ganha com as crianças que bipa vem primeiro.';
   }
   document.querySelectorAll('#kind button').forEach(b => b.onclick = () => setKind(b.dataset.k));
-  if (qs.get('tipo') === 'escola') setKind('escola');
+  if (qs.get('tipo') === 'escola') setKind('escola'); else $('kind').style.display = 'none';
   $('form').onsubmit = async e => {
     e.preventDefault();
     const err = $('err'); err.classList.remove('show');

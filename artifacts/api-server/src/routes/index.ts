@@ -9,6 +9,7 @@ import parceirosRouter from "./parceiros";
 import achadosRouter from "./achados";
 import chamadaRouter from "./chamada";
 import ocorrenciasRouter from "./ocorrencias";
+import faltasRouter from "./faltas";
 
 const router: IRouter = Router();
 
@@ -22,6 +23,7 @@ router.use(parceirosRouter);
 router.use(achadosRouter);
 router.use(chamadaRouter);
 router.use(ocorrenciasRouter);
+router.use(faltasRouter);
 router.use(storageRouter);
 
 export default router;

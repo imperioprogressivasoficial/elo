@@ -5,6 +5,7 @@ import { nfcSupported, useNfc, bandCodeFrom } from '@/nfc';
 import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc, Wallet, ChevronRight } from 'lucide-react';
 import { api } from '@/trajeto';
 import { LostModeCard } from '@/achados';
+import { SO_TRANSPORTE } from '@/foco';
 import { Card, SectionTitle, Button, Field, PageHeader } from '@/components/elo-ui';
 
 type Prefs = { van: boolean; band: boolean; missed: boolean; access: boolean; routine: boolean; push: boolean };
@@ -14,7 +15,7 @@ const TOPICS: { key: keyof Prefs; icon: React.ElementType; title: string; text: 
   { key: 'van', icon: Bus, title: 'A van saiu e está chegando', text: 'Quando o trajeto começa e uns 5 minutos antes de chegar.' },
   { key: 'band', icon: ScanLine, title: 'Embarque e desembarque', text: 'Cada leitura da pulseira, com o horário.' },
   { key: 'missed', icon: CircleAlert, title: 'Não embarcou', text: 'A van passou pelo ponto e a pulseira não foi lida.' },
-  { key: 'access', icon: FileText, title: 'Acessos e documentos', text: 'Escola ou pessoa que abriu o que você liberou.' },
+  { key: 'access', icon: FileText, title: 'Acessos e documentos', text: 'Quando alguém abre o que você liberou.' },
   { key: 'routine', icon: CalendarClock, title: 'Lembretes e rotina', text: 'Os lembretes que você criou.' },
 ];
 
@@ -132,7 +133,7 @@ export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ chil
       <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-[.06em] text-muted-foreground">Notificações</h2>
       <div className="group-ios">
         <PushCard pushKey={pushKey} devices={devices} onChanged={() => loadPrefs().catch(() => {})} />
-        {prefs && TOPICS.map(t => { const Icon = t.icon; return <div key={t.key} className="flex items-center gap-3.5 px-4 py-3">
+        {prefs && TOPICS.filter(t => !SO_TRANSPORTE || t.key !== 'routine').map(t => { const Icon = t.icon; return <div key={t.key} className="flex items-center gap-3.5 px-4 py-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Icon size={18} /></span>
           <div className="min-w-0 flex-1"><p className="text-[16px] font-semibold">{t.title}</p><p className="text-[13px] text-muted-foreground">{t.text}</p></div>
           <Switch on={prefs[t.key]} onChange={v => setPref(t.key, v)} testId={`switch-${t.key}`} />

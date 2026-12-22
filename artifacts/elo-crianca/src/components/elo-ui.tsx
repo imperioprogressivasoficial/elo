@@ -1,17 +1,21 @@
 import { Link, useLocation } from 'wouter';
-import { Heart } from 'lucide-react';
+import { BookOpenText, Heart } from 'lucide-react';
+import { SO_TRANSPORTE } from '@/foco';
 import { EloSymbol, EloWordmark } from '@/components/brand';
 import { IconBell, IconCasa, IconHistory, IconHome, IconMenu, IconTrack } from '@/components/icons';
+
+/** Livro da van na barra (mesmo traço dos outros ícones). */
+function IconBook({ size = 25, filled, strokeWidth }: { size?: number; filled?: boolean; strokeWidth?: number }) { return <BookOpenText size={size} strokeWidth={filled ? 2.3 : strokeWidth} />; }
 
 export const navItems = [
   { href: '/', label: 'Início', icon: IconHome, test: 'inicio' },
   { href: '/trajeto', label: 'Rastreio', icon: IconTrack, test: 'rastreio' },
-  { href: '/casa', label: 'Casa', icon: IconCasa, test: 'casa' },
+  SO_TRANSPORTE ? { href: '/ocorrencias', label: 'Livro', icon: IconBook, test: 'livro' } : { href: '/casa', label: 'Casa', icon: IconCasa, test: 'casa' },
   { href: '/rotina', label: 'Histórico', icon: IconHistory, test: 'historico' },
   { href: '/menu', label: 'Menu', icon: IconMenu, test: 'menu' },
 ];
 /** Quem cuida em casa (babá, cuidadora) vê só o que usa. */
-export const caregiverNavItems = ['/casa', '/trajeto', '/menu'].map(href => navItems.find(item => item.href === href)!);
+export const caregiverNavItems = (SO_TRANSPORTE ? ['/trajeto', '/ocorrencias', '/menu'] : ['/casa', '/trajeto', '/menu']).map(href => navItems.find(item => item.href === href)!);
 
 export function Logo({ light = false, animateMark = false, label = 'Criança', href = '/' }: { light?: boolean; animateMark?: boolean; label?: string; href?: string }) {
   return <Link href={href} className="flex items-center gap-2.5" data-testid="link-logo" aria-label={`ELO ${label}`}>

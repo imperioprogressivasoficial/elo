@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { BandCard, PushCard } from '@/conta';
+import { SO_TRANSPORTE } from '@/foco';
 import { CaregiverForm, STARTER, createStarterRoutine } from '@/casa';
 
 type Kid = { id: number; name: string; preferredName?: string | null };
@@ -14,7 +15,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-const STEPS = ['Criança', 'Pulseira', 'Casa', 'Avisos'] as const;
+const STEPS = SO_TRANSPORTE ? ['Criança', 'Pulseira', 'Avisos'] : ['Criança', 'Pulseira', 'Casa', 'Avisos'];
+const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos');
 
 /** Primeiros passos depois do cadastro: criança → pulseira → quem cuida em casa → avisos no celular. */
 export function OnboardingFlow() {
@@ -49,7 +51,7 @@ export function OnboardingFlow() {
   const finishCasa = async () => {
     setBusy(true);
     try { if (routine) for (const kid of kids ?? []) await createStarterRoutine(kid.id); } catch { /* segue: dá para montar depois em Casa */ }
-    setBusy(false); setStep(3);
+    setBusy(false); setStep(AVISOS);
   };
 
   const done = () => { localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
@@ -85,7 +87,7 @@ export function OnboardingFlow() {
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(2)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 
-      {step === 2 && <section className="mt-2 flex flex-1 flex-col">
+      {step === CASA && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Rotina da casa</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">A babá ou quem cuida marca o que fez e você recebe o aviso na hora.</p>
         <button onClick={() => setRoutine(v => !v)} className={`mt-6 flex w-full items-start gap-3 rounded-[22px] p-4 text-left transition ${routine ? 'bg-[#0f9a88]/10 ring-2 ring-[#0f9a88]' : 'bg-card ring-1 ring-foreground/10'}`} data-testid="button-onb-routine">
@@ -100,9 +102,9 @@ export function OnboardingFlow() {
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => void finishCasa()} disabled={busy} data-testid="button-onb-next">{busy ? 'Montando a rotina...' : 'Continuar'} {!busy && <ChevronRight size={18} />}</Button></div>
       </section>}
 
-      {step === 3 && <section className="mt-2 flex flex-1 flex-col">
+      {step === AVISOS && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Avisos no celular</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Embarque, desembarque, saída da escola e a rotina da casa chegam na tela, mesmo com o app fechado.</p>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">A van saiu, está chegando, embarcou, desembarcou: chega na tela, mesmo com o app fechado.</p>
         <div className="group-ios mt-6"><PushCard pushKey={pushKey} devices={0} onChanged={() => {}} /></div>
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={done} data-testid="button-onb-finish">Começar a usar o ELO <ChevronRight size={18} /></Button></div>
       </section>}

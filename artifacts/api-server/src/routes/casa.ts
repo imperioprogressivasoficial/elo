@@ -57,7 +57,7 @@ export async function caregiverGuard(req: Request, res: Response, next: NextFunc
     || /^\/children\/\d+\/documents/.test(req.path)
     || (req.method === "DELETE" && /^\/children\/\d+$/.test(req.path))
     || (req.method !== "GET" && /^\/family\/members/.test(req.path))
-    || (req.method !== "GET" && /^\/children\/\d+\/(band|van|places)/.test(req.path));
+    || (req.method !== "GET" && /^\/children\/\d+\/(band|van|places|faltas)/.test(req.path));
   if (!blocked) { next(); return; }
   const userId = await getSessionUserId(req);
   const user = userId ? await getUser(userId) : null;

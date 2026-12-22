@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
 import { IconBand, ReadIcon, readSentence } from '@/components/icons';
+import { doTransporte } from '@/foco';
+import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 
@@ -68,7 +70,7 @@ export function useChildVan(childId: number | null) {
       setPlaces(prev => (JSON.stringify(prev) === JSON.stringify(v.places ?? { home: null, school: null }) ? prev : v.places ?? { home: null, school: null }));
       setRoute(prev => (JSON.stringify(prev) === JSON.stringify(v.route ?? null) ? prev : v.route ?? null));
       const today = bahiaToday();
-      setEvents(r.filter(item => item.date?.slice(0, 10) === today && item.category === 'transport').sort((a, b) => b.time.localeCompare(a.time)));
+      setEvents(r.filter(item => item.date?.slice(0, 10) === today && item.category === 'transport' && doTransporte(item)).sort((a, b) => b.time.localeCompare(a.time)));
     } catch { /* mantém o último estado */ }
   }, [childId]);
   useEffect(() => { setVan(undefined); setEvents([]); setPlaces({ home: null, school: null }); setRoute(null); load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
@@ -488,7 +490,11 @@ export function TrajetoView() {
 
   const kid = kids?.find(item => item.id === childId) as Kid | undefined;
   const name = kidName(kid);
-  const { live, headline, kmh } = tripStatus(van, events, kid, now);
+  const trip = tripStatus(van, events, kid, now);
+  const { live, kmh, onboard } = trip;
+  const faltas = useFaltas(childId);
+  const absent = !onboard && absentNow(faltas.todayItem);
+  const headline = absent ? `${name} não vai hoje${faltas.todayItem?.period === 'volta' ? ' na volta' : faltas.todayItem?.period === 'ida' ? ' na ida' : ''}` : trip.headline;
   const where = van?.lat != null && van?.lng != null ? `${van.lat},${van.lng}` : '';
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
@@ -539,11 +545,12 @@ export function TrajetoView() {
         <div className="mt-3.5 flex flex-wrap gap-2 text-[13px] font-semibold">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${live ? 'bg-primary/15 text-[#0f7f72]' : 'bg-foreground/[.06] text-muted-foreground'}`}><span className={`h-2 w-2 rounded-full ${live ? 'bg-primary animate-pulse' : 'bg-muted-foreground/50'}`} />{live ? 'Ao vivo' : 'Sem sinal'}</span>
           {live && <span className="rounded-full bg-foreground px-3 py-1.5 tabular-nums text-background">{kmh} km/h</span>}
-          {live && routeLabel(route, name) && <span className="rounded-full bg-[#16a394] px-3 py-1.5 tabular-nums text-white" data-testid="text-route-distance">{routeLabel(route, name)}</span>}
+          {live && !absent && routeLabel(route, name) && <span className="rounded-full bg-[#16a394] px-3 py-1.5 tabular-nums text-white" data-testid="text-route-distance">{routeLabel(route, name)}</span>}
           {van.locationAt && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 tabular-nums text-muted-foreground">atualizado há {ago(van.locationAt, now)}</span>}
           {GOOGLE_KEY && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 text-muted-foreground">Trânsito ao vivo</span>}
+          {childId !== null && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
         </div>
-        <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />
+        {!absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
         <button onClick={() => setOpen(v => !v)} className="mt-4 flex w-full items-center justify-between border-t border-foreground/10 pt-3.5 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Hoje · {name}</span><span className="flex items-center gap-1 text-muted-foreground">{events.length} {events.length === 1 ? 'leitura' : 'leituras'}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
         {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto">{where && <div className="grid grid-cols-2 gap-2">

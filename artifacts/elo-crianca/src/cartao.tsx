@@ -32,7 +32,7 @@ export function ChildCardPage({ AppShell }: { AppShell: (p: { children: React.Re
     <div className="mx-auto max-w-md px-5 pb-28 pt-[calc(env(safe-area-inset-top)+14px)]">
       <Link href={`/criancas/${id}`} className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground"><ArrowLeft size={18} />Voltar</Link>
       <h1 className="mt-4 font-display text-[28px] font-bold leading-tight">Cartão no celular</h1>
-      <p className="mt-1 text-[15px] text-muted-foreground">Mostre o QR ao motorista ou à escola. Vale como a pulseira.</p>
+      <p className="mt-1 text-[15px] text-muted-foreground">Mostre o QR ao motorista. Vale como a pulseira.</p>
       {error && !card && <p className="mt-6 font-semibold text-destructive">{error}</p>}
       {card && <div className="kid-card mt-6" style={{ ['--kc' as string]: card.color }} data-dark={dark ? '1' : '0'} data-testid="kid-card">
         <div className="flex items-center justify-between"><span className="text-[13px] font-bold tracking-wide opacity-90">ELO Criança</span><span className="flex items-center gap-1.5 text-[12px] font-semibold opacity-85"><Nfc size={14} />Pulseira NFC</span></div>

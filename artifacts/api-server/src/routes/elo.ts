@@ -18,6 +18,7 @@ import {
 import {
   accessLogsTable,
   careTable,
+  absencesTable,
   childDocumentsTable,
   childrenTable,
   confirmationsTable,
@@ -99,6 +100,8 @@ import {
 } from "../lib/auth";
 import { objectStorage } from "./storage";
 import { sendPush, vapidPublicKey } from "../lib/push";
+import { SO_TRANSPORTE } from "../lib/foco";
+import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
 
 const router: IRouter = Router();
@@ -111,7 +114,7 @@ const accessCookie = (shareId: number) => `elo_access_${shareId}`;
 const objectUrl = (path: string) => `/api/storage${path}`;
 const isUploadPath = (path: string) => /^\/objects\/uploads\/[a-z0-9-]+$/i.test(path);
 
-function idParam(value: string | string[] | undefined): string {
+export function idParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] : value ?? "";
 }
 
@@ -256,6 +259,7 @@ function nextReminderOccurrence(scheduledAt: Date, repeat: string | null, refere
 }
 
 async function materializeDueReminderNotifications(userId: number): Promise<void> {
+  if (SO_TRANSPORTE) return;
   const rootId = await familyOwnerId(userId);
   const children = await db.select({
     id: childrenTable.id,
@@ -576,7 +580,7 @@ router.post("/demo/seed", async (req, res): Promise<void> => {
   const [lucas, helena, sofia] = await db.insert(childrenTable).values([
     { familyId: user.id, name: "Lucas", preferredName: "Lucas", bandCode: newBandCode(), birthDate: "2017-05-14", photoUrl: "/demo/lucas.jpg", accent: "sage", vanId: van.id, ...places },
     { familyId: user.id, name: "Helena", preferredName: "Helena", bandCode: newBandCode(), birthDate: "2019-02-02", photoUrl: "/demo/helena.jpg", accent: "peach", vanId: van.id, ...places },
-    { familyId: user.id, name: "Sofia", preferredName: "Sofia", bandCode: newBandCode(), birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", ...places },
+    { familyId: user.id, name: "Sofia", preferredName: "Sofia", bandCode: newBandCode(), birthDate: "2015-08-21", photoUrl: "/demo/sofia.jpg", accent: "lilac", vanId: van.id, ...places },
   ]).returning();
 
   // Documento de exemplo: a liberação do colégio da Helena, liberada para o transporte e a escola.
@@ -602,21 +606,15 @@ router.post("/demo/seed", async (req, res): Promise<void> => {
     }
     reads.push({ childId: kid.id, title: "Embarcou no transporte", description: morning ? "Pulseira lida em casa · Engenho Velho de Brotas" : "Pulseira lida na saída da escola", min: nowMin - lag });
   }
-  if (nowMin >= 10 * 60 + 30) {
-    reads.push(
-      { childId: sofia.id, title: "Entrou na escola", description: "Pulseira lida na portaria", min: 7 * 60 + 8 },
-      { childId: sofia.id, title: "Saiu para o passeio", description: "Ônibus da escola · turma do 5º ano", min: nowMin - 72 },
-      { childId: sofia.id, title: "Chegou ao passeio", description: "Museu Náutico da Bahia · Barra", min: nowMin - 35 },
-    );
-  } else {
-    reads.push(
-      { childId: sofia.id, title: "Entrou na escola", description: "Pulseira lida na portaria", min: nowMin - 24 },
-      { childId: sofia.id, title: "Saiu para o passeio", description: "Ônibus da escola · Museu Náutico da Bahia", min: nowMin - 5 },
-    );
+  // Sofia vai com a van, mas hoje não usa este trajeto: mostra o "Hoje não vai" como o pai e o motorista veem.
+  if (!morning) {
+    reads.push({ childId: sofia.id, title: "Embarcou no transporte", description: "Pulseira lida em casa · Engenho Velho de Brotas", min: 6 * 60 + 41 });
+    reads.push({ childId: sofia.id, title: "Desembarcou do transporte", description: "Pulseira lida na escola · Graça", min: 7 * 60 + 4 });
   }
-  const valid = reads.filter((r) => r.min >= 0);
+  await db.insert(absencesTable).values({ childId: sofia.id, date, period: morning ? "dia" : "volta", note: "Consulta médica", byName: "Rafael", seenAt: new Date() });
+  const valid = reads.filter((r) => r.min >= 0).sort((a, b) => a.min - b.min);
   if (valid.length) {
-    await db.insert(routinesTable).values(valid.map((r) => ({ childId: r.childId, title: r.title, description: r.description, date, time: at(r.min), category: "transport", status: "confirmed", place: "Pulseira ELO" })));
+    await db.insert(routinesTable).values(valid.map((r, i) => ({ childId: r.childId, title: r.title, description: r.description, date, time: at(r.min), category: "transport", status: "confirmed", place: "Pulseira ELO", createdAt: new Date(Date.now() - (valid.length - i) * 1000) })));
   }
   for (const r of valid.filter((item) => item.min >= nowMin - 40).sort((a, b) => a.min - b.min)) {
     const kid = [lucas, helena, sofia].find((k) => k.id === r.childId)!;
@@ -1586,6 +1584,9 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     kid.bandCode = updated.bandCode;
   }
   const last = await lastBandEvents(kids.map((kid) => kid.id));
+  const absent = await absencesOn(kids.map((kid) => kid.id), brTime().date);
+  const tomorrow = await absencesOn(kids.map((kid) => kid.id), brTime(new Date(Date.now() + 86_400_000)).date);
+  await markAbsencesSeen([...absent.values(), ...tomorrow.values()]);
   const docs = kids.length
     ? await db.select({ childId: childDocumentsTable.childId, id: childDocumentsTable.id, name: childDocumentsTable.name, contentType: childDocumentsTable.contentType, createdAt: childDocumentsTable.createdAt })
       .from(childDocumentsTable)
@@ -1597,6 +1598,8 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     children: kids.map((kid) => ({
       id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(kid.photoUrl),
       last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null,
+      absent: absent.has(kid.id) ? { period: absent.get(kid.id)!.period, note: absent.get(kid.id)!.note, byName: absent.get(kid.id)!.byName } : null,
+      absentTomorrow: tomorrow.get(kid.id)?.period ?? null,
       documents: docs.filter((doc) => doc.childId === kid.id).map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt, url: `/api/driver/${van.code}/documents/${doc.id}` })),
     })),
   });
@@ -1833,7 +1836,10 @@ async function tripAlerts(van: typeof vansTable.$inferSelect, pos: Point, speed:
   for (const [key, at] of nearStop) if (Date.now() - at > 6 * 3600_000) nearStop.delete(key);
   const last = await lastBandEvents(kids.map((kid) => kid.id));
   const kmh = Math.min(70, Math.max(12, speed && speed > 0 ? speed * 3.6 : 25));
+  const absent = await absencesOn(kids.map((kid) => kid.id), date);
   for (const kid of kids) {
+    // "Hoje não vai": sem "a van saiu", "está chegando" nem "não embarcou". Se embarcar mesmo assim, os avisos voltam.
+    if (isAbsent(absent.get(kid.id), period) && last.get(kid.id)?.type !== "board") continue;
     const label = kid.preferredName || kid.name;
     if (newTrip) {
       await addNotification(kid.familyId, `A van de ${label} saiu`, `${van.driverName} começou o trajeto às ${time}. Acompanhe ao vivo.`, "van", `saiu:${van.id}:${kid.id}:${date}:${period}`);

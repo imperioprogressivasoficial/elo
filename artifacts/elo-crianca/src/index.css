@@ -817,3 +817,39 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .log-zoom { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(0,0,0,.88); padding: 16px; }
 .log-zoom img { max-width: 100%; max-height: 100%; border-radius: 12px; object-fit: contain; }
 .log-zoom-x { position: absolute; right: 16px; top: calc(env(safe-area-inset-top) + 16px); display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; }
+
+/* "Hoje não vai" */
+.falta-box{display:grid;gap:10px;margin-top:14px}
+.falta-card{display:flex;align-items:center;gap:12px;border-radius:20px;padding:12px 14px;background:linear-gradient(135deg,#fff3d6,#ffe7bd);color:#6b4300}
+.dark .falta-card{background:linear-gradient(135deg,#3a2a0a,#2b2008);color:#ffd891}
+.falta-ico{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:14px;background:linear-gradient(160deg,#ffb63d,#ef8a12);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.falta-ico-soft{background:rgba(239,138,18,.14);color:#c26a00;box-shadow:none}
+.dark .falta-ico-soft{color:#ffc163}
+.falta-undo{flex:none;border-radius:999px;padding:8px 13px;font-size:13px;font-weight:700;background:rgba(107,67,0,.12)}
+.dark .falta-undo{background:rgba(255,216,145,.16)}
+.falta-open{display:flex;width:100%;align-items:center;gap:12px;border-radius:20px;padding:10px 14px 10px 12px;background:hsl(var(--card));box-shadow:0 1px 2px rgba(11,31,30,.05),0 0 0 1px hsl(var(--foreground)/.07);transition:transform .15s}
+.falta-open:active{transform:scale(.985)}
+.falta-open b{display:block;font-size:16px;font-weight:700;line-height:1.2}
+.falta-open small{display:block;margin-top:2px;font-size:13px;color:hsl(var(--muted-foreground));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.falta-sheet{width:100%;max-width:460px;max-height:92dvh;overflow-y:auto;border-radius:28px 28px 0 0;background:hsl(var(--background));padding:22px 20px calc(20px + env(safe-area-inset-bottom));animation:falta-up .28s cubic-bezier(.2,.8,.2,1)}
+@media (min-width:640px){.falta-sheet{border-radius:28px}}
+@keyframes falta-up{from{transform:translateY(40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.falta-sheet{animation:none}}
+.falta-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.falta-row3 button{min-height:52px;border-radius:16px;padding:8px 6px;background:hsl(var(--foreground)/.06);text-align:center;transition:background .15s,color .15s}
+.falta-row3 b{display:block;font-size:15px;font-weight:700}
+.falta-row3 small{display:block;font-size:12px;opacity:.65}
+.falta-row3 .on{background:hsl(var(--foreground));color:hsl(var(--background))}
+.falta-note{border-radius:999px;padding:8px 13px;font-size:14px;font-weight:600;background:hsl(var(--foreground)/.06)}
+.falta-note.on{background:#0f9a88;color:#fff}
+.falta-save{margin-top:18px;width:100%;border-radius:18px;padding:16px;font-size:17px;font-weight:700;color:#fff;background:linear-gradient(135deg,#14b8a3,#0b7f70);box-shadow:0 10px 24px -12px rgba(11,127,112,.8)}
+.falta-save:disabled{opacity:.6}
+.falta-row{opacity:.72}
+.falta-tag{font-size:13px;font-weight:700;color:#b26400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dark .falta-tag{color:#ffc163}
+.falta-next{font-size:12.5px;color:hsl(var(--muted-foreground))}
+.falta-alert{display:flex;align-items:center;gap:12px;border-radius:20px;padding:14px 16px;color:#fff;font-size:15px;font-weight:700;line-height:1.3;background:linear-gradient(135deg,#f39a1e,#d96a07);box-shadow:0 12px 28px -14px rgba(217,106,7,.9);animation:falta-up .3s}
+.falta-alert button{flex:none;border-radius:999px;padding:9px 14px;font-size:14px;background:rgba(255,255,255,.24)}
+.falta-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:#a85c00;background:rgba(239,138,18,.15)}
+.dark .falta-chip{color:#ffc163}
+.contents>.text-destructive{width:100%}

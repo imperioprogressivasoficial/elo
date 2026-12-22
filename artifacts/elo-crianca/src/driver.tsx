@@ -10,10 +10,11 @@ import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { DriverReferral } from '@/indique';
 import { PublicBand } from '@/achados';
+import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } from '@/faltas';
 import { DriverLog } from '@/ocorrencias';
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
-type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[] };
+type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
 type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
 type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string } | { kind: 'saved'; time: string };
 
@@ -242,6 +243,11 @@ export function DriverPage() {
 
   const kids = info?.children ?? [];
   const onboard = kids.filter(kid => kid.last?.type === 'board').length;
+  // "Hoje não vai": quem os pais avisaram que falta neste trajeto sai da conta e vai para o fim da lista.
+  const out = kids.filter(kid => absentNow(kid.absent) && kid.last?.type !== 'board');
+  const going = kids.length - out.length;
+  const ordered = [...kids.filter(kid => !out.includes(kid)), ...out];
+  const changes = useAbsenceChanges(info ? kids : null, () => beep(true));
   const driverPhoto = photoSrc(info?.van.driverPhotoUrl);
 
   return <div className="min-h-[100dvh] bg-background px-5 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground">
@@ -251,13 +257,14 @@ export function DriverPage() {
       {info && <>
         <div className="flex items-center gap-3.5">
           {driverPhoto ? <img src={driverPhoto} alt="" className="driver-ph h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-foreground/[.07] text-xl font-bold">{info.van.driverName.slice(0, 1)}</span>}
-          <div className="min-w-0"><h1 className="truncate font-display text-[26px] font-bold leading-tight">Olá, {info.van.driverName}.</h1><p className="text-[14.5px] text-muted-foreground"><b className="text-foreground">{onboard} de {kids.length}</b> a bordo agora</p></div>
+          <div className="min-w-0"><h1 className="truncate font-display text-[26px] font-bold leading-tight">Olá, {info.van.driverName}.</h1><p className="text-[14.5px] text-muted-foreground"><b className="text-foreground">{onboard} de {going}</b> a bordo agora</p></div>
         </div>
 
         {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[18px] bg-[#fff4dc] px-4 py-3 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} />
           <p className="text-[14px] font-semibold">{offline ? 'Sem internet. Pode continuar bipando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p>
         </div>}
+        <AbsentBanner out={out} changes={changes.list} onDismiss={changes.clear} />
         {!sharing && onboard > 0 && !check && <button onClick={() => setCheck({ busy: false })} className="flex w-full items-center gap-3 rounded-[18px] bg-[#ffe5e2] px-4 py-3 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner">
           <TriangleAlert size={20} className="shrink-0" />
           <span className="text-[14px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira a van.</span>
@@ -300,14 +307,16 @@ export function DriverPage() {
         </section>
 
         <section>
-          <div className="mb-2 flex items-baseline justify-between"><h2 className="font-display text-[20px] font-bold">Alunos</h2><span className="text-[13.5px] text-muted-foreground">{kids.length} no transporte</span></div>
+          <div className="mb-2 flex items-baseline justify-between"><h2 className="font-display text-[20px] font-bold">Alunos</h2><span className="text-[13.5px] text-muted-foreground">{out.length ? `${going} neste trajeto · ${out.length} ${out.length === 1 ? 'não vai' : 'não vão'}` : `${kids.length} no transporte`}</span></div>
           {kids.length === 0 ? <Card><p className="text-sm text-muted-foreground">Nenhuma criança conectada a este veículo ainda. Os pais conectam usando o código <b className="font-data">{info.van.code}</b>.</p></Card>
-            : <div className="group-ios">{kids.map(kid => {
+            : <div className="group-ios">{ordered.map(kid => {
               const board = kid.last?.type === 'board';
-              return <div key={kid.id} className="flex items-center gap-3.5 px-4 py-3" data-testid={`row-driver-kid-${kid.id}`}>
+              const absent = out.includes(kid);
+              return <div key={kid.id} className={`flex items-center gap-3.5 px-4 py-3 ${absent ? 'falta-row' : ''}`} data-testid={`row-driver-kid-${kid.id}`}>
                 <Face kid={kid} size={44} />
                 <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p>
-                  <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p></div>
+                  {absent ? <p className="falta-tag" data-testid={`falta-kid-${kid.id}`}>{absentText(kid.absent!)}{kid.absent?.note ? ` · ${kid.absent.note}` : ''}</p> : <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p>}
+                  {!absent && kid.absent?.period === 'volta' && !board && <p className="falta-next">Na volta não vai</p>}{kid.absentTomorrow && <p className="falta-next">Amanhã não vai{kid.absentTomorrow === 'ida' ? ' na ida' : kid.absentTomorrow === 'volta' ? ' na volta' : ''}</p>}</div>
                 {!!kid.documents?.length && <button onClick={() => setDocsOf(kid)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label={`Documentos de ${kid.name}`} data-testid={`button-docs-${kid.id}`}><FileText size={16} /></button>}
                 <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-manual-${kid.id}`}>{board ? 'Desceu' : 'Embarcou'}</button>
               </div>;
