@@ -140,14 +140,16 @@ export async function statement(p: Partner, now = new Date()) {
   // Escola: parte da mensalidade de cada motorista que ela trouxe, só nos meses em que ele esteve ativo e a mensalidade foi acertada.
   const rules = p.kind === "escola" ? await commissionRules() : null;
   const brought = p.kind === "escola" && p.id > 0 ? await db.select().from(partnersTable).where(and(eq(partnersTable.referredById, p.id), eq(partnersTable.kind, "motorista"))).orderBy(asc(partnersTable.createdAt)) : [];
-  const settled = brought.length ? new Set((await db.select({ partnerId: partnerPayoutsTable.partnerId, month: partnerPayoutsTable.month }).from(partnerPayoutsTable).where(inArray(partnerPayoutsTable.partnerId, brought.map((d) => d.id)))).map((x) => `${x.partnerId}:${x.month}`)) : new Set<string>();
+  // Mês em que a mensalidade do motorista foi acertada: é nele que a parte da escola entra. Assim o atraso do motorista não segura o resto do mês da escola.
+  const settled = brought.length ? new Map((await db.select().from(partnerPayoutsTable).where(inArray(partnerPayoutsTable.partnerId, brought.map((d) => d.id)))).map((x) => [`${x.partnerId}:${x.month}`, monthOf(x.createdAt)])) : new Map<string, string>();
   const drivers = brought.map((d) => {
     const cents = Math.round(d.monthlyFeeCents * (rules?.escolaMotorista ?? 0) / 100);
     const entries: Entry[] = [];
     for (let month = addMonths(monthOf(d.createdAt), 1); month <= current; month = addMonths(month, 1)) {
-      const paid = settled.has(`${d.id}:${month}`);
-      if (!paid && !d.active) continue;
-      entries.push({ month, cents, status: month === current ? "andamento" : paid ? "liberado" : "aguardando" });
+      const paidIn = settled.get(`${d.id}:${month}`);
+      if (!paidIn && !d.active) continue;
+      const at = paidIn && paidIn > month ? paidIn : month;
+      entries.push({ month: at, cents, status: at >= current ? "andamento" : paidIn ? "liberado" : "aguardando" });
     }
     return { name: publicName(d), active: d.active, since: monthOf(d.createdAt), monthlyCents: d.active ? cents : 0, entries };
   });
@@ -161,7 +163,8 @@ export async function statement(p: Partner, now = new Date()) {
     const sum = (s: EntryStatus) => all.filter((e) => e.status === s).reduce((n, e) => n + e.cents, 0);
     const feeCents = p.monthlyFeeCents && m > monthOf(p.createdAt) ? p.monthlyFeeCents : 0;
     const earnedCents = sum("liberado");
-    const closed = m < current;
+    // Com valor ainda nos 30 dias de espera, o mês não fecha: acertar antes perderia essa parte.
+    const closed = m < current && !people.some((x) => x.entries.some((e) => e.month === m && e.status === "aguardando"));
     months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents: earnedCents - feeCents, closed, settledCents: paidBy.get(m)?.cents ?? null });
   }
   // Saldo dos meses fechados ainda não acertados. Positivo: o ELO paga (ou vira crédito do pai). Negativo: a mensalidade passou dos ganhos.
@@ -174,6 +177,8 @@ export async function statement(p: Partner, now = new Date()) {
     activeThisMonth: people.filter((x) => x.thisMonthCents > 0).length,
     thisMonth: { month: current, runningCents: now0.runningCents, feeCents: now0.feeCents },
     balanceCents,
+    /** Quanto rende uma criança no plano anual, por mês, com o percentual de hoje. */
+    perChildCents: Math.round(PLANS.anual.cents / 12 * p.sharePct / 100),
     /** Quanto a escola ganha da mensalidade do motorista; null enquanto o percentual não foi definido. */
     driverSharePct: rules?.escolaMotorista ?? null,
     drivers: drivers.map(({ entries, ...rest }) => ({ ...rest, totalCents: entries.filter((e) => e.status === "liberado").reduce((n, e) => n + e.cents, 0) })),

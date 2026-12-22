@@ -20,6 +20,7 @@ import senhaRouter from "./senha";
 import planoRouter from "./plano";
 import negocioRouter from "./negocio";
 import analiseRouter from "./analise";
+import desempenhoRouter from "./desempenho";
 
 const router: IRouter = Router();
 
@@ -44,6 +45,7 @@ router.use(adminRouter);
 router.use(kitRouter);
 router.use(negocioRouter);
 router.use(analiseRouter);
+router.use(desempenhoRouter);
 router.use(storageRouter);
 
 export default router;

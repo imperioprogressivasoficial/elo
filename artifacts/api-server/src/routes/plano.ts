@@ -2,10 +2,11 @@ import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { childrenTable, db, notificationsTable, ordersTable, partnerPayoutsTable, partnersTable, settingsTable, usersTable, vansTable } from "@workspace/db";
 import { covers, paidOrders, planState, type Cover, type PlanKind } from "../lib/plano";
+import { sessionOrg } from "../lib/painel";
 import { sendEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 import { addNotification, brTime, DEMO_DOMAIN, familyOwnerId, ownerId, vanByCode } from "./elo";
-import { createOrder, MONTHLY_CENTS, openOrder, PLANS, type Customer } from "./loja";
+import { createOrder, MONTHLY_CENTS, openOrder, PLANS, setting, type Customer } from "./loja";
 import { statement } from "./parceiros";
 
 /**
@@ -66,18 +67,42 @@ async function driverDue(vanId: number) {
   const open = s.months.filter((m) => m.closed && m.settledCents === null);
   return { partner: p, months: open.map((m) => m.month), dueCents: Math.max(0, -s.balanceCents) };
 }
+const feeItem = (due: { partner: typeof partnersTable.$inferSelect; months: string[] }, name: string) => ({ childName: `Mensalidade ${name}`, color: "", size: "", bandCode: "", card: false, onlyCard: true, driverFee: [String(due.partner.id), ...due.months] });
+const feeCustomer = (customerName: string, phone: string, email = ""): Customer => ({ customerName, phone, email, cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" });
+const payOn = async () => !!(await setting("infinitepay_handle"));
+const PAY_OFF = "O pagamento pelo app ainda não está ligado. O ELO vai avisar você.";
+
 router.get("/driver/:code/mensalidade", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
   const due = van.isDemo ? null : await driverDue(van.id);
-  res.json({ dueCents: due?.dueCents ?? 0, months: due?.dueCents ? due.months : [] });
+  res.json({ dueCents: due?.dueCents ?? 0, months: due?.dueCents ? due.months : [], payOn: await payOn() });
 });
 /** O que faltou para cobrir a mensalidade depois dos ganhos. Pagou, os meses fechados ficam acertados. */
 router.post("/driver/:code/mensalidade", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
   const due = van.isDemo ? null : await driverDue(van.id);
   if (!due || due.dueCents < 100) { res.status(400).json({ error: "Nada para pagar agora." }); return; }
-  const customer: Customer = { customerName: due.partner.name, phone: due.partner.phone, email: "", cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" };
-  res.status(201).json(await openOrder(req, customer, [{ childName: `Mensalidade ${van.driverName}`, color: "", size: "", bandCode: "", card: false, onlyCard: true, driverFee: [String(due.partner.id), ...due.months] }], due.dueCents, [{ description: `Mensalidade ELO Transporte: ${van.driverName}`, price: due.dueCents, quantity: 1 }]));
+  if (!(await payOn())) { res.status(503).json({ error: PAY_OFF }); return; }
+  res.status(201).json(await openOrder(req, feeCustomer(due.partner.name, due.partner.phone), [feeItem(due, van.driverName)], due.dueCents, [{ description: `Mensalidade ELO Transporte: ${van.driverName}`, price: due.dueCents, quantity: 1 }]));
+});
+
+/** Empresa: um pagamento só para todos os veículos que ficaram devendo. */
+async function fleetDue(orgId: number) {
+  const out = [];
+  for (const van of await db.select().from(vansTable).where(eq(vansTable.orgId, orgId)).orderBy(vansTable.id)) { const due = await driverDue(van.id); if (due && due.dueCents >= 100) out.push({ ...due, name: van.driverName }); }
+  return out;
+}
+router.get("/painel/mensalidade", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  const list = org.kind === "empresa" && !org.isDemo ? await fleetDue(org.id) : [];
+  res.json({ dueCents: list.reduce((n, d) => n + d.dueCents, 0), vans: list.map((d) => ({ name: d.name, dueCents: d.dueCents })), payOn: await payOn() });
+});
+router.post("/painel/mensalidade", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  const list = org.kind === "empresa" && !org.isDemo ? await fleetDue(org.id) : [];
+  if (!list.length) { res.status(400).json({ error: "Nada para pagar agora." }); return; }
+  if (!(await payOn())) { res.status(503).json({ error: PAY_OFF }); return; }
+  res.status(201).json(await openOrder(req, feeCustomer(org.contactName, org.phone, org.email), list.map((d) => feeItem(d, d.name)), list.reduce((n, d) => n + d.dueCents, 0), list.map((d) => ({ description: `Mensalidade ELO Transporte: ${d.name}`, price: d.dueCents, quantity: 1 }))));
 });
 
 /** Depois do pagamento confirmado: acerta os meses do motorista ou avisa a família que renovou. */

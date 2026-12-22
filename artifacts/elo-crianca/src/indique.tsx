@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Check, ChevronRight, Copy, HandCoins } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Copy, HandCoins } from 'lucide-react';
 import { Card, PageHeader } from '@/components/elo-ui';
 import { api } from '@/trajeto';
 
@@ -21,7 +21,7 @@ function shareText(s: Statement) {
 }
 
 /** Código, link e botões de envio. */
-function ShareBox({ s }: { s: Statement }) {
+export function ShareBox({ s }: { s: Statement }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(s.shareUrl); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { window.prompt('Seu link:', s.shareUrl); } };
   return <div>
@@ -41,24 +41,20 @@ function Stat({ label, value, hint, dark, negative }: { label: string; value: st
   </div>;
 }
 
-/** Bloco do app do motorista: convite para ativar, depois o resumo dos ganhos. */
-export function DriverReferral({ code, driverName }: { code: string; driverName: string }) {
-  const [s, setS] = useState<Statement | null | undefined>(undefined);
+/** Convite para o motorista gerar o código dele. Depois disso, quem aparece é a carteira. */
+export function DriverOffer({ code, driverName, onDone }: { code: string; driverName: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: driverName, phone: '', pixKey: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<Statement | { partner: null }>(`/driver/${code}/parceiro`).then(r => setS(r.partner ? r as Statement : null)).catch(() => setS(null)), [code]);
-  useEffect(() => { load(); }, [load]);
   useEffect(() => { setForm(f => ({ ...f, name: f.name || driverName })); }, [driverName]);
   const activate = async () => {
     setBusy(true); setErr('');
-    try { setS(await api<Statement>(`/driver/${code}/parceiro`, { method: 'POST', body: JSON.stringify(form) })); setOpen(false); }
+    try { await api(`/driver/${code}/parceiro`, { method: 'POST', body: JSON.stringify(form) }); onDone(); return; }
     catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
-  if (s === undefined) return null;
-  if (!s) return <section data-testid="driver-referral-offer">
+  return <section data-testid="driver-referral-offer">
     <div className="overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0b1f1e] via-[#123b37] to-[#1b6f67] p-5 text-white">
       <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15"><HandCoins size={22} /></span>
         <div><h2 className="font-display text-[21px] font-bold leading-tight">Ganhe com cada família</h2><p className="mt-1 text-[14px] text-[#cfe9e6]">Os pais que assinarem pelo seu link rendem uma parte da mensalidade para você, todo mês, enquanto estiverem ativos e a criança embarcar com você.</p></div></div>
@@ -71,14 +67,6 @@ export function DriverReferral({ code, driverName }: { code: string; driverName:
           {err && <p className="rounded-xl bg-[#ffe5e2] px-3 py-2 text-[13.5px] font-semibold text-[#8a1c12]">{err}</p>}
           <button onClick={activate} disabled={busy} className="w-full rounded-2xl bg-[#81d8d0] py-3.5 text-[16px] font-semibold text-[#0b1f1e] disabled:opacity-60" data-testid="button-referral-activate">{busy ? 'Gerando…' : 'Gerar meu código'}</button>
         </div>}
-    </div>
-  </section>;
-  return <section data-testid="driver-referral">
-    <div className="mb-2 flex items-baseline justify-between"><h2 className="font-display text-[20px] font-bold">Indique e ganhe</h2><a href={s.panelUrl} className="flex items-center text-[13.5px] font-semibold text-[#0f8f80]" data-testid="link-referral-panel">Extrato<ChevronRight size={15} /></a></div>
-    <Card><ShareBox s={s} /></Card>
-    <div className="mt-3 grid grid-cols-2 gap-3">
-      <Stat dark label={s.balanceCents < 0 ? 'A pagar' : 'A receber'} value={money(Math.abs(s.balanceCents))} negative={s.balanceCents < 0} hint="Meses fechados" />
-      <Stat label="Este mês" value={money(s.thisMonth.runningCents)} hint={`${s.activeThisMonth} de ${s.children} crianças rendendo`} />
     </div>
   </section>;
 }

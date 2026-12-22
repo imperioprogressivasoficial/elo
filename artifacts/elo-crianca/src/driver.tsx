@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'wouter';
-import { Camera, Check, ChevronRight, FileText, Keyboard, Nfc, Route, TriangleAlert, X, Phone } from 'lucide-react';
+import { Link, useParams } from 'wouter';
+import { BarChart3, Bus, Camera, Check, UserRound, Wallet, ChevronRight, FileText, Keyboard, Nfc, Route, TriangleAlert, X, Phone } from 'lucide-react';
 import jsQR from 'jsqr';
 import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
@@ -9,14 +9,18 @@ import type { SharedDoc } from '@/documentos';
 import { KidSheet, telHref, type Ficha } from '@/ficha';
 import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
-import { DriverReferral } from '@/indique';
 import { PublicBand } from '@/achados';
 import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } from '@/faltas';
 import { DriverLog } from '@/ocorrencias';
 import { DriverTeam } from '@/equipe';
+import { Alfa, ThemeSwitch } from '@/tema';
 import type { Fix } from '@/rota';
+import './motorista.css';
 
 const RotaPage = lazy(() => import('@/rota'));
+const DriverSummary = lazy(() => import('@/motorista-abas').then(m => ({ default: m.DriverSummary })));
+const DriverWallet = lazy(() => import('@/motorista-abas').then(m => ({ default: m.DriverWallet })));
+const TABS = [['', 'Início', Bus], ['resumo', 'Resumo', BarChart3], ['carteira', 'Carteira', Wallet], ['conta', 'Conta', UserRound]] as const;
 
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
 type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; ficha?: Ficha | null; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
@@ -117,7 +121,7 @@ function useQrCamera(onCode: (text: string) => void) {
 type DriverInfo = { van: Van; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
 
 export function DriverPage() {
-  const { code = '' } = useParams<{ code: string }>();
+  const { code = '', aba = '' } = useParams<{ code: string; aba?: string }>();
   // O QR Code do painel traz a chave deste celular: guarda e tira do endereço.
   useState(() => {
     const k = new URLSearchParams(window.location.search).get('k');
@@ -276,9 +280,21 @@ export function DriverPage() {
   const changes = useAbsenceChanges(info ? kids : null, () => beep(true));
   const driverPhoto = photoSrc(info?.van.driverPhotoUrl);
 
-  return <div className="min-h-[100dvh] bg-background px-5 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground">
-    <div className="mx-auto max-w-md space-y-5">
-      <div className="flex items-center justify-between"><Logo label="Transporte" href={`/motorista/${code}`} />{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</div>
+  // Resumo, carteira e conta são do motorista. O auxiliar só lê as pulseiras. Trocar de aba não para o GPS nem o trajeto.
+  const full = !!info && info.trusted !== false && !helper;
+  const tab = full && TABS.some(([id]) => id === aba) ? aba : '';
+  useEffect(() => { if (tab) { camera.stop(); nfc.stop(); } window.scrollTo({ top: 0 }); }, [tab]);
+  const menu = (cls: string) => <nav className={cls} aria-label="Transporte">{TABS.map(([id, label, Icon]) => <Link key={id} href={`/motorista/${code}${id ? `/${id}` : ''}`} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} data-testid={`drv-${id || 'inicio'}`}><Icon size={cls === 'dr-top' ? 18 : 22} />{label}</Link>)}</nav>;
+
+  return <div className={`dr min-h-[100dvh] bg-background px-5 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground ${full ? 'dr-full' : 'pb-10'}`}>
+    <header className={`mx-auto mb-5 flex items-center justify-between gap-3 ${full ? 'dr-wide' : 'max-w-md'}`}><span className="flex items-center gap-2"><Logo label="Transporte" href={`/motorista/${code}`} /><Alfa /></span>{full && menu('dr-top')}{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</header>
+    {full && menu('dr-tabs')}
+    {tab && sharing && <Link href={`/motorista/${code}`} className="dr-wide dr-on"><span className="live-dot h-2.5 w-2.5 rounded-full bg-[#30d158]" />Trajeto em andamento<ChevronRight size={17} className="ml-auto" /></Link>}
+    {(tab === 'resumo' || tab === 'carteira') && info && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}>{tab === 'resumo' ? <DriverSummary code={code} /> : <DriverWallet code={code} driverName={info.van.driverName} />}</Suspense></div>}
+    {tab === 'conta' && info && <div className="mx-auto max-w-md space-y-6"><DriverTeam code={code} badge={info.badge} demo={!!info.isDemo} photo={driverPhoto} onChanged={load} />
+      <section><h2 className="mb-2 font-display text-[20px] font-bold">Código para os pais</h2><Card><p className="font-data text-[32px] font-bold leading-none tracking-[.14em]">{info.van.code}</p><p className="mt-2.5 text-[14.5px] text-muted-foreground">Os pais digitam no app para conectar a criança ao seu transporte.</p></Card></section>
+      <section><h2 className="mb-2 font-display text-[20px] font-bold">Aparência</h2><ThemeSwitch /></section></div>}
+    <div className={tab ? 'hidden' : 'mx-auto max-w-md space-y-5'}>
       {error && !info && <Card><p className="font-semibold">Link inválido</p><p className="mt-1 text-sm text-muted-foreground">{error}. Peça um novo link à empresa de transporte.</p></Card>}
       {info && <>
         <div className="flex items-center gap-3.5">
@@ -354,8 +370,6 @@ export function DriverPage() {
           <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. Toque no nome para ver a ficha e os documentos que os pais liberaram.</p>
         </section>
         <DriverLog code={code} kids={kids} />
-        {!helper && <DriverReferral code={code} driverName={info.van.driverName} />}
-        {!helper && <DriverTeam code={code} badge={info.badge} demo={!!info.isDemo} photo={driverPhoto} onChanged={load} />}
         </>}
         {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
           <div className="w-full max-w-md rounded-[28px] bg-background p-5 shadow-2xl">

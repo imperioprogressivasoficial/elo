@@ -38,7 +38,7 @@ const API = "https://api.checkout.infinitepay.io";
 const newOrderCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 const nowIso = () => new Date().toISOString();
 
-async function setting(key: string) {
+export async function setting(key: string) {
   const [row] = await db.select().from(settingsTable).where(eq(settingsTable.key, key));
   return row?.value ?? null;
 }

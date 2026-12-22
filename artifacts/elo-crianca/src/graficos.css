@@ -11,7 +11,7 @@
 .gf-cols button{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;padding:0 1px;outline:none}
 .gf-cols i{display:block;width:100%;max-width:26px;border-radius:4px 4px 0 0;background:var(--c1);transform-origin:bottom;animation:gf-up .5s cubic-bezier(.2,.8,.3,1) backwards;transition:opacity .15s}
 .gf-cols:has(.on) button:not(.on) i{opacity:.4}.gf-cols button:focus-visible{background:var(--grid);border-radius:6px}
-.gf-x{display:flex;padding-right:var(--yw);margin-top:6px;font-size:11.5px;color:hsl(var(--muted-foreground))}.gf-x span{flex:1;min-width:0;white-space:nowrap;overflow:visible}
+.gf-x{display:flex;padding-right:var(--yw);margin-top:6px;font-size:11.5px;color:hsl(var(--muted-foreground))}.gf-x span{flex:1;min-width:0;white-space:nowrap;overflow:visible}.gf-x.few span{display:flex;justify-content:center}
 .gf-table{overflow:auto;margin-top:16px}.gf-table table{width:100%;font-size:14px}.gf-table th{text-align:left;font-weight:500;color:hsl(var(--muted-foreground));padding:5px 0}.gf-table td{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .gf-rows{display:grid;gap:13px;margin-top:14px}.gf-rows div{display:flex;justify-content:space-between;gap:12px;font-size:14.5px}.gf-rows span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gf-rows b{white-space:nowrap;font-variant-numeric:tabular-nums}.gf-rows small{margin-left:7px;font-size:13px;font-weight:500;color:hsl(var(--muted-foreground))}

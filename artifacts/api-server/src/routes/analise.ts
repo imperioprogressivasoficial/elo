@@ -2,24 +2,15 @@ import { Router, type IRouter } from "express";
 import { and, eq, gte, inArray, notLike } from "drizzle-orm";
 import { childrenTable, db, gatesTable, orgsTable, partnersTable, routinesTable, settingsTable, usersTable, vanHelpersTable, vansTable } from "@workspace/db";
 import { covers, paidOrders, planState, type Cover } from "../lib/plano";
+import { period, plusDays } from "../lib/periodo";
 import { BAND_READS, brTime, DEMO_DOMAIN } from "./elo";
 import { statement } from "./parceiros";
 
 /** Análise do administrador: só conta o que está no banco, sem previsão. A chave é conferida em admin.ts (/admin). */
 const router: IRouter = Router();
-const DAY = 86_400_000;
-const PERIODS: Record<string, { days: number; step: "dia" | "semana" | "mes" }> = { "30": { days: 30, step: "dia" }, "90": { days: 91, step: "semana" }, "365": { days: 365, step: "mes" } };
-/** Datas de calendário tratadas em UTC para o dia nunca escorregar com o fuso. */
-const plusDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
 router.get("/admin/analise", async (req, res): Promise<void> => {
-  const { days, step } = PERIODS[String(req.query.dias)] ?? PERIODS["30"];
-  const today = brTime().date;
-  const starts: string[] = [];
-  if (step === "mes") { const [y, m] = today.split("-").map(Number); for (let i = 11; i >= 0; i--) starts.push(new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 10)); }
-  else { const size = step === "dia" ? 1 : 7, n = Math.round(days / size); for (let i = n - 1; i >= 0; i--) starts.push(plusDays(today, -(i + 1) * size + 1)); }
-  const from = starts[0], span = Math.round((Date.parse(today) - Date.parse(from)) / DAY) + 1, before = plusDays(from, -span);
-  const slot = (date: string) => { let i = starts.length - 1; while (i >= 0 && starts[i] > date) i--; return i; };
+  const { step, starts, from, to: today, before, slot } = period(req.query.dias, brTime().date);
 
   const users = await db.select({ id: usersTable.id, root: usersTable.familyOwnerId, createdAt: usersTable.createdAt }).from(usersTable).where(notLike(usersTable.email, `%${DEMO_DOMAIN}`));
   const real = new Set(users.map((u) => u.id)), families = users.filter((u) => !u.root);

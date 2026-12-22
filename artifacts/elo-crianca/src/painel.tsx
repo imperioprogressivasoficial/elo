@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
-import { Bus, ClipboardList, GraduationCap, Map as MapIcon, Settings, Wallet, X } from 'lucide-react';
+import { BarChart3, Bus, ClipboardList, GraduationCap, Map as MapIcon, Settings, Wallet, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Logo } from '@/components/elo-ui';
 import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
 import { Forgot } from '@/senha';
+import { Carteira, Pix, type Due, type Statement } from '@/carteira';
+import { Desempenho } from '@/desempenho';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { bahiaToday, Face } from '@/trajeto';
-import { call, CopyButton, Drawer, Empty, Head, HttpError, money, monthLabel, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
+import { call, CopyButton, Drawer, Empty, Head, HttpError, money, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
 
 /** Painel da escola e da empresa de transporte. O mesmo endereço funciona no computador e no celular. */
 type Org = { id: number; kind: 'escola' | 'empresa'; code: string; name: string; contactName: string; email: string; phone: string; city: string; pixKey: string | null; isDemo: boolean; place?: Place | null };
@@ -72,11 +74,11 @@ function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | nul
   const school = org.kind === 'escola';
   const { data, offline, reload } = useLive(() => call<Board>('/painel/resumo'), 6000, () => setOrg(null));
   const [kid, setKid] = useState<number | null>(null);
-  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'ganhos', label: 'Ganhos', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
+  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'resumo', label: 'Resumo', icon: BarChart3 }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'carteira', label: 'Carteira', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
   const open = data?.children.find(k => k.id === kid);
   return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} onLogout={onLogout}>
     {offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}
-    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'ganhos' ? <Earnings org={org} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
+    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} setOrg={setOrg} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
     {open && data && <Drawer label={open.name} onClose={() => setKid(null)}>
       <div className="mb-5 flex items-center gap-3.5"><Face kid={open} size={60} /><div className="min-w-0 flex-1"><h2 className="text-[22px] font-bold leading-tight">{open.name}</h2><span className={`pn-st mt-1.5 inline-block ${open.status}`}>{STATUS[open.status]}</span></div><button onClick={() => setKid(null)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted" aria-label="Fechar"><X size={18} /></button></div>
       <dl className="mb-4 grid gap-2.5 text-[15px]">{[['Hoje', lastText(open)], ['Veículo', (() => { const v = data.vans.find(x => x.id === open.vanId); return v ? `${v.driverName}${v.plate ? ` · ${v.plate}` : ''}` : 'Sem transporte conectado'; })()], ...(open.school ? [['Escola', open.school]] : [])].map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-border pb-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
@@ -177,33 +179,28 @@ function History() {
     <div className="pn-list">{items === null && !error ? <div className="skeleton h-64" /> : list.map(i => <div key={i.id} className="pn-row"><span className="w-12 shrink-0 text-[15px] font-bold tabular-nums">{i.time === '00:00' ? '' : i.time}</span><span className="tx"><b>{i.child ?? 'Todos do veículo'}</b><small>{[i.title, i.note, i.van].filter(Boolean).join(' · ')}</small></span><span className={`pn-st ${KIND[i.kind]}`}>{KIND_LABEL[i.kind]}</span></div>)}{items && !list.length && <Empty title="Nada registrado neste dia" text="Escolha outro dia no calendário." />}</div></>;
 }
 
-type Statement = { balanceCents: number; children: number; families: number; driverSharePct: number | null; partner: { sharePct: number; monthlyFeeCents: number }; thisMonth: { runningCents: number; feeCents: number }; drivers: { name: string; active: boolean; since: string; monthlyCents: number; totalCents: number }[]; people: { name: string; family: string; plan: string; thisMonthCents: number; totalCents: number }[]; months: { month: string; netCents: number; earnedCents: number; waitingCents: number; feeCents: number; closed: boolean; settledCents: number | null }[] };
 type Gains = { kind: 'escola'; statement: Statement | null; links: { shareUrl: string; driverUrl: string } | null } | { kind: 'empresa'; vans: { vanId: number; driverName: string; plate: string | null; statement: Statement | null; links: { shareUrl: string } | null }[] };
-function Months({ s }: { s: Statement }) {
-  const rows = s.months.filter(m => m.closed);
-  return rows.length ? <div>{rows.map(m => <div key={m.month} className="flex items-center gap-3 border-b border-border py-2.5 text-[15px] last:border-0"><b className="w-16">{monthLabel(m.month)}</b><span className="flex-1 text-muted-foreground">{m.settledCents !== null ? 'Acertado' : m.waitingCents ? `${money(m.waitingCents)} aguardando` : 'Em aberto'}</span><b>{money(m.netCents)}</b></div>)}</div> : <p className="text-[14.5px] text-muted-foreground">O primeiro mês fechado aparece aqui.</p>;
-}
-function Earnings({ org }: { org: Org }) {
+function Earnings({ org, setOrg }: { org: Org; setOrg: (o: Org) => void }) {
   const { data, reload } = useLive(() => call<Gains>('/painel/ganhos'), 60_000);
+  const { data: due } = useLive(() => call<Due>('/painel/mensalidade'), 60_000);
   const [error, setError] = useState('');
-  if (!data) return <div className="skeleton h-72 rounded-[22px]" />;
+  if (!data) return <><Head title="Carteira" /><div className="skeleton h-72 rounded-[22px]" /></>;
+  const pix = <Pix value={org.pixKey} note={org.pixKey ? undefined : 'Cadastre para receber.'} onSave={async pixKey => { setOrg((await call<{ org: Org }>('/painel/conta', { method: 'PATCH', body: JSON.stringify({ pixKey }) })).org); }} />;
   if (data.kind === 'escola') {
     const s = data.statement;
-    return <><Head title="Ganhos" text="A escola ganha por motorista ativo e por família que entrar com o código dela." />
-      {!s || !data.links ? <div className="pn-card"><Empty title="Na sua conta, os ganhos aparecem aqui" text="Motoristas que a escola trouxe, valor do mês e o que já foi acertado." /></div> : <>
-        <div className="pn-nums"><div><b>{money(s.balanceCents)}</b><small>a receber</small></div><div><b>{money(s.thisMonth.runningCents)}</b><small>neste mês, até agora</small></div><div><b>{s.drivers.filter(d => d.active).length}</b><small>motoristas ativos</small></div><div><b>{s.children}</b><small>crianças pelo código</small></div></div>
-        <div className="grid gap-4 lg:grid-cols-2"><div className="pn-card"><h2>Convide os motoristas</h2><p className="mb-4 mt-1.5 text-[14.5px] text-muted-foreground">Quem se cadastrar por este link fica ligado à escola. {s.driverSharePct !== null ? `Você recebe ${s.driverSharePct}% da mensalidade dele em cada mês pago, enquanto ele estiver ativo.` : 'Você recebe uma parte da mensalidade dele em cada mês pago, enquanto ele estiver ativo.'}</p><CopyButton className="pn-btn" text={data.links.driverUrl} label="Copiar link para motoristas" />
-          <div className="mt-4">{s.drivers.map((d, i) => <div key={i} className="flex items-center gap-3 border-t border-border py-3 text-[15px]"><b className="flex-1">{d.name}</b><span className={`pn-st ${d.active ? 'van' : ''}`}>{d.active ? 'Ativo' : 'Pausado'}</span><b>{money(d.monthlyCents)}/mês</b></div>)}{!s.drivers.length && <p className="border-t border-border pt-3 text-[14.5px] text-muted-foreground">Nenhum motorista entrou pelo link ainda.</p>}</div></div>
-          <div className="pn-card"><h2>Mês a mês</h2><div className="mt-2"><Months s={s} /></div>{!org.pixKey && <p className="mt-3 rounded-2xl bg-[#fff4dc] p-3.5 text-[14px] font-semibold text-[#7a4b00]">Cadastre a chave Pix em Conta para receber.</p>}</div></div></>}</>;
+    return <><Head title="Carteira" text="A escola ganha por motorista ativo e por família que entrar com o código dela." />
+      {!s || !data.links ? <div className="pn-card"><Empty title="Na sua conta, os ganhos aparecem aqui" text="Motoristas que a escola trouxe, valor do mês e o que já foi acertado." /></div> : <Carteira kind="escola" list={[s]} pix={pix}>
+        <section className="pn-card w6"><h2>Convide os motoristas</h2><p className="mb-4 mt-1.5 text-[14.5px] text-muted-foreground">Quem se cadastrar por este link fica ligado à escola. {s.driverSharePct !== null ? `Você recebe ${s.driverSharePct}% da mensalidade dele em cada mês pago, enquanto ele estiver ativo.` : 'Você recebe uma parte da mensalidade dele em cada mês pago, enquanto ele estiver ativo.'}</p><CopyButton className="pn-btn" text={data.links.driverUrl} label="Copiar link para motoristas" /></section>
+        <section className="pn-card w6"><h2>Convide as famílias</h2><p className="mb-4 mt-1.5 text-[14.5px] text-muted-foreground">A família que assinar por este link rende {s.partner.sharePct}% da mensalidade para a escola, enquanto estiver ativa.</p><CopyButton className="pn-btn" text={data.links.shareUrl} label="Copiar link para famílias" /></section></Carteira>}</>;
   }
   const start = async (id: number) => { setError(''); try { await call(`/painel/vans/${id}/ganhos`, { method: 'POST' }); reload(); } catch (e) { setError((e as Error).message); } };
   const list = data.vans.map(v => v.statement).filter((s): s is Statement => !!s);
-  const sum = (f: (s: Statement) => number) => list.reduce((n, s) => n + f(s), 0);
-  return <><Head title="Ganhos" text="O motorista ganha pela família que entrou pelo código dele, enquanto ela estiver ativa e a criança embarcar no mês." />
-    {list.length > 0 && <div className="pn-nums"><div><b>{money(sum(s => s.balanceCents))}</b><small>saldo dos meses fechados</small></div><div><b>{money(sum(s => s.thisMonth.runningCents))}</b><small>neste mês, até agora</small></div><div><b>{sum(s => s.children)}</b><small>crianças pelo código</small></div></div>}
-    {error && <p className="pn-err mb-3" role="alert">{error}</p>}
-    <div className="grid gap-4 lg:grid-cols-2">{data.vans.map(v => <div key={v.vanId} className="pn-card"><div className="flex items-center justify-between gap-3"><h2>{v.driverName}</h2>{v.plate && <span className="pn-st">{v.plate}</span>}</div>{v.statement && v.links ? <><p className="mb-3 mt-1 text-[14.5px] text-muted-foreground">{v.statement.partner.sharePct}% da mensalidade de cada família. App do transporte: {money(v.statement.partner.monthlyFeeCents)} por mês, descontado dos ganhos.</p><Months s={v.statement} /><CopyButton className="pn-btn mt-3" text={v.links.shareUrl} label="Copiar link para os pais" /></> : <><p className="mb-4 mt-1 text-[14.5px] text-muted-foreground">Ative para gerar o código deste motorista e receber pelas famílias.</p><button className="pn-btn" onClick={() => start(v.vanId)}>Ativar ganhos</button></>}</div>)}</div>
-    {!data.vans.length && <div className="pn-card"><Empty title="Cadastre um veículo primeiro" text="Os ganhos são separados por motorista." /></div>}</>;
+  const pay = async () => { const r = await call<{ checkoutUrl: string | null }>('/painel/mensalidade', { method: 'POST' }); if (!r.checkoutUrl) throw new Error('O pagamento não abriu. Tente de novo em instantes.'); window.location.href = r.checkoutUrl; };
+  const cars = <section className="pn-card"><h2>Por veículo</h2><p className="mt-1 text-[14.5px] text-muted-foreground">Cada motorista tem o próprio código. Mande o link dele para os pais daquela rota.</p>{error && <p className="pn-err mt-2" role="alert">{error}</p>}
+    <div className="mt-2">{data.vans.map(v => <div key={v.vanId} className="flex flex-wrap items-center gap-3 border-b border-border py-3 text-[15px] last:border-0" data-testid={`gain-${v.vanId}`}><span className="min-w-0 flex-1"><b className="block truncate">{v.driverName}</b><small className="text-[13px] text-muted-foreground">{[v.plate, v.statement ? `${v.statement.children} ${v.statement.children === 1 ? 'criança' : 'crianças'} pelo código` : 'Ganhos desligados'].filter(Boolean).join(' · ')}</small></span>{v.statement && v.links ? <><b>{money(v.statement.thisMonth.runningCents)}</b><CopyButton className="pn-btn alt !px-3.5 !py-2 !text-[14px]" text={v.links.shareUrl} label="Copiar link" /></> : <button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => start(v.vanId)}>Ativar ganhos</button>}</div>)}</div></section>;
+  return <><Head title="Carteira" text="Ganhos de todos os motoristas da empresa, em um lugar só." />
+    {!data.vans.length ? <div className="pn-card"><Empty title="Cadastre um veículo primeiro" text="Os ganhos são separados por motorista." /></div>
+      : list.length ? <Carteira kind="empresa" list={list} pix={pix} due={due} onPay={pay}>{cars}</Carteira> : <div className="pn-grid"><section className="pn-card">{pix}</section>{cars}</div>}</>;
 }
 
 /** Endereço da escola: é ele que o GPS do transporte usa para marcar a chegada. */

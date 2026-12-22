@@ -9,15 +9,15 @@ type Point = { label: string; title?: string; value: number };
 export function Columns({ data, format = String, height = 170, name }: { data: Point[]; format?: (n: number) => string; height?: number; name: string }) {
   const [on, setOn] = useState<number | null>(null); const [table, setTable] = useState(false);
   const top = nice(Math.max(0, ...data.map(d => d.value))), empty = data.every(d => d.value === 0);
-  const every = Math.ceil(data.length / 6), focus = on === null ? null : data[on], peak = data.reduce((a, b) => (b.value > a.value ? b : a), data[0]);
+  const few = data.length <= 12, every = few ? 1 : Math.ceil(data.length / 6), focus = on === null ? null : data[on], peak = data.reduce((a, b) => (b.value > a.value ? b : a), data[0]);
   const room = { '--yw': `${format(top).length * 6.4 + 8}px` } as React.CSSProperties;
   return <div className="gf" style={room}>
     <div className="gf-read" aria-live="polite">{focus ? <><b>{format(focus.value)}</b><span>{focus.title ?? focus.label}</span></> : <span>{empty ? 'Nada registrado neste período' : `Maior: ${format(peak.value)} em ${peak.title ?? peak.label}`}</span>}<button type="button" onClick={() => setTable(!table)} aria-expanded={table}>{table ? 'Ver gráfico' : 'Ver tabela'}</button></div>
     {table ? <div className="gf-table" style={{ maxHeight: height + 26 }}><table><caption className="sr-only">{name}</caption><tbody>{data.map((d, i) => <tr key={i}><th scope="row">{d.title ?? d.label}</th><td>{format(d.value)}</td></tr>)}</tbody></table></div>
       : <div className="gf-plot" style={{ height }} onPointerLeave={() => setOn(null)} role="group" aria-label={name}>
-        <span className="gf-line" style={{ bottom: '100%' }}><i>{format(top)}</i></span><span className="gf-line" style={{ bottom: '50%' }}><i>{format(top / 2)}</i></span>
+        <span className="gf-line" style={{ bottom: '100%' }}>{!empty && <i>{format(top)}</i>}</span><span className="gf-line" style={{ bottom: '50%' }}>{!empty && <i>{format(top / 2)}</i>}</span>
         <div className="gf-cols">{data.map((d, i) => <button type="button" key={i} className={on === i ? 'on' : ''} onPointerEnter={() => setOn(i)} onFocus={() => setOn(i)} onClick={() => setOn(i)} aria-label={`${d.title ?? d.label}: ${format(d.value)}`}><i style={{ height: `${d.value / top * 100}%`, animationDelay: `${Math.min(i * 14, 300)}ms` }} /></button>)}</div></div>}
-    {!table && <div className="gf-x" aria-hidden>{data.map((d, i) => <span key={i}>{i % every === 0 ? d.label : ''}</span>)}</div>}
+    {!table && <div className={`gf-x ${few ? 'few' : ''}`} aria-hidden>{data.map((d, i) => <span key={i}>{i % every === 0 ? d.label : ''}</span>)}</div>}
   </div>;
 }
 
