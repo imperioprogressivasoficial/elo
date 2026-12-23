@@ -5,6 +5,9 @@ import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
 import './tema.css';
+import { prepararSom } from './som';
+
+prepararSom();
 
 // iPhone ignora user-scalable=no: bloqueia o pinça-zoom e o toque duplo na página.
 // O mapa (MapLibre) continua com o próprio zoom.

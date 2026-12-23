@@ -44,7 +44,7 @@ export function PanelFrame({ base, tabs, tab, title, name, detail, onLogout, chi
     <aside className="pn-side"><div className="flex items-center gap-2 px-3"><Logo light label="Painel" href={base} /><Alfa light /></div>
       <div className="who"><b>{name}</b><small>{detail}</small></div>
       <nav aria-label="Painel" className="grid gap-1">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={`pn-link ${tab === t.id ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} data-testid={`side-${t.id}`}><t.icon size={19} />{t.label}</Link>)}</nav>
-      <div className="pn-theme"><ThemeSwitch compact /></div><button onClick={onLogout} className="pn-link out" data-testid="button-panel-logout"><LogOut size={19} />Sair</button>
+      <div className="pn-theme"><ThemeSwitch texto /></div><button onClick={onLogout} className="pn-link out" data-testid="button-panel-logout"><LogOut size={19} />Sair</button>
     </aside>
     <div className="pn-top"><span className="flex items-center gap-2"><Logo label="Painel" href={base} /><Alfa /></span><button onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Sair"><LogOut size={17} /></button></div>
     <main className="pn-main">{children}</main>

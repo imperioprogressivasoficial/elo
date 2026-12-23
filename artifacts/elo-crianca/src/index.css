@@ -117,7 +117,7 @@
 
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 197 72% 82%;
+  --secondary: 200 30% 90%;
 
   --secondary-foreground: 205 56% 19%;
 
@@ -141,9 +141,10 @@
   --chart-4: 2 100% 72%;
   --chart-5: 263 48% 83%;
 
-  --app-font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --app-font-serif: 'Tsukimi Rounded', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --app-font-mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  /* Duas fontes: Tsukimi Rounded só na marca (.brand-font); Inter em todo o resto. */
+  --app-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --app-font-serif: var(--app-font-sans);
+  --app-font-mono: var(--app-font-sans);
   --radius: 0.8rem;
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
@@ -615,7 +616,7 @@ a:hover .trip-img img { transform: scale(1.04); }
 .dark .tile { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); }
 .dark .skeleton { background: rgba(255, 255, 255, .06); }
 /* títulos com a fonte da marca */
-h1, h2 { font-family: var(--app-font-serif); }
+h1:not(.brand-font), h2:not(.brand-font) { font-family: var(--app-font-sans); }
 /* motorista: botão de trajeto e leitor da pulseira */
 .trip-btn { color: #fff; background: linear-gradient(135deg, #12c7b4, #0a8f83); box-shadow: 0 14px 30px -16px rgba(10, 143, 131, .8); transition: transform .2s; }
 .trip-btn:active { transform: scale(.985); }
@@ -770,7 +771,7 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 .log-entry { display: flex; gap: 12px; padding: 14px 16px; transition: background .4s ease; }
 .log-entry + .log-entry { border-top: 1px solid hsl(var(--border)); }
 .log-focus { background: hsl(var(--accent) / .55); }
-.log-time b { display: block; min-width: 44px; font-family: var(--app-font-data, ui-monospace, monospace); font-size: 14px; font-weight: 700; padding-top: 3px; }
+.log-time b { display: block; min-width: 44px; font-family: var(--app-font-sans); font-size: 14px; font-weight: 700; padding-top: 3px; }
 .log-tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; }
 .log-amber { background: #fff1d6; color: #8a5300; } .log-teal { background: #e3f6f3; color: #0b6f63; } .log-blue { background: #e4eefc; color: #1d4f9a; }
 .log-red { background: #ffe3df; color: #b3261a; } .log-gray { background: hsl(var(--muted)); color: hsl(var(--foreground)); }

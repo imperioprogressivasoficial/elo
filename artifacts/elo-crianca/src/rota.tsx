@@ -1,3 +1,4 @@
+import { somLigado, tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
@@ -193,6 +194,10 @@ export default function RotaPage({ code, badge, fix, kids, scanning, onManual, o
     const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').toLowerCase() === 'pt-br'); if (voice) u.voice = voice;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   };
+  /** Nas paradas toca o som do ELO e a voz vem logo depois. */
+  const sayAfter = useRef(0);
+  const sayStop = (som: 'proxima_parada' | 'chegou_parada', text: string) => { tocar(som); clearTimeout(sayAfter.current); sayAfter.current = window.setTimeout(() => say(text), somLigado() ? (som === 'chegou_parada' ? 900 : 700) : 0); };
+  useEffect(() => () => clearTimeout(sayAfter.current), []);
   useEffect(() => {
     if (!plan?.route || !next) return;
     const names = (s?: Stop) => s?.kids.map(k => k.name).join(' e ') ?? '';
@@ -200,7 +205,7 @@ export default function RotaPage({ code, badge, fix, kids, scanning, onManual, o
     if (!phase) return;
     const key = `${next.leg}:${next.pos}:${phase}`;
     if (said.current === key) return; said.current = key;
-    if (next.type === 'arrive') say(phase === 'aqui' ? (target?.kind === 'school' ? 'Você chegou na escola.' : `Você chegou. Parada de ${names(target)}.`) : `Em ${spoken(toNext)}, ${target?.kind === 'school' ? 'chegada na escola' : `parada de ${names(target)}`}.`);
+    if (next.type === 'arrive') sayStop(phase === 'aqui' ? 'chegou_parada' : 'proxima_parada', phase === 'aqui' ? (target?.kind === 'school' ? 'Você chegou na escola.' : `Você chegou. Parada de ${names(target)}.`) : `Em ${spoken(toNext)}, ${target?.kind === 'school' ? 'chegada na escola' : `parada de ${names(target)}`}.`);
     else say(phase === 'aqui' ? next.text : `Em ${spoken(toNext)}, ${next.text.charAt(0).toLowerCase()}${next.text.slice(1)}`);
   }, [plan, next, toNext]);
   useEffect(() => () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); }, []);

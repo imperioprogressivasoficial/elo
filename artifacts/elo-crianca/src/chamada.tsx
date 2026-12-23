@@ -1,3 +1,4 @@
+import { tocar } from '@/som';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { MapPin, Mic, MicOff, Phone, PhoneOff, RefreshCw, Video } from 'lucide-react';
@@ -279,20 +280,6 @@ export function ParentCallPage() {
 
 /* ---------------------------------------------------------------- App aberto: toca na hora */
 
-function ring() {
-  try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    [0, 0.45].forEach(at => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + at); g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + at + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.35);
-      o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.4);
-    });
-    setTimeout(() => ctx.close(), 1200);
-  } catch { /* sem som */ }
-  navigator.vibrate?.([400, 200, 400]);
-}
-
 /** Com o app aberto, a chamada aparece por cima de qualquer tela, tocando. */
 export function IncomingCallWatcher() {
   const [calls, setCalls] = useState<{ id: string; childName: string; finderName: string | null }[]>([]);
@@ -309,8 +296,9 @@ export function IncomingCallWatcher() {
   const call = calls[0];
   useEffect(() => {
     if (!call || location.startsWith('/chamada/')) return;
-    ring(); const t = setInterval(ring, 2500);
-    return () => clearInterval(t);
+    const parar = tocar('chamada', { laco: true, sempre: true }), vibra = () => navigator.vibrate?.([400, 200, 400]);
+    vibra(); const t = setInterval(vibra, 3200);
+    return () => { clearInterval(t); parar(); };
   }, [call, location]);
   if (!call || location.startsWith('/chamada/')) return null;
   return <button onClick={() => go(`/chamada/${call.id}`)} className="call-banner" data-testid="call-banner">

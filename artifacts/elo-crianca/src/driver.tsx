@@ -15,6 +15,8 @@ import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } f
 import { DriverLog } from '@/ocorrencias';
 import { DriverTeam } from '@/equipe';
 import { Alfa, ThemeSwitch } from '@/tema';
+import { SomSwitch } from '@/som-botao';
+import { tocar } from '@/som';
 import type { Fix } from '@/rota';
 import './motorista.css';
 
@@ -31,23 +33,8 @@ type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: stri
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
 
-/** Som curto de confirmação (sem arquivo de áudio). */
-function beep(ok: boolean) {
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = ok ? 1320 : 330;
-    gain.gain.setValueAtTime(0.18, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.17);
-    osc.onended = () => ctx.close();
-  } catch { /* sem áudio */ }
-  navigator.vibrate?.(ok ? 70 : [60, 60, 60]);
-}
+/** Som da leitura: um para certo, outro bem diferente para não reconhecida. */
+const beep = (ok: boolean) => { tocar(ok ? 'leitura_ok' : 'leitura_erro'); };
 
 /** Câmera traseira lendo QR Code: usa o leitor nativo do aparelho quando existe e o jsQR nos demais (iPhone). */
 function useQrCamera(onCode: (text: string) => void) {
@@ -294,7 +281,8 @@ export function DriverPage() {
     {(tab === 'resumo' || tab === 'carteira') && info && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}>{tab === 'resumo' ? <DriverSummary code={code} /> : <DriverWallet code={code} driverName={info.van.driverName} />}</Suspense></div>}
     {tab === 'conta' && info && <div className="mx-auto max-w-md space-y-6"><DriverTeam code={code} badge={info.badge} demo={!!info.isDemo} photo={driverPhoto} onChanged={load} />
       <section><h2 className="mb-2 font-display text-[20px] font-bold">Código para os pais</h2><Card><p className="font-data text-[32px] font-bold leading-none tracking-[.14em]">{info.van.code}</p><p className="mt-2.5 text-[14.5px] text-muted-foreground">Os pais digitam no app para conectar a criança ao seu transporte.</p></Card></section>
-      <section><h2 className="mb-2 font-display text-[20px] font-bold">Aparência</h2><ThemeSwitch /></section></div>}
+      <section><h2 className="mb-2 font-display text-[20px] font-bold">Aparência</h2><ThemeSwitch texto /></section>
+      <section><h2 className="mb-2 text-[20px] font-bold">Sons</h2><SomSwitch /></section></div>}
     <div className={tab ? 'hidden' : 'mx-auto max-w-md space-y-5'}>
       {error && !info && <Card><p className="font-semibold">Link inválido</p><p className="mt-1 text-sm text-muted-foreground">{error}. Peça um novo link à empresa de transporte.</p></Card>}
       {info && <>

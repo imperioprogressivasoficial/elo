@@ -1,3 +1,4 @@
+import { tocar } from '@/som';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import { Building2, Check, Copy, House, MapPin, Send, Volume2, X } from 'lucide-react';
@@ -76,8 +77,8 @@ export function PortariaPage() {
   const [key] = useState(() => { const k = new URLSearchParams(window.location.search).get('k'); try { if (k) { localStorage.setItem(`elo.portaria.${code}`, k); window.history.replaceState(null, '', window.location.pathname); } return k ?? localStorage.getItem(`elo.portaria.${code}`) ?? ''; } catch { return k ?? ''; } });
   const [d, setD] = useState<GateBoard | null>(null); const [error, setError] = useState(''); const [dead, setDead] = useState(false);
   const [who, setWho] = useState(() => { try { return localStorage.getItem('elo.porteiro') ?? ''; } catch { return ''; } }); const [sound, setSound] = useState(false);
-  const audio = useRef<AudioContext | null>(null), rung = useRef(new Set<number>());
-  const ring = () => { const a = audio.current; if (!a) return; [0, .22, .44].forEach((t, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = [660, 880, 1100][i]; g.gain.setValueAtTime(.0001, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.35, a.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + t + .2); o.connect(g).connect(a.destination); o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); }); };
+  const audio = useRef(false), rung = useRef(new Set<number>());
+  const ring = () => { if (audio.current) tocar('portaria', { sempre: true }); };
   const req = useCallback(async <T,>(path: string, init?: RequestInit) => { const r = await fetch(`/api/portaria/${encodeURIComponent(code)}${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'x-gate-key': key } }); const j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 403) setDead(true); throw new Error((j as { error?: string }).error ?? 'Sem conexão'); } return j as T; }, [code, key]);
   const load = useCallback(() => req<GateBoard>('').then(r => { setD(r); setError(''); for (const v of r.vans) { if (v.status !== 'chegando') rung.current.delete(v.id); else if (!rung.current.has(v.id)) { rung.current.add(v.id); ring(); navigator.vibrate?.([200, 100, 200]); } } }).catch(e => setError((e as Error).message)), [req]);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
@@ -87,7 +88,7 @@ export function PortariaPage() {
   if (dead) return <div className="gate grid place-items-center px-6 text-center"><div><EloSymbol className="mx-auto h-9 w-auto text-[#04C6BF]" /><h1 className="mt-6 text-[26px] font-bold">Link sem acesso</h1><p className="mt-2 text-[16px] text-white/80">Peça o link da portaria ao morador que usa o ELO.</p></div></div>;
   return <div className="gate"><div className="gate-in">
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3"><EloSymbol className="h-7 w-auto shrink-0 text-[#04C6BF]" /><div className="min-w-0 flex-1 basis-[200px]"><h1 className="truncate text-[22px] font-bold tracking-[-.02em]">{d?.name ?? 'Portaria'}</h1><p className="text-[14.5px] text-white/75">{d ? `Transporte escolar · ${d.time}` : 'Carregando'}</p></div><input value={who} onChange={e => setWho(e.target.value)} placeholder="Seu nome" aria-label="Nome do porteiro" className="w-full rounded-xl sm:w-[190px] px-3.5 py-3 text-[16px] text-white outline-none placeholder:text-white/70 focus:ring-2 focus:ring-[#4fe0c9]" style={{ background: 'rgba(255,255,255,.12)' }} data-testid="gate-who" /></header>
-    {!sound && <button className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#a6efe6] px-4 py-3.5 text-[16px] font-bold text-[#0b1f1e]" onClick={() => { audio.current = new AudioContext(); setSound(true); ring(); }} data-testid="gate-sound"><Volume2 size={19} />Ligar aviso sonoro</button>}
+    {!sound && <button className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#a6efe6] px-4 py-3.5 text-[16px] font-bold text-[#0b1f1e]" onClick={() => { audio.current = true; setSound(true); ring(); }} data-testid="gate-sound"><Volume2 size={19} />Ligar aviso sonoro</button>}
     {error && <p className="mt-4 rounded-2xl bg-[#5a1d17] px-4 py-3 font-semibold" role="alert">{error}</p>}
     <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">{d?.vans.map(v => <article key={v.id} className={`gate-car ${v.status === 'chegando' ? 'near' : ''}`} data-testid={`gate-van-${v.id}`}>
       <p className="mb-3 text-[15px] font-semibold">{v.status === 'chegando' ? `Chegando${v.meters !== null ? `, ${far(v.meters)}` : ''}` : v.status === 'liberado' ? `Liberado às ${v.decidedAt}` : v.status === 'negado' ? `Não liberado às ${v.decidedAt}` : v.live && v.meters !== null ? `A caminho, ${far(v.meters)}` : 'Ainda não saiu'}</p>

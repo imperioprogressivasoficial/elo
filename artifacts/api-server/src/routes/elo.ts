@@ -197,7 +197,9 @@ async function familyUserIds(userId: number): Promise<number[]> {
   return members.map((member) => member.id);
 }
 
-async function withResponsibleName<T extends { responsibleUserId?: number | null }>(items: T[]) {
+async function withResponsibleName<T extends { responsibleUserId?: number | null }>(rows: T[]) {
+  // Leituras antigas foram gravadas com o texto anterior; para quem vê, o nome é um só.
+  const items = rows.map((r) => ((r as { description?: string }).description === BAND_READS[1] ? { ...r, description: BAND_READ } : r));
   const ids = [...new Set(items.map((item) => item.responsibleUserId).filter((id): id is number => Boolean(id)))];
   if (!ids.length) return items.map((item) => ({ ...item, responsibleName: null }));
   const users = await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, ids));

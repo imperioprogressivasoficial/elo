@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { BandCard, PushCard } from '@/conta';
+import { enviarFoto } from '@/foto';
+import { BoasVindas, jaViu } from '@/inicio';
+import { SomSwitch } from '@/som-botao';
+import { tocar } from '@/som';
+import { Face, PlacesEditor, type Places } from '@/trajeto';
 import { SO_TRANSPORTE } from '@/foco';
 import { CaregiverForm, STARTER, createStarterRoutine } from '@/casa';
 
-type Kid = { id: number; name: string; preferredName?: string | null };
+type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
+type Info = { places: Places; van: { code: string; driverName: string } | null };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${url}`, { credentials: 'include', headers: init?.body ? { 'Content-Type': 'application/json' } : undefined, ...init });
@@ -15,13 +21,18 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-const STEPS = SO_TRANSPORTE ? ['Criança', 'Pulseira', 'Avisos'] : ['Criança', 'Pulseira', 'Casa', 'Avisos'];
-const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos');
+const STEPS = SO_TRANSPORTE ? ['Criança', 'Endereços', 'Transporte', 'Pulseira', 'Avisos'] : ['Criança', 'Endereços', 'Transporte', 'Pulseira', 'Casa', 'Avisos'];
+const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos'), PULSEIRA = STEPS.indexOf('Pulseira');
 
-/** Primeiros passos depois do cadastro: criança → pulseira → quem cuida em casa → avisos no celular. */
+/** Primeiros passos: apresentação → criança com foto → casa e escola → código da van → pulseira → avisos e sons. */
 export function OnboardingFlow() {
   const [, setLocation] = useLocation();
   const [step, setStep] = useState(0);
+  const [intro, setIntro] = useState(() => !jaViu());
+  const [foto, setFoto] = useState({ path: '', view: '', busy: false });
+  const [info, setInfo] = useState<Record<number, Info>>({});
+  const [code, setCode] = useState('');
+  const loadInfo = async (list = kids) => { const r = await Promise.all((list ?? []).map(k => api<Info>(`/children/${k.id}/van`).then(i => [k.id, i] as const).catch(() => null))); setInfo(Object.fromEntries(r.filter((x): x is readonly [number, Info] => !!x))); };
   const [kids, setKids] = useState<Kid[] | null>(null);
   const [form, setForm] = useState({ name: '', preferredName: '', birthDate: '' });
   const [adding, setAdding] = useState(false);
@@ -37,14 +48,34 @@ export function OnboardingFlow() {
     api<{ pushKey: string | null }>('/auth/notify-prefs').then(r => setPushKey(r.pushKey)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (kids?.length) void loadInfo(kids); }, [kids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { window.scrollTo(0, 0); setError(''); }, [step]);
+  const pickFoto = async (file?: File) => {
+    if (!file) return; setError(''); setFoto(f => ({ ...f, view: URL.createObjectURL(file), busy: true }));
+    try { const path = await enviarFoto(file); setFoto(f => ({ ...f, path, busy: false })); } catch (e) { setFoto({ path: '', view: '', busy: false }); setError((e as Error).message); }
+  };
+  const semLugar = (kids ?? []).filter(k => !info[k.id]?.places.home || !info[k.id]?.places.school);
+  const modelo = (kids ?? []).find(k => info[k.id]?.places.home && info[k.id]?.places.school);
+  const copiar = async () => {
+    if (!modelo) return; setBusy(true); setError('');
+    try { for (const k of semLugar) for (const kind of ['home', 'school'] as const) { const p = info[modelo.id].places[kind]!; await api(`/children/${k.id}/places`, { method: 'PUT', body: JSON.stringify({ kind, lat: p.lat, lng: p.lng, label: p.label }) }); } await loadInfo(); tocar('sucesso'); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const semVan = (kids ?? []).filter(k => !info[k.id]?.van);
+  const conectar = async () => {
+    setBusy(true); setError('');
+    try { for (const k of semVan) await api(`/children/${k.id}/van`, { method: 'PUT', body: JSON.stringify({ code }) }); setCode(''); await loadInfo(); tocar('sucesso'); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
   const addKid = async () => {
     setError('');
     if (form.name.trim().split(' ').filter(Boolean).length < 1 || form.name.trim().length < 2) { setError('Informe o nome da criança.'); return; }
     if (!form.birthDate) { setError('Informe a data de nascimento.'); return; }
     setBusy(true);
     try {
-      const kid = await api<Kid>('/children', { method: 'POST', body: JSON.stringify({ name: form.name.trim(), preferredName: form.preferredName.trim() || undefined, birthDate: form.birthDate }) });
-      setKids(list => [...(list ?? []), kid]); setForm({ name: '', preferredName: '', birthDate: '' }); setAdding(false);
+      const kid = await api<Kid>('/children', { method: 'POST', body: JSON.stringify({ name: form.name.trim(), preferredName: form.preferredName.trim() || undefined, birthDate: form.birthDate, photoUrl: foto.path || undefined }) });
+      setKids(list => [...(list ?? []), kid]); setForm({ name: '', preferredName: '', birthDate: '' }); setFoto({ path: '', view: '', busy: false }); setAdding(false); tocar('sucesso');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro'); } finally { setBusy(false); }
   };
 
@@ -54,8 +85,9 @@ export function OnboardingFlow() {
     setBusy(false); setStep(AVISOS);
   };
 
-  const done = () => { localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
+  const done = () => { tocar('abertura'); localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
   if (!kids) return <div className="grid min-h-[100dvh] place-items-center"><span className="h-8 w-8 animate-spin rounded-full border-[3px] border-foreground/15 border-t-[#0f9a88]" /></div>;
+  if (intro) return <BoasVindas principal={{ texto: 'Começar', fazer: () => setIntro(false) }} />;
   const showForm = !kids.length || adding;
 
   return <div className="noise min-h-[100dvh] bg-background" data-testid="onboarding">
@@ -69,22 +101,44 @@ export function OnboardingFlow() {
 
       {step === 0 && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Quem vai usar a pulseira?</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Cadastre cada filho. Dá para completar o perfil depois.</p>
-        {kids.length > 0 && <div className="group-ios mt-6">{kids.map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3" data-testid={`onb-kid-${k.id}`}><span className="grid h-10 w-10 place-items-center rounded-full bg-[#0f9a88] text-[16px] font-bold text-white">{(k.preferredName || k.name).slice(0, 1)}</span><strong className="flex-1 text-[16px]">{k.preferredName || k.name}</strong><Check size={18} className="text-[#0f9a88]" /></div>)}</div>}
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com a foto, o motorista reconhece a criança na hora. Só você e o transporte dela veem.</p>
+        {kids.length > 0 && <div className="group-ios mt-6">{kids.map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3" data-testid={`onb-kid-${k.id}`}><Face kid={k} size={46} /><strong className="flex-1 text-[16px]">{k.preferredName || k.name}</strong><Check size={18} className="text-[#0f9a88]" /></div>)}</div>}
         {showForm ? <div className="mt-6 space-y-4">
-          <Field label="Nome completo" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Como está na certidão" autoFocus data-testid="input-onb-name" />
+          <label className={`onb-foto ${foto.busy ? 'vai' : ''}`}>{foto.view ? <img src={foto.view} alt="Foto escolhida" /> : <Camera size={34} strokeWidth={1.6} />}<em><Plus size={20} strokeWidth={2.6} /></em><input type="file" accept="image/*" className="sr-only" aria-label="Foto da criança" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pickFoto(f); }} data-testid="input-onb-photo" /></label>
+          <p className="!mt-2 text-center text-[14.5px] text-muted-foreground">{foto.busy ? 'Enviando a foto…' : foto.path ? 'Toque para trocar' : 'Colocar foto (opcional)'}</p>
+          <Field label="Nome completo" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Como está na certidão" data-testid="input-onb-name" />
           <div className="grid grid-cols-2 gap-3"><Field label="Como chama" value={form.preferredName} onChange={e => setForm({ ...form, preferredName: e.target.value })} placeholder="Opcional" data-testid="input-onb-preferred" /><Field label="Nascimento" type="date" value={form.birthDate} onChange={e => setForm({ ...form, birthDate: e.target.value })} data-testid="input-onb-birth" /></div>
           {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="onb-error">{error}</p>}
-          <Button className="w-full py-3.5" onClick={() => void addKid()} disabled={busy} data-testid="button-onb-add-kid">{busy ? 'Salvando...' : kids.length ? 'Adicionar' : 'Salvar'}</Button>
+          <Button className="w-full py-3.5" onClick={() => void addKid()} disabled={busy || foto.busy} data-testid="button-onb-add-kid">{busy ? 'Salvando...' : kids.length ? 'Adicionar' : 'Salvar'}</Button>
         </div> : <button onClick={() => setAdding(true)} className="mt-3 flex items-center gap-2 px-1 py-2 text-[15px] font-semibold text-[#0f9a88]" data-testid="button-onb-another"><Plus size={17} /> Outro filho</button>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(1)} disabled={!kids.length} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 
       {step === 1 && <section className="mt-2 flex flex-1 flex-col">
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Casa e escola</h1>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com os dois endereços, o mapa mostra o caminho da van e quanto tempo falta.</p>
+        {kids.map(k => <div key={k.id} className="mt-5 rounded-[22px] bg-card px-4 pb-2 pt-3.5 ring-1 ring-foreground/10">{kids.length > 1 && <p className="mb-1 flex items-center gap-2.5 text-[16px] font-bold"><Face kid={k} size={30} />{k.preferredName || k.name}</p>}<PlacesEditor childId={k.id} places={info[k.id]?.places ?? { home: null, school: null }} onSaved={() => { tocar('sucesso'); void loadInfo(); }} /></div>)}
+        {modelo && semLugar.length > 0 && <button onClick={() => void copiar()} disabled={busy} className="mt-3 px-1 py-2 text-left text-[15px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" data-testid="button-onb-same">Usar os mesmos de {modelo.preferredName || modelo.name} para todos</button>}
+        {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(2)} data-testid="button-onb-next">{semLugar.length ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
+      </section>}
+
+      {step === 2 && <section className="mt-2 flex flex-1 flex-col">
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Conecte a van</h1>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Digite o código de 6 letras que o motorista ou a empresa de transporte passou.</p>
+        {kids.some(k => info[k.id]?.van) && <div className="group-ios mt-6">{kids.filter(k => info[k.id]?.van).map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3"><Face kid={k} size={42} /><span className="min-w-0 flex-1"><b className="block truncate text-[16px]">{k.preferredName || k.name}</b><small className="block truncate text-[14px] text-muted-foreground">Vai com {info[k.id].van!.driverName}</small></span><Check size={19} className="text-[#0f9a88]" /></div>)}</div>}
+        {semVan.length > 0 && <div className="mt-6"><input value={code} onChange={e => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError(''); }} maxLength={6} placeholder="K7M2QX" aria-label="Código da van" autoCapitalize="characters" autoComplete="off" className="w-full rounded-[20px] bg-foreground/[.06] px-4 py-4 text-center text-[26px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-onb-van" />
+          <Button className="mt-3 w-full py-3.5 text-[16px]" variant="secondary" disabled={code.length !== 6 || busy} onClick={() => void conectar()} data-testid="button-onb-van">{busy ? 'Conectando…' : 'Conectar'}</Button>
+          <p className="mt-4 text-[14.5px] leading-relaxed text-muted-foreground">Ainda não tem o código? Peça ao motorista. Ele fica no app dele, em Conta.</p></div>}
+        {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="onb-van-error">{error}</p>}
+        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(3)} data-testid="button-onb-next">{semVan.length ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
+      </section>}
+
+      {step === PULSEIRA && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Cor e tamanho da pulseira</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Já recebeu a pulseira? Encoste o celular nela ou digite o código para vincular.</p>
         <div className="-mx-1">{kids.map(k => <BandCard key={k.id} childId={k.id} name={k.preferredName || k.name} />)}</div>
-        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(2)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
+        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(PULSEIRA + 1)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 
       {step === CASA && <section className="mt-2 flex flex-1 flex-col">
@@ -103,9 +157,10 @@ export function OnboardingFlow() {
       </section>}
 
       {step === AVISOS && <section className="mt-2 flex flex-1 flex-col">
-        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Avisos no celular</h1>
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Avisos e sons</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">A van saiu, está chegando, embarcou, desembarcou: chega na tela, mesmo com o app fechado.</p>
         <div className="group-ios mt-6"><PushCard pushKey={pushKey} devices={0} onChanged={() => {}} /></div>
+        <div className="mt-4 rounded-[22px] bg-card p-4 ring-1 ring-foreground/10"><SomSwitch /></div>
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={done} data-testid="button-onb-finish">Começar a usar o ELO <ChevronRight size={18} /></Button></div>
       </section>}
     </div>

@@ -4,7 +4,7 @@
  * - /api/*, /vendas e qualquer outra coisa: direto na rede, nunca em cache.
  * Para forçar a troca do cache em todos os aparelhos, aumente a versão abaixo.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL_CACHE = `elo-shell-${VERSION}`;
 const ASSET_CACHE = `elo-assets-${VERSION}`;
 const SHELL_URL = '/';
@@ -80,7 +80,9 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
   const title = data.title || 'ELO Criança';
-  event.waitUntil(self.registration.showNotification(title, {
+  // App aberto na tela: ele busca o aviso na hora e toca o som próprio do ELO.
+  const tell = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: 'elo-aviso', tag: data.tag })));
+  event.waitUntil(Promise.all([tell, self.registration.showNotification(title, {
     body: data.body || '',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
@@ -90,7 +92,7 @@ self.addEventListener('push', (event) => {
     requireInteraction: String(data.url || '').startsWith('/chamada/'),
     vibrate: String(data.url || '').startsWith('/chamada/') ? [600, 250, 600, 250, 600, 250, 600] : undefined,
     data: { url: data.url || '/notificacoes' },
-  }));
+  })]));
 });
 
 self.addEventListener('notificationclick', (event) => {

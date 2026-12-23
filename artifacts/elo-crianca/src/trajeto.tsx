@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
 import { IconBand, ReadIcon, readSentence } from '@/components/icons';
 import { Alfa, useDark } from '@/tema';
+import { BotaoVoz, LinhaRota, NotaParadas, rotaNoMapa, useRota, useVozRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
@@ -15,7 +16,7 @@ export type Kid = { id: number; name: string; preferredName?: string | null; pho
 export type Place = { lat: number; lng: number; label: string };
 export type Places = { home: Place | null; school: Place | null };
 export type TripRoute = { kind: 'plan' | 'live'; to: 'home' | 'school'; pickup?: boolean; coords: [number, number][]; distance: number };
-type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null };
+type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[] };
 
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) || '';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
@@ -246,6 +247,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
   const pins = { home: new ml.Marker({ element: pinNodes.home, anchor: 'bottom' }), school: new ml.Marker({ element: pinNodes.school, anchor: 'bottom' }) };
   const pinOn = { home: false, school: false };
+  let stopMarks: { remove: () => void }[] = []; let stopKey = '';
   const node = document.createElement('div');
   node.className = 'face-ml';
   const marker = new ml.Marker({ element: node, anchor: 'center' });
@@ -304,8 +306,11 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     frame(pts, duration);
   };
   return {
-    update({ van, kid, places, route: next }) {
+    update({ van, kid, places, route: next, stops }) {
       route = next;
+      // Paradas de outras famílias: só um ponto numerado, em lugar aproximado.
+      const others = (stops ?? []).filter(s => !s.mine && s.lat != null && s.lng != null), key = others.map(s => `${s.lat!.toFixed(5)},${s.lng!.toFixed(5)}`).join('|') + (next?.kind ?? '');
+      if (key !== stopKey) { stopKey = key; stopMarks.forEach(m => m.remove()); stopMarks = others.map((s, i) => { const d = document.createElement('div'); d.className = `stop-ml ${next?.kind === 'plan' ? 'plano' : ''}`; d.textContent = String(i + 1); return new ml.Marker({ element: d, anchor: 'center' }).setLngLat([s.lng!, s.lat!]).addTo(map); }); }
       for (const kind of ['home', 'school'] as const) {
         const place = places?.[kind];
         if (place) {
@@ -335,14 +340,14 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     destroy() { cancelAnimationFrame(raf); map.remove(); },
   };
 }
-type LiveMapProps = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> };
+type LiveMapProps = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[]; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> };
 /** Troca de claro para escuro monta o mapa de novo com o outro estilo. */
 export function LiveMap(props: LiveMapProps) { const dark = useDark(); return <LiveMapInner key={dark ? 'e' : 'c'} {...props} />; }
-function LiveMapInner({ van, kid, places, route, inset = 0, interactive = true, onAway, controls }: LiveMapProps) {
+function LiveMapInner({ van, kid, places, route, stops, inset = 0, interactive = true, onAway, controls }: LiveMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<MapApi | null>(null);
-  const latest = useRef({ van, kid, places, route, inset });
-  latest.current = { van, kid, places, route, inset };
+  const latest = useRef({ van, kid, places, route, stops, inset });
+  latest.current = { van, kid, places, route, stops, inset };
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -356,7 +361,7 @@ function LiveMapInner({ van, kid, places, route, inset = 0, interactive = true, 
     return () => { cancelled = true; handle.current?.destroy(); handle.current = null; };
   }, [interactive]);
 
-  useEffect(() => { handle.current?.update({ van, kid, places, route }); }, [van, kid, places, route, ready]);
+  useEffect(() => { handle.current?.update({ van, kid, places, route, stops }); }, [van, kid, places, route, stops, ready]);
   useEffect(() => { handle.current?.resize(); }, [inset]);
   useEffect(() => {
     const r = () => handle.current?.resize();
@@ -502,7 +507,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   useEffect(() => { if (childId) sessionStorage.setItem('elo.kid', String(childId)); }, [childId]);
   const { van, events, places, route, reload } = useChildVan(childId);
   const now = useNow();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const [away, setAway] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   const [inset, setInset] = useState(320);
@@ -535,11 +540,14 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const absent = !onboard && absentNow(faltas.todayItem);
   const headline = absent ? `${name} não vai hoje${faltas.todayItem?.period === 'volta' ? ' na volta' : faltas.todayItem?.period === 'ida' ? ' na ida' : ''}` : trip.headline;
   const where = van?.lat != null && van?.lng != null ? `${van.lat},${van.lng}` : '';
+  const rota = useRota(childId, !!van && !absent);
+  const voz = useVozRota(rota, name);
+  const desenho = useMemo(() => rotaNoMapa(rota), [rota]);
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
-    <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={inset} onAway={setAway} controls={controls} />
+    <LiveMap van={van ?? null} kid={kid} places={places} route={absent ? null : desenho ?? route} stops={absent ? undefined : rota?.stops} inset={inset} onAway={setAway} controls={controls} />
 
     <KidBar kids={kids as Kid[] | undefined} active={childId} onKid={id => { sessionStorage.setItem('elo.trajeto', String(id)); setChildId(id); }} onAll={onAll} />
 
@@ -568,26 +576,23 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 truncate text-[15px] text-muted-foreground">Código do transporte: {van.code}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><b className="font-semibold text-[#0a7568] dark:text-[#6fe0d1]">Ao vivo</b><span className="truncate tabular-nums">· {kmh ? `${kmh} km/h` : 'parado agora'} · {van.driverName}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'} · {van.driverName}</span>}</p>
           </div>
         </div>
-        <div className="mt-3.5 flex items-center gap-3 rounded-[18px] bg-foreground/[.045] p-2.5 pr-3.5" data-testid="card-driver">
-          {van.driverPhotoUrl ? <img src={photoSrc(van.driverPhotoUrl)} alt="" className="driver-ph" /> : <span className="driver-ph grid place-items-center bg-foreground text-[17px] font-bold text-background">{van.driverName.slice(0, 1).toUpperCase()}</span>}
-          <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold leading-tight">{van.driverName}</p><p className="truncate text-[13px] text-muted-foreground">Motorista do transporte</p></div>
-          <span className="flex items-center gap-1.5 shrink-0 rounded-full bg-card px-2.5 py-1.5 text-[12px] font-semibold text-foreground/75 shadow-[0_1px_2px_rgba(11,31,30,.08)]"><IconBand size={15} strokeWidth={2} />Pulseira ativa</span>
-        </div>
-        <div className="mt-3.5 flex flex-wrap gap-2 text-[13px] font-semibold">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${live ? 'bg-primary/15 text-[#0f7f72]' : 'bg-foreground/[.06] text-muted-foreground'}`}><span className={`h-2 w-2 rounded-full ${live ? 'bg-primary animate-pulse' : 'bg-muted-foreground/50'}`} />{live ? 'Ao vivo' : 'Sem sinal'}</span>
-          {live && <span className="rounded-full bg-foreground px-3 py-1.5 tabular-nums text-background">{kmh} km/h</span>}
-          {live && !absent && routeLabel(route, name) && <span className="rounded-full bg-[#16a394] px-3 py-1.5 tabular-nums text-white" data-testid="text-route-distance">{routeLabel(route, name)}</span>}
-          {van.locationAt && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 tabular-nums text-muted-foreground">atualizado há {ago(van.locationAt, now)}</span>}
-          {GOOGLE_KEY && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 text-muted-foreground">Trânsito ao vivo</span>}
+        {!absent && rota?.stops.length ? <LinhaRota rota={rota} kid={kid} /> : !absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
+        <div className="mt-3 flex items-center gap-2 overflow-x-auto text-[13.5px] font-semibold [scrollbar-width:none]">
+          {!absent && <BotaoVoz {...voz} />}
           {childId !== null && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
         </div>
-        {!absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
-        <button onClick={() => setOpen(v => !v)} className="mt-4 flex w-full items-center justify-between border-t border-foreground/10 pt-3.5 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Hoje · {name}</span><span className="flex items-center gap-1 text-muted-foreground">{events.length} {events.length === 1 ? 'leitura' : 'leituras'}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
-        {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto">{where && <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => setOpen(v => !v)} className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-foreground/10 pt-2 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Motorista e leituras de hoje</span><span className="flex items-center gap-1 text-muted-foreground">{events.length}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
+        {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto lg:max-h-none">
+        <div className="flex items-center gap-3 rounded-[18px] bg-foreground/[.045] p-2.5 pr-3.5" data-testid="card-driver">
+          {van.driverPhotoUrl ? <img src={photoSrc(van.driverPhotoUrl)} alt="" className="driver-ph" /> : <span className="driver-ph grid place-items-center bg-foreground text-[17px] font-bold text-background">{van.driverName.slice(0, 1).toUpperCase()}</span>}
+          <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold leading-tight">{van.driverName}</p><p className="truncate text-[13px] text-muted-foreground">Código {van.code}</p></div>
+          <span className="flex items-center gap-1.5 shrink-0 rounded-full bg-card px-2.5 py-1.5 text-[12px] font-semibold text-foreground/75 shadow-[0_1px_2px_rgba(11,31,30,.08)]"><IconBand size={15} strokeWidth={2} />Pulseira ativa</span>
+        </div>
+          <NotaParadas rota={rota} />{where && <div className="grid grid-cols-2 gap-2">
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[15px] font-semibold text-background" href={`https://www.google.com/maps/search/?api=1&query=${where}`} target="_blank" rel="noreferrer" data-testid="link-google-maps"><Navigation size={16} />Google Maps</a>
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground/[.07] py-3.5 text-[15px] font-semibold" href={`https://maps.apple.com/?ll=${where}&q=${encodeURIComponent('Transporte de ' + name)}`} target="_blank" rel="noreferrer" data-testid="link-apple-maps"><Navigation size={16} />Apple Maps</a>
         </div>}<Timeline events={events} />{places.home && places.school && childId !== null && <div className="border-t border-foreground/10 pt-1"><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}</div>}

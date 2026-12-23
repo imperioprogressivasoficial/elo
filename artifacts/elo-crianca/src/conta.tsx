@@ -3,6 +3,8 @@ import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { nfcSupported, useNfc, bandCodeFrom } from '@/nfc';
 import { Bell, BellRing, Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, Smartphone, RefreshCw, Check, Nfc, Wallet, ChevronRight } from 'lucide-react';
+import { enviarFoto } from '@/foto';
+import { SomSwitch } from '@/som-botao';
 import { ThemeSwitch } from '@/tema';
 import { api, photoSrc } from '@/trajeto';
 import { LostModeCard } from '@/achados';
@@ -95,11 +97,6 @@ export function PushCard({ pushKey, devices, onChanged }: { pushKey: string | nu
   </div>;
 }
 
-async function sendPhoto(file: File) {
-  const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>('/storage/uploads/request-url', { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }) });
-  if (!(await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })).ok) throw new Error('Não foi possível enviar a foto.');
-  return objectPath;
-}
 
 export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ children: React.ReactNode }> }) {
   const [, setLocation] = useLocation();
@@ -136,7 +133,7 @@ export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ chil
   return <AppShell><div className="stagger">
     <PageHeader title="Conta" description="Sua foto, seus dados, os avisos e a segurança." />
     <div className="grid items-start gap-6 lg:grid-cols-2"><div>
-    <Card className="mb-6"><div className="flex items-center gap-4"><label className="relative grid h-[84px] w-[84px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-foreground text-[30px] font-bold text-background">{user?.photoUrl ? <img src={photoSrc(user.photoUrl)} alt="Sua foto" className="h-full w-full object-cover" /> : (user?.name ?? '').slice(0, 1).toUpperCase()}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Trocar foto" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run('photo', async () => { if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024) throw new Error('Use uma foto JPG, PNG ou WebP de até 5 MB.'); const objectPath = await sendPhoto(f); const u = await api<User>('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); setUser(u); qc.invalidateQueries(); return 'Foto salva.'; }); }} data-testid="input-account-photo" /></label><div className="min-w-0"><p className="truncate text-[20px] font-bold tracking-[-.02em]">{user?.name}</p><p className="text-[14.5px] text-muted-foreground">{saving === 'photo' ? 'Enviando a foto…' : 'Toque na foto para trocar'}</p></div></div><Note where="photo" /><div className="mt-5"><p className="mb-2 text-[13px] font-semibold text-muted-foreground">Aparência</p><ThemeSwitch /></div></Card>
+    <Card className="mb-6"><div className="flex items-center gap-4"><label className="relative grid h-[84px] w-[84px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-foreground text-[30px] font-bold text-background">{user?.photoUrl ? <img src={photoSrc(user.photoUrl)} alt="Sua foto" className="h-full w-full object-cover" /> : (user?.name ?? '').slice(0, 1).toUpperCase()}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Trocar foto" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run('photo', async () => { const objectPath = await enviarFoto(f); const u = await api<User>('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); setUser(u); qc.invalidateQueries(); return 'Foto salva.'; }); }} data-testid="input-account-photo" /></label><div className="min-w-0"><p className="truncate text-[20px] font-bold tracking-[-.02em]">{user?.name}</p><p className="text-[14.5px] text-muted-foreground">{saving === 'photo' ? 'Enviando a foto…' : 'Toque na foto para trocar'}</p></div></div><Note where="photo" /><div className="mt-5 flex items-center justify-between border-t border-foreground/[.08] pt-4"><p className="text-[16px] font-semibold">Aparência</p><ThemeSwitch texto /></div><div className="mt-4 border-t border-foreground/[.08] pt-4"><SomSwitch /></div></Card>
 
     <section className="mb-7">
       <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-[.06em] text-muted-foreground">Notificações</h2>
