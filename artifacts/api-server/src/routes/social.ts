@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, socialLoginsTable, usersTable } from "@workspace/db";
-import { createSession, getUser, SEM_SENHA } from "../lib/auth";
+import { createSession, getSessionUserId, getUser, SEM_SENHA } from "../lib/auth";
+import { addNotification } from "./elo";
 import { conferirToken, guardarPendente, PROVEDORES, saveSocialConfig, socialConfig, type Provedor } from "../lib/social";
 
 const router: IRouter = Router();
@@ -10,6 +11,8 @@ const SEGURO = process.env.NODE_ENV === "production";
 const COOKIE = "elo_social";
 /** O retorno do Google e da Apple é um POST vindo de outro site: o cookie precisa de SameSite=None. */
 const opts = { httpOnly: true, secure: SEGURO, sameSite: SEGURO ? ("none" as const) : ("lax" as const), path: "/api/auth/social" };
+/** Quem já está dentro do app e pediu para ligar o Google ou a Apple. O cookie da conta não volta no POST deles, então fica guardado aqui. */
+const ligando = new Map<string, { userId: number; until: number }>();
 const provedor = (v: unknown): Provedor | null => (v === "google" || v === "apple" ? v : null);
 const origem = (req: Request) => process.env.PUBLIC_APP_URL?.replace(/\/+$/, "") || `${String(req.headers["x-forwarded-proto"] ?? req.protocol).split(",")[0]}://${req.headers["x-forwarded-host"] ?? req.headers.host}`;
 const volta = (req: Request, p: Provedor) => `${origem(req)}/api/auth/social/${p}/callback`;
@@ -18,8 +21,11 @@ router.get("/auth/social", async (_req, res): Promise<void> => { const c = await
 
 router.get("/auth/social/:p/start", async (req, res): Promise<void> => {
   const p = provedor(req.params.p), id = p && (await socialConfig())[p];
-  if (!p || !id) { res.redirect("/login?social=breve"); return; }
+  const dono = req.query.ligar === "1" ? await getSessionUserId(req) : null;
+  if (!p || !id) { res.redirect(dono ? "/configuracoes/seguranca?social=breve" : "/login?social=breve"); return; }
   const state = randomBytes(18).toString("hex"), nonce = randomBytes(18).toString("hex");
+  for (const [k, v] of ligando) if (v.until < Date.now()) ligando.delete(k);
+  if (dono) ligando.set(state, { userId: dono, until: Date.now() + 10 * 60_000 });
   res.cookie(COOKIE, `${state}.${nonce}`, { ...opts, maxAge: 10 * 60_000 });
   const q = new URLSearchParams({ client_id: id, redirect_uri: volta(req, p), response_mode: "form_post", state, nonce, ...(p === "google" ? { response_type: "id_token", scope: "openid email profile", prompt: "select_account" } : { response_type: "code id_token", scope: "name email" }) });
   res.redirect(`${PROVEDORES[p].auth}?${q}`);
@@ -28,12 +34,19 @@ router.get("/auth/social/:p/start", async (req, res): Promise<void> => {
 async function retorno(req: Request, res: Response): Promise<void> {
   const p = provedor(req.params.p), [state, nonce] = String(req.cookies?.[COOKIE] ?? "").split(".");
   res.clearCookie(COOKIE, opts);
-  const fail = (why: string) => res.redirect(303, `/login?social=${why}`);
+  const pedido = state ? ligando.get(state) : undefined, dono = pedido && pedido.until > Date.now() ? pedido.userId : null;
+  if (state) ligando.delete(state);
+  const fail = (why: string) => res.redirect(303, `${dono ? "/configuracoes/seguranca" : "/login"}?social=${why}`);
   if (!p || req.body?.error || !req.body?.id_token) { fail("cancelado"); return; }
   if (!state || req.body.state !== state) { fail("erro"); return; }
   try {
     const who = await conferirToken(p, String(req.body.id_token), (await socialConfig())[p], nonce ?? ""), id = `${p}:${who.sub}`;
     const [had] = await db.select().from(socialLoginsTable).where(eq(socialLoginsTable.id, id));
+    if (dono) {
+      if (had && had.userId !== dono) { fail("outra"); return; }
+      if (!had) { await db.insert(socialLoginsTable).values({ id, userId: dono }).onConflictDoNothing(); await addNotification(dono, `${p === "google" ? "Google" : "Apple"} conectado`, "Agora você também pode entrar por aqui.", "security"); }
+      res.redirect(303, "/configuracoes/seguranca?social=ligado"); return;
+    }
     if (had && (await getUser(had.userId))) { await createSession(had.userId, res); res.redirect(303, "/"); return; }
     if (!who.email || !who.verified) { fail("email"); return; }
     const [same] = await db.select().from(usersTable).where(eq(usersTable.email, who.email));

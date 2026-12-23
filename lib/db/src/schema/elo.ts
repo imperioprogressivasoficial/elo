@@ -48,6 +48,10 @@ export const sessionsTable = pgTable("elo_sessions", {
   id: text("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Aparelho e último uso, para a pessoa conferir em Segurança e sair dos outros. */
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
 });
 
 /** Entrar com Google ou Apple: liga a pessoa do provedor à conta da família. */
@@ -337,6 +341,50 @@ export const routinesTable = pgTable("elo_routines", {
   place: text("place"),
   /** Quem fez a leitura (motorista ou auxiliar). */
   byName: text("by_name"),
+  /** Leitura da pulseira: em qual veículo, onde ele estava e, no desembarque, o caminho que fez com a criança. */
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  path: jsonb("path").$type<[number, number][]>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Nota e "ocultar" de uma viagem. Cada pessoa tem os seus; `routineId` é a primeira leitura da viagem. */
+export const tripMarksTable = pgTable("elo_trip_marks", {
+  id: serial("id").primaryKey(),
+  routineId: integer("routine_id").notNull().references(() => routinesTable.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  stars: integer("stars"),
+  hidden: boolean("hidden").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("elo_trip_marks_who").on(t.routineId, t.userId)]);
+
+/** Pedido da família sobre uma viagem. "objeto" vai para o motorista responder; "seguranca" vai só para o ELO. */
+export const tripRequestsTable = pgTable("elo_trip_requests", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(),
+  routineId: integer("routine_id").references(() => routinesTable.id, { onDelete: "set null" }),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  byName: text("by_name").notNull(),
+  note: text("note").notNull(),
+  /** aberto, achado, nao_achado ou resolvido. */
+  status: text("status").notNull().default("aberto"),
+  answeredBy: text("answered_by"),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Outros lugares da família (casa da avó, reforço) para trocar o endereço da criança com um toque. */
+export const savedPlacesTable = pgTable("elo_saved_places", {
+  id: serial("id").primaryKey(),
+  familyId: integer("family_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  label: text("label").notNull(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

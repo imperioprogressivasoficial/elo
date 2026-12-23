@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
-import { ArrowLeft, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, Clock3, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { Button } from '@/components/elo-ui';
 import { tocar } from '@/som';
+import { meters } from '@/mapa';
 import { api, isDark, type Place } from '@/trajeto';
 
 type Achado = { label: string; sub: string; full: string; lat: number; lng: number };
@@ -26,11 +27,26 @@ function MapaPino({ at, onMove }: { at: { lat: number; lng: number }; onMove: (p
   return <div className="map-bg absolute inset-0"><div ref={box} className="h-full w-full" /></div>;
 }
 
+type Recente = { nome?: string; label: string; lat: number; lng: number };
+const CHAVE = 'elo.enderecos';
+const lidos = (): Recente[] => { try { const v = JSON.parse(localStorage.getItem(CHAVE) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const guardar = (r: Recente) => { try { localStorage.setItem(CHAVE, JSON.stringify([r, ...lidos().filter(x => x.label !== r.label)].slice(0, 10))); } catch { /* modo privado */ } };
+/** Ao sair da conta, os endereços buscados neste aparelho somem. */
+export const esquecerRecentes = () => { try { localStorage.removeItem(CHAVE); } catch { /* modo privado */ } };
+/** "Rua Direita, 45, Centro, Salvador" vira "Rua Direita, 45" e "Centro, Salvador". */
+export const partir = (label: string) => { const p = label.split(', '), n = /^\d+[A-Za-z]?$/.test(p[1] ?? '') ? 2 : 1; return { rua: p.slice(0, n).join(', '), resto: p.slice(n).join(', ') }; };
+const km = (de: { lat: number; lng: number } | null | undefined, p: { lat: number; lng: number }) => { if (!de) return ''; const m = meters(de, p); return m < 950 ? `${Math.max(1, Math.round(m / 50)) * 50} m` : `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: m < 9950 ? 1 : 0 })} km`; };
+
 /** Busca de endereço em tela cheia: a lista aparece enquanto a pessoa digita. Depois ela confere o ponto no mapa. */
 export function BuscaEndereco({ titulo, dica, aqui = false, perto, onPick, onClose }: { titulo: string; dica: string; aqui?: boolean; perto?: Place | null; onPick: (p: { lat: number; lng: number; label: string }) => Promise<void>; onClose: () => void }) {
   const [q, setQ] = useState(''), [lista, setLista] = useState<Achado[] | null>(null), [busca, setBusca] = useState(false), [erro, setErro] = useState('');
   const [escolha, setEscolha] = useState<Achado | null>(null), [numero, setNumero] = useState(''), [salvando, setSalvando] = useState(false), [gps, setGps] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const [recentes, setRecentes] = useState<Recente[]>(lidos), [aquiMesmo, setAquiMesmo] = useState<{ lat: number; lng: number } | null>(null), origem = aquiMesmo ?? perto;
+  // Primeiro os lugares com nome, depois os endereços já usados pela família e os buscados neste aparelho.
+  useEffect(() => { api<{ salvos: (Recente & { name: string })[]; usados: Recente[] }>('/lugares').then(r => { const vistos = new Set<string>(); setRecentes([...r.salvos.map(x => ({ ...x, nome: x.name })), ...lidos(), ...r.usados].filter(x => !vistos.has(x.label) && vistos.add(x.label)).slice(0, 12)); }).catch(() => undefined); }, []);
+  // A distância usa a posição só quando a pessoa já deixou; ninguém é perguntado por causa disso.
+  useEffect(() => { navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') navigator.geolocation.getCurrentPosition(g => setAquiMesmo({ lat: g.coords.latitude, lng: g.coords.longitude }), () => undefined, { maximumAge: 300_000, timeout: 8000 }); }).catch(() => undefined); }, []);
   const bias = perto ? `&perto=${perto.lat.toFixed(4)},${perto.lng.toFixed(4)}` : '';
   useEffect(() => { const old = document.body.style.overflow; document.body.style.overflow = 'hidden'; const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', esc); return () => { document.body.style.overflow = old; window.removeEventListener('keydown', esc); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -49,7 +65,8 @@ export function BuscaEndereco({ titulo, dica, aqui = false, perto, onPick, onClo
   const salvar = async () => {
     if (!escolha) return; setSalvando(true); setErro('');
     const rua = semNumero && numero.trim() ? `${escolha.label}, ${numero.trim()}` : escolha.label;
-    try { await onPick({ lat: escolha.lat, lng: escolha.lng, label: [rua, escolha.sub].filter(Boolean).join(', ').slice(0, 120) }); tocar('sucesso'); } catch (e) { setErro((e as Error).message); setSalvando(false); }
+    const p = { lat: escolha.lat, lng: escolha.lng, label: [rua, escolha.sub].filter(Boolean).join(', ').slice(0, 120) };
+    try { await onPick(p); guardar(p); tocar('sucesso'); } catch (e) { setErro((e as Error).message); setSalvando(false); }
   };
   return createPortal(<div className="end" role="dialog" aria-modal="true" aria-label={titulo} data-testid="busca-endereco">
     <div className="end-in pb-3 pt-[calc(env(safe-area-inset-top)+12px)]">
@@ -59,7 +76,8 @@ export function BuscaEndereco({ titulo, dica, aqui = false, perto, onPick, onClo
     {!escolha ? <div className="end-l"><div className="end-in">
       {aqui && <button className="end-h" onClick={localizar} disabled={gps} data-testid="end-aqui"><i><LocateFixed size={19} /></i><span><b>{gps ? 'Localizando…' : 'Usar minha localização'}</b></span></button>}
       {erro && <p className="py-4 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
-      {(lista ?? []).map(a => <button key={`${a.lat},${a.lng},${a.label}`} className="end-h" onClick={() => escolher(a)} data-testid="button-place-hit"><i><MapPin size={19} /></i><span className="min-w-0 flex-1"><b>{a.label}</b><small>{a.sub}</small></span></button>)}
+      {q.trim().length < 3 && recentes.map(r => { const p = partir(r.label); return <button key={`${r.nome ?? ''}${r.label}`} className="end-h" onClick={() => escolher({ label: p.rua, sub: p.resto, full: r.label, lat: r.lat, lng: r.lng })} data-testid="end-recente"><i className="rec"><Clock3 size={21} />{km(origem, r)}</i><span className="min-w-0 flex-1"><b>{r.nome ?? p.rua}</b><small>{r.nome ? r.label : p.resto}</small></span></button>; })}
+      {(lista ?? []).map(a => <button key={`${a.lat},${a.lng},${a.label}`} className="end-h" onClick={() => escolher(a)} data-testid="button-place-hit"><i className="rec"><MapPin size={21} />{km(origem, a)}</i><span className="min-w-0 flex-1"><b>{a.label}</b><small>{a.sub}</small></span></button>)}
       {busca && !lista && [0, 1, 2].map(i => <div key={i} className="end-h"><i className="skeleton" /><span className="flex-1"><span className="skeleton block h-4 w-2/3 rounded-md" /><span className="skeleton mt-2 block h-3 w-1/2 rounded-md" /></span></div>)}
       {lista && !lista.length && !busca && <p className="py-5 text-[15.5px] leading-relaxed text-muted-foreground" data-testid="end-nada">Não achei esse endereço. Tente só o nome da rua e o bairro, ou o CEP.</p>}
     </div></div>

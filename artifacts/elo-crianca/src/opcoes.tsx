@@ -5,7 +5,7 @@ import { Obj, ObjLink, type Objeto } from '@/objetos';
 import { PageHeader } from '@/components/elo-ui';
 
 type Item = [Objeto, string, string];
-const TRANSPORTE: Item[] = [['mapa', '/trajeto', 'Mapa'], ['historico', '/rotina', 'Histórico'], ['enderecos', '/enderecos', 'Endereços'], ['embarque', '/embarque', 'Embarque']];
+const TRANSPORTE: Item[] = [['mapa', '/trajeto', 'Mapa'], ['historico', '/rotina', 'Histórico'], ['enderecos', '/enderecos', 'Locais salvos'], ['embarque', '/embarque', 'Embarque']];
 const FAMILIA: Item[] = [['documentos', '/documentos', 'Documentos'], ['pessoas', '/pessoas', 'Pessoas'], ['plano', '/plano', 'Plano'], ['indique', '/indique', 'Indique']];
 const CUIDADOR = ['mapa', 'historico'];
 const Grande = ({ nome, href, label }: { nome: Objeto; href: string; label: string }) => <Link href={href} className="grande" data-testid={`opcao-${nome}`}>{label}<Obj nome={nome} /></Link>;

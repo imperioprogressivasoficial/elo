@@ -202,7 +202,9 @@ async function familyUserIds(userId: number): Promise<number[]> {
   return members.map((member) => member.id);
 }
 
-async function withResponsibleName<T extends { responsibleUserId?: number | null }>(rows: T[]) {
+async function withResponsibleName<T extends { responsibleUserId?: number | null; path?: unknown; lat?: unknown; lng?: unknown }>(all: T[]) {
+  // O caminho e o lugar da viagem saem só em /viagens, para a família. A lista fica leve.
+  const rows = all.map(({ path: _p, lat: _a, lng: _o, ...r }) => r);
   // Leituras antigas foram gravadas com o texto anterior; para quem vê, o nome é um só.
   const items = rows.map((r) => ((r as { description?: string }).description === BAND_READS[1] ? { ...r, description: BAND_READ } : r));
   const ids = [...new Set(items.map((item) => item.responsibleUserId).filter((id): id is number => Boolean(id)))];
@@ -389,7 +391,7 @@ async function accessPayload(share: typeof sharesTable.$inferSelect) {
     permissions: [...categories],
     contacts,
     care,
-    routines,
+    routines: routines.map(({ lat: _a, lng: _o, path: _p, vanId: _v, ...r }) => r),
     authorizedPeople,
     documents: documents.map((doc) => ({ id: doc.id, name: doc.name, contentType: doc.contentType, createdAt: doc.createdAt })),
     confirmed: Boolean(confirmation),
@@ -1436,7 +1438,7 @@ export async function driverAccess(req: Request, van: typeof vansTable.$inferSel
   return { role: "helper", name: helper.name };
 }
 /** O que o auxiliar pode fazer. O resto (ganhos, kit, auxiliares, GPS, encerrar) é do motorista. */
-const HELPER_PATHS = /^\/(scan|events|rota|ocorrencias|documents)(\/|$)/;
+const HELPER_PATHS = /^\/(scan|events|rota|ocorrencias|pedidos|documents)(\/|$)/;
 router.use("/driver/:code", async (req, res, next) => {
   if (req.path === "/") { next(); return; }
   const van = await vanByCode(req.params.code);
@@ -1636,11 +1638,27 @@ export async function lastBandEvents(ids: number[]) {
 /** O motorista vê a foto de quem ele leva, para reconhecer a criança. O link usa a chave dele e só vale para as crianças da van. */
 const driverPhoto = (req: Request, kid: Kid) => (kid.photoUrl?.startsWith("/objects/") ? `/api/driver/${encodeURIComponent(String(req.params.code))}/criancas/${kid.id}/foto?k=${encodeURIComponent(String(req.get("x-driver-key") ?? req.query.k ?? ""))}` : kid.photoUrl);
 
-async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual", byName: string, at?: Date) {
+/** O pedaço do caminho entre o embarque e o desembarque, com no máximo 400 pontos. */
+function tripPath(trail: Point[], from: Point, to: Point): Point[] | null {
+  let i = 0; for (let n = 1; n < trail.length; n++) if (meters(trail[n], from) < meters(trail[i], from)) i = n;
+  if (meters(trail[i], from) > 400) return null;
+  const part = [from, ...trail.slice(i + 1), to], step = Math.max(1, Math.ceil(part.length / 400));
+  return part.length > 2 ? part.filter((_, n) => n % step === 0 || n === part.length - 1).map(([a, b]) => [Number(a.toFixed(5)), Number(b.toFixed(5))]) : null;
+}
+
+async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual", byName: string, van: typeof vansTable.$inferSelect, at?: Date) {
   const { date, time } = brTime(at);
+  // Só guarda o lugar quando a posição do veículo é do momento da leitura.
+  const when = at?.getTime() ?? Date.now(), here = van.lat != null && van.lng != null && van.locationAt && Math.abs(when - van.locationAt.getTime()) < 3 * 60_000 ? { lat: van.lat, lng: van.lng } : null;
+  let path: Point[] | null = null;
+  if (here && type === "alight" && Array.isArray(van.trail) && van.trail.length > 1) {
+    const [start] = await db.select({ title: routinesTable.title, lat: routinesTable.lat, lng: routinesTable.lng, vanId: routinesTable.vanId }).from(routinesTable)
+      .where(and(eq(routinesTable.childId, child.id), eq(routinesTable.category, "transport"), eq(routinesTable.date, date))).orderBy(desc(routinesTable.id)).limit(1);
+    if (start?.title.startsWith("Embarcou") && start.vanId === van.id && start.lat != null && start.lng != null) path = tripPath(van.trail, [start.lat, start.lng], [here.lat, here.lng]);
+  }
   const label = child.preferredName || child.name;
   const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
-  await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? BAND_READ : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar", byName });
+  await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? BAND_READ : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar", byName, vanId: van.id, ...here, path });
   await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou no transporte" : "desembarcou do transporte"}`, `Registrado às ${time}.`, "trip");
   return time;
 }
@@ -1740,7 +1758,7 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
   // Leitura feita sem internet: o app do motorista guarda o horário e envia depois.
   const sentAt = typeof req.body?.at === "string" ? new Date(req.body.at) : null;
   const at = sentAt && !Number.isNaN(sentAt.getTime()) && sentAt.getTime() <= Date.now() + 60_000 && Date.now() - sentAt.getTime() < 12 * 3600_000 ? sentAt : undefined;
-  const time = await recordBandEvent(child, type, "band", (res.locals.access as DriverAccess).name, at);
+  const time = await recordBandEvent(child, type, "band", (res.locals.access as DriverAccess).name, van, at);
   res.status(201).json({ ok: true, repeated: false, type, time, childId: child.id, name, photoUrl: driverPhoto(req, child) });
 });
 
@@ -1850,7 +1868,7 @@ router.post("/driver/:code/events", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Criança não vinculada a esta van" });
     return;
   }
-  const time = await recordBandEvent(child, type, "manual", (res.locals.access as DriverAccess).name);
+  const time = await recordBandEvent(child, type, "manual", (res.locals.access as DriverAccess).name, van);
   res.status(201).json({ ok: true, time });
 });
 

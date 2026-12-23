@@ -7,6 +7,8 @@ import {
   useConfirmAccess, useCreateCare, useCreateChild, useCreateChildDocument, useCreateContact, useCreateFamilyMember, useCreateReminder, useCreateRoutine, useCreateShare, useDeleteChild, useDeleteChildDocument, useDeleteFamilyMember, useDeleteRoutine, useGetAccess, useGetChild, useGetCurrentUser, useGetDashboard, useGetShare, useHealthCheck, useListChildren, useListFamilyMembers, useListNotifications, useListRoutines, useListShareLogs, useListShares, useLogin, useLogout, useMarkAllNotificationsRead, useMarkNotificationRead, useRegister, useReportIncident, useRequestOtp, useRevokeShare, useSeedDemo, useUpdateChild, useUpdateChildPhoto, useUpdateFamilyMember, useUpdateProfilePhoto, useUpdateRoutine, useVerifyOtp, listRoutines,
 } from '@workspace/api-client-react';
 import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Share } from '@workspace/api-client-react';
+import { esquecerRecentes } from '@/endereco';
+import { ViagemPage } from '@/viagem';
 import { bahiaToday, esquecerViagens, Face, TrajetoView, type Kid } from '@/trajeto';
 import { BandTapPage, DriverPage } from '@/driver';
 import { CrachaPage } from '@/equipe';
@@ -277,6 +279,8 @@ const TELAS: Record<string, React.ComponentType> = { '/': HomePage, '/menu': Opc
 const TELAS_CUIDADOR: Record<string, React.ComponentType> = { '/menu': TELAS['/menu'], '/rotina': TELAS['/rotina'], '/configuracoes': ContaPage };
 const DE_DENTRO = /^\/($|(trajeto|rastreio|embarque|rotina|ocorrencias|menu|criancas|pessoas|plano|indique|notificacoes|configuracoes|perfil|achado|pulseira|enderecos|documentos|ajuda|casa|acessos)(\/|$))/;
 const TELA_CHEIA = /^\/(trajeto|rastreio)/;
+/** Telas que abrem por cima, com o próprio X: sem a logo e sem a barra de baixo. */
+const POR_CIMA = /^\/(rotina\/viagem\/|configuracoes\/(inicio|dados|seguranca|privacidade)(\/|$))/;
 
 /** Uma moldura só para o app dos pais: topo, sininho, abas e avisos continuam de pé quando a tela troca. */
 function Moldura() {
@@ -294,15 +298,15 @@ function Moldura() {
   useEffect(() => { if (user) pronto(); }, [user]);
   if (!user) return <Carregando />;
   const cuidador = user.role === 'caregiver';
-  return <Casca nome={user.name || 'Responsável'} foto={objectUrl((user as { photoUrl?: string | null }).photoUrl)} cuidador={cuidador} avisos={avisos ?? []} semTopo={TELA_CHEIA.test(location)}
-    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); } })}>
+  return <Casca nome={user.name || 'Responsável'} foto={objectUrl((user as { photoUrl?: string | null }).photoUrl)} cuidador={cuidador} avisos={avisos ?? []} semTopo={TELA_CHEIA.test(location)} semMenu={POR_CIMA.test(location)}
+    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); esquecerRecentes(); } })}>
     <Paginas telas={cuidador ? TELAS_CUIDADOR : TELAS} inteiras={TELA_CHEIA}><Switch>
       <Route path="/">{() => <Redirect to={SO_TRANSPORTE ? '/trajeto' : '/casa'} replace />}</Route>
       <Route path="/trajeto" component={TrajetoView} /><Route path="/rastreio" component={TrajetoView} /><Route path="/ocorrencias">{() => <HistoricoPage recados />}</Route>
       <Route path="/criancas" component={CriancasPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={CriancaPage} />
       <Route path="/documentos" component={DocumentosPage} /><Route path="/pulseira" component={PulseiraPage} /><Route path="/enderecos" component={EnderecosPage} /><Route path="/ajuda" component={AjudaPage} />
       <Route path="/embarque">{() => <EmbarquePage AppShell={AppShell} />}</Route><Route path="/plano">{() => <PlanoPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <IndiquePage AppShell={AppShell} />}</Route>
-      <Route path="/pessoas" component={CirclePage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/configuracoes/:parte" component={ContaParte} /><Route path="/perfil">{() => <Redirect to="/configuracoes" replace />}</Route>
+      <Route path="/pessoas" component={CirclePage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/rotina/viagem/:id" component={ViagemPage} /><Route path="/configuracoes/:parte" component={ContaParte} /><Route path="/perfil">{() => <Redirect to="/configuracoes" replace />}</Route>
       <Route path="/achado/:id">{() => <FoundReportPage AppShell={AppShell} />}</Route><Route path="/casa">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <CasaPage AppShell={AppShell} />}</Route><Route path="/acessos">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <PeoplePage />}</Route>
       <Route component={NotFound} />
     </Switch></Paginas><AvisoNaTela item={aviso.fresh} onClose={aviso.dismiss} /><IncomingCallWatcher />

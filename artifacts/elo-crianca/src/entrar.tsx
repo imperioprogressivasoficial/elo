@@ -8,6 +8,7 @@ import { BoasVindas, jaViu } from '@/inicio';
 import { Forgot } from '@/senha';
 import { tocar } from '@/som';
 import { ThemeSwitch } from '@/tema';
+import { MarcaApple, MarcaGoogle } from '@/marcas';
 import { esquecerViagens } from '@/trajeto';
 
 function Quadro({ titulo, texto, children }: { titulo: string; texto: string; children: React.ReactNode }) {
@@ -25,8 +26,8 @@ function Provedores({ cadastro }: { cadastro?: boolean }) {
   useEffect(() => { fetch('/api/auth/social').then(r => r.json()).then(setLiga).catch(() => setLiga({ google: false, apple: false })); }, []);
   const botao = (p: 'google' | 'apple', nome: string, marca: React.ReactNode) => liga?.[p] ? <a className="soc" href={`/api/auth/social/${p}/start`} data-testid={`social-${p}`}>{marca}Continuar com {nome}</a> : <button type="button" className="soc falta" disabled data-testid={`social-${p}`}>{marca}Continuar com {nome}{liga && <em>Em breve</em>}</button>;
   return <div className="mt-7"><div className="space-y-2.5">
-    {botao('google', 'Google', <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.68-.06-1.33-.17-1.96H12v3.7h5.39a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.9-1.74 2.98-4.3 2.98-7.26" /><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.23-2.5c-.9.6-2.04.95-3.39.95-2.6 0-4.81-1.76-5.6-4.12H3.07v2.59A10 10 0 0 0 12 22" /><path fill="#FBBC05" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.51H3.07a10 10 0 0 0 0 8.98z" /><path fill="#EA4335" d="M12 5.98c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.97 9.97 0 0 0 3.07 7.51L6.4 10.1C7.19 7.74 9.4 5.98 12 5.98" /></svg>)}
-    {botao('apple', 'Apple', <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c.03 2.6 2.28 3.46 2.3 3.47-.02.06-.36 1.23-1.19 2.44-.72 1.04-1.46 2.08-2.63 2.1-1.15.02-1.52-.68-2.83-.68-1.32 0-1.73.66-2.82.7-1.13.04-1.99-1.13-2.71-2.17-1.48-2.13-2.6-6.02-1.09-8.65.75-1.3 2.1-2.13 3.56-2.15 1.11-.02 2.16.75 2.83.75.68 0 1.95-.93 3.29-.79.56.02 2.13.23 3.14 1.7-.08.05-1.87 1.1-1.85 3.28M14.2 4.4c.6-.73 1-1.73.89-2.74-.86.03-1.9.57-2.52 1.3-.55.64-1.04 1.67-.91 2.65.96.08 1.94-.49 2.54-1.21" /></svg>)}
+    {botao('google', 'Google', <MarcaGoogle />)}
+    {botao('apple', 'Apple', <MarcaApple />)}
   </div>{cadastro && (liga?.google || liga?.apple) && <p className="mt-3 text-center text-[14px] leading-relaxed text-foreground/70">Ao continuar por aqui, você aceita os <Link href="/termos" className="font-semibold underline underline-offset-4">termos</Link> e a <Link href="/privacidade" className="font-semibold underline underline-offset-4">privacidade</Link>.</p>}
     <div className="mt-6 flex items-center gap-3 text-[14.5px] text-foreground/65"><span className="h-px flex-1 bg-foreground/15" />ou com seu e-mail<span className="h-px flex-1 bg-foreground/15" /></div></div>;
 }

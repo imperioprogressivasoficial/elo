@@ -24,10 +24,14 @@ export function verifyPassword(password: string, stored: string): boolean {
 export const SEM_SENHA = "social";
 export const temSenha = (user: { passwordHash: string }) => user.passwordHash !== SEM_SENHA;
 
+const aparelho = (req: Request) => (req.get("user-agent") ?? "").slice(0, 300) || null;
+/** A sessão do pedido (cookie ou token). O número completo nunca sai do servidor. */
+export const sessionIdOf = (req: Request): string | null => getBearerToken(req) ?? req.cookies?.[SESSION_COOKIE] ?? null;
+
 export async function createSession(userId: number, res: Response): Promise<string> {
   const id = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  await db.insert(sessionsTable).values({ id, userId, expiresAt });
+  await db.insert(sessionsTable).values({ id, userId, expiresAt, userAgent: aparelho(res.req), createdAt: new Date(), lastSeenAt: new Date() });
   res.cookie(SESSION_COOKIE, id, {
     httpOnly: true,
     sameSite: "lax",
@@ -44,12 +48,14 @@ export async function destroySession(req: Request, res: Response): Promise<void>
 }
 
 export async function getSessionUserId(req: Request): Promise<number | null> {
-  const id = getBearerToken(req) ?? req.cookies?.[SESSION_COOKIE];
+  const id = sessionIdOf(req);
   if (!id) return null;
   const [session] = await db
-    .select({ userId: sessionsTable.userId })
+    .select({ userId: sessionsTable.userId, lastSeenAt: sessionsTable.lastSeenAt })
     .from(sessionsTable)
     .where(and(eq(sessionsTable.id, id), gt(sessionsTable.expiresAt, new Date())));
+  // Último uso, no máximo uma gravação a cada 10 min. Não segura a resposta.
+  if (session && (!session.lastSeenAt || Date.now() - session.lastSeenAt.getTime() > 600_000)) db.update(sessionsTable).set({ lastSeenAt: new Date(), userAgent: aparelho(req) }).where(eq(sessionsTable.id, id)).catch(() => undefined);
   return session?.userId ?? null;
 }
 

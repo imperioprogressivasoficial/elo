@@ -28,7 +28,7 @@ const acesa = (path: string, lista: Item[]) => {
   if (path.startsWith('/configuracoes')) return tem('/configuracoes');
   return tem('/menu');
 };
-const paiDe = (path: string) => (/^\/criancas\/\d+\/cartao/.test(path) ? path.replace('/cartao', '?aba=pulseira') : /^\/criancas\/\d+/.test(path) ? '/criancas' : path.startsWith('/configuracoes/') ? '/configuracoes' : path.startsWith('/trajeto') ? '/' : '/menu');
+const paiDe = (path: string) => (path.startsWith('/rotina/viagem') ? '/rotina' : /^\/criancas\/\d+\/cartao/.test(path) ? path.replace('/cartao', '?aba=pulseira') : /^\/criancas\/\d+/.test(path) ? '/criancas' : path.startsWith('/configuracoes/') ? '/configuracoes' : path.startsWith('/trajeto') ? '/' : '/menu');
 
 /* ---------- Voltar ---------- */
 let passos = 0;
@@ -98,10 +98,10 @@ function Sininho({ avisos, naoLidas, lerTudo, ler }: { avisos: Aviso[]; naoLidas
 }
 
 /* ---------- Moldura ---------- */
-const LADO: [string, string, React.ElementType, string][] = [['/', 'Início', IconHome, 'inicio'], ['/trajeto', 'Mapa', MapIcon, 'mapa'], ['/rotina', 'Histórico', ReceiptText, 'historico'], ['/criancas', 'Crianças', IconHeart, 'criancas'], ['/pulseira', 'Pulseira', IconBand, 'pulseira'], ['/enderecos', 'Endereços', House, 'enderecos'], ['/embarque', 'Embarque', MapPinned, 'embarque'], ['/pessoas', 'Pessoas', IconPeople, 'pessoas'], ['/plano', 'Plano', CreditCard, 'plano'], ['/indique', 'Indique e ganhe', HandCoins, 'indique'], ['/configuracoes', 'Conta', IconUser, 'conta']];
+const LADO: [string, string, React.ElementType, string][] = [['/', 'Início', IconHome, 'inicio'], ['/trajeto', 'Mapa', MapIcon, 'mapa'], ['/rotina', 'Histórico', ReceiptText, 'historico'], ['/criancas', 'Crianças', IconHeart, 'criancas'], ['/pulseira', 'Pulseira', IconBand, 'pulseira'], ['/enderecos', 'Locais salvos', House, 'enderecos'], ['/embarque', 'Embarque', MapPinned, 'embarque'], ['/pessoas', 'Pessoas', IconPeople, 'pessoas'], ['/plano', 'Plano', CreditCard, 'plano'], ['/indique', 'Indique e ganhe', HandCoins, 'indique'], ['/configuracoes', 'Conta', IconUser, 'conta']];
 const LADO_CUIDADOR = ['/trajeto', '/rotina', '/criancas', '/configuracoes'];
 
-export function Casca({ nome, foto, cuidador, avisos, lerTudo, ler, onSair, semTopo, children }: { nome: string; foto: string; cuidador: boolean; avisos: Aviso[]; lerTudo: () => void; ler: (id: number) => void; onSair: () => void; semTopo: boolean; children: React.ReactNode }) {
+export function Casca({ nome, foto, cuidador, avisos, lerTudo, ler, onSair, semTopo, semMenu = false, children }: { nome: string; foto: string; cuidador: boolean; avisos: Aviso[]; lerTudo: () => void; ler: (id: number) => void; onSair: () => void; semTopo: boolean; semMenu?: boolean; children: React.ReactNode }) {
   const [path] = useLocation(), voltar = useVoltar();
   const lista = abas(foto, cuidador), raiz = lista.some(i => i.href === path) || path === '/';
   return <div className={`app-body min-h-[100dvh] bg-background text-foreground ${semTopo ? 'trip-page' : ''}`}>
@@ -110,14 +110,14 @@ export function Casca({ nome, foto, cuidador, avisos, lerTudo, ler, onSair, semT
       <div className="mt-auto flex items-center gap-3 px-1.5 pt-6"><Link href="/configuracoes" className="flex min-w-0 flex-1 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-[16px] font-semibold text-background">{foto ? <img src={foto} alt="" className="h-full w-full object-cover" /> : nome.slice(0, 1).toUpperCase()}</span><b className="truncate text-[15px]">{nome}</b></Link><button onClick={onSair} aria-label="Sair" title="Sair" className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.06]" data-testid="side-logout"><LogOut size={18} /></button></div>
     </aside>
     <main className="min-w-0">
-      {!semTopo && <header className="topo"><div className="topo-in">
+      {!semTopo && !semMenu && <header className="topo"><div className="topo-in">
         {!raiz && <button className="topo-bt" onClick={voltar} aria-label="Voltar" data-testid="button-voltar"><ArrowLeft size={22} /></button>}
         <div className="logo-topo"><Logo alfa pequeno /></div>
         <div className="ml-auto flex items-center gap-2"><ThemeSwitch /><Sininho avisos={avisos} naoLidas={avisos.filter(a => !a.read).length} lerTudo={lerTudo} ler={ler} /></div>
       </div></header>}
       {children}
     </main>
-    <TabBar className="app-tabs" label="Navegação principal" testId="bottom-navigation" desliza active={acesa(path, lista)} items={lista.map(t => ({ ...t, test: `link-nav-${t.test}` }))} />
+    {!semMenu && <TabBar className="app-tabs" label="Navegação principal" testId="bottom-navigation" desliza active={acesa(path, lista)} items={lista.map(t => ({ ...t, test: `link-nav-${t.test}` }))} />}
   </div>;
 }
 

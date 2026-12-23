@@ -12,6 +12,15 @@ const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const pct = (n: number, of: number) => (of ? Math.round(n / of * 100) : 0);
 
 /** Painel geral: quem entrou, quem paga, quem usa. Só o que está no banco. */
+type Relatos = { seguranca: { id: number; note: string; kid: string; driver: string | null; byName: string; phone: string | null; email: string | null; date: string; time: string }[]; notas: { driver: string; n: number; media: number }[] };
+/** O que as famílias mandaram pela tela da viagem: problema de segurança para resolver e a nota de cada transporte. */
+function RelatosCard({ headers, onDenied }: { headers: Record<string, string>; onDenied: () => void }) {
+  const { data, reload } = useLive(() => call<Relatos>('/admin/relatos', { headers }), 30_000, onDenied);
+  if (!data || (!data.seguranca.length && !data.notas.length)) return null;
+  return <div className="pn-grid mb-4">{data.seguranca.length > 0 && <section className="pn-card w7" data-testid="relatos"><h2>Problemas de segurança</h2><p className="sub">Relatados pelas famílias na tela da viagem</p>{data.seguranca.map(r => <div key={r.id} className="border-t border-foreground/10 py-3.5 first-of-type:border-0"><p className="text-[16px] font-semibold">{r.note}</p><p className="mt-1 text-[14px] text-muted-foreground">{r.kid}{r.driver ? ` com ${r.driver}` : ''} • {dm(r.date)} às {r.time}</p><p className="mt-0.5 text-[14px]">{[r.byName, r.phone, r.email].filter(Boolean).join(' • ')}</p><button className="pn-btn alt mt-2.5 !px-3.5 !py-2 !text-[14px]" onClick={async () => { await call(`/admin/relatos/${r.id}`, { method: 'POST', headers, body: '{}' }).catch(() => undefined); reload(); }} data-testid={`relato-ok-${r.id}`}>Marcar como resolvido</button></div>)}</section>}
+    {data.notas.length > 0 && <section className="pn-card w5"><h2>Nota dos transportes</h2><p className="sub">Média das estrelas dadas pelas famílias</p><Rows max={5} data={data.notas.map(n => ({ label: n.driver, value: n.media, detail: `${n.n} ${n.n === 1 ? 'nota' : 'notas'}` }))} /></section>}</div>;
+}
+
 export function ResumoTab({ headers, onDenied }: { headers: Record<string, string>; onDenied: () => void }) {
   const [days, setDays] = useState('30');
   const { data: a, reload } = useLive(() => call<Analise>(`/admin/analise?dias=${days}`, { headers }), 60_000, onDenied);
@@ -24,6 +33,7 @@ export function ResumoTab({ headers, onDenied }: { headers: Record<string, strin
   const chart = (k: Serie, label: string, cls = 'w4') => { const [n, before] = a.total[k], up = n >= before; return <section className={`pn-card ${cls}`}><div className="flex items-start justify-between gap-3"><h2>{label}</h2>{before > 0 && <span className={`flex items-center gap-1 text-[13.5px] font-semibold ${up ? 'text-primary' : 'text-destructive'}`}>{up ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{up ? '+' : '−'}{Math.abs(n - before)} <span className="sr-only">em relação ao período anterior</span></span>}</div><p className="text-[32px] font-bold leading-tight tracking-tight">{n}</p><Columns name={label} data={points(k)} height={130} /></section>; };
   const who = a.commission.motorista + a.commission.escola + a.commission.pai, reads = a.how.pulseira + a.how.manual;
   return <><Head title="Resumo" text="Números reais do banco, sem estimativa."><div className="pn-opts" role="group" aria-label="Período">{PERIODS.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} aria-pressed={days === v} onClick={() => setDays(v)} data-testid={`period-${v}`}>{l}</button>)}</div></Head>
+    <RelatosCard headers={headers} onDenied={onDenied} />
     <div className="pn-grid">
       <section className="pn-hero w7"><small>Recorrência contratada por mês</small><b className="big" data-testid="mrr">{money(r.monthlyCents)}</b><small>{r.active.mensal} {r.active.mensal === 1 ? 'criança' : 'crianças'} a {money(PRECO.mensal)} por mês</small>
         <dl><div><dt>Crianças com plano</dt><dd>{p.pagantes} de {p.criancas}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{r.active.soon}</dd></div><div><dt>Vencidos</dt><dd>{r.active.expired}</dd></div><div><dt>Comissão do mês</dt><dd>{money(who)}</dd></div></dl></section>

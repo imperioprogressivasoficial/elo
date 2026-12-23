@@ -12,7 +12,7 @@ import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { PublicBand } from '@/achados';
 import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } from '@/faltas';
-import { DriverLog } from '@/ocorrencias';
+import { DriverLog, PedidosObjetos } from '@/ocorrencias';
 import { DriverTeam } from '@/equipe';
 import { ThemeSwitch } from '@/tema';
 import { tocar } from '@/som';
@@ -356,6 +356,7 @@ export function DriverPage() {
             })}</div>}
           <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. Toque no nome para ver a ficha e os documentos que os pais liberaram.</p>
         </section>
+        <PedidosObjetos code={code} />
         <DriverLog code={code} kids={kids} />
         </>}
         {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
