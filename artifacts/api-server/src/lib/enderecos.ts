@@ -10,6 +10,8 @@ const VIACEP = process.env.VIACEP_URL || "https://viacep.com.br";
 const AGENT = { "user-agent": "elo-crianca/1.0" };
 const SALVADOR: Ponto = { lat: -12.9714, lng: -38.5014 };
 
+/** Até aqui conta como "por perto", em metros. */
+const PERTO = 60_000;
 const DIA = 24 * 60 * 60 * 1000;
 const guardados = new Map<string, { at: number; value: Endereco[] }>();
 const UF: Record<string, string> = { "Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM", "Bahia": "BA", "Ceará": "CE", "Distrito Federal": "DF", "Espírito Santo": "ES", "Goiás": "GO", "Maranhão": "MA", "Mato Grosso": "MT", "Mato Grosso do Sul": "MS", "Minas Gerais": "MG", "Pará": "PA", "Paraíba": "PB", "Paraná": "PR", "Pernambuco": "PE", "Piauí": "PI", "Rio de Janeiro": "RJ", "Rio Grande do Norte": "RN", "Rio Grande do Sul": "RS", "Rondônia": "RO", "Roraima": "RR", "Santa Catarina": "SC", "São Paulo": "SP", "Sergipe": "SE", "Tocantins": "TO" };
@@ -53,17 +55,20 @@ async function porCep(cep: string, q: string, perto: Ponto) {
   const c = await json<{ erro?: unknown; logradouro?: string; bairro?: string; localidade?: string; uf?: string }>(`${VIACEP}/ws/${cep}/json/`);
   if (c.erro || !c.localidade) return [];
   const numero = numeroDigitado(q), base = juntar(c.logradouro, c.bairro, c.localidade);
-  const achados = await buscar(base, perto, numero);
-  const first = achados[0]; if (!first) return [];
+  // Rua que o mapa não conhece: cai para o bairro e depois para a cidade. A pessoa confere o ponto no mapa.
+  let first: Endereco | undefined;
+  for (const onde of [base, c.logradouro && juntar(c.logradouro, c.localidade), c.bairro && juntar(c.bairro, c.localidade), juntar(c.localidade, c.uf)]) { if (onde && !first) first = (await buscar(onde, perto, numero).catch(() => []))[0]; }
+  if (!first) return [];
   const label = juntar(c.logradouro || c.bairro || c.localidade, c.logradouro && numero), sub = juntar(c.logradouro && c.bairro, `${c.localidade} - ${c.uf}`, `CEP ${cep.slice(0, 5)}-${cep.slice(5)}`);
   return [{ label, sub, full: juntar(label, sub), lat: first.lat, lng: first.lng }];
 }
 async function buscar(q: string, perto: Ponto, numero?: string): Promise<Endereco[]> {
   let falhou: unknown;
   try {
-    const r = await photon(q, perto, numero); if (r.length) return r;
-    // Com o número, às vezes não acha a rua: tenta sem ele e devolve com o número que a pessoa digitou.
-    if (numero) { const semNumero = await photon(q.replace(new RegExp(`[,\\s]+${numero}(?=$|[\\s,-])`), ""), perto, numero); if (semNumero.length) return semNumero; }
+    // Com o número, a busca exata cai em outra cidade ou não acha: procura também só a rua e devolve com o número digitado.
+    const semNumero = numero ? q.replace(new RegExp(`[,\\s]+${numero}(?=$|[\\s,-])`), "") : "";
+    const [exato, rua] = await Promise.all([photon(q, perto, numero), semNumero && semNumero !== q ? photon(semNumero, perto, numero).catch(() => []) : []]);
+    const r = unicos([...exato.filter((x) => metros(perto, x) < PERTO), ...rua, ...exato]); if (r.length) return r;
   } catch (e) { falhou = e; }
   try { return await nominatim(q, perto); } catch (e) { if (falhou) throw e; return []; }
 }
@@ -76,7 +81,7 @@ export async function buscarEndereco(q: string, perto: Ponto = SALVADOR): Promis
   if (cep) list = await porCep(cep[1] + cep[2], q, perto).catch(() => []);
   if (!list.length) list = await buscar(q, perto, numeroDigitado(q));
   // O que está por perto sobe; empate mantém a ordem de quem respondeu.
-  const value = list.map((x, i) => ({ x, n: i + (metros(perto, x) < 60_000 ? 0 : 6) })).sort((a, b) => a.n - b.n).slice(0, 7).map((o) => o.x);
+  const value = list.map((x, i) => ({ x, n: i + (metros(perto, x) < PERTO ? 0 : 20) })).sort((a, b) => a.n - b.n).slice(0, 7).map((o) => o.x);
   if (value.length) { if (guardados.size > 800) guardados.delete(guardados.keys().next().value!); guardados.set(key, { at: Date.now(), value }); }
   return value;
 }
