@@ -12,7 +12,7 @@ const SLIDES: { img: string; video?: string; pos: string; title: string; text: s
   { img: '/inicio/foto-mae.webp', pos: '50% 38%', title: 'Veja a van chegando.', text: 'O caminho, as paradas e quanto tempo falta até a sua casa.' },
   { img: '/inicio/pulseiras-branco.webp', pos: '50% 50%', title: 'Uma pulseira. Sem bateria.', text: 'Fica no pulso da criança e não precisa carregar.', produto: true },
   { img: '/inicio/foto-irmaos.webp', pos: '50% 26%', title: 'Mais de um filho? Um só app.', text: 'Cada criança com a pulseira dela, no mesmo mapa.' },
-  { img: '/inicio/foto-chegada.webp', pos: '50% 34%', title: 'Desceu da van? Você também sabe.', text: 'O horário do desembarque fica no histórico.' },
+  { img: '/inicio/chegada.webp', video: '/inicio/chegada.mp4', pos: '50% 34%', title: 'Desceu da van? Você também sabe.', text: 'O horário do desembarque fica no histórico.' },
 ];
 /** O vídeo entra por cima da foto só quando começa a tocar; se o celular não deixar, a foto fica. */
 function Filme({ src, pos, toca }: { src: string; pos: string; toca: boolean }) {
