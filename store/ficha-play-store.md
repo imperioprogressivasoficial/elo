@@ -41,7 +41,7 @@ A PULSEIRA
 Fica no pulso da criança durante o trajeto: coloca no embarque e tira quando chega em casa. A leitura do QR Code registra o horário certinho.
 
 PLANO DOS PAIS
-R$ 49,90 por mês, com a pulseira inclusa. Sem custo para o transporte escolar.
+Por criança: R$ 49 no primeiro mês, com a pulseira e o frete, e R$ 19,90 por mês depois.
 
 Baixe o ELO Criança e acompanhe o caminho do seu filho até a escola e de volta para casa.
 ```

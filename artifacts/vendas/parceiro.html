@@ -238,9 +238,9 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
     $('people').innerHTML = d.people.length ? d.people.map(x => `<li><span class="av">${esc(x.name.slice(0, 1))}</span><span class="tx"><b>${esc(x.name)}</b><small>Família ${esc(x.family)} · plano ${x.plan}${driver ? (x.bippedThisMonth ? ' · embarcou este mês' : ' · ainda não embarcou este mês') : ''}${x.linked ? '' : ' · pulseira a caminho'}</small></span><span class="v">${money(x.totalCents)}</span></li>`).join('')
       : `<li class="empty">Ainda não há famílias. Mande o seu link: quem assinar por ele aparece aqui.</li>`;
     $('rules').textContent = driver
-      ? 'Você fica com ' + p.sharePct + '% da mensalidade (sem a adesão, o cartão e a pulseira extra) de cada criança que assinou pelo seu código e que embarcou com você no mês, na sua van. No plano anual, sua parte é paga em 12 meses. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
+      ? 'Você fica com ' + p.sharePct + '% da mensalidade (sem o valor da pulseira e do cartão) de cada criança que assinou pelo seu código e que embarcou com você no mês, na sua van. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
       : p.kind === 'escola'
-        ? 'A escola fica com ' + p.sharePct + '% da mensalidade (sem a adesão, o cartão e a pulseira extra) de cada família que assinou pelo código. No plano anual, a parte é paga em 12 meses. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
+        ? 'A escola fica com ' + p.sharePct + '% da mensalidade (sem o valor da pulseira e do cartão) de cada família que assinou pelo código. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
         : 'Você ganha ' + p.sharePct + '% da mensalidade de cada família que assinou pelo seu código, como desconto no seu plano.';
   }
 

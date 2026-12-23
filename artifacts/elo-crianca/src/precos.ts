@@ -1,5 +1,5 @@
 /** Preços do ELO, em centavos. Iguais aos do servidor (api-server/src/lib/precos.ts). */
-export const PRECO = { anual: 23990, mensal: 2990, adesao: 2990, motorista: 4900, cartao: 2990, extra: 3990 };
+export const PRECO = { primeiro: 4900, mensal: 1990, motorista: 4900, cartao: 2990, extra: 3990 };
 export const reais = (cents: number) => `R$\u00a0${(cents / 100).toFixed(2).replace('.', ',')}`;
 
 /**
@@ -25,7 +25,7 @@ export const PLANO: Record<string, { v: number; de: Origem; nota: string; url?: 
   lojas: { v: 4670, de: 'cotado', nota: 'Apple, US$ 99 por ano', url: 'https://developer.apple.com/programs/enroll/' },
   equipe: { v: 0, de: 'limite', nota: 'Sem salário no início' },
   outros: { v: 32000, de: 'limite', nota: 'Contador, domínio e e-mail' },
-  taxa: { v: 1732, de: 'pago', nota: 'Kiwify no plano mensal: 8,99% + R$ 2,49 por cobrança. No anual cai para 10%' },
+  taxa: { v: 2150, de: 'pago', nota: 'Kiwify: 8,99% + R$ 2,49 por cobrança, na mensalidade de R$ 19,90' },
   imposto: { v: 1550, de: 'limite', nota: 'Simples, faixa mais cara para software. Pode cair para 6%', url: 'https://agilize.com.br/artigos/simples-nacional-para-software' },
 };
 export const plano = (...keys: string[]) => keys.reduce((n, k) => n + PLANO[k]!.v, 0);

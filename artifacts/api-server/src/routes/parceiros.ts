@@ -5,14 +5,14 @@ import { childrenTable, db, ordersTable, partnerPayoutsTable, partnersTable, rou
 import { BAND_READS, brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
 import { commissionRules } from "../lib/comissao";
 import { covers, paidOrders } from "../lib/plano";
-import { ANNUAL_CENTS, DRIVER_FEE_CENTS, LEGACY_CENTS } from "../lib/precos";
+import { DRIVER_FEE_CENTS, LEGACY_CENTS, MONTHLY_CENTS } from "../lib/precos";
 import { clean, isAdmin, type Plan } from "./loja";
 
 /**
  * Indique e Ganhe. Quem indica (motorista, escola ou pai) fica com sharePct% da mensalidade das famílias que entraram pelo
- * código dele, mês a mês, enquanto elas pagam. Adesão, cartão e pulseira extra ficam com o ELO (pagam a pulseira e o frete).
+ * código dele, mês a mês, enquanto elas pagam. O que o primeiro mês cobra a mais, o cartão e a pulseira extra ficam com o ELO (pagam a pulseira e o frete).
  * Regras do mês: o motorista só ganha pela criança que ele bipou naquele mês, na van dele; ninguém recebe antes de 30 dias
- * do pagamento; o plano anual é repartido em 12 meses (nunca de uma vez). O motorista paga R$ 49 por mês pelo app, a partir do
+ * do pagamento; um plano anual antigo é repartido em 12 meses. O motorista paga R$ 49 por mês pelo app, a partir do
  * primeiro mês cheio, descontados dos ganhos. O pai não recebe dinheiro: o que ganha vira crédito no plano dele.
  * Um nível só: ninguém ganha sobre o que os indicados de outra pessoa trazem.
  */
@@ -177,8 +177,8 @@ export async function statement(p: Partner, now = new Date()) {
     activeThisMonth: people.filter((x) => x.thisMonthCents > 0).length,
     thisMonth: { month: current, runningCents: now0.runningCents, feeCents: now0.feeCents },
     balanceCents,
-    /** Quanto rende uma criança no plano anual, por mês, com o percentual de hoje. */
-    perChildCents: Math.round(ANNUAL_CENTS / 12 * p.sharePct / 100),
+    /** Quanto rende uma criança por mês, com o percentual de hoje. */
+    perChildCents: Math.round(MONTHLY_CENTS * p.sharePct / 100),
     /** Quanto a escola ganha da mensalidade do motorista; null enquanto o percentual não foi definido. */
     driverSharePct: rules?.escolaMotorista ?? null,
     drivers: drivers.map(({ entries, ...rest }) => ({ ...rest, totalCents: entries.filter((e) => e.status === "liberado").reduce((n, e) => n + e.cents, 0) })),

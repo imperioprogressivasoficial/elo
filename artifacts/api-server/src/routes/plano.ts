@@ -1,13 +1,13 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { childrenTable, db, notificationsTable, ordersTable, partnersTable, usersTable, vansTable } from "@workspace/db";
-import { covers, paidOrders, planState, type Cover, type PlanKind } from "../lib/plano";
+import { covers, paidOrders, planState, type Cover } from "../lib/plano";
 import { sessionOrg } from "../lib/painel";
 import { sendEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 import { addNotification, brTime, DEMO_DOMAIN, familyOwnerId, ownerId, vanByCode } from "./elo";
-import { MONTHLY_CENTS } from "../lib/precos";
-import { createOrder, kiwifyOn, PLANS, type Customer } from "./loja";
+import { FIRST_CENTS, MONTHLY_CENTS } from "../lib/precos";
+import { createOrder, kiwifyOn, type Customer } from "./loja";
 import { kiwifyData, MAX_KIDS } from "../lib/kiwify";
 import { statement } from "./parceiros";
 
@@ -40,7 +40,7 @@ router.get("/plano", async (req, res): Promise<void> => {
   const bands = new Set(kids.map((k) => k.bandCode).filter(Boolean));
   const paid = orders.filter((o) => o.items.some((i) => bands.has(i.bandCode))).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
   res.json({
-    prices: { anual: PLANS.anual.cents, mensal: MONTHLY_CENTS },
+    prices: { primeiro: FIRST_CENTS, mensal: MONTHLY_CENTS },
     children: kids.map((k) => ({ id: k.id, name: k.preferredName || k.name, photoUrl: k.photoUrl, auto: !!k.bandCode && auto.has(k.bandCode), ...planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []) })),
     payments: paid.slice(0, 24).map((o) => ({ code: o.code, at: o.paidAt, cents: o.totalCents, method: o.captureMethod, receiptUrl: o.receiptUrl })),
   });
@@ -50,10 +50,9 @@ router.post("/plano/renovar", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!user || user.role === "caregiver") { res.status(403).json({ error: "Só os pais renovam o plano." }); return; }
-  const plan: PlanKind | null = req.body?.plan === "anual" ? "anual" : req.body?.plan === "mensal" ? "mensal" : null;
   const wanted = new Set((Array.isArray(req.body?.childIds) ? req.body.childIds : []).map(Number));
   const kids = (await familyKids(userId)).kids.filter((k) => wanted.has(k.id) && k.bandCode);
-  if (!plan || !kids.length) { res.status(400).json({ error: "Escolha o plano e a criança." }); return; }
+  if (!kids.length) { res.status(400).json({ error: "Escolha a criança." }); return; }
   const orders = (await paidOrders()).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
   if (kids.length > MAX_KIDS) { res.status(400).json({ error: `Renove até ${MAX_KIDS} crianças por vez.` }); return; }
   const auto = autoBands(orders);
@@ -66,7 +65,7 @@ router.post("/plano/renovar", async (req, res): Promise<void> => {
   if (partners.size > 1) { res.status(409).json({ error: "Renove uma criança por vez: elas entraram por códigos diferentes." }); return; }
   const from = last[0]!;
   const customer: Customer = { customerName: user.name, phone: user.phone.replace(/[^\d+]/g, ""), email: user.email, cep: from.cep, street: from.street, number: from.number, complement: from.complement, neighborhood: from.neighborhood, city: from.city, state: from.state };
-  const items = kids.map((k) => ({ childName: k.preferredName || k.name, color: k.bandColor ?? "tiffany", size: k.bandSize ?? "", bandCode: k.bandCode!, card: false, plan, renew: true }));
+  const items = kids.map((k) => ({ childName: k.preferredName || k.name, color: k.bandColor ?? "tiffany", size: k.bandSize ?? "", bandCode: k.bandCode!, card: false, plan: "mensal" as const, renew: true }));
   res.status(201).json(await createOrder(customer, items, from.partnerId));
 });
 
@@ -143,8 +142,8 @@ router.get("/admin/receita", async (_req, res): Promise<void> => {
   const orders = await paidOrders();
   const byBand = group(covers(orders));
   const now = new Date();
-  let anual = 0, mensal = 0, expired = 0, soon = 0;
-  for (const list of byBand.values()) { const p = planState(list, now); if (p.state === "vencido") { expired++; continue; } if (p.plan === "anual") anual++; else mensal++; if (p.state === "vencendo") soon++; }
+  let active = 0, expired = 0, soon = 0;
+  for (const list of byBand.values()) { const p = planState(list, now); if (p.state === "vencido") { expired++; continue; } active++; if (p.state === "vencendo") soon++; }
   const month = brTime(now).date.slice(0, 7);
   const months = new Map<string, { cents: number; orders: number; renewals: number }>();
   for (const o of orders) { const m = brTime(o.paidAt!).date.slice(0, 7), cur = months.get(m) ?? { cents: 0, orders: 0, renewals: 0 }; months.set(m, { cents: cur.cents + o.totalCents, orders: cur.orders + 1, renewals: cur.renewals + (o.items.some((i) => i.renew) ? 1 : 0) }); }
@@ -152,9 +151,9 @@ router.get("/admin/receita", async (_req, res): Promise<void> => {
   const pending = await db.select({ cents: ordersTable.totalCents }).from(ordersTable).where(eq(ordersTable.status, "pending"));
   const vans = await db.select({ id: vansTable.id }).from(vansTable).where(and(eq(vansTable.isDemo, false), isNotNull(vansTable.locationAt)));
   res.json({
-    month, active: { anual, mensal, soon, expired }, drivers: drivers.length, vansUsed: vans.length,
-    // Mensalidade equivalente: anual dividido por 12 + mensal. É o contratado hoje, não previsão.
-    monthlyCents: Math.round(anual * PLANS.anual.cents / 12) + mensal * MONTHLY_CENTS,
+    month, active: { mensal: active, soon, expired }, drivers: drivers.length, vansUsed: vans.length,
+    // O contratado hoje, não previsão.
+    monthlyCents: active * MONTHLY_CENTS,
     months: [...months].map(([m, v]) => ({ month: m, ...v })).sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12),
     pending: { orders: pending.length, cents: pending.reduce((n, o) => n + o.cents, 0) }, paymentsOn: await kiwifyOn(),
   });

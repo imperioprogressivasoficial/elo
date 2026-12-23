@@ -65,7 +65,7 @@ router.get("/admin/analise", async (req, res): Promise<void> => {
     how: { pulseira: inPeriod.filter((r) => BAND_READS.includes(r.how)).length, manual: inPeriod.filter((r) => !BAND_READS.includes(r.how)).length },
     drivers: vans.map((v) => { const mine = kids.filter((k) => k.vanId === v.id), ids = new Set(mine.map((k) => k.id)); return { id: v.id, name: v.driverName, org: v.orgId ? orgName.get(v.orgId) ?? null : null, children: mine.length, paying: mine.filter((k) => paying.has(k.id)).length, brought: brought.get(v.id) ?? 0, days: new Set(inPeriod.filter((r) => ids.has(r.childId)).map((r) => r.date)).size }; }).sort((a, b) => b.children - a.children || a.name.localeCompare(b.name)).slice(0, 50),
     schools: orgs.filter((o) => o.kind === "escola").map((o) => { const mine = kids.filter((k) => k.schoolId === o.id); return { id: o.id, name: o.name, children: mine.length, paying: mine.filter((k) => paying.has(k.id)).length, drivers: new Set(mine.map((k) => k.vanId).filter(Boolean)).size }; }).sort((a, b) => b.children - a.children).slice(0, 50),
-    plans: { anual: kids.filter((k) => planOf(k) === "anual").length, mensal: kids.filter((k) => planOf(k) === "mensal").length, sem: kids.filter((k) => !planOf(k)).length },
+    plans: { ativo: kids.filter((k) => planOf(k)).length, sem: kids.filter((k) => !planOf(k)).length },
     commission,
   });
 });

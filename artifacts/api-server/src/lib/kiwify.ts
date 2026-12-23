@@ -1,27 +1,23 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { ANNUAL_CENTS, MONTHLY_CENTS, SETUP_CENTS } from "./precos";
+import { FIRST_CENTS, MONTHLY_CENTS } from "./precos";
 
 /**
  * Kiwify: assinatura "ELO Criança". Cada plano tem preço fixo lá dentro, então existe um link por quantidade de crianças.
  * A Kiwify não troca o preço de um plano pronto: preço novo pede planos novos aqui e lá.
- * "volta" é o mensal de quem já tem a pulseira: sem adesão.
+ * "novo" cobra o primeiro mês com a pulseira e depois a mensalidade. "volta" é de quem já tem a pulseira: só a mensalidade.
  */
-type Kind = "anual" | "mensal" | "volta";
-export type KiwifyPlan = { id: string; link: string; kind: Kind; kids: number; plan: "anual" | "mensal"; firstCents: number };
+type Kind = "novo" | "volta";
+export type KiwifyPlan = { id: string; link: string; kind: Kind; kids: number; plan: "mensal"; firstCents: number };
 const plan = (kind: Kind, kids: number, link: string, id: string): KiwifyPlan => ({
-  id, link, kind, kids, plan: kind === "anual" ? "anual" : "mensal",
-  firstCents: kids * (kind === "anual" ? ANNUAL_CENTS : kind === "mensal" ? MONTHLY_CENTS + SETUP_CENTS : MONTHLY_CENTS),
+  id, link, kind, kids, plan: "mensal", firstCents: kids * (kind === "novo" ? FIRST_CENTS : MONTHLY_CENTS),
 });
 const PLANS: KiwifyPlan[] = [
-  plan("mensal", 1, "CZqFcyy", "e28ea1b3-76b8-43b1-adb1-b9483a9ba339"),
-  plan("mensal", 2, "yL9ebMC", "5e95616f-ce14-4a73-891c-870770661350"),
-  plan("mensal", 3, "a2tNJBe", "2e72c21e-6dcf-4527-b3c4-ce100a720da8"),
-  plan("anual", 1, "teKhjXZ", "22db37e2-886f-46ec-9e06-f459ca7d777f"),
-  plan("anual", 2, "NIeCOgR", "c68b8d7f-8fa4-4d10-9cb4-d006c5d8ff0f"),
-  plan("anual", 3, "tUBqnKD", "ea7dae92-5d0a-4d8f-9f40-a082c081e3a5"),
-  plan("volta", 1, "OJIQc8z", "68bef5eb-1cc1-4bb7-be70-6abe161ff707"),
-  plan("volta", 2, "eIZ5H5q", "53407177-9a44-433a-b6aa-cff3d2d237ae"),
-  plan("volta", 3, "0XdMmPR", "c862afa2-14ad-4359-b5a2-ee3e2973732c"),
+  plan("novo", 1, "sdoE566", "f779320e-f2fd-415e-8bf9-46f3a3f22eb2"),
+  plan("novo", 2, "qTqjkXZ", "52542cc9-6c44-48fa-ab94-5e26b64cd9b8"),
+  plan("novo", 3, "l9IJcZk", "d84eb3b9-d289-44cc-8f6a-3bafcd4093ae"),
+  plan("volta", 1, "SQ1t4yS", "d7e3e14e-115c-40e0-bbe6-3683572cf9d4"),
+  plan("volta", 2, "ec8rlH4", "10cc8cf1-eda7-411b-bc6b-b32738b69373"),
+  plan("volta", 3, "lCHhDEb", "4b9200b4-a3b7-4cd0-94fa-1afd7ee63c32"),
 ];
 export const MAX_KIDS = 3;
 export const planById = (id: unknown) => PLANS.find((p) => p.id === id) ?? null;

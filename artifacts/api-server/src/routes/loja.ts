@@ -8,21 +8,18 @@ import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
 import { afterPaid } from "./plano";
 import { checkoutUrl, kiwifyData, MAX_KIDS, planById, planFor, validSignature, type KiwifyData, type KiwifyEvent } from "../lib/kiwify";
-import { ANNUAL_CENTS, CARD_CENTS, EXTRA_CENTS, MONTHLY_CENTS, SETUP_CENTS } from "../lib/precos";
+import { CARD_CENTS, EXTRA_CENTS, FIRST_CENTS, MONTHLY_CENTS } from "../lib/precos";
 /**
  * Loja da página de vendas: carrinho → pedido → checkout da Kiwify → rastreio do pedido.
- * Preço: o app é a assinatura e a pulseira vai de presente. Plano anual R$ 239,90 (sem adesão) ou mensal R$ 29,90 + adesão de R$ 29,90
- * (cobrados hoje: adesão + 1º mês). Cartão de documentos R$ 29,90 e pulseira extra (reserva) R$ 39,90, pagos uma vez.
+ * Preço por criança: R$ 49,00 no primeiro mês, com a pulseira e a entrega, e R$ 19,90 por mês depois.
+ * Cartão de documentos R$ 29,90 e pulseira extra (reserva) R$ 39,90, pagos uma vez.
  * O cartão tem código próprio (QR → /d/CÓDIGO) e abre os documentos só com o PIN dos pais; o cartão no celular é grátis no app. O token do webhook da Kiwify fica no banco (elo_settings),
  * configurado pela página de pedidos; sem ele o pedido é salvo e o pagamento é combinado depois.
  */
 const router: IRouter = Router();
 
-export const PLANS = {
-  anual: { cents: ANNUAL_CENTS, label: "Plano anual ELO (12 meses), pulseira de presente" },
-  mensal: { cents: MONTHLY_CENTS + SETUP_CENTS, label: "Plano mensal ELO: adesão R$ 29,90 + 1º mês R$ 29,90, pulseira de presente" },
-} as const;
-export type Plan = keyof typeof PLANS;
+/** O plano anual saiu de venda em 23/12/2026. O tipo continua para ler pedidos antigos. */
+export type Plan = "anual" | "mensal";
 const COLORS = ["amarelo", "verde", "preto", "azul", "vermelho", "tiffany"] as const;
 const SIZES = ["180", "202", "210"] as const;
 const STATUS = ["pending", "paid", "production", "shipped", "delivered", "canceled"] as const;
@@ -97,16 +94,16 @@ export const kiwifyOn = async () => !!(await setting("kiwify_token"));
  */
 export async function createOrder(customer: Customer, list: Item[], partnerId: number | null = null) {
   // A comissão sai do preço que a família pagou, mesmo que a tabela mude depois.
-  const items = list.map((i) => (i.onlyCard ? i : { ...i, planCents: i.plan === "mensal" ? MONTHLY_CENTS : ANNUAL_CENTS }));
+  const items = list.map((i) => (i.onlyCard ? i : { ...i, planCents: MONTHLY_CENTS }));
   const bands = items.filter((i) => !i.onlyCard);
   const cards = items.filter((i) => i.card).length;
   const extras = bands.filter((i) => i.extra).length;
-  // Na renovação não tem adesão nem pulseira nova.
-  const planCents = (i: Item) => (i.renew && i.plan === "mensal" ? MONTHLY_CENTS : PLANS[i.plan ?? "anual"].cents);
+  // Na renovação não tem pulseira nova: só a mensalidade.
+  const planCents = (i: Item) => (i.renew ? MONTHLY_CENTS : FIRST_CENTS);
   const totalCents = bands.reduce((n, i) => n + planCents(i), 0) + CARD_CENTS * cards + EXTRA_CENTS * extras;
   const code = newOrderCode();
   const first = bands[0];
-  const plan = first && !cards && !extras && (await kiwifyOn()) ? planFor(first.plan === "mensal" ? (first.renew ? "volta" : "mensal") : "anual", bands.length) : null;
+  const plan = first && !cards && !extras && (await kiwifyOn()) ? planFor(first.renew ? "volta" : "novo", bands.length) : null;
   const url = plan && plan.firstCents === totalCents ? checkoutUrl(plan, code, customer) : null;
   await db.insert(ordersTable).values({
     code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }],
@@ -118,9 +115,8 @@ export async function createOrder(customer: Customer, list: Item[], partnerId: n
 router.post("/loja/pedidos", async (req, res): Promise<void> => {
   const b = req.body ?? {};
   const rawItems = Array.isArray(b.items) ? b.items.slice(0, 10) : [];
-  const plan: Plan = b.plan === "mensal" ? "mensal" : "anual";
   const items: Item[] = rawItems.map((i: Record<string, unknown>) => ({
-    childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true, plan, extra: i.extra === true,
+    childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true, plan: "mensal", extra: i.extra === true,
   })).map((i: Item) => ({ ...i, ...(i.card ? { cardCode: newBandCode() } : {}), ...(i.extra ? { extraCode: newBandCode() } : {}) }));
   if (!items.length) { res.status(400).json({ error: "O carrinho está vazio." }); return; }
   if (items.length > MAX_KIDS) { res.status(400).json({ error: `Até ${MAX_KIDS} crianças por pedido. Para mais, faça outro pedido.` }); return; }
@@ -255,7 +251,7 @@ router.post("/loja/kiwify/webhook", async (req, res): Promise<void> => {
 router.get("/loja/admin/pedidos", async (req, res): Promise<void> => {
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
   const orders = await db.select().from(ordersTable).orderBy(desc(ordersTable.createdAt)).limit(300);
-  res.json({ orders, kiwify: await kiwifyOn(), notices: JSON.parse((await setting("kiwify_avisos")) ?? "[]"), plans: PLANS, monthlyCents: MONTHLY_CENTS });
+  res.json({ orders, kiwify: await kiwifyOn(), notices: JSON.parse((await setting("kiwify_avisos")) ?? "[]"), firstCents: FIRST_CENTS, monthlyCents: MONTHLY_CENTS });
 });
 
 router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {

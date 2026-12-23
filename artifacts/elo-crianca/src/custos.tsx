@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, Empty, Head, money } from '@/painel-ui';
 import { fmtPhone } from '@/ficha';
+import { CARTAO } from '@/cenario';
 import { PLANO, PRECO } from '@/precos';
 
 /* ---------- Brindes e envios ---------- */
@@ -34,9 +35,9 @@ const STICKER: [Key, string][] = [['adesivo', 'Adesivo'], ['freteAdesivo', 'Envi
 const KIT: [Key, string][] = [['cracha', 'Crachá'], ['blusa', 'Blusa'], ['pulseiraKit', 'Pulseira do motorista'], ['caneta', 'Caneta'], ['caderno', 'Caderno'], ['caixa', 'Caixa'], ['freteKit', 'Frete do kit']];
 const FIXED: [Key, string][] = [['servidor', 'Servidor'], ['sms', 'SMS e avisos'], ['lojas', 'App Store e Google Play'], ['equipe', 'Equipe'], ['outros', 'Outros']];
 const PCT: [Key, string][] = [['taxa', 'Taxa do pagamento'], ['imposto', 'Imposto']];
-const VOL: [Key, string][] = [['anuais', 'Famílias no anual'], ['mensais', 'Famílias no mensal'], ['motoristas', 'Motoristas ativos'], ['kitsMes', 'Kits enviados no mês']];
+const VOL: [Key, string][] = [['mensais', 'Crianças com plano'], ['motoristas', 'Motoristas ativos'], ['kitsMes', 'Kits enviados no mês']];
 const COUNT = new Set(VOL.map(([k]) => k));
-const { anual: ANUAL, mensal: MENSAL, adesao: ADESAO, motorista: FEE } = PRECO;
+const { primeiro: PRIMEIRO, mensal: MENSAL, motorista: FEE } = PRECO;
 const ORIGEM = { cotado: 'Cotado', pago: 'Já pago', limite: 'Planejado' };
 type Rules = { motorista: number; escola: number; pai: number; escolaMotorista: number | null };
 
@@ -51,13 +52,14 @@ export function CustosTab({ headers }: { headers: Record<string, string> }) {
     const sum = (list: [Key, string][]) => list.reduce((t, [k, label]) => { const n = read(k); if (n === null) miss.push(label); return t + (n ?? 0); }, 0);
     const band = sum(BAND), sticker = sum(STICKER), kit = sum(KIT), pct = sum(PCT) / 10000, fixed = FIXED.reduce((t, [k]) => t + (read(k) ?? 0), 0);
     const share = rules.motorista / 100;
-    const cut = (gross: number, base: number) => ({ gross, fee: Math.round(gross * pct), partner: Math.round(base * share) });
-    const an = cut(ANUAL, ANUAL), first = cut(MENSAL + ADESAO, MENSAL), later = cut(MENSAL, MENSAL);
-    const anLeft = an.gross - an.fee - an.partner - band, firstLeft = first.gross - first.fee - first.partner - band, laterLeft = later.gross - later.fee - later.partner;
+    const later = { fee: Math.round(MENSAL * pct), partner: Math.round(MENSAL * share) };
+    // A parte fixa da Kiwify já está na taxa da mensalidade: sobre o resto do primeiro mês pesam só a parte percentual e o imposto.
+    const first = { fee: later.fee + Math.round((PRIMEIRO - MENSAL) * (CARTAO / 100 + (read('imposto') ?? 0) / 10000)), partner: later.partner };
+    const firstLeft = PRIMEIRO - first.fee - first.partner - band, laterLeft = MENSAL - later.fee - later.partner;
     const school = Math.round(FEE * (rules.escolaMotorista ?? 0) / 100), driver = FEE - Math.round(FEE * pct) - school;
     const n = (k: Key) => read(k) ?? 0;
-    const month = Math.round(n('anuais') * anLeft / 12) + n('mensais') * laterLeft + n('motoristas') * driver - n('kitsMes') * kit - fixed;
-    return { miss, pct, kitReady: [...KIT, ...STICKER].every(([k]) => read(k) !== null), band, sticker, kit, fixed, share, an, anLeft, first, firstLeft, later, laterLeft, school, driver, month, any: VOL.slice(0, 3).some(([k]) => n(k) > 0) };
+    const month = n('mensais') * laterLeft + n('motoristas') * driver - n('kitsMes') * kit - fixed;
+    return { miss, pct, kitReady: [...KIT, ...STICKER].every(([k]) => read(k) !== null), band, sticker, kit, fixed, share, first, firstLeft, later, laterLeft, school, driver, month, any: VOL.slice(0, 3).some(([k]) => n(k) > 0) };
   }, [v, rules]);
   if (!v || !rules || !R) return error ? <p className="pn-err">{error}</p> : <div className="skeleton h-72 rounded-[22px]" />;
   const save = async (e: React.FormEvent) => { e.preventDefault(); setMsg(''); setError(''); const out: Record<string, number> = {}; for (const [k] of [...BAND, ...STICKER, ...KIT, ...FIXED, ...PCT, ...VOL]) { const n = read(k); if (n !== null && !(saved[k] === undefined && PLANO[k]?.v === n)) out[k] = n; } try { await call('/admin/custos', { method: 'PUT', headers, body: JSON.stringify(out) }); setSaved(out); setMsg('Custos salvos.'); } catch (err) { setError((err as Error).message); } };
@@ -70,10 +72,10 @@ export function CustosTab({ headers }: { headers: Record<string, string> }) {
       <div className="grid gap-4">{block('Por família', BAND, R.band)}{block('Descontos', PCT, undefined, '%')}{block('Adesivo do motorista', STICKER, R.sticker)}</div>
       <div className="grid gap-4">{block('Kit do motorista', KIT, R.kit)}{block('Gastos do mês', FIXED, R.fixed)}</div>
       <div className="grid gap-4">
-        <div className="pn-card"><h2>Plano anual</h2>{line('Família paga no ano', ANUAL)}{line(`Motorista (${rules.motorista}%)`, -R.an.partner)}{line('Taxa e imposto', -R.an.fee)}{line('Pulseira e envio', -R.band)}{line('Sobra no ano', R.anLeft, true)}</div>
-        <div className="pn-card"><h2>Plano mensal</h2>{line('Sobra no 1º mês, com adesão', R.firstLeft)}{line('Sobra nos meses seguintes', R.laterLeft, true)}</div>
+        <div className="pn-card"><h2>Primeiro mês da criança</h2>{line('Família paga', PRIMEIRO)}{line(`Motorista (${rules.motorista}%)`, -R.first.partner)}{line('Taxa e imposto', -R.first.fee)}{line('Pulseira e envio', -R.band)}{line('Sobra no 1º mês', R.firstLeft, true)}</div>
+        <div className="pn-card"><h2>Meses seguintes</h2>{line('Família paga', MENSAL)}{line(`Motorista (${rules.motorista}%)`, -R.later.partner)}{line('Taxa e imposto', -R.later.fee)}{line('Sobra por mês', R.laterLeft, true)}</div>
         <div className="pn-card"><h2>Motorista ativo</h2>{line('Paga no mês', FEE)}{line('Taxa e imposto', -Math.round(FEE * R.pct))}{rules.escolaMotorista !== null ? line(`Escola (${rules.escolaMotorista}%)`, -R.school) : <p className="py-1.5 text-[14px] text-muted-foreground">Parte da escola ainda não definida.</p>}{line('Sobra no mês', R.driver, true)}{R.kitReady && R.kit > 0 && R.driver > 0 && <p className="mt-2 text-[14px] text-muted-foreground">O kit se paga com {Math.ceil((R.kit + R.sticker) / R.driver)} {Math.ceil((R.kit + R.sticker) / R.driver) === 1 ? 'mensalidade' : 'mensalidades'} do motorista.</p>}</div>
         {block('Simular o mês', VOL, undefined, 'n')}
-        {R.any && <div className="pn-card"><h2>Resultado do mês</h2>{line('Sobra depois dos gastos', R.month, true)}<p className="mt-2 text-[13.5px] text-muted-foreground">O anual entra dividido em 12 meses. Todas as famílias contam como indicadas por motorista.</p></div>}
+        {R.any && <div className="pn-card"><h2>Resultado do mês</h2>{line('Sobra depois dos gastos', R.month, true)}<p className="mt-2 text-[13.5px] text-muted-foreground">Sem contar o primeiro mês de cada criança. Todas as famílias contam como indicadas por motorista.</p></div>}
       </div></div></form>;
 }
