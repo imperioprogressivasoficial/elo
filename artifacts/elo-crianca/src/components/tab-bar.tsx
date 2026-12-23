@@ -10,12 +10,16 @@ const FITS = 5;
 const START = 6, EDGE = 46;
 
 /** Barra flutuante do celular. Toque para abrir ou segure a seleção e arraste até a aba. */
-export function TabBar({ items, active, label, className = '', testId }: { items: BarItem[]; active: number; label: string; className?: string; testId?: string }) {
-  const [, go] = useLocation();
+export function TabBar({ items, active, label, className = '', testId, desliza = false }: { items: BarItem[]; active: number; label: string; className?: string; testId?: string; desliza?: boolean }) {
+  const [path, go] = useLocation();
   const track = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; from: number; now: number; on: boolean } | null>(null);
   const swallow = useRef(false), frame = useRef(0);
   const [over, setOver] = useState<number | null>(null);
+  // A seleção anda no toque, antes mesmo de a tela trocar.
+  const [tocada, setTocada] = useState<number | null>(null);
+  useEffect(() => setTocada(null), [active, path]);
+  useEffect(() => { if (tocada === null) return; const t = window.setTimeout(() => setTocada(null), 700); return () => clearTimeout(t); }, [tocada]);
   const long = items.length > FITS, n = items.length;
 
   useEffect(() => {
@@ -47,13 +51,14 @@ export function TabBar({ items, active, label, className = '', testId }: { items
     // Na barra que rola, só a aba acesa arrasta a seleção. O resto do dedo rola os ícones.
     if (long && from !== active) return;
     drag.current = { id: e.pointerId, x: e.clientX, from, now: e.clientX, on: false };
+    if (!long) setTocada(from);
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     d.now = e.clientX;
     if (!d.on) {
       if (Math.abs(d.now - d.x) < START) return;
-      d.on = true; swallow.current = true;
+      d.on = true; swallow.current = true; setTocada(null);
       try { track.current?.setPointerCapture(d.id); } catch { /* o dedo já saiu */ }
       frame.current = requestAnimationFrame(follow);
     }
@@ -68,10 +73,11 @@ export function TabBar({ items, active, label, className = '', testId }: { items
     if (keep && to !== null && to !== active) { tocar('toque'); go(items[to].href); }
   };
 
-  const lit = over ?? active;
+  const lit = over ?? tocada ?? active;
   // Ao rolar para baixo a barra encolhe e deixa o conteúdo aparecer; ao subir, volta. Como no iPhone.
   const [mini, setMini] = useState(false);
   useEffect(() => {
+    if (desliza) return;
     let last = window.scrollY, turn = last, raf = 0;
     const on = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const y = Math.max(0, window.scrollY), down = y > last;
       if ((y > last) !== (last > turn)) turn = last; last = y;
@@ -81,13 +87,23 @@ export function TabBar({ items, active, label, className = '', testId }: { items
   }, []);
   useEffect(() => setMini(false), [active]);
   const nav = useRef<HTMLElement>(null);
+  // No app dos pais a barra desce com a rolagem e volta ao subir, no topo, no fim da página ou ao trocar de tela. Só transform, sem refazer o layout.
+  useEffect(() => {
+    if (!desliza) return;
+    const el = nav.current!; let last = window.scrollY, turn = last, raf = 0; el.classList.remove('fora');
+    const on = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const y = Math.max(0, window.scrollY), fim = y + window.innerHeight > document.documentElement.scrollHeight - 60;
+      if ((y > last) !== (last > turn)) turn = last;
+      if (y < 60 || fim || turn - y > 10) el.classList.remove('fora'); else if (y - turn > 22) el.classList.add('fora'); last = y; }); };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { window.removeEventListener('scroll', on); cancelAnimationFrame(raf); };
+  }, [desliza, path]);
   return <nav ref={nav} className={`tb ${long ? 'tb-long' : ''} ${mini && over === null ? 'mini' : ''} ${className}`} aria-label={label} data-testid={testId}>
     <Lente id="tb-lente" alvo={nav} />
     <span className="tb-v" aria-hidden="true" /><span className="tb-luz" aria-hidden="true" />
     <div className="tb-s" ref={scroller}>
       <div className={`tb-in ${over !== null ? 'drag' : ''}`} ref={track} style={{ '--n': n, '--i': Math.max(lit, 0) } as React.CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={e => end(e, true)} onPointerCancel={e => end(e, false)} onClickCapture={e => { if (swallow.current) { e.preventDefault(); e.stopPropagation(); swallow.current = false; } }}>
         <span className="tb-b" aria-hidden="true" style={{ opacity: lit < 0 ? 0 : 1 }} />
-        {items.map((it, i) => <Link key={it.href} href={it.href} draggable={false} onClick={() => { if (i !== active) tocar('toque'); }} data-i={i} className={`tb-a ${lit === i ? 'on' : ''}`} aria-current={active === i ? 'page' : undefined} data-testid={it.test}>{it.icon(lit === i)}<span>{it.label}</span></Link>)}
+        {items.map((it, i) => <Link key={it.href} href={it.href} draggable={false} onClick={() => { if (i !== active) tocar('toque'); else if (path === it.href) window.scrollTo({ top: 0, behavior: 'smooth' }); }} data-i={i} className={`tb-a ${lit === i ? 'on' : ''}`} aria-current={active === i ? 'page' : undefined} data-testid={it.test}>{it.icon(lit === i)}<span>{it.label}</span></Link>)}
       </div>
     </div>
   </nav>;

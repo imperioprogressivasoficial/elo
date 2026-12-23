@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { GraduationCap, House, MapPin, Volume2, VolumeX } from 'lucide-react';
 import { api, Face, kidName, kmText, type Kid, type TripRoute } from '@/trajeto';
 import { tocar } from '@/som';
+import { useAtiva } from '@/ativa';
 import '@/rota-pai.css';
 
 export type Parada = { mine: boolean; kind: 'casa' | 'ponto' | 'escola' | 'parada'; label: string | null; lat: number | null; lng: number | null; meters: number | null; seconds: number | null };
@@ -9,13 +10,14 @@ export type Rota = { live: boolean; reason: string | null; sentido: 'ida' | 'vol
 
 /** O caminho da van até a criança, com as paradas antes dela. Ao vivo atualiza a cada 5 s. */
 export function useRota(childId: number | null, on: boolean) {
-  const [rota, setRota] = useState<Rota | null>(null);
+  const [rota, setRota] = useState<Rota | null>(null), ativa = useAtiva();
+  useEffect(() => setRota(null), [childId, on]);
   const load = useCallback(async (): Promise<boolean> => { if (!childId || !on) return false; try { const r = await api<Rota>(`/children/${childId}/rota`); setRota(p => (JSON.stringify(p) === JSON.stringify(r) ? p : r)); return r.live; } catch { return false; } }, [childId, on]);
   useEffect(() => {
-    setRota(null); let t = 0, off = false;
+    if (!ativa) return; let t = 0, off = false;
     const loop = async () => { const live = await load(); if (!off) t = window.setTimeout(loop, live ? 5000 : 20_000); };
     loop(); return () => { off = true; clearTimeout(t); };
-  }, [load]);
+  }, [load, ativa]);
   return rota;
 }
 /** Mesmo formato do mapa: a linha até a última parada da criança. */

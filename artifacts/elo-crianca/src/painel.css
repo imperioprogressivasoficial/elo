@@ -64,3 +64,4 @@
 
 .pn-side{overflow-y:auto}.pn-side .pn-theme{margin-top:auto;padding:14px 4px 6px}.pn-side .pn-theme+.out{margin-top:0}
 .pn-side .tema{background:rgba(255,255,255,.1)}.pn-side .tema button{color:rgba(255,255,255,.82)}.pn-side .tema .on{background:rgba(255,255,255,.22);color:#fff}
+.pn-side .pn-theme .tema-bt{background:rgba(255,255,255,.08);color:#d9efec}.pn-side .pn-theme .tema-bt:hover{background:rgba(255,255,255,.14)}

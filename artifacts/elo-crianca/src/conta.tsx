@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { nfcSupported, useNfc, bandCodeFrom } from '@/nfc';
-import { Bus, CircleAlert, FileText, CalendarClock, ScanLine, KeyRound, Trash2, LogOut, RefreshCw, Check, Nfc, Wallet, ChevronRight } from 'lucide-react';
-import { enviarFoto } from '@/foto';
+import { Bus, CalendarClock, Check, ChevronDown, ChevronRight, CircleAlert, FileText, House, LogOut, ScanLine, ScrollText, ShieldCheck, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { getGetCurrentUserQueryKey, getListChildrenQueryKey, useGetCurrentUser, useListChildren } from '@workspace/api-client-react';
+import { useAtiva } from '@/ativa';
 import { desligarAvisos, estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
-import { ThemeSwitch } from '@/tema';
-import { api, photoSrc } from '@/trajeto';
-import { LostModeCard } from '@/achados';
+import { Banners } from '@/banners';
+import { Button, Field, PageHeader } from '@/components/elo-ui';
+import { FotoGrande } from '@/crianca';
 import { SO_TRANSPORTE } from '@/foco';
-import { Card, SectionTitle, Button, Field, PageHeader } from '@/components/elo-ui';
+import { Obj, type Objeto } from '@/objetos';
+import { api, kidName, type Kid, type Places, type Van } from '@/trajeto';
 
 type Prefs = { van: boolean; band: boolean; missed: boolean; access: boolean; routine: boolean; push: boolean };
-type User = { id: number; name: string; email: string; phone: string; photoUrl?: string | null };
+type User = { id: number; name: string; email: string; phone: string; role?: string; relationship?: string | null; photoUrl?: string | null; hasPassword?: boolean };
+export const VINCULOS = ['Mãe', 'Pai', 'Avó/Avô', 'Tutor(a)', 'Outro responsável'] as const;
 
 const TOPICS: { key: keyof Prefs; icon: React.ElementType; title: string; text: string }[] = [
   { key: 'van', icon: Bus, title: 'A van saiu e está chegando', text: 'Quando o trajeto começa e uns 5 minutos antes de chegar.' },
@@ -44,160 +46,82 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
   </div>;
 }
 
-export function AccountPage({ AppShell }: { AppShell: React.ComponentType<{ children: React.ReactNode }> }) {
-  const [, setLocation] = useLocation();
-  const qc = useQueryClient();
-  const [user, setUser] = useState<User | null>(null);
-  const [form, setForm] = useState({ name: '', phone: '', email: '' });
-  const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const [avisos, setAvisos] = useState<EstadoAvisos | null>(null);
-  const [pw, setPw] = useState({ current: '', next: '' });
-  const [del, setDel] = useState({ open: false, password: '' });
-  const [note, setNote] = useState<{ ok: boolean; text: string; where: string } | null>(null);
-  const [saving, setSaving] = useState('');
+const sair = async (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => { await api('/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined); go('/login'); qc.clear(); };
 
-  const loadPrefs = () => api<{ prefs: Prefs }>('/auth/notify-prefs').then(r => setPrefs(r.prefs));
+/** O que falta para o embarque avisar de verdade. Some quando está tudo feito. */
+function TudoPronto() {
+  const ativa = useAtiva(), { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
+  const [itens, setItens] = useState<{ t: string; ok: boolean; href: string }[] | null>(null), [aberto, setAberto] = useState(false);
   useEffect(() => {
-    api<User>('/auth/me').then(u => { setUser(u); setForm({ name: u.name, phone: u.phone, email: u.email }); }).catch(() => setLocation('/login'));
-    loadPrefs().catch(() => {});
-  }, []);
+    if (!data || !ativa) return; let off = false; const kids = data as Kid[];
+    (async () => {
+      const [vans, bands, av] = await Promise.all([Promise.all(kids.map(k => api<{ van: Van | null; places?: Places }>(`/children/${k.id}/van`))), Promise.all(kids.map(k => api<{ active: boolean }>(`/children/${k.id}/band`))), estadoAvisos().catch(() => 'off' as EstadoAvisos)]);
+      const todos = (f: (i: number) => boolean) => kids.length > 0 && kids.every((_, i) => f(i)), falta = (f: (i: number) => boolean) => kids[Math.max(0, kids.findIndex((_, i) => !f(i)))];
+      const foto = (i: number) => !!kids[i].photoUrl, end = (i: number) => !!vans[i].places?.home && !!vans[i].places?.school, van = (i: number) => !!vans[i].van, pul = (i: number) => bands[i].active;
+      if (!off) setItens([
+        { t: 'Foto da criança', ok: todos(foto), href: kids.length ? `/criancas/${falta(foto).id}` : '/criancas?nova=1' }, { t: 'Casa e escola', ok: todos(end), href: '/enderecos' }, { t: 'Transporte conectado', ok: todos(van), href: '/trajeto' },
+        { t: 'Pulseira ativada', ok: todos(pul), href: '/pulseira' }, { t: 'Notificações ligadas', ok: av === 'on', href: '/configuracoes/notificacoes' }]);
+    })().catch(() => undefined);
+    return () => { off = true; };
+  }, [data, ativa]);
+  const feitos = itens?.filter(i => i.ok).length ?? 0;
+  if (!itens || feitos === itens.length) return null;
+  return <section className="rounded-[24px] bg-card p-4 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/.1)]" data-testid="tudo-pronto"><button className="flex w-full items-center gap-4 text-left" onClick={() => setAberto(a => !a)} aria-expanded={aberto}><span className="anel" style={{ ['--p' as string]: (feitos / itens.length) * 100 }}><span>{feitos}/{itens.length}</span></span><span className="min-w-0 flex-1"><b className="block text-[17.5px] tracking-[-.02em]">Deixe tudo pronto</b><small className="block text-[14.5px] text-foreground/70">Falta: {itens.find(i => !i.ok)!.t.toLowerCase()}</small></span><ChevronDown size={21} className={`shrink-0 text-foreground/45 transition-transform ${aberto ? 'rotate-180' : ''}`} /></button>
+    {aberto && <div className="mt-3">{itens.map(i => <Link key={i.t} href={i.href} className={`tem ${i.ok ? 'ok' : ''}`}><i>{i.ok && <Check size={15} strokeWidth={3} />}</i>{i.t}<ChevronRight size={19} className="ir" /></Link>)}</div>}</section>;
+}
+const Bloco = ({ nome, href, label }: { nome: Objeto; href: string; label: string }) => <Link href={href} className="bloco" data-testid={`conta-${nome}`}><Obj nome={nome} />{label}</Link>;
+const Linha = ({ icon: Icon, href, t, s }: { icon: React.ElementType; href: string; t: string; s?: string }) => <Link href={href} className="lin" data-testid={`conta-linha-${href.split('/').pop()}`}><Icon /><span>{t}{s && <small>{s}</small>}</span><ChevronRight size={20} className="ir" /></Link>;
 
-  const run = async (where: string, fn: () => Promise<string>) => {
-    setSaving(where); setNote(null);
-    try { setNote({ ok: true, text: await fn(), where }); }
-    catch (e) { setNote({ ok: false, text: (e as Error).message, where }); }
-    finally { setSaving(''); }
-  };
-  const Note = ({ where }: { where: string }) => note?.where === where ? <p className={`mt-3 text-[13.5px] font-semibold ${note.ok ? 'text-[#0f8f80]' : 'text-destructive'}`}>{note.ok && <Check size={14} className="mr-1 inline" />}{note.text}</p> : null;
-  const setPref = async (key: keyof Prefs, value: boolean) => {
-    setPrefs(p => p && { ...p, [key]: value });
-    try { const r = await api<{ prefs: Prefs }>('/auth/notify-prefs', { method: 'PUT', body: JSON.stringify({ [key]: value }) }); setPrefs(r.prefs); }
-    catch { setPrefs(p => p && { ...p, [key]: !value }); }
-  };
-
-  return <AppShell><div className="stagger">
-    <PageHeader title="Conta" description="Sua foto, seus dados, os avisos e a segurança." />
-    <div className="grid items-start gap-6 lg:grid-cols-2"><div>
-    <Card className="mb-6"><div className="flex items-center gap-4"><label className="relative grid h-[84px] w-[84px] shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full bg-foreground text-[30px] font-bold text-background">{user?.photoUrl ? <img src={photoSrc(user.photoUrl)} alt="Sua foto" className="h-full w-full object-cover" /> : (user?.name ?? '').slice(0, 1).toUpperCase()}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Trocar foto" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run('photo', async () => { const objectPath = await enviarFoto(f); const u = await api<User>('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); setUser(u); qc.invalidateQueries(); return 'Foto salva.'; }); }} data-testid="input-account-photo" /></label><div className="min-w-0"><p className="truncate text-[20px] font-bold tracking-[-.02em]">{user?.name}</p><p className="text-[14.5px] text-muted-foreground">{saving === 'photo' ? 'Enviando a foto…' : 'Toque na foto para trocar'}</p></div></div><Note where="photo" /><div className="mt-5 flex items-center justify-between border-t border-foreground/[.08] pt-4"><p className="text-[16px] font-semibold">Aparência</p><ThemeSwitch texto /></div></Card>
-
-    <section className="mb-7">
-      <div className="group-ios">
-        <AvisosRow onState={setAvisos} />
-        {prefs && avisos && avisos !== 'off' && TOPICS.filter(t => !SO_TRANSPORTE || t.key !== 'routine').map(t => { const Icon = t.icon; return <div key={t.key} className="flex items-center gap-3.5 px-4 py-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><Icon size={18} /></span>
-          <div className="min-w-0 flex-1"><p className="text-[16px] font-semibold">{t.title}</p><p className="text-[13px] text-muted-foreground">{t.text}</p></div>
-          <Switch on={prefs[t.key]} onChange={v => setPref(t.key, v)} label={t.title} testId={`switch-${t.key}`} />
-        </div>; })}
-      </div>
-      <p className="mt-2 px-1 text-[12.5px] text-muted-foreground">Vale só para você. Cada responsável escolhe as dele.</p>
-    </section>
-
-    </div><div>
-    <Card className="mb-6"><SectionTitle title="Seus dados" />
-      <div className="space-y-3.5">
-        <Field label="Nome" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoComplete="name" data-testid="input-account-name" />
-        <Field label="Celular" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} inputMode="tel" autoComplete="tel" data-testid="input-account-phone" />
-        <Field label="E-mail" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} type="email" autoComplete="email" data-testid="input-account-email" />
-      </div>
-      <Button className="mt-4" disabled={saving === 'profile' || !user} onClick={() => run('profile', async () => { const u = await api<User>('/auth/profile', { method: 'PATCH', body: JSON.stringify(form) }); setUser(u); qc.invalidateQueries(); return 'Dados salvos.'; })} data-testid="button-save-account">{saving === 'profile' ? 'Salvando…' : 'Salvar'}</Button>
-      <Note where="profile" />
-    </Card>
-
-    <Card className="mb-6"><SectionTitle title="Senha" />
-      <div className="space-y-3.5">
-        <Field label="Senha atual" type="password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" data-testid="input-password-current" />
-        <Field label="Nova senha" type="password" value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" placeholder="Ao menos 6 caracteres" data-testid="input-password-next" />
-      </div>
-      <Button className="mt-4" variant="secondary" disabled={!pw.current || pw.next.length < 6 || saving === 'pw'} onClick={() => run('pw', async () => { await api('/auth/password', { method: 'POST', body: JSON.stringify(pw) }); setPw({ current: '', next: '' }); return 'Senha alterada.'; })} data-testid="button-change-password"><KeyRound size={15} /> Trocar senha</Button>
-      <Note where="pw" />
-    </Card>
-
-    <div className="group-ios mb-6">
-      <button onClick={() => api('/auth/logout', { method: 'POST', body: '{}' }).finally(() => { qc.clear(); setLocation('/login'); })} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left" data-testid="button-account-logout"><LogOut size={18} className="text-muted-foreground" /><span className="text-[16px] font-semibold">Sair da conta</span></button>
-      <button onClick={() => setDel({ open: !del.open, password: '' })} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left text-destructive" data-testid="button-open-delete"><Trash2 size={18} /><span className="text-[16px] font-semibold">Excluir conta</span></button>
-    </div>
-    {del.open && <Card className="mb-8 border border-destructive/25">
-      <p className="text-[15px] font-semibold">Excluir conta de vez</p>
-      <p className="mt-1 text-[13.5px] text-muted-foreground">Se você é o titular, saem junto as crianças, o histórico, os documentos, os acessos e as pessoas da família. Não dá para desfazer.</p>
-      <div className="mt-3"><Field label="Confirme com sua senha" type="password" value={del.password} onChange={e => setDel({ ...del, password: e.target.value })} autoComplete="current-password" data-testid="input-delete-password" /></div>
-      <Button variant="danger" className="mt-3" disabled={!del.password || saving === 'del'} onClick={() => run('del', async () => { await api('/auth/account', { method: 'DELETE', body: JSON.stringify({ password: del.password }) }); qc.clear(); setLocation('/login'); return 'Conta excluída.'; })} data-testid="button-delete-account"><Trash2 size={15} /> Excluir minha conta</Button>
-      <Note where="del" />
-    </Card>}
-  </div></div>  </div></AppShell>;
+export function ContaPage() {
+  const qc = useQueryClient(), [, go] = useLocation();
+  const { data } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } }), me = data as User | undefined, cuidador = me?.role === 'caregiver';
+  if (!me) return null;
+  return <div className="max-w-4xl" data-testid="conta">
+    <div className="flex items-center justify-between gap-5"><div className="min-w-0"><h1 className="break-words text-[34px] font-bold leading-[1.04] tracking-[-.045em]">{me.name}</h1><p className="mt-2 truncate text-[15.5px] text-foreground/70">{me.email}</p></div><FotoGrande src={me.photoUrl} nome={me.name} tamanho={98} rotulo="Trocar sua foto" test="input-account-photo" enviar={async objectPath => { await api('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); }} /></div>
+    <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4"><Bloco nome="ajuda" href="/ajuda" label="Ajuda" />{!cuidador && <Bloco nome="plano" href="/plano" label="Plano" />}<Bloco nome="avisos" href="/configuracoes/notificacoes" label="Notificações" /><Bloco nome="seguranca" href="/configuracoes/seguranca" label="Segurança" /></div>
+    {!cuidador && <div className="mt-4 space-y-4"><TudoPronto /><Banners quais={['indique', 'pessoas']} /></div>}
+    <div className="mt-6"><Linha icon={UserRound} href="/configuracoes/dados" t="Seus dados" s="Nome, celular, e-mail e vínculo" />{!cuidador && <><Linha icon={UsersRound} href="/pessoas" t="Pessoas" s="Quem mais acompanha" /><Linha icon={House} href="/enderecos" t="Endereços" s="Casa e escola" /></>}<Linha icon={ScrollText} href="/termos" t="Termos de uso" /><Linha icon={ShieldCheck} href="/privacidade" t="Privacidade" />
+      <button className="lin" onClick={() => void sair(qc, go)} data-testid="button-account-logout"><LogOut />Sair da conta</button></div>
+  </div>;
 }
 
-/** Pulseira da criança: mostra o código e troca se perder (a antiga deixa de valer na hora). */
-const BAND_COLORS: { id: string; label: string; hex: string }[] = [
-  { id: 'amarelo', label: 'Amarelo', hex: '#f5c518' },
-  { id: 'verde', label: 'Verde', hex: '#2fa84f' },
-  { id: 'preto', label: 'Preto', hex: '#1c1c1e' },
-  { id: 'azul', label: 'Azul', hex: '#1f6fd1' },
-  { id: 'vermelho', label: 'Vermelho', hex: '#d93a3a' },
-  { id: 'tiffany', label: 'Tiffany', hex: '#5fd3c4' },
-];
-const BAND_SIZES: { id: string; label: string; hint: string }[] = [
-  { id: '180', label: '180 mm', hint: 'pulso fino' },
-  { id: '202', label: '202 mm', hint: 'médio' },
-  { id: '210', label: '210 mm', hint: 'maior' },
-];
+/** Cada assunto da conta em uma tela só. */
+export function ContaParte() {
+  const { parte } = useParams<{ parte: string }>();
+  return <div className="max-w-xl" key={parte}>{parte === 'notificacoes' ? <Notificacoes /> : parte === 'seguranca' ? <Seguranca /> : parte === 'excluir' ? <Excluir /> : <MeusDados />}</div>;
+}
+type Fim = { ok: boolean; text: string } | null;
+const Resultado = ({ v }: { v: Fim }) => v && <p className={`mt-4 text-[15.5px] font-semibold ${v.ok ? 'text-[#0a7568] dark:text-[#6fe0d1]' : 'text-destructive'}`} role={v.ok ? 'status' : 'alert'}>{v.text}</p>;
 
-export function BandCard({ childId, name }: { childId: number; name: string }) {
-  const [code, setCode] = useState<string | null>(null);
-  const [color, setColor] = useState<string | null>(null);
-  const [size, setSize] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [linking, setLinking] = useState(false);
-  const [typed, setTyped] = useState('');
-  const [msg, setMsg] = useState('');
-  type Band = { code: string; color: string | null; size: string | null };
-  const apply = (r: Band) => { setCode(r.code); setColor(r.color); setSize(r.size); };
-  useEffect(() => { api<Band>(`/children/${childId}/band`).then(apply).catch(() => {}); }, [childId]);
-  const save = async (body: { color?: string; size?: string }) => {
-    if (body.color) setColor(body.color); if (body.size) setSize(body.size);
-    try { apply(await api<Band>(`/children/${childId}/band`, { method: 'PATCH', body: JSON.stringify(body) })); } catch (e) { setMsg((e as Error).message); }
-  };
-  const replace = async () => {
-    try { apply(await api<Band>(`/children/${childId}/band/replace`, { method: 'POST', body: '{}' })); setConfirming(false); setMsg('Pulseira antiga bloqueada. Peça a nova com este código.'); }
-    catch (e) { setMsg((e as Error).message); }
-  };
-  const link = async (value = typed) => {
-    try { apply(await api<Band>(`/children/${childId}/band/link`, { method: 'POST', body: JSON.stringify({ code: value }) })); setLinking(false); setTyped(''); setMsg('Pulseira vinculada. Já pode aproximar.'); }
-    catch (e) { setMsg((e as Error).message); }
-  };
-  const [hasNfc] = useState(nfcSupported);
-  const nfc = useNfc(text => { const c = bandCodeFrom(text); if (c) { nfc.stop(); setTyped(c); link(c); } });
-  const hex = BAND_COLORS.find(c => c.id === color)?.hex ?? '#5fd3c4';
-  return <Card className="mt-6">
-    <SectionTitle title="Pulseira NFC" />
-    <div className="flex items-center gap-4">
-      <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full" style={{ background: hex }} data-testid="band-swatch">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-card"><Nfc size={18} className="text-foreground" /></span>
-      </span>
-      <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-muted-foreground">Pulseira de {name}{size ? ` · ${size} mm` : ''}</p><p className="font-data text-[22px] font-bold tracking-[.18em]" data-testid="text-band-code">{code ?? '········'}</p></div>
-    </div>
-    <a href={`/criancas/${childId}/cartao`} className="mt-4 flex items-center gap-3 rounded-2xl bg-foreground px-4 py-3.5 text-background" data-testid="link-kid-card"><Wallet size={20} /><span className="flex-1"><b className="block text-[15px]">Cartão no celular</b><small className="text-[12.5px] opacity-80">QR que vale como a pulseira · Apple e Google Carteira</small></span><ChevronRight size={18} /></a>
-    <p className="mt-4 text-[13px] font-semibold text-muted-foreground">Cor</p>
-    <div className="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label="Cor da pulseira">
-      {BAND_COLORS.map(c => <button key={c.id} role="radio" aria-checked={color === c.id} aria-label={c.label} title={c.label} onClick={() => save({ color: c.id })} data-testid={`band-color-${c.id}`}
-        className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-card transition ${color === c.id ? 'ring-2 ring-foreground' : 'ring-1 ring-black/10'}`} style={{ background: c.hex }} />)}
-    </div>
-    <p className="mt-4 text-[13px] font-semibold text-muted-foreground">Tamanho</p>
-    <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tamanho da pulseira">
-      {BAND_SIZES.map(s => <button key={s.id} role="radio" aria-checked={size === s.id} onClick={() => save({ size: s.id })} data-testid={`band-size-${s.id}`}
-        className={`rounded-2xl border px-2 py-2.5 text-center transition ${size === s.id ? 'border-foreground bg-foreground text-background' : 'border-border bg-card'}`}>
-        <span className="block text-[14px] font-bold">{s.label}</span><span className={`block text-[11.5px] ${size === s.id ? 'opacity-80' : 'text-muted-foreground'}`}>{s.hint}</span></button>)}
-    </div>
-    {msg && <p className="mt-3 text-[13.5px] font-semibold text-[#0f8f80]">{msg}</p>}
-    {linking ? <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Código que veio na pulseira</p><p className="mt-1 text-[13px] text-muted-foreground">{hasNfc ? 'Encoste o celular na pulseira ou digite o código do cartão da embalagem.' : 'No iPhone, encoste o celular na pulseira e toque no aviso que aparece. Ou digite o código do cartão da embalagem.'} A pulseira atual deixa de valer.</p>
-        {hasNfc && <button onClick={nfc.on ? nfc.stop : nfc.start} className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-[15px] font-semibold ${nfc.on ? 'bg-[#0f8f80] text-white' : 'bg-foreground text-background'}`} data-testid="button-band-nfc"><Nfc size={18} />{nfc.on ? 'Encoste o celular na pulseira…' : 'Encostar o celular na pulseira'}</button>}
-        {nfc.error && <p className="mt-2 text-[13px] font-medium text-destructive">{nfc.error}</p>}
-        {hasNfc && <p className="mt-3 text-center text-[12.5px] text-muted-foreground">ou digite o código</p>}
-        <input value={typed} onChange={e => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))} placeholder="ABCD1234" inputMode="text" autoCapitalize="characters" className="mt-3 w-full rounded-xl border border-border bg-card px-3 py-2.5 font-data text-[18px] tracking-[.18em]" data-testid="input-band-link" />
-        <div className="mt-3 flex gap-2"><Button onClick={() => link()} disabled={typed.length !== 8} data-testid="button-band-link">Vincular</Button><Button variant="ghost" onClick={() => setLinking(false)}>Cancelar</Button></div></div>
-      : !confirming && <button onClick={() => { setLinking(true); setMsg(''); }} className="mt-4 flex items-center gap-2 text-[14px] font-semibold" data-testid="button-band-new"><Nfc size={15} /> Chegou a pulseira? Vincular código</button>}
-    {!confirming ? !linking && <button onClick={() => { setConfirming(true); setMsg(''); }} className="mt-3 flex items-center gap-2 text-[14px] font-semibold text-destructive" data-testid="button-band-lost"><RefreshCw size={15} /> Perdeu a pulseira? Bloquear e trocar</button>
-      : <div className="mt-4 rounded-2xl bg-muted/60 p-4"><p className="text-[14px] font-semibold">Bloquear a pulseira atual?</p><p className="mt-1 text-[13px] text-muted-foreground">O motorista não consegue mais ler a antiga. Um código novo é gerado na hora.</p>
-        <div className="mt-3 flex gap-2"><Button variant="danger" onClick={replace} data-testid="button-band-replace">Bloquear e gerar novo</Button><Button variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button></div></div>}
-    <LostModeCard childId={childId} name={name} />
-  </Card>;
+function MeusDados() {
+  const qc = useQueryClient(), [f, setF] = useState<{ name: string; phone: string; email: string; relationship: string } | null>(null), [busy, setBusy] = useState(false), [fim, setFim] = useState<Fim>(null);
+  useEffect(() => { api<User>('/auth/me').then(u => setF({ name: u.name, phone: u.phone, email: u.email, relationship: u.relationship ?? '' })).catch(e => setFim({ ok: false, text: (e as Error).message })); }, []);
+  const salvar = async (e: React.FormEvent) => { e.preventDefault(); if (!f) return; setBusy(true); setFim(null); try { await api('/auth/profile', { method: 'PATCH', body: JSON.stringify({ ...f, relationship: f.relationship || undefined }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); setFim({ ok: true, text: 'Dados salvos.' }); } catch (err) { setFim({ ok: false, text: (err as Error).message }); } finally { setBusy(false); } };
+  return <><PageHeader title="Seus dados" />{f && <form onSubmit={salvar} className="space-y-4"><Field label="Nome" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} autoComplete="name" data-testid="input-account-name" /><Field label="Celular" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} inputMode="tel" autoComplete="tel" data-testid="input-account-phone" /><Field label="E-mail" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} type="email" autoComplete="email" data-testid="input-account-email" />
+    <Vinculo valor={f.relationship} onChange={relationship => setF({ ...f, relationship })} /><Button type="submit" className="w-full !rounded-[16px] !py-4 !text-[17px]" disabled={busy} data-testid="button-save-account">{busy ? 'Salvando…' : 'Salvar'}</Button></form>}<Resultado v={fim} /></>;
+}
+export function Vinculo({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  return <div role="radiogroup" aria-label="Você é"><p className="mb-2 text-[13.5px] font-semibold text-foreground/80">Você é</p><div className="flex flex-wrap gap-2">{VINCULOS.map(v => <button key={v} type="button" role="radio" aria-checked={valor === v} onClick={() => onChange(v)} className={`chip ${valor === v ? 'on' : ''}`} data-testid={`vinculo-${v.toLowerCase().replaceAll(/[^a-zã]+/g, '-')}`}>{v}</button>)}</div></div>;
+}
+
+function Notificacoes() {
+  const [prefs, setPrefs] = useState<Prefs | null>(null), [estado, setEstado] = useState<EstadoAvisos | null>(null);
+  useEffect(() => { api<{ prefs: Prefs }>('/auth/notify-prefs').then(r => setPrefs(r.prefs)).catch(() => undefined); }, []);
+  const mudar = async (key: keyof Prefs, value: boolean) => { setPrefs(p => p && { ...p, [key]: value }); try { setPrefs((await api<{ prefs: Prefs }>('/auth/notify-prefs', { method: 'PUT', body: JSON.stringify({ [key]: value }) })).prefs); } catch { setPrefs(p => p && { ...p, [key]: !value }); } };
+  return <><PageHeader title="Notificações" /><div className="group-ios"><AvisosRow onState={setEstado} />{prefs && estado && estado !== 'off' && TOPICS.filter(t => !SO_TRANSPORTE || t.key !== 'routine').map(t => { const Icon = t.icon; return <div key={t.key} className="flex items-center gap-4 px-4 py-3.5"><Icon size={23} strokeWidth={1.8} className="shrink-0" /><div className="min-w-0 flex-1"><p className="text-[16.5px] font-semibold">{t.title}</p><p className="text-[14px] text-muted-foreground">{t.text}</p></div><Switch on={prefs[t.key]} onChange={v => void mudar(t.key, v)} label={t.title} testId={`switch-${t.key}`} /></div>; })}</div><p className="mt-3 text-[14px] text-muted-foreground">Vale só para você. Cada responsável escolhe as próprias.</p></>;
+}
+
+function Seguranca() {
+  const [tem, setTem] = useState<boolean | null>(null), [pw, setPw] = useState({ current: '', next: '' }), [busy, setBusy] = useState(false), [fim, setFim] = useState<Fim>(null);
+  useEffect(() => { api<User>('/auth/me').then(u => setTem(u.hasPassword !== false)).catch(() => setTem(true)); }, []);
+  const salvar = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setFim(null); try { await api('/auth/password', { method: 'POST', body: JSON.stringify(pw) }); setPw({ current: '', next: '' }); setTem(true); setFim({ ok: true, text: 'Senha salva.' }); } catch (err) { setFim({ ok: false, text: (err as Error).message }); } finally { setBusy(false); } };
+  return <><PageHeader title="Segurança" />{tem !== null && <form className="space-y-4" onSubmit={salvar}><h2 className="text-[19px] font-bold tracking-[-.025em]">{tem ? 'Trocar a senha' : 'Criar uma senha'}</h2>{!tem && <p className="text-[15.5px] text-foreground/75">Hoje você entra pelo Google ou pela Apple. Com uma senha, também entra pelo e-mail.</p>}{tem && <Field label="Senha atual" type="password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" data-testid="input-password-current" />}<Field label="Nova senha" type="password" value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" placeholder="6 caracteres ou mais" data-testid="input-password-next" /><Button type="submit" className="w-full !rounded-[16px] !py-4 !text-[17px]" disabled={busy || (tem && !pw.current) || pw.next.length < 6} data-testid="button-change-password">{busy ? 'Salvando…' : 'Salvar senha'}</Button></form>}<Resultado v={fim} />
+    <div className="mt-9"><Linha icon={ScanLine} href="/pulseira" t="Perdi a pulseira" s="Bloqueie a antiga na hora" /><Linha icon={UsersRound} href="/pessoas" t="Quem tem acesso" s="Veja e remova pessoas" /><Linha icon={ShieldCheck} href="/privacidade" t="Privacidade dos dados" /><Link href="/configuracoes/excluir" className="lin text-destructive" data-testid="button-open-delete"><Trash2 />Excluir conta<ChevronRight size={20} className="ir" /></Link></div></>;
+}
+
+function Excluir() {
+  const qc = useQueryClient(), [, go] = useLocation(), [tem, setTem] = useState(true), [v, setV] = useState(''), [busy, setBusy] = useState(false), [fim, setFim] = useState<Fim>(null);
+  useEffect(() => { api<User>('/auth/me').then(u => setTem(u.hasPassword !== false)).catch(() => undefined); }, []);
+  const apagar = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setFim(null); try { await api('/auth/account', { method: 'DELETE', body: JSON.stringify({ password: v }) }); go('/login'); qc.clear(); } catch (err) { setFim({ ok: false, text: (err as Error).message }); setBusy(false); } };
+  return <><PageHeader title="Excluir conta" /><p className="text-[16.5px] leading-relaxed text-foreground/80">Se você é o titular, saem junto as crianças, o histórico, os documentos e as pessoas da família. Não dá para desfazer. A assinatura não é cancelada sozinha: cancele antes pelo e-mail da compra.</p><form className="mt-6 space-y-4" onSubmit={apagar}><Field label={tem ? 'Confirme com sua senha' : 'Digite EXCLUIR para confirmar'} type={tem ? 'password' : 'text'} value={v} onChange={e => setV(e.target.value)} autoComplete={tem ? 'current-password' : 'off'} data-testid="input-delete-password" /><Button variant="danger" type="submit" className="w-full !rounded-[16px] !py-4 !text-[17px]" disabled={!v || busy} data-testid="button-delete-account">{busy ? 'Excluindo…' : 'Excluir minha conta'}</Button></form><Resultado v={fim} /></>;
 }

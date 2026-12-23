@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { useDark } from '@/tema';
+import { useAtiva } from '@/ativa';
 import { api, bahiaToday, kidName, photoSrc, tripStatus, useNow, type Kid, type Places, type Routine, type Van } from '@/trajeto';
 import { doTransporte } from '@/foco';
 
@@ -8,7 +9,7 @@ export type KidLive = { kid: Kid; van: Van | null; places: Places; events: Routi
 
 /** Todas as crianças ao mesmo tempo, atualizadas a cada 5 s. */
 export function useFamilyLive(kids: Kid[] | undefined, on = true) {
-  const [list, setList] = useState<KidLive[] | null>(null);
+  const [list, setList] = useState<KidLive[] | null>(null), ativa = useAtiva();
   const ids = kids?.map(k => k.id).join(',') ?? '';
   const ref = useRef(kids); ref.current = kids;
   const load = useCallback(async () => {
@@ -21,22 +22,24 @@ export function useFamilyLive(kids: Kid[] | undefined, on = true) {
       })));
     } catch { /* mantém o último estado */ }
   }, [ids, on]);
-  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (!ativa) return; load(); const t = setInterval(() => { if (!document.hidden) load(); }, 5000); return () => clearInterval(t); }, [load, ativa]);
   return list;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const face = (kid: Kid) => { const src = photoSrc(kid.photoUrl); return `<span class="face-avatar" style="width:42px;height:42px;font-size:17px">${src ? `<img src="${esc(src)}" alt="">` : esc(kidName(kid).slice(0, 1).toUpperCase())}</span>`; };
+const face = (kid: Kid) => { const src = photoSrc(kid.photoUrl); return `<span class="face-avatar" style="width:42px;height:42px;font-size:17px">${src ? `<img src="${esc(src)}" alt="" onerror="this.replaceWith('${esc(kidName(kid).slice(0, 1).toUpperCase()).replace(/['\\&]/g, '')}')">` : esc(kidName(kid).slice(0, 1).toUpperCase())}</span>`; };
 
-export function FamilyMap(props: { list: KidLive[]; interactive?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void }) { const dark = useDark(); return <Inner key={dark ? 'e' : 'c'} dark={dark} {...props} />; }
-function Inner({ list, interactive = true, pad, onKid, dark }: { list: KidLive[]; interactive?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void; dark: boolean }) {
+export function FamilyMap(props: { list: KidLive[]; soVan?: boolean; interactive?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void }) { const dark = useDark(); return <Inner key={dark ? 'e' : 'c'} dark={dark} {...props} />; }
+function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { list: KidLive[]; soVan?: boolean; interactive?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void; dark: boolean }) {
   const box = useRef<HTMLDivElement>(null), map = useRef<MlMap | null>(null), lib = useRef<typeof import('maplibre-gl') | null>(null);
   const marks = useRef(new Map<string, { m: Marker; el: HTMLElement }>()); const fitted = useRef('');
-  const live = useRef({ list, pad, onKid }); live.current = { list, pad, onKid };
+  const live = useRef({ list, pad, onKid, soVan }); live.current = { list, pad, onKid, soVan };
   const draw = () => {
     const ml = lib.current, m = map.current; if (!ml || !m) return;
     const want = new Map<string, { at: [number, number]; html: string; cls: string; kid: number; label: string }>();
-    for (const { kid, van, places } of live.current.list) {
+    // Sem nenhum transporte na rua, o mapa fica limpo: nada de alfinetes soltos.
+    const rodando = (v: Van | null) => !!v?.locationAt && Date.now() - new Date(v.locationAt).getTime() < 60_000, limpo = live.current.soVan && !live.current.list.some(x => rodando(x.van));
+    for (const { kid, van, places } of limpo ? [] : live.current.list) {
       if (van?.lat != null && van.lng != null) {
         const id = `v${van.code}`; const on = !!van.locationAt && Date.now() - new Date(van.locationAt).getTime() < 60_000;
         const same = live.current.list.filter(x => x.van?.code === van.code);
@@ -75,5 +78,5 @@ const HOME = icon('<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path
 
 export function FamilyRows({ list, onKid }: { list: KidLive[]; onKid: (id: number) => void }) {
   const now = useNow(5000);
-  return <div>{list.map(({ kid, van, events }) => { const t = tripStatus(van, events, kid, now); return <button key={kid.id} className="fam-row" onClick={() => onKid(kid.id)} data-testid={`fam-row-${kid.id}`}><span dangerouslySetInnerHTML={{ __html: face(kid) }} /><span className="min-w-0 flex-1"><b className="block truncate text-[16px] leading-tight">{kidName(kid)}</b><small className="block truncate text-[14px] text-muted-foreground">{van === null && !t.last ? 'Conecte pelo código do transporte' : t.onboard ? `A bordo com ${van?.driverName ?? 'o motorista'}` : t.last ? `${t.last.title} às ${t.last.time}` : t.headline.replace(/^O transporte/, 'Transporte')}</small></span><span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold ${t.live ? 'bg-[#12a392] text-white' : 'bg-foreground/[.06] text-muted-foreground'}`}>{t.live ? 'Ao vivo' : 'Parado'}</span></button>; })}</div>;
+  return <div>{list.map(({ kid, van, events }) => { const t = tripStatus(van, events, kid, now); return <button key={kid.id} className="fam-row" onClick={() => onKid(kid.id)} data-testid={`fam-row-${kid.id}`}><span dangerouslySetInnerHTML={{ __html: face(kid) }} /><span className="min-w-0 flex-1"><b className="block truncate text-[16px] leading-tight">{kidName(kid)}</b><small className="block truncate text-[14px] text-muted-foreground">{van === null && !t.last ? 'Conecte pelo código do transporte' : t.onboard ? `A bordo com ${van?.driverName ?? 'o motorista'}` : t.last ? `${t.last.title} às ${t.last.time}` : t.headline.replace(/^O transporte/, 'Transporte')}</small></span><span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold ${t.live ? 'bg-[#12a392] text-white' : 'bg-foreground/[.06] text-muted-foreground'}`}>{t.live ? 'Na rua' : 'Parado'}</span></button>; })}</div>;
 }

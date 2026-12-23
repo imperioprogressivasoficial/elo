@@ -11,6 +11,7 @@ import {
   like,
   lt,
   lte,
+  isNotNull,
   isNull,
   or,
   sql,
@@ -25,6 +26,7 @@ import {
   contactsTable,
   db,
   leadsTable,
+  ordersTable,
   orgsTable,
   vanArrivalsTable,
   vanHelpersTable,
@@ -38,6 +40,8 @@ import {
   pushSubscriptionsTable,
   vansTable,
 } from "@workspace/db";
+import { buscarEndereco, enderecoDoPonto } from "../lib/enderecos";
+import { ligarSocialPendente } from "../lib/social";
 import { DEMO_ROUTE } from "./demo-route";
 import { gateNear } from "./portaria";
 import {
@@ -100,6 +104,7 @@ import {
   getUser,
   hashPassword,
   publicUser,
+  temSenha,
   verifyPassword,
 } from "../lib/auth";
 import { objectStorage } from "./storage";
@@ -529,6 +534,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.status(401).json({ error: "E-mail ou senha incorretos" });
     return;
   }
+  await ligarSocialPendente(req, res, user);
   const token = await createSession(user.id, res);
   res.json({ user: publicUser(user), token });
 });
@@ -1564,27 +1570,27 @@ router.put("/children/:childId/places", async (req, res): Promise<void> => {
   res.json({ places: childPlaces(updated) });
 });
 
-/** Busca de endereço (OpenStreetMap / Nominatim), só no Brasil. */
+/** Busca de endereço enquanto a pessoa digita. `perto=lat,lng` traz primeiro o que está por ali. */
 router.get("/geocode", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res);
   if (!userId) return;
   await geocode(req, res);
 });
+/** Endereço de um ponto do mapa ("usar minha localização"). */
+router.get("/geocode/ponto", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res);
+  if (!userId) return;
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { res.status(400).json({ error: "Ponto inválido" }); return; }
+  res.json(await enderecoDoPonto(lat, lng));
+});
 /** Usada também no painel da escola. */
 export async function geocode(req: Request, res: Response): Promise<void> {
   const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 200) : "";
-  if (q.length < 3) {
-    res.json([]);
-    return;
-  }
-  try {
-    const url = `${process.env.GEOCODER_URL || "https://nominatim.openstreetmap.org"}/search?format=jsonv2&countrycodes=br&limit=5&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000), headers: { "user-agent": "elo-crianca/1.0" } });
-    const rows = response.ok ? ((await response.json()) as { display_name: string; lat: string; lon: string }[]) : [];
-    res.json(rows.map((row) => ({ label: row.display_name.split(", ").slice(0, 3).join(", "), full: row.display_name, lat: Number(row.lat), lng: Number(row.lon) })));
-  } catch {
-    res.status(502).json({ error: "Busca de endereço indisponível agora" });
-  }
+  if (q.length < 3) { res.json([]); return; }
+  const [lat, lng] = String(req.query.perto ?? "").split(",").map(Number);
+  try { res.json(await buscarEndereco(q, Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : undefined)); }
+  catch { res.status(502).json({ error: "Busca de endereço indisponível agora" }); }
 }
 
 router.put("/children/:childId/van", async (req, res): Promise<void> => {
@@ -1989,6 +1995,8 @@ router.patch("/auth/profile", async (req, res): Promise<void> => {
     if (other && other.id !== userId) { res.status(409).json({ error: "Este e-mail já está em uso" }); return; }
     set.email = email;
   }
+  const bond = text(req.body?.relationship, 40);
+  if (bond !== undefined) { if (!["Mãe", "Pai", "Avó/Avô", "Tutor(a)", "Outro responsável"].includes(bond)) { res.status(400).json({ error: "Vínculo inválido" }); return; } set.relationship = bond; }
   if (!Object.keys(set).length) { res.status(400).json({ error: "Nada para alterar" }); return; }
   const [user] = await db.update(usersTable).set(set).where(eq(usersTable.id, userId)).returning();
   res.json(publicUser(user));
@@ -1999,7 +2007,7 @@ router.post("/auth/password", async (req, res): Promise<void> => {
   const current = String(req.body?.current ?? "");
   const next = String(req.body?.next ?? "");
   const user = await getUser(userId);
-  if (!user || !verifyPassword(current, user.passwordHash)) { res.status(400).json({ error: "Senha atual incorreta" }); return; }
+  if (!user || (temSenha(user) && !verifyPassword(current, user.passwordHash))) { res.status(400).json({ error: "Senha atual incorreta" }); return; }
   if (next.length < 6) { res.status(400).json({ error: "A nova senha precisa ter ao menos 6 caracteres" }); return; }
   await db.update(usersTable).set({ passwordHash: hashPassword(next) }).where(eq(usersTable.id, userId));
   await addNotification(userId, "Senha alterada", "A senha da sua conta foi alterada.", "security");
@@ -2050,7 +2058,7 @@ router.post("/push/test", async (req, res): Promise<void> => {
 router.delete("/auth/account", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const user = await getUser(userId);
-  if (!user || !verifyPassword(String(req.body?.password ?? ""), user.passwordHash)) { res.status(400).json({ error: "Senha incorreta" }); return; }
+  if (!user || (temSenha(user) ? !verifyPassword(String(req.body?.password ?? ""), user.passwordHash) : String(req.body?.password ?? "").trim().toUpperCase() !== "EXCLUIR")) { res.status(400).json({ error: user && !temSenha(user) ? "Digite EXCLUIR para confirmar" : "Senha incorreta" }); return; }
   if (!user.familyOwnerId) {
     const docs = await db.select({ objectPath: childDocumentsTable.objectPath }).from(childDocumentsTable)
       .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id)).where(eq(childrenTable.familyId, userId));
@@ -2071,23 +2079,25 @@ router.get("/children/:childId/band", async (req, res): Promise<void> => {
   if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
   let code = child.bandCode;
   if (!code) { code = newBandCode(); await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id)); }
-  res.json({ code, color: child.bandColor, size: child.bandSize });
+  res.json(await pulseira({ ...child, bandCode: code }));
 });
 
-const BAND_COLORS = ["amarelo", "verde", "preto", "azul", "vermelho", "tiffany"];
-const BAND_SIZES = ["180", "202", "210"];
-
-router.patch("/children/:childId/band", async (req, res): Promise<void> => {
-  const userId = await ownerId(req, res); if (!userId) return;
-  const child = await ownedChild(Number(idParam(req.params.childId)), userId);
-  if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
-  const set: { bandColor?: string; bandSize?: string } = {};
-  if (typeof req.body?.color === "string") { if (!BAND_COLORS.includes(req.body.color)) { res.status(400).json({ error: "Cor inválida" }); return; } set.bandColor = req.body.color; }
-  if (typeof req.body?.size === "string") { if (!BAND_SIZES.includes(req.body.size)) { res.status(400).json({ error: "Tamanho inválido" }); return; } set.bandSize = req.body.size; }
-  if (!Object.keys(set).length) { res.status(400).json({ error: "Nada para alterar" }); return; }
-  const [updated] = await db.update(childrenTable).set(set).where(eq(childrenTable.id, child.id)).returning();
-  res.json({ code: updated.bandCode, color: updated.bandColor, size: updated.bandSize });
-});
+/** A cor e o tamanho são os da pulseira que a família recebeu: vêm do pedido pago com aquele código. */
+async function pulseiraDoPedido(code: string) {
+  const [order] = await db.select({ items: ordersTable.items }).from(ordersTable)
+    .where(and(isNotNull(ordersTable.paidAt), sql`${ordersTable.items} @> ${JSON.stringify([{ bandCode: code }])}::jsonb`)).orderBy(ordersTable.id).limit(1);
+  return order?.items.find((i) => i.bandCode === code && !i.onlyCard) ?? null;
+}
+/** Pulseira na tela dos pais. Ativa: vinculada no app ou já lida em um embarque. */
+async function pulseira(child: typeof childrenTable.$inferSelect) {
+  const item = child.bandCode ? await pulseiraDoPedido(child.bandCode) : null;
+  let active = !!child.bandLinkedAt;
+  if (!active) {
+    const [read] = await db.select({ id: routinesTable.id }).from(routinesTable).where(and(eq(routinesTable.childId, child.id), eq(routinesTable.category, "transport"), inArray(routinesTable.description, BAND_READS))).limit(1);
+    active = !!read;
+  }
+  return { code: child.bandCode, color: item?.color || (active ? child.bandColor : null), size: item?.size || (active ? child.bandSize : null), active, linkedAt: child.bandLinkedAt };
+}
 
 /** A pulseira chegou: os pais digitam (ou leem) o código gravado no chip e no QR e ela passa a valer para a criança. */
 router.post("/children/:childId/band/link", async (req, res): Promise<void> => {
@@ -2098,9 +2108,10 @@ router.post("/children/:childId/band/link", async (req, res): Promise<void> => {
   if (!code) { res.status(400).json({ error: "Código inválido. São 8 letras e números." }); return; }
   const [other] = await db.select({ id: childrenTable.id }).from(childrenTable).where(eq(childrenTable.bandCode, code));
   if (other && other.id !== child.id) { res.status(409).json({ error: "Esta pulseira já está vinculada a outra criança" }); return; }
-  await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id));
-  await addNotification(userId, "Pulseira vinculada", `A pulseira ${code} agora é de ${child.preferredName || child.name}. A anterior deixou de valer.`, "security");
-  res.json({ code, color: child.bandColor, size: child.bandSize });
+  const item = await pulseiraDoPedido(code);
+  const [updated] = await db.update(childrenTable).set({ bandCode: code, bandLinkedAt: new Date(), ...(item ? { bandColor: item.color, bandSize: item.size } : {}) }).where(eq(childrenTable.id, child.id)).returning();
+  await addNotification(userId, "Pulseira vinculada", `A pulseira ${code} agora é de ${child.preferredName || child.name}.${child.bandCode && child.bandCode !== code ? " A anterior deixou de valer." : ""}`, "security");
+  res.json(await pulseira(updated));
 });
 
 const BAND_HEX: Record<string, string> = { amarelo: "#f5c518", verde: "#2fa84f", preto: "#1c1c1e", azul: "#1f6fd1", vermelho: "#d93a3a", tiffany: "#5fd3c4" };
@@ -2158,9 +2169,9 @@ router.post("/children/:childId/band/replace", async (req, res): Promise<void> =
   const child = await ownedChild(Number(idParam(req.params.childId)), userId);
   if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
   const code = newBandCode();
-  await db.update(childrenTable).set({ bandCode: code }).where(eq(childrenTable.id, child.id));
+  const [updated] = await db.update(childrenTable).set({ bandCode: code, bandLinkedAt: null, bandColor: null, bandSize: null }).where(eq(childrenTable.id, child.id)).returning();
   await addNotification(userId, "Pulseira bloqueada", `A pulseira antiga de ${child.preferredName || child.name} não vale mais. O novo código é ${code}.`, "security");
-  res.json({ code });
+  res.json({ code: updated.bandCode, color: null, size: null, active: false, linkedAt: null });
 });
 
 export default router;

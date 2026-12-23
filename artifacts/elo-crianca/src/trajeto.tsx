@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
-import { ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
 import { IconBand, ReadIcon, readSentence } from '@/components/icons';
 import { useDark } from '@/tema';
+import { useAtiva } from '@/ativa';
+import { BuscaEndereco } from '@/endereco';
+import { useVoltar } from '@/casca';
 import { BotaoVoz, LinhaRota, NotaParadas, rotaNoMapa, useRota, useVozRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
@@ -55,34 +58,43 @@ export const bahiaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Am
 export function faceHtml(kid?: Kid) {
   const name = kidName(kid);
   const src = photoSrc(kid?.photoUrl);
-  const inner = src ? `<img src="${esc(src)}" alt="">` : `<span>${esc(name.slice(0, 1).toUpperCase() || '•')}</span>`;
+  const inner = src ? `<img src="${esc(src)}" alt="" onerror="this.replaceWith('${esc(name.slice(0, 1).toUpperCase()).replace(/['\\&]/g, '') || '•'}')">` : `<span>${esc(name.slice(0, 1).toUpperCase() || '•')}</span>`;
   return `<div class="face"><i></i><div class="ph">${inner}</div><b><svg viewBox="0 0 32 32" width="13" height="13"><rect x="3" y="8" width="26" height="15" rx="4" fill="#fff"/><rect x="6" y="11" width="6" height="5" rx="1.2" fill="#0b1f1e"/><rect x="14" y="11" width="6" height="5" rx="1.2" fill="#0b1f1e"/><rect x="22" y="11" width="5" height="5" rx="1.2" fill="#0b1f1e"/></svg></b></div>`;
 }
 
+/** Foto com a inicial no lugar quando não há foto ou o arquivo não abre. */
+export function Foto({ src, alt, letra }: { src?: string; alt: string; letra: string }) {
+  const [falhou, setFalhou] = useState('');
+  return src && falhou !== src ? <img src={src} alt={alt} onError={() => setFalhou(src)} /> : <>{letra}</>;
+}
 export function Face({ kid, size = 52 }: { kid?: Kid; size?: number }) {
   const src = photoSrc(kid?.photoUrl);
-  return <span className="face-avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}>{src ? <img src={src} alt="" /> : kidName(kid).slice(0, 1).toUpperCase()}</span>;
+  return <span className="face-avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}><Foto src={src} alt="" letra={kidName(kid).slice(0, 1).toUpperCase()} /></span>;
 }
 
-/** Van e embarques de hoje de uma criança, atualizados a cada 4 s. */
+type Viagem = { van: Van | null | undefined; events: Routine[]; places: Places; route: TripRoute | null };
+const VAZIA: Viagem = { van: undefined, events: [], places: { home: null, school: null }, route: null };
+/** O último estado de cada criança fica guardado: abrir o mapa ou trocar de filho já mostra algo na hora. */
+const ultima = new Map<number, Viagem>();
+export const esquecerViagens = () => ultima.clear();
+const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Van e embarques de hoje de uma criança, atualizados a cada 4 s enquanto a tela está aberta. */
 export function useChildVan(childId: number | null) {
-  const [van, setVan] = useState<Van | null | undefined>(undefined);
-  const [events, setEvents] = useState<Routine[]>([]);
-  const [places, setPlaces] = useState<Places>({ home: null, school: null });
-  const [route, setRoute] = useState<TripRoute | null>(null);
+  const ativa = useAtiva();
+  const [estado, setEstado] = useState<{ id: number | null; v: Viagem }>(() => ({ id: childId, v: (childId && ultima.get(childId)) || VAZIA }));
+  const atual = estado.id === childId ? estado.v : (childId && ultima.get(childId)) || VAZIA;
   const load = useCallback(async () => {
     if (!childId) return;
     try {
       const [v, r] = await Promise.all([api<{ van: Van | null; places?: Places; route?: TripRoute | null }>(`/children/${childId}/van`), api<Routine[]>(`/children/${childId}/routines`)]);
-      setVan(v.van);
-      setPlaces(prev => (JSON.stringify(prev) === JSON.stringify(v.places ?? { home: null, school: null }) ? prev : v.places ?? { home: null, school: null }));
-      setRoute(prev => (JSON.stringify(prev) === JSON.stringify(v.route ?? null) ? prev : v.route ?? null));
-      const today = bahiaToday();
-      setEvents(r.filter(item => item.date?.slice(0, 10) === today && item.category === 'transport' && doTransporte(item)).sort((a, b) => b.time.localeCompare(a.time)));
+      const today = bahiaToday(), had = ultima.get(childId) ?? VAZIA;
+      const places = v.places ?? VAZIA.places, route = v.route ?? null, events = r.filter(item => item.date?.slice(0, 10) === today && item.category === 'transport' && doTransporte(item)).sort((a, b) => b.time.localeCompare(a.time));
+      const next: Viagem = { van: igual(had.van, v.van) ? had.van : v.van, places: igual(had.places, places) ? had.places : places, route: igual(had.route, route) ? had.route : route, events: igual(had.events, events) ? had.events : events };
+      ultima.set(childId, next); setEstado({ id: childId, v: next });
     } catch { /* mantém o último estado */ }
   }, [childId]);
-  useEffect(() => { setVan(undefined); setEvents([]); setPlaces({ home: null, school: null }); setRoute(null); load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
-  return { van, events, places, route, reload: load };
+  useEffect(() => { if (!ativa) return; void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 4000); return () => clearInterval(t); }, [load, ativa]);
+  return { ...atual, reload: load };
 }
 
 export function useNow(step = 1000) {
@@ -110,7 +122,7 @@ const SCHOOL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" 
 function pinHtml(kind: 'home' | 'school', active: boolean) {
   return `<div class="pin ${active ? 'pin-on' : ''}"><span>${kind === 'home' ? HOME_SVG : SCHOOL_SVG}</span><em>${kind === 'home' ? 'Casa' : 'Escola'}</em></div>`;
 }
-type Opts = { onDrag: () => void; inset: () => number; interactive: boolean };
+type Opts = { onDrag: () => void; inset: () => number; interactive: boolean; centro?: [number, number] };
 
 let googleLoading: Promise<any> | null = null;
 function loadGoogle(): Promise<any> {
@@ -141,7 +153,7 @@ const GOOGLE_STYLE = [
 /** Google Maps com camada de trânsito (usado quando há chave). */
 function googleMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   return loadGoogle().then(g => {
-    const map = new g.maps.Map(el, { center: { lat: SALVADOR[1], lng: SALVADOR[0] }, zoom: 15, disableDefaultUI: true, gestureHandling: o.interactive ? 'greedy' : 'none', styles: GOOGLE_STYLE, clickableIcons: false, keyboardShortcuts: false });
+    const map = new g.maps.Map(el, { center: { lat: (o.centro ?? SALVADOR)[1], lng: (o.centro ?? SALVADOR)[0] }, zoom: 15, disableDefaultUI: true, gestureHandling: o.interactive ? 'greedy' : 'none', styles: GOOGLE_STYLE, clickableIcons: false, keyboardShortcuts: false });
     new g.maps.TrafficLayer().setMap(map);
     const casing = new g.maps.Polyline({ map, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 9, zIndex: 3 });
     const line = new g.maps.Polyline({ map, strokeColor: '#16a394', strokeOpacity: 1, strokeWeight: 5, zIndex: 4 });
@@ -225,7 +237,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   const [ml, worker] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), import('maplibre-gl/dist/maplibre-gl.css')]);
   ml.setWorkerUrl(worker.default);
   const c = ink();
-  const map = new ml.Map({ container: el, style: isDark() ? MAP_STYLE_DARK : MAP_STYLE, center: SALVADOR, zoom: 14.6, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, interactive: o.interactive, fadeDuration: 0 });
+  const map = new ml.Map({ container: el, style: isDark() ? MAP_STYLE_DARK : MAP_STYLE, center: o.centro ?? SALVADOR, zoom: o.centro ? 14.6 : 12, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, interactive: o.interactive, fadeDuration: 0 });
   map.touchZoomRotate?.disableRotation();
   map.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
   // Créditos do mapa recolhidos no botão “i” (o MapLibre abre expandido em telas largas).
@@ -340,10 +352,10 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     destroy() { cancelAnimationFrame(raf); map.remove(); },
   };
 }
-type LiveMapProps = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[]; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> };
+type LiveMapProps = { centro?: [number, number]; van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[]; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> };
 /** Troca de claro para escuro monta o mapa de novo com o outro estilo. */
 export function LiveMap(props: LiveMapProps) { const dark = useDark(); return <LiveMapInner key={dark ? 'e' : 'c'} {...props} />; }
-function LiveMapInner({ van, kid, places, route, stops, inset = 0, interactive = true, onAway, controls }: LiveMapProps) {
+function LiveMapInner({ van, kid, places, route, stops, inset = 0, interactive = true, onAway, controls, centro }: LiveMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<MapApi | null>(null);
   const latest = useRef({ van, kid, places, route, stops, inset });
@@ -354,7 +366,7 @@ function LiveMapInner({ van, kid, places, route, stops, inset = 0, interactive =
     if (!box.current) return;
     let cancelled = false;
     const el = box.current;
-    const opts: Opts = { onDrag: () => onAway?.(true), inset: () => latest.current.inset, interactive };
+    const opts: Opts = { onDrag: () => onAway?.(true), inset: () => latest.current.inset, interactive, centro };
     const done = (m: MapApi) => { if (cancelled) { m.destroy(); return; } handle.current = m; setReady(true); m.update(latest.current); };
     const fallback = () => vectorMap(el, opts).then(done).catch(() => undefined);
     if (GOOGLE_KEY) googleMap(el, opts).then(done).catch(fallback); else fallback();
@@ -383,56 +395,22 @@ export function routeLabel(route: TripRoute | null | undefined, name: string) {
   return route.pickup ? `${kmText(route.distance)} até buscar ${name || 'a criança'}` : `${kmText(route.distance)} até ${place}`;
 }
 
-type Hit = { label: string; full: string; lat: number; lng: number };
-
 /** Casa e escola da criança: aparecem no mapa e definem o caminho do transporte. */
-export function PlacesEditor({ childId, places, onSaved }: { childId: number; places: Places; onSaved: () => void }) {
+export function PlacesEditor({ childId, places, onSaved, name }: { childId: number; places: Places; onSaved: () => void; name?: string }) {
   const [editing, setEditing] = useState<'home' | 'school' | null>(null);
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<Hit[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  useEffect(() => {
-    if (!editing || q.trim().length < 4) { setHits([]); return; }
-    const t = setTimeout(async () => {
-      try { setHits(await api<Hit[]>(`/geocode?q=${encodeURIComponent(q.trim())}`)); setMsg(''); } catch (e) { setMsg((e as Error).message); }
-    }, 450);
-    return () => clearTimeout(t);
-  }, [q, editing]);
-  const save = async (kind: 'home' | 'school', lat: number, lng: number, label: string) => {
-    setBusy(true); setMsg('');
-    try { await api(`/children/${childId}/places`, { method: 'PUT', body: JSON.stringify({ kind, lat, lng, label }) }); setEditing(null); setQ(''); setHits([]); onSaved(); }
-    catch (e) { setMsg((e as Error).message); }
-    finally { setBusy(false); }
-  };
-  const here = () => {
-    if (!navigator.geolocation) { setMsg('Este aparelho não tem localização'); return; }
-    setBusy(true);
-    navigator.geolocation.getCurrentPosition(p => save('home', p.coords.latitude, p.coords.longitude, 'Minha casa'), () => { setBusy(false); setMsg('Permita o acesso à localização'); }, { enableHighAccuracy: true, timeout: 15000 });
-  };
   const row = (kind: 'home' | 'school') => {
     const place = places[kind];
-    return <div className="flex items-center gap-3 py-2.5">
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${kind === 'home' ? 'bg-[#0b1f1e] dark:bg-[#3a3a3c]' : 'bg-[#16a394]'}`} dangerouslySetInnerHTML={{ __html: kind === 'home' ? HOME_SVG : SCHOOL_SVG }} />
-      <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">{kind === 'home' ? 'Casa' : 'Escola'}</p><p className="truncate text-[13px] text-muted-foreground">{place ? place.label : 'Toque em definir para mostrar no mapa'}</p></div>
-      <button onClick={() => { setEditing(editing === kind ? null : kind); setQ(''); setHits([]); setMsg(''); }} className="shrink-0 rounded-full bg-foreground/[.07] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-place-${kind}`}>{editing === kind ? 'Fechar' : place ? 'Alterar' : 'Definir'}</button>
-    </div>;
+    return <button type="button" onClick={() => setEditing(kind)} className="flex w-full items-center gap-3 py-3 text-left" data-testid={`button-place-${kind}`}>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${kind === 'home' ? 'bg-[#0b1f1e] dark:bg-[#3a3a3c]' : 'bg-[#16a394]'}`} dangerouslySetInnerHTML={{ __html: kind === 'home' ? HOME_SVG : SCHOOL_SVG }} />
+      <span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">{kind === 'home' ? 'Casa' : 'Escola'}</b><small className="block truncate text-[14px] text-muted-foreground">{place ? place.label : kind === 'home' ? 'Onde a van busca e deixa' : 'Para onde a van leva'}</small></span>
+      <span className="shrink-0 rounded-full bg-foreground/[.07] px-3.5 py-2 text-[14px] font-semibold">{place ? 'Trocar' : 'Colocar'}</span>
+    </button>;
   };
   return <div className="divide-y divide-foreground/10" data-testid="places-editor">
-    {row('home')}
-    {editing === 'home' && search()}
-    {(editing === 'home' || !places.home) && <p className="py-2.5 text-[13px] text-muted-foreground">O motorista do transporte conectado vê este ponto para montar a rota.</p>}
-    {row('school')}
-    {editing === 'school' && search()}
-    {msg && <p className="pt-2 text-[13px] text-destructive">{msg}</p>}
+    {row('home')}{row('school')}
+    {editing && <BuscaEndereco titulo={editing === 'home' ? `Casa${name ? ` de ${name}` : ''}` : `Escola${name ? ` de ${name}` : ''}`} dica={editing === 'home' ? 'Rua e número' : 'Nome ou rua da escola'} aqui={editing === 'home'} perto={places[editing] ?? places[editing === 'home' ? 'school' : 'home']} onClose={() => setEditing(null)}
+      onPick={async p => { await api(`/children/${childId}/places`, { method: 'PUT', body: JSON.stringify({ kind: editing, ...p }) }); setEditing(null); onSaved(); }} />}
   </div>;
-  function search() {
-    return <div className="space-y-2 pb-3 pt-1">
-      <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={editing === 'home' ? 'Rua e número, bairro' : 'Nome ou endereço da escola'} className="w-full rounded-2xl bg-foreground/[.06] px-4 py-3 text-[15px] outline-none focus:ring-2 focus:ring-primary/40" data-testid="input-place-search" />
-      {editing === 'home' && <button onClick={here} disabled={busy} className="flex w-full items-center gap-2 rounded-2xl px-1 py-2 text-left text-[14px] font-semibold text-[#0f7f72] disabled:opacity-40"><LocateFixed size={16} />Usar minha localização atual</button>}
-      {hits.map(hit => <button key={`${hit.lat},${hit.lng}`} onClick={() => save(editing!, hit.lat, hit.lng, hit.label)} disabled={busy} className="block w-full rounded-2xl px-1 py-2 text-left disabled:opacity-40" data-testid="button-place-hit"><span className="block text-[14px] font-semibold">{hit.label}</span><span className="block truncate text-[12px] text-muted-foreground">{hit.full}</span></button>)}
-    </div>;
-  }
 }
 /**
  * Rota do motorista, como no Uber: de onde a criança embarcou, onde o transporte está agora e
@@ -469,7 +447,7 @@ function Timeline({ events }: { events: Routine[] }) {
   })}</ol>;
 }
 
-/** Ao vivo: com mais de uma criança, abre em "Todos" e mostra a família inteira no mesmo mapa. */
+/** Mapa: com mais de uma criança, abre em "Todos" e mostra a família inteira no mesmo mapa. */
 export function TrajetoView() {
   const { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
   const [view, setView] = useState<string>(() => sessionStorage.getItem('elo.trajeto') ?? 'todos');
@@ -482,14 +460,16 @@ function FamilyView({ kids, onKid }: { kids: Kid[]; onKid: (id: number) => void 
   const list = useFamilyLive(kids);
   const wide = window.matchMedia('(min-width: 1024px)').matches;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden" data-testid="view-todos">
-    <FamilyMap list={list ?? []} onKid={onKid} pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
+    <FamilyMap list={list ?? []} onKid={onKid} soVan pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
     <KidBar kids={kids} active={null} onKid={onKid} onAll={() => {}} />
-    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos ao vivo</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
+    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos no mapa</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
   </div>;
 }
 function KidBar({ kids, active, onKid, onAll }: { kids: Kid[] | undefined; active: number | null; onKid: (id: number) => void; onAll?: () => void }) {
+  const voltar = useVoltar();
   const chip = (on: boolean) => `glass flex h-11 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-[15px] font-semibold transition ${on ? '!bg-foreground text-background' : 'text-foreground'}`;
   return <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-6 lg:pt-6"><div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+    <button onClick={voltar} className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Voltar" data-testid="button-mapa-voltar"><ArrowLeft size={21} /></button>
     {onAll && <button onClick={onAll} aria-pressed={active === null} className={`${chip(active === null)} !pl-4`} data-testid="button-child-todos">Todos</button>}
     {kids?.map(item => <button key={item.id} onClick={() => onKid(item.id)} aria-pressed={item.id === active} className={chip(item.id === active)} data-testid={`button-child-${item.id}`}><Face kid={item} size={32} />{kidName(item)}</button>)}
   </div></div>;

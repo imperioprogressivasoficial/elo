@@ -83,6 +83,7 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 /* banner */
 .banner{background:#fff;padding:0;overflow:hidden}
 .banner img{display:block;width:100%;height:auto}
+.banner img.foto{height:clamp(420px,56vw,780px);object-fit:cover;object-position:50% 78%}
 .banner .reveal{transform:scale(1.04)}
 .banner .reveal.in{transform:none;transition-duration:1.4s}
 @media(max-width:700px){.banner img{aspect-ratio:1/1;object-fit:cover;object-position:100% 50%}}
@@ -106,6 +107,7 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .wrist{background:var(--tf);padding:0}
 .wrist .grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;min-height:80vh}
 .wrist .sub{color:#145a55}
+.wrist img.prod{width:auto;max-width:100%;max-height:74vh;margin:0 auto;padding:40px 0;-webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 34px 34px rgba(6,60,56,.32))}
 .wrist img{width:100%;height:auto;display:block;-webkit-mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 84%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 84%,transparent);mask-composite:intersect}
 @media(max-width:860px){.wrist .grid{grid-template-columns:1fr;padding-top:96px;gap:2rem;min-height:0}.wrist .wrap{width:100%}.wrist .grid>div{padding:0 5vw}}
 
@@ -368,10 +370,6 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   </div>
 </div></header>
 
-<section class="banner" aria-label="Embarque seguro, pais tranquilos">
-  <img class="reveal" src="img/embarque-seguro.jpg?v=5" srcset="img/embarque-seguro-1000.jpg?v=5 1000w, img/embarque-seguro.jpg?v=5 2048w" sizes="100vw" alt="Van e ônibus escolares e uma criança com a pulseira ELO de QR Code. Embarque seguro, pais tranquilos: cada criança identificada na entrada e na saída da van e do ônibus escolar." width="2048" height="1152">
-</section>
-
 <section class="mot" id="motivos"><div class="wrap">
   <div class="center"><h2 class="reveal">Quatro motivos<br>para começar.</h2></div>
   <ul>
@@ -488,7 +486,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <h2 class="reveal">Uma pulseira<br>por criança.</h2>
     <p class="sub reveal d1">Silicone com chip NFC, em 6 cores. Coloca no embarque, tira quando chega em casa. O motorista aproxima o celular e o horário fica registrado.</p>
   </div>
-  <img class="reveal d1" src="img/pulso-crianca.jpg?v=5" loading="lazy" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
+  <img class="reveal d1 prod" src="img/pulseira-tiffany.webp" loading="lazy" alt="Pulseira ELO de silicone azul Tiffany com QR Code e chip de aproximação" width="708" height="1004">
 </div></section>
 
 <section class="nfc" id="pulseira"><div class="wrap center">
@@ -518,7 +516,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <p class="sub reveal d1">Quatro passos, do cadastro ao trajeto.</p>
   </div>
   <div class="grid">
-    <div class="pic reveal"><img src="img/motorista.jpg?v=5" alt="Motorista do transporte escolar com o celular, ao lado de uma criança com a pulseira ELO" width="1100" height="1375" loading="lazy"></div>
+    <div class="pic reveal"><img src="img/motorista-van.jpg" alt="Motorista do transporte escolar com o celular na mão, sentado na van" width="1100" height="868" loading="lazy"></div>
     <ol>
       <li class="reveal"><span class="num">01</span><div><h3>Cadastre os veículos.</h3><p>Crie a conta no painel e cadastre cada carro, van ou ônibus.</p></div></li>
       <li class="reveal d1"><span class="num">02</span><div><h3>O motorista entra.</h3><p>Ele aponta a câmera para o QR Code do painel e o app abre no celular dele.</p></div></li>

@@ -7,25 +7,19 @@ import {
   useConfirmAccess, useCreateCare, useCreateChild, useCreateChildDocument, useCreateContact, useCreateFamilyMember, useCreateReminder, useCreateRoutine, useCreateShare, useDeleteChild, useDeleteChildDocument, useDeleteFamilyMember, useDeleteRoutine, useGetAccess, useGetChild, useGetCurrentUser, useGetDashboard, useGetShare, useHealthCheck, useListChildren, useListFamilyMembers, useListNotifications, useListRoutines, useListShareLogs, useListShares, useLogin, useLogout, useMarkAllNotificationsRead, useMarkNotificationRead, useRegister, useReportIncident, useRequestOtp, useRevokeShare, useSeedDemo, useUpdateChild, useUpdateChildPhoto, useUpdateFamilyMember, useUpdateProfilePhoto, useUpdateRoutine, useVerifyOtp, listRoutines,
 } from '@workspace/api-client-react';
 import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Share } from '@workspace/api-client-react';
-import { bahiaToday, Face, LiveMap, TrajetoView, kidName, kmText, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
+import { bahiaToday, esquecerViagens, Face, TrajetoView, type Kid } from '@/trajeto';
 import { BandTapPage, DriverPage } from '@/driver';
 import { CrachaPage } from '@/equipe';
 import { EmbarquePage, PortariaPage } from '@/embarque';
 import { PlanoPage } from '@/plano';
-import { Forgot, NovaSenhaPage } from '@/senha';
-import { ThemeSwitch } from '@/tema';
-import { rotaNoMapa, useRota } from '@/rota-pai';
-import { avisosCalados, ligarAvisos } from '@/avisos';
+import { NovaSenhaPage } from '@/senha';
+import { avisosCalados } from '@/avisos';
 import { tocar, tocarAvisos, urgente } from '@/som';
 import { ExcluirContaPage } from '@/excluir';
 import { enviarFoto } from '@/foto';
-import { BoasVindas, jaViu } from '@/inicio';
 import { EloSymbol } from '@/components/brand';
-import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { DocCardPage } from '@/docs-card';
-import { ChildDocs, type Doc, type SharedDoc } from '@/documentos';
-import { AccountPage, BandCard } from '@/conta';
-import { ParentFicha } from '@/ficha';
+import type { SharedDoc } from '@/documentos';
 import { lazy, Suspense } from 'react';
 import { SchoolExit } from '@/escola';
 import { ChildCardPage } from '@/cartao';
@@ -35,18 +29,26 @@ import { FoundReportPage } from '@/achados';
 import { LogBook } from '@/ocorrencias';
 import { IncomingCallWatcher, ParentCallPage } from '@/chamada';
 import { SO_TRANSPORTE, avisoVisivel, doTransporte } from '@/foco';
-import { FaltaCard, absentNow, useFaltas } from '@/faltas';
-import { BookOpenText, HandCoins } from 'lucide-react';
 import { OnboardingFlow } from '@/onboarding';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { IconBand, IconBell, IconCasa, IconDoc, IconHeart, IconHistory, IconLink, IconPeople, IconShield, IconTrack, IconUser, ReadIcon, readKind, readSentence } from '@/components/icons';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, formatDate, LoadingPage, Logo, PageHeader, SectionTitle, Shell, Skeleton, StatCard, TextField } from '@/components/elo-ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, formatDate, LoadingPage, Logo, PageHeader, SectionTitle, Skeleton, StatCard, TextField } from '@/components/elo-ui';
+import { Casca, Carregando, Paginas } from '@/casca';
+import { pronto } from '@/abertura';
+import { HomePage } from '@/home';
+import { AjudaPage, OpcoesPage } from '@/opcoes';
+import { HistoricoPage } from '@/historico';
+import { EnderecosPage } from '@/enderecos';
+import { ContaPage, ContaParte } from '@/conta';
+import { CriancaPage, CriancasPage, DocumentosPage } from '@/crianca';
+import { PulseiraPage } from '@/pulseira';
+import { CadastroPage, LoginPage } from '@/entrar';
+import { LegalPage } from '@/legal';
 import NotFound from '@/pages/not-found';
-import loginHero from '@/assets/login-hero.png';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000 } } });
 
 function useNotice() {
   const [notice, setNotice] = useState('');
@@ -75,24 +77,12 @@ function formatBytes(size: number) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function PhotoPicker({ label, photoUrl, fallback, onUploaded, show }: { label: string; photoUrl?: string | null; fallback: string; onUploaded: (path: string) => Promise<void> | void; show: (message: string) => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState(false);
-  const select = async (file?: File) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { show('Use uma foto'); return; }
-    setPending(true);
-    try { await onUploaded(await uploadObject(file)); show('Foto atualizada'); } catch { show('Não foi possível enviar a foto'); } finally { setPending(false); if (inputRef.current) inputRef.current.value = ''; }
-  };
-  return <div className="flex items-center gap-4"><div className="relative shrink-0"><span className="grid h-16 w-16 place-items-center overflow-hidden rounded-[22px] bg-accent text-2xl font-bold text-accent-foreground">{photoUrl ? <img src={objectUrl(photoUrl)} alt={label} className="h-full w-full object-cover" /> : fallback}</span><button type="button" onClick={() => inputRef.current?.click()} disabled={pending} className="absolute -bottom-2 -right-2 grid h-8 w-8 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-md" aria-label={`Alterar ${label.toLowerCase()}`} data-testid={`button-upload-${label.toLowerCase().replaceAll(' ', '-')}`}><Upload size={14} /></button><input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event => select(event.target.files?.[0])} /></div><div><p className="text-sm font-semibold">{pending ? 'Enviando foto...' : 'Foto de perfil'}</p><p className="mt-1 text-xs text-muted-foreground">JPG, PNG ou WebP · até 5 MB</p></div></div>;
-}
-
 function Notice({ message }: { message: string }) {
   if (!message) return null;
   return <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-sidebar px-4 py-3 text-sm font-semibold text-sidebar-foreground shadow-xl"><CheckCircle2 size={17} className="text-secondary" />{message}</div>;
 }
 
-type Aviso = { id: number; title: string; message: string; type?: string; link?: string | null; read?: boolean };
+type Aviso = { id: number; title: string; message: string; type?: string; link?: string | null; read?: boolean; createdAt?: string | Date | null };
 function useBrowserNotificationFeed(notifications?: Aviso[]) {
   const seenIds = useRef<Set<number> | null>(null);
   const [fresh, setFresh] = useState<Aviso | null>(null);
@@ -120,153 +110,8 @@ function AvisoNaTela({ item, onClose }: { item: Aviso | null; onClose: () => voi
   return <button key={item.id} className="aviso-tela" onClick={() => { onClose(); go(to); }} data-testid="aviso-tela"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-gradient-to-br from-[#0AD3CB] to-[#03A8A2] text-white"><EloSymbol className="h-[13px] w-auto" /></span><span className="min-w-0 flex-1"><b>{item.title}</b><small>{item.message}</small></span></button>;
 }
 
-function AppShell({ children, bare = false, hideHeader = false }: { children: React.ReactNode; bare?: boolean; hideHeader?: boolean }) {
-  const { data: user, isError: signedOut } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  const { data: notifications } = useListNotifications({ query: { queryKey: getListNotificationsQueryKey(), retry: false, refetchInterval: 12_000, enabled: !!user } });
-  const qcShell = useQueryClient();
-  const aviso = useBrowserNotificationFeed(notifications?.filter(avisoVisivel) as Aviso[] | undefined);
-  // O push avisa o app aberto na hora, sem esperar a próxima consulta.
-  useEffect(() => { const sw = navigator.serviceWorker; if (!sw) return; const on = (e: MessageEvent) => { if (e.data?.type === 'elo-aviso') qcShell.invalidateQueries({ queryKey: getListNotificationsQueryKey() }); }; sw.addEventListener('message', on); return () => sw.removeEventListener('message', on); }, [qcShell]);
-  const logout = useLogout();
-  const [location, setLocation] = useLocation();
-  // Sem sessão, as telas internas levam para o login (e voltam para onde a pessoa estava).
-  useEffect(() => { if (signedOut) setLocation(`/login?volta=${encodeURIComponent(location)}`); }, [signedOut]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!user) return <div className="grid min-h-[100dvh] place-items-center bg-background" data-testid="shell-loading"><span className="h-8 w-8 animate-spin rounded-full border-[3px] border-foreground/15 border-t-[#0f9a88]" /></div>;
-  const unread = notifications?.filter(item => !item.read && avisoVisivel(item)).length ?? 0;
-  const handleLogout = () => logout.mutate(undefined, { onSuccess: () => setLocation('/login') });
-  return <Shell userName={user.name || 'Responsável'} photo={objectUrl((user as { photoUrl?: string | null }).photoUrl)} unread={unread} onLogout={handleLogout} bare={bare} hideHeader={hideHeader} caregiver={user.role === 'caregiver'}>{children}<AvisoNaTela item={aviso.fresh} onClose={aviso.dismiss} /><IncomingCallWatcher /></Shell>;
-}
-
-const TRIP_IMG: Record<string, string> = { board: '/home/card-transporte.webp', alight: '/home/card-transporte.webp', school: '/home/card-escola.webp', trip: '/home/card-passeio.webp', other: '/home/card-escola.webp' };
-
-function PromoAvisos() {
-  // Quem aceitou este convite antes só deu a permissão; aqui o aparelho passa a receber de verdade.
-  useEffect(() => { try { if (localStorage.getItem('elo.promo.avisos') !== '1') return; if ('Notification' in window && Notification.permission === 'granted') ligarAvisos().then(() => localStorage.setItem('elo.promo.avisos', '2')).catch(() => {}); } catch { /* modo privado */ } }, []);
-  const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !localStorage.getItem('elo.promo.avisos'));
-  if (!show) return null;
-  const close = () => { localStorage.setItem('elo.promo.avisos', '1'); setShow(false); };
-  return <div className="promo-pill fixed bottom-[calc(max(14px,env(safe-area-inset-bottom))+84px)] left-1/2 z-30 flex w-[calc(100%-2.5rem)] max-w-[420px] -translate-x-1/2 items-center gap-3 rounded-full py-2 pl-2 pr-2" data-testid="promo-avisos">
-    <span className="tile tile-teal !h-9 !w-9 shrink-0 !rounded-full"><IconBell size={17} /></span>
-    <button className="min-w-0 flex-1 text-left" onClick={() => { ligarAvisos().then(() => { close(); localStorage.setItem('elo.promo.avisos', '2'); }, close); }} data-testid="button-promo-avisos"><strong className="block truncate text-[14.5px] font-semibold">Ative as notificações</strong><small className="block truncate text-[12.5px] text-muted-foreground">Saiba na hora que seu filho embarcou</small></button>
-    <button onClick={close} aria-label="Dispensar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/[.06]"><X size={16} /></button>
-  </div>;
-}
-
-function HomePage() {
-  const { data: me } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  const [, go] = useLocation();
-  useEffect(() => { if (me?.role === 'caregiver') go(SO_TRANSPORTE ? '/trajeto' : '/casa'); }, [me?.role]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data, isLoading, isError, refetch } = useGetDashboard({ query: { queryKey: getGetDashboardQueryKey(), retry: false } });
-  const { data: notifications } = useListNotifications({ query: { queryKey: getListNotificationsQueryKey(), retry: false } });
-  const kids = (data?.children ?? []) as Kid[];
-  const [selected, setSelected] = useState<number | null>(() => { const v = Number(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('elo.kid') : 0); return v || null; });
-  const activeId = (selected && kids.some(k => k.id === selected) ? selected : null) ?? kids[0]?.id ?? null;
-  const { van, events, places, route: direta } = useChildVan(activeId);
-  const rota = useRota(activeId, !!van);
-  const route = useMemo(() => rotaNoMapa(rota) ?? direta, [rota, direta]);
-  const family = useFamilyLive(kids, kids.length > 1);
-  const now = useNow();
-  const faltas = useFaltas(activeId);
-  const routineResults = useQueries({ queries: kids.map(child => ({ queryKey: getListRoutinesQueryKey(child.id), queryFn: () => listRoutines(child.id), refetchInterval: 15_000 })) });
-  useEffect(() => { if (activeId) sessionStorage.setItem('elo.kid', String(activeId)); }, [activeId]);
-  if (isLoading) return <AppShell hideHeader><LoadingPage /></AppShell>;
-  if (isError || !data) return <AppShell hideHeader><ErrorState onRetry={() => refetch()} /></AppShell>;
-  const today = bahiaToday();
-  const unread = notifications?.filter(item => !item.read && avisoVisivel(item)).length ?? 0;
-  const kid = kids.find(k => k.id === activeId);
-  const name = kidName(kid);
-  const trip = tripStatus(van, events, kid, now);
-  const absent = !trip.onboard && absentNow(faltas.todayItem);
-  const status = absent ? { ...trip, headline: `${name} não vai hoje${faltas.todayItem?.period === 'volta' ? ' na volta' : faltas.todayItem?.period === 'ida' ? ' na ida' : ''}` } : trip;
-  const feed = routineResults.flatMap((result, i) => (result.data ?? []).filter(item => item.category === 'transport' && doTransporte(item) && item.date?.slice(0, 10) === today).map(item => ({ ...item, kid: kids[i] }))).sort((x, y) => y.time.localeCompare(x.time));
-  const lastFor = (id: number) => feed.find(item => item.kid?.id === id);
-  const firstName = data.user?.name?.split(' ')[0] || '';
-  const placeRows = ([['school', 'Escola', places.school], ['home', 'Casa', places.home]] as const).filter(([, , place]) => place);
-  const forYou = [
-    { href: '/trajeto', img: '/home/van.webp', label: 'Ao vivo', badge: status.live ? 'Ao vivo' : '' },
-    { href: '/rotina', img: '/home/relogio.webp', label: 'Histórico', badge: '' },
-    { href: '/criancas', img: '/home/pulseira.webp', label: 'Pulseira', badge: '' },
-    SO_TRANSPORTE ? { href: '/embarque', img: '/home/mochila.webp', label: 'Embarque', badge: '' } : { href: '/trajeto', img: '/home/mochila.webp', label: 'Escola', badge: '' },
-  ];
-  return <AppShell hideHeader><div className="space-y-7 pb-16">
-    <div className="flex items-center justify-between gap-3 lg:hidden">
-      <div className="flex items-center gap-2"><Logo alfa /></div>
-      <Link href="/notificacoes" className="relative flex shrink-0 items-center gap-1.5 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[14px] font-semibold" data-testid="link-home-avisos"><IconBell size={17} />Avisos{unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#ff3b30]" />}</Link>
-    </div>
-    <Link href="/trajeto" className="-mt-3 flex min-w-0 items-center gap-2 lg:mt-0" data-testid="link-home-status">
-      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.live ? 'bg-[#16c2ac] shadow-[0_0_0_4px_rgba(22,194,172,.2)]' : 'bg-foreground/25'}`} />
-      <span className="truncate text-[15px] font-semibold lg:text-[30px] lg:font-bold lg:tracking-[-.03em]">{kids.length ? (status.live ? status.headline : `Olá${firstName ? `, ${firstName}` : ''}`) : `Olá${firstName ? `, ${firstName}` : ''}`}</span>
-      <ChevronRight size={16} className="shrink-0 text-foreground/40" />
-    </Link>
-
-    {kids.length === 0 ? <Card><p className="font-display text-[24px] font-bold tracking-[-.02em]">Comece pelo seu filho</p><p className="mt-1 text-[16px] text-muted-foreground">Crie o perfil da criança e acompanhe ao vivo o transporte escolar: embarque, trajeto e desembarque.</p><Link href="/criancas" className="mt-5 inline-flex rounded-2xl bg-foreground px-5 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Adicionar criança</Link></Card> : <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8"><div className="space-y-7 lg:order-2">
-      <div className="kid-tabs -mx-5 -mt-2 flex gap-1 overflow-x-auto border-b border-foreground/10 px-3">{kids.map(child => { const on = child.id === activeId; return <button key={child.id} onClick={() => setSelected(child.id)} className={`kid-tab flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-[15px] font-semibold ${on ? 'kid-tab-on text-foreground' : 'text-muted-foreground'}`} data-testid={`button-home-child-${child.id}`}><Face kid={child} size={30} />{kidName(child)}</button>; })}</div>
-
-      <div className="space-y-3">
-        <Link href="/trajeto" onClick={() => sessionStorage.setItem('elo.trajeto', String(activeId))} className="where flex items-center gap-3 rounded-full py-2 pl-5 pr-2" data-testid="link-where">
-          <MapPin size={21} strokeWidth={2.4} className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate font-display text-[19px] font-bold tracking-[-.01em]">Onde está {name}?</span>
-          <span className="where-btn flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[14px] font-semibold">{status.live ? <><span className="h-2 w-2 rounded-full bg-[#16c2ac]" />Ao vivo</> : <><Clock3 size={15} />Ver mapa</>}</span>
-        </Link>
-        {placeRows.length > 0 && <div className="divide-y divide-foreground/10">{placeRows.map(([key, title, place]) => { const dest = !absent && route && route.to === key; return <Link key={key} href="/trajeto" className="flex items-center gap-3.5 py-3" data-testid={`row-place-${key}`}><span className="place-tile"><span>{key === 'home' ? <IconHomeSmall /> : <IconSchoolSmall />}</span></span><span className="min-w-0 flex-1"><strong className="block text-[16px] font-semibold">{title}</strong><small className="block truncate text-[13.5px] text-muted-foreground">{place?.label}</small></span>{dest && route ? <span className="shrink-0 text-[13.5px] font-semibold text-muted-foreground">{route.kind === 'live' ? `faltam ${kmText(route.distance)}` : kmText(route.distance)}</span> : <ChevronRight size={18} className="text-foreground/30" />}</Link>; })}</div>}
-      </div>
-
-      {van && activeId && <FaltaCard childId={activeId} name={name} faltas={faltas} />}
-
-      <section>
-        <h2 className="mb-3 font-display text-[22px] font-bold tracking-[-.01em]">Para você</h2>
-        <div className="grid grid-cols-4 gap-3">{forYou.map(item => <Link key={item.label} href={item.href} className="relative text-center" data-testid={`foryou-${item.label.toLowerCase()}`}>{item.badge && <span className="foryou-badge">{item.badge}</span>}<span className="foryou"><img src={item.img} alt="" loading="lazy" /></span><span className="mt-1.5 block text-[13.5px] font-semibold">{item.label}</span></Link>)}</div>
-      </section>
-
-      </div><div className="min-w-0 space-y-7">
-      <section>
-        <h2 className="mb-3 font-display text-[22px] font-bold tracking-[-.01em]">Ao vivo agora</h2>
-        {kids.length > 1 ? <div className="live-card h-[min(62vh,440px)] lg:h-[480px]" data-testid="card-live-family"><FamilyMap list={family ?? []} interactive={false} pad={{ top: 80, bottom: 60 + Math.min(kids.length, 3) * 72, left: 50, right: 50 }} /><button className="absolute inset-0 z-[4]" aria-label="Abrir todos no mapa" onClick={() => { sessionStorage.setItem('elo.trajeto', 'todos'); go('/trajeto'); }} /><div className="live-panel absolute inset-x-3 bottom-3 z-10 max-h-[60%] overflow-y-auto rounded-[20px] px-4 py-1 shadow-[0_10px_30px_-10px_rgba(0,0,0,.35)]">{family ? <FamilyRows list={family} onKid={id => { sessionStorage.setItem('elo.trajeto', String(id)); sessionStorage.setItem('elo.kid', String(id)); go('/trajeto'); }} /> : <div className="skeleton my-3 h-24 rounded-xl" />}</div></div> :
-        <Link href="/trajeto" className="live-card block h-[min(46vh,340px)] lg:h-[460px]" data-testid="card-live-trip">
-          {van || places.home || places.school ? <LiveMap van={van ?? null} kid={kid} places={places} route={route} inset={110} interactive={false} /> : <div className="map-bg absolute inset-0" />}
-          <div className="live-panel absolute inset-x-3 bottom-3 z-10 rounded-[20px] p-3.5 shadow-[0_10px_30px_-10px_rgba(0,0,0,.35)]">
-            <div className="flex items-center gap-3">
-              <Face kid={kid} size={44} />
-              <div className="min-w-0 flex-1"><p className="truncate text-[17px] font-bold leading-tight">{van === null && !status.last ? `Conectar ${name} ao transporte` : status.headline}</p><p className="mt-0.5 truncate text-[13.5px] text-muted-foreground">{van ? (status.live && !absent && routeLabel(route, name) ? routeLabel(route, name) : `Transporte${status.live ? ` · ${status.kmh} km/h` : ''}`) : van === null ? (status.last?.description || 'Use o código enviado pela empresa de transporte') : 'Carregando…'}</p></div>
-              <ChevronRight size={18} className="shrink-0 text-foreground/40" />
-            </div>
-          </div>
-        </Link>}
-      </section>
-
-      <section>
-        <h2 className="mb-3 font-display text-[22px] font-bold tracking-[-.01em]">Hoje com seus filhos</h2>
-        <div className="trip-cards -mx-5 flex gap-3 overflow-x-auto scroll-px-5 px-5 pb-1 lg:mx-0 lg:scroll-px-0 lg:px-0">{kids.map(child => { const last = lastFor(child.id); const k = readKind(last?.title); return <Link key={child.id} href="/trajeto" onClick={() => { sessionStorage.setItem('elo.kid', String(child.id)); sessionStorage.setItem('elo.trajeto', String(child.id)); }} className="w-[78%] max-w-[320px] shrink-0" data-testid={`trip-card-${child.id}`}><div className="trip-img"><img src={objectUrl(child.photoUrl) || TRIP_IMG[k]} alt="" loading="lazy" /><span className="trip-chip"><Face kid={child} size={22} />{last ? last.time : 'Sem leitura'}</span></div><p className="mt-2 truncate text-[16px] font-semibold">{last ? readSentence(kidName(child), last.title) : `${kidName(child)} ainda sem leitura hoje`}</p><p className="truncate text-[13.5px] text-muted-foreground">{last?.description || 'A pulseira avisa assim que for lida'}</p></Link>; })}</div>
-      </section>
-
-      <section>
-        <SectionTitle title="Atividade de hoje" action={<Link href="/rotina" className="text-[15px] font-semibold text-[#0f8f80]" data-testid="link-see-history">Histórico</Link>} />
-        <div className="group-ios">{feed.length ? feed.slice(0, 6).map(item => <div key={`${item.kid?.id}-${item.id}`} className="flex items-center gap-3.5 px-4 py-3.5" data-testid={`row-today-${item.id}`}><span className="relative shrink-0"><Face kid={item.kid} size={42} /><span className="absolute -bottom-1 -right-1 rounded-full ring-[2.5px] ring-card"><ReadIcon title={item.title} size={20} /></span></span><div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{readSentence(kidName(item.kid), item.title)}</p><p className="truncate text-[13px] text-muted-foreground">{item.description}</p></div><span className="text-[16px] font-semibold tabular-nums text-foreground/75">{item.time}</span></div>) : <p className="px-4 py-5 text-[15px] text-muted-foreground">Nenhuma leitura hoje. Quando a pulseira for lida no embarque e no desembarque, aparece aqui na hora.</p>}</div>
-      </section>
-    </div></div>}
-    <PromoAvisos />
-  </div></AppShell>;
-}
-
-function IconHomeSmall() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 2.6 11a1 1 0 0 0 1.3 1.5l.6-.5V20a1 1 0 0 0 1 1h4.3v-5.6h4.4V21h4.3a1 1 0 0 0 1-1v-8l.6.5a1 1 0 0 0 1.3-1.5Z" /></svg>; }
-function IconSchoolSmall() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1.5 8.5 12 14l8.5-4.45V16h2V8.5Zm-6.5 9.3V16c0 1.9 2.9 3.6 6.5 3.6s6.5-1.7 6.5-3.6v-3.7L12 15.7Z" /></svg>; }
-
-function ChildMini({ child }: { child: Child }) {
-  return <Link href={`/criancas/${child.id}`} className="group flex items-center gap-3 rounded-xl p-3 transition hover:bg-muted" data-testid={`card-child-mini-${child.id}`}><span className="grid h-11 w-11 place-items-center rounded-2xl text-lg font-bold" style={{ background: child.accent || 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }}>{(child.preferredName || child.name).slice(0, 1)}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{child.preferredName || child.name}</strong><small className="mt-0.5 block truncate text-xs text-muted-foreground">{child.nextEvent || 'Tudo em dia'}</small></span><ChevronRight size={17} className="text-muted-foreground transition group-hover:translate-x-1" /></Link>;
-}
-
-function QuickActions({ open, onToggle, onNavigate }: { open: boolean; onToggle: () => void; onNavigate: (path: string) => void }) {
-  const actions = [
-    { label: 'Nova tarefa', href: '/casa', Icon: CheckCircle2 },
-    { label: 'Rotina da casa', href: '/casa', Icon: CalendarClock },
-    { label: 'Gerar link', href: '/acessos', Icon: Send },
-    { label: 'Adicionar criança', href: '/criancas', Icon: UserRound },
-    { label: 'Ver notificações', href: '/notificacoes', Icon: Bell },
-  ];
-  return <div className="fixed bottom-24 right-5 z-30 flex flex-col items-end gap-3 sm:bottom-8 sm:right-8">{open && <div className="w-64 rounded-2xl border border-border bg-card p-2 shadow-2xl"><p className="px-3 pb-2 pt-1 font-data text-[10px] font-bold tracking-[.18em] text-muted-foreground">AÇÕES RÁPIDAS</p>{actions.map(({ label, href, Icon }) => <button key={label} onClick={() => onNavigate(href)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition hover:bg-muted" data-testid={`quick-action-${label.toLowerCase().replaceAll(' ', '-')}`}><span className="grid h-8 w-8 place-items-center rounded-xl bg-secondary text-secondary-foreground"><Icon size={16} /></span><span className="flex-1">{label}</span><ChevronRight size={15} className="text-muted-foreground" /></button>)}</div>}<button onClick={onToggle} aria-label={open ? 'Fechar ações rápidas' : 'Abrir ações rápidas'} className="grid h-14 w-14 place-items-center rounded-[21px] bg-primary text-primary-foreground shadow-xl transition hover:scale-105" data-testid="button-quick-actions"><span className="relative block h-6 w-9"><span className="absolute left-0 top-1 h-5 w-5 rounded-full border-2 border-current" /><span className="absolute right-0 top-1 h-5 w-5 rounded-full border-2 border-current" /></span>{open ? <X size={18} /> : <Plus className="absolute" size={16} />}</button></div>;
-}
-
-const relationshipOptions = ['Mãe', 'Pai', 'Avó/Avô', 'Tutor(a)', 'Outro responsável'];
+/** As telas de dentro já nascem na moldura (Moldura, lá embaixo). Fica para quem recebe AppShell por fora. */
+function AppShell({ children }: { children: React.ReactNode }) { return <>{children}</>; }
 
 function CirclePage() {
   const { data: members, isLoading, isError, refetch } = useListFamilyMembers({ query: { queryKey: getListFamilyMembersQueryKey() } });
@@ -292,7 +137,7 @@ function CirclePage() {
   if (isError) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
   const list = members ?? [];
   return <AppShell><div className="stagger">
-    <PageHeader eyebrow="quem acompanha" title="Pessoas" description="Pai, mãe e avós: cada um acompanha a van no próprio celular." action={<Button onClick={openCreate} data-testid="button-add-circle-member"><Plus size={17} /> Criar acesso</Button>} />
+    <PageHeader title="Pessoas" description="Pai, mãe e avós: cada um acompanha a van no próprio celular." action={<Button onClick={openCreate} data-testid="button-add-circle-member"><Plus size={17} /> Criar acesso</Button>} />
     <div className="mb-6 flex flex-wrap gap-3">{!SO_TRANSPORTE && <Link href="/acessos" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-muted"><LockKeyhole size={16} /> Links temporários</Link>}<span className="rounded-xl bg-accent/40 px-4 py-2.5 text-sm font-semibold text-accent-foreground">{list.length} {list.length === 1 ? 'pessoa' : 'pessoas'} com conta</span></div>
     {list.length ? <div className="grid gap-4 md:grid-cols-2">{list.map(member => <Card key={member.id} className="flex items-start gap-4"><span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent text-lg font-bold text-accent-foreground">{member.name.slice(0, 1).toUpperCase()}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-display text-xl font-bold">{member.name}</h2><p className="mt-1 text-sm text-primary">{member.relationship}</p></div><div className="flex gap-1"><button className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => openEdit(member)} aria-label={`Editar ${member.name}`}><Pencil size={16} /></button><button className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => { if (window.confirm(`Remover ${member.name} do círculo?`)) remove.mutate({ memberId: member.id }, { onSuccess: () => { show('Pessoa removida.'); void refetch(); } }); }} aria-label={`Remover ${member.name}`}><Trash2 size={16} /></button></div></div><p className="mt-3 truncate text-sm text-muted-foreground">{member.email}</p><p className="mt-1 text-sm text-muted-foreground">{member.phone}</p></div></Card>)}</div> : <EmptyState title="Seu círculo começa aqui" text="Crie um acesso para outro responsável acompanhar o cuidado com uma conta própria." action={<Button onClick={openCreate}><Plus size={17} /> Criar acesso</Button>} />}
     <Card className="mt-6 border-primary/15 bg-primary/[.03]"><div className="flex items-start gap-3"><ShieldCheck size={20} className="mt-0.5 shrink-0 text-primary" /><div><h2 className="font-display text-lg font-bold">Uma conta para cada responsável</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">A pessoa entra com o próprio e-mail e senha.{!SO_TRANSPORTE && ' Para escola, cuidador ou um acesso pontual, use um link temporário separado.'}</p></div></div></Card>
@@ -301,102 +146,7 @@ function CirclePage() {
   </div></AppShell>;
 }
 
-function MenuPage() {
-  const [, setLocation] = useLocation();
-  const { data: me } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  const caregiver = me?.role === 'caregiver';
-  const all = [
-    { href: '/casa', icon: IconCasa, title: 'Casa', text: 'Rotina, agenda e tarefas de quem cuida', tile: 'tile-amber' },
-    { href: '/criancas', icon: IconHeart, title: 'Crianças', text: 'Perfil e dados de cada criança', tile: 'tile-coral' },
-    { href: '/embarque', icon: MapPin, title: 'Embarque', text: 'Casa, condomínio ou ponto de encontro', tile: 'tile-amber' },
-    { href: '/plano', icon: Check, title: 'Plano', text: 'Situação, renovação e pagamentos', tile: 'tile-teal' },
-    { href: '/pessoas', icon: IconPeople, title: 'Pessoas', text: 'Quem mais acompanha o transporte', tile: 'tile-blue' },
-    { href: '/indique', icon: HandCoins, title: 'Indique e ganhe', text: 'Desconto no seu plano a cada família', tile: 'tile-teal' },
-    { href: '/configuracoes', icon: IconUser, title: 'Conta', text: 'Foto, dados, avisos, senha e excluir conta', tile: 'tile-ink' },
-    { href: '/notificacoes', icon: IconBell, title: 'Notificações', text: 'Avisos de cada leitura da pulseira', tile: 'tile-red' },
-    { href: '/acessos', icon: IconLink, title: 'Links temporários', text: 'Acessos com prazo e permissões', tile: 'tile-teal' },
-    { href: '/termos', icon: IconDoc, title: 'Termos de uso', text: 'Como o ELO funciona', tile: 'tile-gray' },
-    { href: '/privacidade', icon: IconShield, title: 'Privacidade', text: 'Proteção dos seus dados', tile: 'tile-gray' },
-  ];
-  const hidden = [...(caregiver ? ['/pessoas', '/acessos', '/indique', '/embarque', '/plano'] : []), ...(SO_TRANSPORTE ? ['/casa', '/acessos'] : [])];
-  const pick = (...paths: string[]) => all.filter(item => paths.includes(item.href) && !hidden.includes(item.href));
-  const groups = [pick('/casa', '/criancas', '/embarque', '/pessoas'), pick('/plano', '/indique'), pick('/configuracoes', '/notificacoes', '/acessos'), pick('/termos', '/privacidade')].filter(group => group.length);
-  return <AppShell><div className="stagger"><div className="mb-6 flex max-w-2xl items-center justify-between lg:max-w-none"><h1 className="text-[34px] font-bold leading-[1.08] tracking-[-.03em] md:text-[44px]">Menu</h1><ThemeSwitch /></div><div className="grid max-w-2xl gap-6 lg:max-w-none lg:grid-cols-2 lg:items-start">{groups.map((group, gi) => <div key={gi} className="group-ios">{group.map(item => { const Icon = item.icon; return <button key={item.href} onClick={() => setLocation(item.href)} className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-foreground/[.04]" data-testid={`menu-${item.title.toLowerCase().replaceAll(' ', '-')}`}><span className={`tile ${item.tile}`}><Icon size={19} strokeWidth={2} /></span><span className="min-w-0 flex-1"><strong className="block text-[16px] font-semibold">{item.title}</strong><small className="block truncate text-[13px] text-muted-foreground">{item.text}</small></span><ChevronRight size={18} className="text-foreground/30" /></button>; })}</div>)}</div></div></AppShell>;
-}
-
-function ChildrenPage() {
-  const { data: children, isLoading, isError, refetch } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
-  const create = useCreateChild();
-  const qc = useQueryClient();
-  const { show, notice } = useNotice();
-  const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', preferredName: '', birthDate: '', allergies: '', notes: '' });
-  const [newPhoto, setNewPhoto] = useState('');
-  const save = () => {
-    if (!form.name.trim()) { show('Informe o nome completo'); return; }
-    if (!form.birthDate) { show('Informe a data de nascimento'); return; }
-    create.mutate({ data: { ...form, photoUrl: newPhoto || undefined } }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListChildrenQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); setForm({ name: '', preferredName: '', birthDate: '', allergies: '', notes: '' }); setNewPhoto(''); setFormOpen(false); show('Perfil criado com cuidado'); } });
-  };
-  if (isLoading) return <AppShell><LoadingPage /></AppShell>;
-  if (isError) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
-  return <AppShell><div className="stagger"><PageHeader title="Crianças" description="Quem usa a pulseira no transporte." action={<Button className="self-start !rounded-full" onClick={() => setFormOpen(value => !value)} data-testid="button-open-child-form"><Plus size={17} /> Nova criança</Button>} />
-     {formOpen && <Card className="mb-6 border-secondary/60 bg-secondary/10"><div className="mb-5 flex items-center justify-between"><div><h2 className="font-display text-xl font-bold">Nova criança</h2><p className="mt-1 text-sm text-muted-foreground">Nome, foto e nascimento. A pulseira vem em seguida.</p></div><button onClick={() => setFormOpen(false)} className="rounded-lg p-2 hover:bg-secondary/40" data-testid="button-close-child-form"><X size={18} /></button></div><div className="mb-5"><PhotoPicker label="foto da criança" photoUrl={newPhoto} fallback="🧒" onUploaded={setNewPhoto} show={show} /></div><div className="grid gap-4 md:grid-cols-3"><Field label="Nome completo" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Como está na certidão" data-testid="input-child-name" /><Field label="Como prefere chamar" value={form.preferredName} onChange={e => setForm({ ...form, preferredName: e.target.value })} placeholder="Opcional" data-testid="input-child-preferred-name" /><Field label="Data de nascimento" type="date" value={form.birthDate} onChange={e => setForm({ ...form, birthDate: e.target.value })} data-testid="input-child-birth-date" /></div>{!SO_TRANSPORTE && <div className="mt-4 grid gap-4 md:grid-cols-2"><TextField label="Alergias" value={form.allergies} onChange={e => setForm({ ...form, allergies: e.target.value })} placeholder="Ex.: amendoim, dipirona, nenhuma" data-testid="input-child-allergies" /><TextField label="Uma nota importante" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="Algo que ajude quem cuida..." data-testid="input-child-notes" /></div>}<div className="mt-5 flex justify-end"><Button onClick={save} disabled={!form.name.trim() || create.isPending} data-testid="button-save-child">{create.isPending ? 'Salvando...' : 'Salvar perfil'}</Button></div></Card>}
-     {children?.length ? <div className="grid gap-3 md:grid-cols-2">{children.map(child => <Link key={child.id} href={`/criancas/${child.id}`} className="lift flex items-center gap-4 rounded-[24px] bg-card p-3.5 pr-4 shadow-[0_1px_2px_rgba(11,31,30,.04),0_12px_32px_-22px_rgba(11,31,30,.35)]" data-testid={`link-child-${child.id}`}><Face kid={child as Kid} size={68} /><span className="min-w-0 flex-1"><b className="block truncate text-[20px] font-bold tracking-[-.025em]">{child.preferredName || child.name}</b>{subNome(child) && <small className="mt-0.5 block truncate text-[14.5px] text-muted-foreground">{subNome(child)}</small>}</span><ChevronRight size={20} className="shrink-0 text-foreground/35" /></Link>)}</div> : <EmptyState title="Ainda não há crianças aqui" text="Crie o perfil do seu filho, vincule a pulseira e acompanhe a van ao vivo." action={<Button onClick={() => setFormOpen(true)} data-testid="button-empty-add-child"><Plus size={17} /> Criar primeiro perfil</Button>} />}
-  </div><Notice message={notice} /></AppShell>;
-}
-
-/** Foto grande do perfil: toque para colocar ou trocar. */
-function FotoCrianca({ child, onDone, show }: { child: { id: number; name: string; preferredName?: string | null; photoUrl?: string | null }; onDone: () => void; show: (m: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  const pick = async (file?: File) => {
-    if (!file) return;
-    setBusy(true);
-    try { const objectPath = await uploadObject(file); const r = await fetch(`/api/children/${child.id}/photo`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ objectPath }) }); if (!r.ok) throw new Error(); onDone(); show('Foto salva'); } catch { show('Não foi possível enviar a foto'); } finally { setBusy(false); }
-  };
-  return <label className="relative block shrink-0 cursor-pointer"><span className="grid h-[92px] w-[92px] place-items-center overflow-hidden rounded-full bg-accent text-[34px] font-bold text-accent-foreground">{child.photoUrl ? <img src={objectUrl(child.photoUrl)} alt={`Foto de ${child.preferredName || child.name}`} className={`h-full w-full object-cover ${busy ? 'opacity-40' : ''}`} /> : (child.preferredName || child.name).slice(0, 1)}</span><span className="absolute -bottom-0.5 -right-0.5 grid h-9 w-9 place-items-center rounded-full border-[3px] border-background bg-[#0f8f80] text-white"><Camera size={16} /></span><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} aria-label="Colocar foto da criança" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} data-testid="input-child-photo" /></label>;
-}
-
-function ChildPage() {
-  const { id } = useParams<{ id: string }>();
-  const childId = Number(id);
-  const { data: child, isLoading, isError, refetch } = useGetChild(childId, { query: { enabled: !!childId, queryKey: getGetChildQueryKey(childId) } });
-  const update = useUpdateChild();
-  const del = useDeleteChild();
-  const [, go] = useLocation();
-  const createContact = useCreateContact();
-  const createCare = useCreateCare();
-  const qc = useQueryClient();
-  const { show, notice } = useNotice();
-  const [editing, setEditing] = useState(false);
-  const [contactOpen, setContactOpen] = useState(false);
-  const [careOpen, setCareOpen] = useState(false);
-  const [profile, setProfile] = useState({ name: '', preferredName: '', birthDate: '', notes: '' });
-  const [contact, setContact] = useState({ name: '', relationship: '', phone: '', notes: '' });
-  const [care, setCare] = useState({ title: '', description: '', category: 'atenção', time: '' });
-  const startEdit = () => { if (!child) return; setProfile({ name: child.name, preferredName: child.preferredName || '', birthDate: child.birthDate || '', notes: child.notes || '' }); setEditing(true); };
-  if (isLoading) return <AppShell><LoadingPage /></AppShell>;
-  if (isError || !child) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
-  const saveProfile = () => update.mutate({ childId, data: profile }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetChildQueryKey(childId) }); qc.invalidateQueries({ queryKey: getListChildrenQueryKey() }); setEditing(false); show('Perfil atualizado'); } });
-  return <AppShell><div className="stagger"><Link href="/criancas" className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary" data-testid="link-back-children">← Crianças</Link><div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div className="flex items-center gap-4"><FotoCrianca child={child} show={show} onDone={() => { qc.invalidateQueries({ queryKey: getGetChildQueryKey(childId) }); qc.invalidateQueries({ queryKey: getListChildrenQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); }} /><div className="min-w-0"><h1 className="text-[34px] font-bold leading-[1.05] tracking-[-.04em]">{child.preferredName || child.name}</h1>{subNome(child) && <p className="mt-1.5 text-[15px] text-muted-foreground">{subNome(child)}</p>}</div></div><div className="flex gap-2"><Button variant="ghost" onClick={startEdit} data-testid="button-edit-child"><Pencil size={16} /> Editar perfil</Button><Link href="/pessoas" className="inline-flex items-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-sm font-semibold text-secondary-foreground" data-testid="link-share-child"><Send size={16} /> Compartilhar</Link></div></div>
-    <div className="grid gap-6 lg:grid-cols-[1.05fr_1fr]"><Card><SectionTitle title="Sobre" />{editing ? <div className="space-y-4"><Field label="Nome completo" value={profile.name} onChange={e => setProfile({ ...profile, name: e.target.value })} data-testid="input-edit-child-name" /><Field label="Nome preferido" value={profile.preferredName} onChange={e => setProfile({ ...profile, preferredName: e.target.value })} data-testid="input-edit-child-preferred" /><Field label="Nascimento" type="date" value={profile.birthDate} onChange={e => setProfile({ ...profile, birthDate: e.target.value })} data-testid="input-edit-child-date" />{!SO_TRANSPORTE && <TextField label="Notas" value={profile.notes} onChange={e => setProfile({ ...profile, notes: e.target.value })} data-testid="input-edit-child-notes" />}<div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setEditing(false)} data-testid="button-cancel-edit">Cancelar</Button><Button onClick={saveProfile} disabled={update.isPending} data-testid="button-save-edit">{update.isPending ? 'Salvando...' : 'Salvar alterações'}</Button></div></div> : <div className="space-y-5"><InfoLine icon={CalendarClock} label="Nascimento" value={formatDate(child.birthDate)} />{!SO_TRANSPORTE && <InfoLine icon={Heart} label="Nota de cuidado" value={child.notes || 'Nenhuma nota adicionada'} />}</div>}</Card>{!SO_TRANSPORTE && <Card><SectionTitle title="Pessoas autorizadas" action={<Link href="/pessoas" className="text-xs font-semibold text-primary" data-testid="link-authorized-people">Gerenciar</Link>} />{child.authorizedPeople?.length ? <div className="space-y-3">{child.authorizedPeople.map((person, i) => <div key={`${person.name}-${i}`} className="flex items-center gap-3 rounded-xl bg-muted/60 p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground">{person.name.slice(0, 1)}</span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{person.name}</p><p className="text-xs text-muted-foreground">{person.role}</p></div><Badge tone={person.status === 'active' ? 'good' : 'neutral'}>{person.status}</Badge></div>)}</div> : <p className="rounded-xl bg-muted/60 p-4 text-sm leading-relaxed text-muted-foreground">Nenhuma pessoa tem acesso agora. Compartilhe somente quando for necessário.</p>}</Card>}</div>
-    {!SO_TRANSPORTE && <div className="mt-6 grid gap-6 lg:grid-cols-2"><Card><SectionTitle title="Contatos importantes" action={<Button variant="ghost" className="px-2" onClick={() => setContactOpen(value => !value)} data-testid="button-add-contact"><Plus size={16} /> Adicionar</Button>} />{contactOpen && <div className="mb-5 space-y-3 rounded-xl border border-border bg-muted/40 p-4"><Field label="Nome" value={contact.name} onChange={e => setContact({ ...contact, name: e.target.value })} data-testid="input-contact-name" /><div className="grid gap-3 sm:grid-cols-2"><Field label="Relação" value={contact.relationship} onChange={e => setContact({ ...contact, relationship: e.target.value })} data-testid="input-contact-relationship" /><Field label="Telefone" value={contact.phone} onChange={e => setContact({ ...contact, phone: e.target.value })} data-testid="input-contact-phone" /></div><TextField label="Observação" value={contact.notes} onChange={e => setContact({ ...contact, notes: e.target.value })} data-testid="input-contact-notes" /><Button onClick={() => createContact.mutate({ childId, data: contact }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetChildQueryKey(childId) }); setContactOpen(false); setContact({ name: '', relationship: '', phone: '', notes: '' }); show('Contato adicionado'); } })} disabled={!contact.name || !contact.relationship || !contact.phone} data-testid="button-save-contact">Salvar contato</Button></div>}{child.contacts?.length ? <div className="space-y-2">{child.contacts.map(item => <div key={item.id} className="flex items-center gap-3 rounded-xl border border-border/70 p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary"><Phone size={15} /></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">{item.relationship} · {item.phone}</p></div><ChevronRight size={16} className="text-muted-foreground" /></div>)}</div> : !contactOpen && <p className="text-sm text-muted-foreground">Adicione quem deve ser encontrado rapidamente.</p>}</Card>
-      <Card><SectionTitle title="Cuidados" action={<Button variant="ghost" className="px-2" onClick={() => setCareOpen(value => !value)} data-testid="button-add-care"><Plus size={16} /> Adicionar</Button>} />{careOpen && <div className="mb-5 space-y-3 rounded-xl border border-border bg-muted/40 p-4"><Field label="Título" value={care.title} onChange={e => setCare({ ...care, title: e.target.value })} data-testid="input-care-title" /><TextField label="Descrição" value={care.description} onChange={e => setCare({ ...care, description: e.target.value })} data-testid="input-care-description" /><div className="grid gap-3 sm:grid-cols-2"><Field label="Categoria" value={care.category} onChange={e => setCare({ ...care, category: e.target.value })} data-testid="input-care-category" /><Field label="Horário" type="time" value={care.time} onChange={e => setCare({ ...care, time: e.target.value })} data-testid="input-care-time" /></div><Button onClick={() => createCare.mutate({ childId, data: care }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getGetChildQueryKey(childId) }); setCareOpen(false); setCare({ title: '', description: '', category: 'atenção', time: '' }); show('Cuidado adicionado'); } })} disabled={!care.title || !care.description} data-testid="button-save-care">Salvar cuidado</Button></div>}{child.care?.length ? <div className="space-y-2">{child.care.map(item => <div key={item.id} className="rounded-xl border border-border/70 p-3"><div className="flex items-start gap-3"><span className="mt-0.5 text-primary"><Heart size={16} /></span><div className="min-w-0 flex-1"><div className="flex justify-between gap-2"><p className="text-sm font-semibold">{item.title}</p>{item.time && <span className="font-data text-[10px] text-muted-foreground">{item.time}</span>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.description}</p></div></div></div>)}</div> : !careOpen && <p className="text-sm text-muted-foreground">Registre detalhes que fazem o dia fluir melhor.</p>}</Card></div>}
-    <BandCard childId={childId} name={child.preferredName || child.name} />
-    <ParentFicha childId={childId} name={child.preferredName || child.name} />
-    <ChildDocs childId={childId} documents={((child as unknown as { documents?: Doc[] }).documents ?? [])} onChanged={() => qc.invalidateQueries({ queryKey: getGetChildQueryKey(childId) })} />
-    <button className="mt-6 flex items-center gap-2 px-1 py-2 text-[15px] font-semibold text-destructive" onClick={() => { if (window.confirm(`Remover o perfil de ${child.preferredName || child.name}? O histórico e os documentos saem junto.`)) del.mutate({ childId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListChildrenQueryKey() }); qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); go('/criancas'); } }); }} data-testid="button-delete-child"><Trash2 size={17} /> Remover perfil</button>
-  </div><Notice message={notice} /></AppShell>;
-}
-
-/** Segunda linha do nome: o nome completo, se for diferente do apelido; senão, a idade. */
-function subNome(c: { name: string; preferredName?: string | null; birthDate?: string | null }) {
-  if (c.preferredName && c.preferredName.trim().toLowerCase() !== c.name.trim().toLowerCase()) return c.name;
-  if (!c.birthDate) return '';
-  const [y, m, d] = c.birthDate.slice(0, 10).split('-').map(Number), n = new Date();
-  const age = n.getFullYear() - y - (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d) ? 1 : 0);
-  return age >= 1 && age < 30 ? `${age} ${age === 1 ? 'ano' : 'anos'}` : '';
-}
-
+const relationshipOptions = ['Mãe', 'Pai', 'Avó/Avô', 'Tutor(a)', 'Outro responsável'];
 function InfoLine({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) { return <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-muted text-primary"><Icon size={16} /></span><div><p className="font-data text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-0.5 text-sm font-semibold">{value}</p></div></div>; }
 
 function RoutinePage() {
@@ -488,50 +238,7 @@ function NotificationsPage() {
   if (isLoading) return <AppShell><LoadingPage /></AppShell>;
   if (isError) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
   const unread = notifications?.filter(item => !item.read).length || 0;
-  return <AppShell><div className="stagger"><PageHeader title="Notificações" description="Embarque, desembarque, chegada da van e o que o motorista registrou." action={<div className="flex items-center justify-between gap-3"><span className="text-[15px] font-semibold text-muted-foreground" data-testid="text-unread">{unread === 0 ? 'Tudo lido' : unread === 1 ? '1 não lida' : `${unread} não lidas`}</span>{unread > 0 && <Button variant="ghost" onClick={() => markAll.mutate(undefined, { onSuccess: () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() }) })} disabled={markAll.isPending} data-testid="button-mark-all-notifications">{markAll.isPending ? 'Atualizando...' : 'Marcar todas como lidas'}</Button>}</div>} />{notifications?.length ? <div className="group-ios">{notifications.map(item => { const alerta = item.type === 'incident' || item.type === 'found' || item.type === 'vanalert' || item.type === 'onboard' || item.type === 'missed'; const link = (item as { link?: string | null }).link; const lida = () => { if (!item.read) mark.mutate({ notificationId: item.id }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() }) }); }; return <div key={item.id} className="relative flex items-start gap-3.5 px-4 py-4" onClick={lida} data-testid={`notification-${item.id}`}><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${alerta ? 'bg-destructive/10 text-destructive' : 'bg-accent text-accent-foreground'}`}>{alerta ? <CircleAlert size={18} /> : <Bell size={18} />}</span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><p className={`text-[16px] leading-snug ${item.read ? 'font-medium' : 'font-bold'}`}>{item.title}</p>{!item.read && <button onClick={e => { e.stopPropagation(); lida(); }} className="-m-2.5 shrink-0 p-2.5" aria-label="Marcar como lida" data-testid={`button-read-notification-${item.id}`}><span className="block h-2.5 w-2.5 rounded-full bg-[#ff3b30]" /></button>}</div><p className="mt-1 text-[15px] leading-relaxed text-foreground/75">{item.message}</p>{link && <Link href={link} className="mt-2.5 inline-flex min-h-[38px] items-center rounded-full bg-[#0f8f80] px-4 text-[14px] font-semibold text-white" data-testid={`link-notification-${item.id}`}>{link.startsWith('/plano') ? 'Ver o plano' : 'Ver o aviso'}</Link>}<p className="mt-1.5 text-[13px] text-muted-foreground">{formatDate(item.createdAt, true)}</p></div></div>; })}</div> : <EmptyState title="Tudo em silêncio" text="Quando houver algo importante para o seu círculo, aparecerá aqui." />}</div></AppShell>;
-}
-
-function AuthLayout({ children, title, text }: { children: React.ReactNode; eyebrow?: string; title: string; text: string }) {
-  return <div className="noise grid min-h-[100dvh] bg-background lg:grid-cols-[.9fr_1.1fr]"><div className="relative hidden overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between"><img src={loginHero} alt="" className="absolute inset-0 h-full w-full object-cover" /><span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(200deg,rgba(6,34,38,.5)_0%,rgba(6,34,38,.2)_35%,rgba(6,34,38,.88)_88%)]" /><div className="relative z-10 flex items-center gap-2.5"><Logo light animateMark alfa /></div><div className="relative z-10 max-w-md"><p className="mb-4 text-[16px] font-semibold text-white">Transporte escolar com segurança</p><h1 className="brand-font text-6xl font-bold leading-[.95] text-white tracking-[-.06em]">Saiba onde<br />seu filho<br />está.</h1><p className="mt-6 max-w-xs text-[17px] leading-relaxed text-white">A pulseira registra o embarque e o desembarque. Você acompanha a van ao vivo.</p></div><p className="relative z-10 text-[14px] text-white">ELO Criança</p></div><div className="flex items-center justify-center p-6 md:p-12"><div className="w-full max-w-[420px]"><div className="mb-10 flex items-center gap-2.5 lg:hidden"><Logo animateMark alfa /></div><h2 className="brand-font text-4xl font-bold tracking-[-.045em]">{title}</h2><p className="mt-3 max-w-sm text-[16px] leading-relaxed text-muted-foreground">{text}</p>{children}<div className="mt-8 flex justify-center"><ThemeSwitch /></div></div></div></div>;
-}
-
-function LoginMotionScreen() {
-  return <div className="noise grid min-h-[100dvh] place-items-center bg-background px-6" data-testid="login-loading"><div className="text-center"><EloSymbol className="login-motion-mark mx-auto h-[86px] w-auto text-[#04C6BF]" /><h1 className="mt-7 font-display text-3xl font-bold tracking-[-.04em]">Entrando no ELO</h1><p className="mt-2 text-sm text-muted-foreground">Abrindo o seu painel…</p></div></div>;
-}
-
-function LoginPage() {
-  const login = useLogin();
-  const [, setLocation] = useLocation();
-  const [form, setForm] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
-  const [accessOpen, setAccessOpen] = useState(false);
-  const [forgot, setForgot] = useState(false);
-  const [intro, setIntro] = useState(() => !jaViu() && ['', '?volta=%2F'].includes(window.location.search) && window.matchMedia('(max-width: 1023px)').matches);
-  const [accessLink, setAccessLink] = useState('');
-  const [accessError, setAccessError] = useState('');
-  const openExternalAccess = () => {
-    try {
-      const parsed = new URL(accessLink.trim(), window.location.origin);
-      if (!parsed.pathname.includes('/access/')) throw new Error('invalid');
-      setLocation(`${parsed.pathname}${parsed.search}${parsed.hash}`);
-    } catch {
-      setAccessError('Cole um link de acesso válido enviado por quem cuida da criança.');
-    }
-  };
-  if (login.isPending) return <LoginMotionScreen />;
-  // Primeira vez no celular: apresenta o app antes de pedir e-mail e senha.
-  if (intro) return <BoasVindas principal={{ texto: 'Criar minha conta', fazer: () => setLocation('/cadastro') }} secundario={{ texto: 'Já tenho conta', fazer: () => setIntro(false) }} />;
-  return <AuthLayout eyebrow="bem-vindo de volta" title={forgot ? 'Senha nova.' : 'Entre no seu espaço.'} text={forgot ? 'Diga o e-mail da conta para criar outra senha.' : 'Acompanhe a van do seu filho ao vivo.'}>{forgot ? <div className="mt-8"><Forgot kind="familia" email={form.email} onBack={() => setForgot(false)} /></div> : <><form className="mt-8 space-y-4" onSubmit={e => { e.preventDefault(); setError(''); login.mutate({ data: form }, { onSuccess: () => { tocar('abertura'); const back = new URLSearchParams(window.location.search).get('volta'); setLocation(back && back.startsWith('/') && !back.startsWith('//') ? back : '/'); }, onError: () => setError('E-mail ou senha não conferem.') }); }}><Field label="E-mail" type="email" autoComplete="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="voce@exemplo.com" required data-testid="input-login-email" /><Field label="Senha" type="password" autoComplete="current-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="Sua senha" required data-testid="input-login-password" />{error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="status-login-error">{error}</p>}<Button className="mt-2 w-full py-3.5" disabled={login.isPending} type="submit" data-testid="button-login">{login.isPending ? 'Entrando...' : 'Entrar no ELO'}</Button><button type="button" className="w-full py-1 text-[15px] font-semibold underline" onClick={() => setForgot(true)} data-testid="button-forgot">Esqueci minha senha</button></form>{!SO_TRANSPORTE && <><div className="my-7 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.16em] text-muted-foreground/70"><span className="h-px flex-1 bg-border" /><span>ou</span><span className="h-px flex-1 bg-border" /></div><div className="rounded-2xl border border-primary/20 bg-accent/35 p-4"><div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ExternalLink size={17} /></span><div className="min-w-0"><h3 className="text-sm font-bold">Você recebeu um link?</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Quem cuida da criança pode compartilhar só o essencial com você. Não é preciso criar uma conta.</p></div></div>{!accessOpen ? <Button variant="secondary" className="mt-4 w-full" onClick={() => { setAccessOpen(true); setAccessError(''); }} data-testid="button-open-external-access">Tenho um link de acesso</Button> : <div className="mt-4 space-y-3"><Field label="Cole o link recebido" type="url" value={accessLink} onChange={e => { setAccessLink(e.target.value); setAccessError(''); }} placeholder="https://.../access/..." autoComplete="url" data-testid="input-external-access-link" />{accessError && <p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive" data-testid="status-external-access-error">{accessError}</p>}<div className="flex gap-2"><Button variant="ghost" className="flex-1" onClick={() => setAccessOpen(false)} data-testid="button-cancel-external-access">Cancelar</Button><Button className="flex-1" onClick={openExternalAccess} disabled={!accessLink.trim()} data-testid="button-open-external-access-link">Abrir acesso</Button></div></div>}</div></>}<p className="mt-7 text-center text-sm text-muted-foreground">Ainda não tem conta? <Link href="/cadastro" className="font-semibold text-primary hover:underline" data-testid="link-register">Criar conta</Link></p><p className="mt-10 text-center text-xs leading-relaxed text-muted-foreground">Ao entrar, você confirma que leu nossos <Link href="/termos" className="underline" data-testid="link-login-terms">termos provisórios</Link>.</p></>}</AuthLayout>;
-}
-
-const familyRelationships = ['Mãe', 'Pai', 'Avó/Avô', 'Tutor(a)', 'Outro responsável'] as const;
-
-function RegisterPage() {
-  const register = useRegister();
-  const [, setLocation] = useLocation();
-  const [form, setForm] = useState({ name: '', email: '', phone: '', relationship: 'Mãe' as 'Mãe' | 'Pai' | 'Avó/Avô' | 'Tutor(a)' | 'Outro responsável', password: '', termsAccepted: false });
-  const [error, setError] = useState('');
-  return <AuthLayout eyebrow="crie sua conta" title="Acompanhe o transporte." text="Leva um minuto. Depois é só cadastrar seu filho e vincular a pulseira."><form className="mt-8 space-y-4" onSubmit={e => { e.preventDefault(); if (!form.termsAccepted) { setError('Aceite os termos provisórios para continuar.'); return; } register.mutate({ data: form }, { onSuccess: () => setLocation('/onboarding'), onError: () => setError('Não foi possível criar sua conta agora.') }); }}><Field label="Seu nome" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Como podemos chamar você?" required data-testid="input-register-name" /><Field label="E-mail" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="voce@exemplo.com" required data-testid="input-register-email" /><div className="grid gap-4 sm:grid-cols-2"><Field label="Celular" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+55 ..." required data-testid="input-register-phone" /><Field label="Senha" type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="6 caracteres ou mais" required data-testid="input-register-password" /></div><label className="block text-xs font-semibold">Seu vínculo com a criança<div className="mt-2 flex flex-wrap gap-2">{familyRelationships.map(item => <button type="button" key={item} onClick={() => setForm({ ...form, relationship: item })} className={`rounded-full border px-3 py-2 text-xs font-semibold ${form.relationship === item ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background text-foreground'}`} data-testid={`button-relationship-${item.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`}>{item}</button>)}</div></label><label className="flex items-start gap-2.5 pt-2 text-xs leading-relaxed text-muted-foreground"><input type="checkbox" checked={form.termsAccepted} onChange={e => setForm({ ...form, termsAccepted: e.target.checked })} className="mt-0.5 accent-primary" data-testid="input-register-terms" />Li e aceito os <Link href="/termos" className="font-semibold text-primary underline" data-testid="link-register-terms">termos provisórios</Link>.</label>{error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="status-register-error">{error}</p>}<Button className="w-full py-3.5" disabled={register.isPending} type="submit" data-testid="button-register">{register.isPending ? 'Criando espaço...' : 'Criar meu espaço'}</Button></form><p className="mt-7 text-center text-sm text-muted-foreground">Já tem uma conta? <Link href="/login" className="font-semibold text-primary hover:underline" data-testid="link-login">Entrar</Link></p></AuthLayout>;
+  return <AppShell><div className="stagger"><PageHeader title="Notificações" description="Embarque, desembarque, chegada da van e o que o motorista registrou." action={<div className="flex items-center justify-between gap-3"><span className="text-[15px] font-semibold text-muted-foreground" data-testid="text-unread">{unread === 0 ? 'Tudo lido' : unread === 1 ? '1 não lida' : `${unread} não lidas`}</span>{unread > 0 && <Button variant="ghost" onClick={() => markAll.mutate(undefined, { onSuccess: () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() }) })} disabled={markAll.isPending} data-testid="button-mark-all-notifications">{markAll.isPending ? 'Atualizando...' : 'Marcar todas como lidas'}</Button>}</div>} />{notifications?.length ? <div className="group-ios">{notifications.map(item => { const alerta = item.type === 'incident' || item.type === 'found' || item.type === 'vanalert' || item.type === 'onboard' || item.type === 'missed'; const link = (item as { link?: string | null }).link; const lida = () => { if (!item.read) mark.mutate({ notificationId: item.id }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() }) }); }; return <div key={item.id} className="relative flex items-start gap-3.5 px-4 py-4" onClick={lida} data-testid={`notification-${item.id}`}><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${alerta ? 'bg-destructive/10 text-destructive' : 'bg-accent text-accent-foreground'}`}>{alerta ? <CircleAlert size={18} /> : <Bell size={18} />}</span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><p className={`text-[16px] leading-snug ${item.read ? 'font-medium' : 'font-bold'}`}>{item.title}</p>{!item.read && <button onClick={e => { e.stopPropagation(); lida(); }} className="-m-2.5 shrink-0 p-2.5" aria-label="Marcar como lida" data-testid={`button-read-notification-${item.id}`}><span className="block h-2.5 w-2.5 rounded-full bg-[var(--rosa)]" /></button>}</div><p className="mt-1 text-[15px] leading-relaxed text-foreground/75">{item.message}</p>{link && <Link href={link} className="mt-2.5 inline-flex min-h-[38px] items-center rounded-full bg-[#0f8f80] px-4 text-[14px] font-semibold text-white" data-testid={`link-notification-${item.id}`}>{link.startsWith('/plano') ? 'Ver o plano' : 'Ver o aviso'}</Link>}<p className="mt-1.5 text-[13px] text-muted-foreground">{formatDate(item.createdAt, true)}</p></div></div>; })}</div> : <EmptyState title="Tudo em silêncio" text="Quando houver algo importante para o seu círculo, aparecerá aqui." />}</div></AppShell>;
 }
 
 function OnboardingPage() { return <OnboardingFlow />; }
@@ -560,22 +267,58 @@ function AccessFrame({ children }: { children: React.ReactNode }) { return <div 
 function AccessStateMessage({ status, childName }: { status: string; childName: string }) { const expired = status === 'expired'; return <div className="text-center"><span className={`mx-auto grid h-14 w-14 place-items-center rounded-[20px] ${expired ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'}`}>{expired ? <Clock3 size={24} /> : <LockKeyhole size={24} />}</span><h1 className="mt-5 font-display text-3xl font-bold">{expired ? 'Este acesso terminou' : 'Este acesso foi revogado'}</h1><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{expired ? `O acesso às informações de ${childName} chegou ao fim do prazo.` : `O acesso às informações de ${childName} foi encerrado por quem compartilhou.`} Se precisar, peça uma nova autorização.</p></div>; }
 function AccessSection({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) { return <section><h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold"><span className="text-primary"><Icon size={17} /></span>{title}</h2><div className="space-y-2">{Children.count(children) > 0 ? children : <p className="text-sm text-muted-foreground">Nenhuma informação compartilhada nesta categoria.</p>}</div></section>; }
 
-function LegalPage({ privacy = false }: { privacy?: boolean }) {
-  return <div className="noise min-h-[100dvh] bg-background"><header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-6 md:px-8"><Logo /><Link href="/login" className="text-sm font-semibold text-primary" data-testid="link-legal-login">Voltar para entrar</Link></header><article className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8"><Badge tone="warn">Rascunho provisório · revisão jurídica pendente</Badge><h1 className="mt-5 font-display text-5xl font-bold tracking-[-.05em]">{privacy ? 'Política de privacidade' : 'Termos de uso'}</h1><p className="mt-4 text-sm text-muted-foreground">Última atualização: 14 de março de 2025</p><div className="prose prose-stone mt-10 max-w-none prose-headings:font-display prose-headings:tracking-[-.03em] prose-p:text-muted-foreground prose-li:text-muted-foreground"><h2>Antes de começar</h2><p>Este texto é um rascunho informativo e ainda precisa ser revisado por assessoria jurídica antes de entrar em vigor. O ELO Criança foi pensado para organizar o cuidado familiar, não para substituir orientações profissionais.</p><h2>{privacy ? '1. O que guardamos' : '1. Um espaço de cuidado'}</h2><p>{privacy ? 'Guardamos os dados que você escolhe registrar para que o espaço funcione: dados da conta, perfis de crianças, rotina, contatos e registros de compartilhamento.' : 'Ao usar o ELO Criança, você se compromete a fornecer informações verdadeiras e a cuidar do acesso à sua conta. Você decide quais dados entram e quais pessoas recebem cada permissão.'}</p><h2>{privacy ? '2. Compartilhamento com prazo' : '2. Compartilhamentos'}</h2><p>Um acesso compartilhado é limitado ao escopo escolhido e pode expirar ou ser revogado. A pessoa convidada confirma o telefone antes de visualizar informações protegidas.</p><h2>3. Segurança e responsabilidade</h2><p>Tratamos informações de cuidado com atenção e registramos acessos relevantes. Ainda assim, nenhuma tecnologia substitui seu julgamento: revise permissões, prazos e informações sempre que necessário.</p><h2>4. Fale conosco</h2><p>Para dúvidas sobre este rascunho ou sobre seus dados, fale com a pessoa responsável pelo espaço. Os canais definitivos serão adicionados após a revisão jurídica.</p></div><p className="mt-10 text-[15px]">Quer sair? <Link href="/excluir-conta" className="font-semibold underline">Excluir minha conta e meus dados</Link>.</p></article></div>;
-}
-
 // Painéis (escola, empresa e administrador) carregam só quando alguém abre.
 const PainelPage = lazy(() => import('@/painel'));
 const SonsPage = lazy(() => import('@/sons'));
 const AdminPage = lazy(() => import('@/admin'));
 const Later = ({ children }: { children: React.ReactNode }) => <Suspense fallback={<div className="min-h-[100dvh] bg-background" />}>{children}</Suspense>;
 
-function TrajetoPage() { return <AppShell bare><TrajetoView /></AppShell>; }
+const TELAS: Record<string, React.ComponentType> = { '/': HomePage, '/menu': OpcoesPage, '/rotina': SO_TRANSPORTE ? HistoricoPage : RoutinePage, '/configuracoes': ContaPage };
+const TELAS_CUIDADOR: Record<string, React.ComponentType> = { '/menu': TELAS['/menu'], '/rotina': TELAS['/rotina'], '/configuracoes': ContaPage };
+const DE_DENTRO = /^\/($|(trajeto|rastreio|embarque|rotina|ocorrencias|menu|criancas|pessoas|plano|indique|notificacoes|configuracoes|perfil|achado|pulseira|enderecos|documentos|ajuda|casa|acessos)(\/|$))/;
+const TELA_CHEIA = /^\/(trajeto|rastreio)/;
+
+/** Uma moldura só para o app dos pais: topo, sininho, abas e avisos continuam de pé quando a tela troca. */
+function Moldura() {
+  const [location, go] = useLocation(), qc = useQueryClient(), logout = useLogout();
+  const { data: user, isError: semSessao } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false, staleTime: 60_000 } });
+  const { data } = useListNotifications({ query: { queryKey: getListNotificationsQueryKey(), retry: false, refetchInterval: 12_000, enabled: !!user } });
+  const avisos = useMemo(() => data?.filter(avisoVisivel) as Aviso[] | undefined, [data]);
+  const aviso = useBrowserNotificationFeed(avisos);
+  const mark = useMarkNotificationRead(), markAll = useMarkAllNotificationsRead();
+  const relista = () => void qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() });
+  // O push avisa o app aberto na hora, sem esperar a próxima consulta.
+  useEffect(() => { const sw = navigator.serviceWorker; if (!sw) return; const on = (e: MessageEvent) => { if (e.data?.type === 'elo-aviso') relista(); }; sw.addEventListener('message', on); return () => sw.removeEventListener('message', on); }, [qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sem sessão, as telas internas levam para o login (e voltam para onde a pessoa estava).
+  useEffect(() => { if (semSessao) go(`/login?volta=${encodeURIComponent(location + window.location.search)}`, { replace: true }); }, [semSessao]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) pronto(); }, [user]);
+  if (!user) return <Carregando />;
+  const cuidador = user.role === 'caregiver';
+  return <Casca nome={user.name || 'Responsável'} foto={objectUrl((user as { photoUrl?: string | null }).photoUrl)} cuidador={cuidador} avisos={avisos ?? []} semTopo={TELA_CHEIA.test(location)}
+    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); } })}>
+    <Paginas telas={cuidador ? TELAS_CUIDADOR : TELAS} inteiras={TELA_CHEIA}><Switch>
+      <Route path="/">{() => <Redirect to={SO_TRANSPORTE ? '/trajeto' : '/casa'} replace />}</Route>
+      <Route path="/trajeto" component={TrajetoView} /><Route path="/rastreio" component={TrajetoView} /><Route path="/ocorrencias">{() => <HistoricoPage recados />}</Route>
+      <Route path="/criancas" component={CriancasPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={CriancaPage} />
+      <Route path="/documentos" component={DocumentosPage} /><Route path="/pulseira" component={PulseiraPage} /><Route path="/enderecos" component={EnderecosPage} /><Route path="/ajuda" component={AjudaPage} />
+      <Route path="/embarque">{() => <EmbarquePage AppShell={AppShell} />}</Route><Route path="/plano">{() => <PlanoPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <IndiquePage AppShell={AppShell} />}</Route>
+      <Route path="/pessoas" component={CirclePage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/configuracoes/:parte" component={ContaParte} /><Route path="/perfil">{() => <Redirect to="/configuracoes" replace />}</Route>
+      <Route path="/achado/:id">{() => <FoundReportPage AppShell={AppShell} />}</Route><Route path="/casa">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <CasaPage AppShell={AppShell} />}</Route><Route path="/acessos">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <PeoplePage />}</Route>
+      <Route component={NotFound} />
+    </Switch></Paginas><AvisoNaTela item={aviso.fresh} onClose={aviso.dismiss} /><IncomingCallWatcher />
+  </Casca>;
+}
+
+/** Páginas que abrem sem a moldura: a tela de abertura sai assim que elas aparecem. */
+function PorFora({ children }: { children: React.ReactNode }) { const [path] = useLocation(); useEffect(() => { if (!/^\/(login|cadastro|onboarding|termos|privacidade)/.test(path)) pronto(); }, [path]); return <>{children}</>; }
 function Router() {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Switch>
-    <Route path="/" component={HomePage} /><Route path="/cracha/:badge" component={CrachaPage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={RegisterPage} /><Route path="/onboarding" component={OnboardingPage} /><Route path="/criancas" component={ChildrenPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={ChildPage} /><Route path="/rotina" component={RoutinePage} /><Route path="/casa">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <CasaPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <IndiquePage AppShell={AppShell} />}</Route><Route path="/trajeto" component={TrajetoPage} /><Route path="/rastreio" component={TrajetoPage} /><Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/embarque">{() => <EmbarquePage AppShell={AppShell} />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/plano">{() => <PlanoPage AppShell={AppShell} />}</Route><Route path="/excluir-conta" component={ExcluirContaPage} /><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista/:code/:aba?" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/achado/:id">{() => <FoundReportPage AppShell={AppShell} />}</Route><Route path="/ocorrencias" component={RoutinePage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/pessoas" component={CirclePage} /><Route path="/acessos">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <PeoplePage />}</Route><Route path="/menu" component={MenuPage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/perfil">{() => <Redirect to="/configuracoes" replace />}</Route><Route path="/configuracoes">{() => <AccountPage AppShell={AppShell} />}</Route><Route path="/access/:token" component={AccessPage} /><Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacy /></Route><Route component={NotFound} />
-  </Switch></ErrorBoundary>;
+  if (DE_DENTRO.test(location)) return <ErrorBoundary resetKey={location}><Moldura /></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location}><PorFora><Switch>
+    <Route path="/cracha/:badge" component={CrachaPage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
+    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/excluir-conta" component={ExcluirContaPage} /><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista/:code/:aba?" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/access/:token" component={AccessPage} />
+    <Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacidade /></Route><Route component={NotFound} />
+  </Switch></PorFora></ErrorBoundary>;
 }
 
 function App() { return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>; }

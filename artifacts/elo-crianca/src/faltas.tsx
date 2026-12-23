@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CalendarOff, Check, ChevronRight, X } from 'lucide-react';
 import { getGetCurrentUserQueryKey, useGetCurrentUser } from '@workspace/api-client-react';
 import { api, bahiaToday } from '@/trajeto';
+import { useAtiva } from '@/ativa';
 
 /* "Hoje não vai": o responsável avisa a falta com um toque e o motorista vê na lista do trajeto. */
 export type Period = 'dia' | 'ida' | 'volta';
@@ -21,11 +22,12 @@ const periodText = (p: Period) => (p === 'ida' ? ' na ida' : p === 'volta' ? ' n
 
 export function useFaltas(childId: number | null) {
   const [data, setData] = useState<{ childId: number; driverName: string | null; items: Falta[] } | null>(null);
+  const ativa = useAtiva();
   const load = useCallback(async () => {
     if (!childId) return;
     try { const r = await api<{ driverName: string | null; items: Falta[] }>(`/children/${childId}/faltas`); setData({ childId, ...r }); } catch { /* mantém o último estado */ }
   }, [childId]);
-  useEffect(() => { load(); const t = setInterval(load, 20_000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (!ativa) return; load(); const t = setInterval(load, 20_000); return () => clearInterval(t); }, [load, ativa]);
   const current = data && data.childId === childId ? data : null;
   const items = current?.items ?? [];
   return { ready: !!current, driverName: current?.driverName ?? null, items, todayItem: items.find(item => item.date === bahiaToday()) ?? null, reload: load };

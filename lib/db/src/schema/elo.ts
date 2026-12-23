@@ -50,6 +50,14 @@ export const sessionsTable = pgTable("elo_sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+/** Entrar com Google ou Apple: liga a pessoa do provedor à conta da família. */
+export const socialLoginsTable = pgTable("elo_social_logins", {
+  /** "google:<id>" ou "apple:<id>". */
+  id: text("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * Escola ou empresa de transporte. Tem login próprio (painel no computador e no celular), separado das famílias.
  * `code`: a escola passa aos pais para conectar a criança; nenhum dado aparece sem essa ligação feita pelos pais.
@@ -267,6 +275,8 @@ export const childrenTable = pgTable("elo_children", {
   /** Cor e tamanho da pulseira escolhidos pelos pais (amarelo, verde, preto, azul, vermelho, tiffany · 180, 202, 210 mm). */
   bandColor: text("band_color"),
   bandSize: text("band_size"),
+  /** Quando os pais ativaram no app a pulseira que receberam. */
+  bandLinkedAt: timestamp("band_linked_at", { withTimezone: true }),
   /** Cartão físico de documentos (fica com os pais): código próprio, diferente da pulseira. O QR leva a /d/CÓDIGO. */
   cardCode: text("card_code"),
   /** PIN de 6 dígitos (scrypt) que abre os documentos marcados "no cartão". Sem PIN, o cartão não mostra nada. */

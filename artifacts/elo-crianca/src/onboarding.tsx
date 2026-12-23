@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
-import { AvisosRow, BandCard } from '@/conta';
+import { AvisosRow, Vinculo } from '@/conta';
+import { PulseiraDe } from '@/pulseira';
+import { pronto } from '@/abertura';
+import { ThemeSwitch } from '@/tema';
 import { enviarFoto } from '@/foto';
 import { BoasVindas, jaViu } from '@/inicio';
 import { tocar } from '@/som';
@@ -38,6 +41,10 @@ export function OnboardingFlow() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [routine, setRoutine] = useState(true);
+  // O vínculo não trava o cadastro: aparece aqui, junto da criança.
+  const [vinculo, setVinculo] = useState('');
+  const marcarVinculo = (v: string) => { setVinculo(v); api('/auth/profile', { method: 'PATCH', body: JSON.stringify({ relationship: v }) }).catch(e => setError((e as Error).message)); };
+  useEffect(() => { if (kids) pronto(); }, [kids]);
   const [caregiver, setCaregiver] = useState<string | null>(null);
   const [cgOpen, setCgOpen] = useState(false);
 
@@ -91,10 +98,10 @@ export function OnboardingFlow() {
     <div className="mx-auto flex min-h-[100dvh] max-w-[520px] flex-col px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+18px)]">
       <div className="flex items-center justify-between">
         {step > 0 ? <button onClick={() => setStep(s => s - 1)} className="grid h-10 w-10 place-items-center rounded-full bg-foreground/[.06]" aria-label="Voltar" data-testid="button-onb-back"><ChevronLeft size={20} /></button> : <Logo />}
-        <button onClick={done} className="text-[15px] font-semibold text-muted-foreground" data-testid="button-onb-skip">Pular</button>
+        <div className="flex items-center gap-2"><ThemeSwitch /><button onClick={done} className="px-2 py-2 text-[15px] font-semibold text-foreground/75" data-testid="button-onb-skip">Pular</button></div>
       </div>
-      <div className="mt-6 flex gap-1.5" aria-label={`Passo ${step + 1} de ${STEPS.length}`}>{STEPS.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-[#0f9a88]' : 'bg-foreground/10'}`} />)}</div>
-      <p className="mt-6 text-[13px] font-semibold uppercase tracking-[.05em] text-[#0f9a88]">Passo {step + 1} de {STEPS.length} · {STEPS[step]}</p>
+      <div className="mt-6 flex gap-1.5" aria-label={`Passo ${step + 1} de ${STEPS.length}`}>{STEPS.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-[var(--rosa)]' : 'bg-foreground/10'}`} />)}</div>
+      <p className="mt-6 text-[14px] font-semibold text-foreground/70">Passo {step + 1} de {STEPS.length} · {STEPS[step]}</p>
 
       {step === 0 && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Quem vai usar a pulseira?</h1>
@@ -108,6 +115,7 @@ export function OnboardingFlow() {
           {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="onb-error">{error}</p>}
           <Button className="w-full py-3.5" onClick={() => void addKid()} disabled={busy || foto.busy} data-testid="button-onb-add-kid">{busy ? 'Salvando...' : kids.length ? 'Adicionar' : 'Salvar'}</Button>
         </div> : <button onClick={() => setAdding(true)} className="mt-3 flex items-center gap-2 px-1 py-2 text-[15px] font-semibold text-[#0f9a88]" data-testid="button-onb-another"><Plus size={17} /> Outro filho</button>}
+        {kids.length > 0 && !adding && <div className="mt-6"><Vinculo valor={vinculo} onChange={marcarVinculo} /></div>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(1)} disabled={!kids.length} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 
@@ -132,9 +140,9 @@ export function OnboardingFlow() {
       </section>}
 
       {step === PULSEIRA && <section className="mt-2 flex flex-1 flex-col">
-        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Cor e tamanho da pulseira</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Já recebeu a pulseira? Encoste o celular nela ou digite o código para vincular.</p>
-        <div className="-mx-1">{kids.map(k => <BandCard key={k.id} childId={k.id} name={k.preferredName || k.name} />)}</div>
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">A pulseira já chegou?</h1>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Se ela está com você, ative agora. Se não, faça isso quando receber, em Pulseira.</p>
+        <div className="mt-6 space-y-9">{kids.map(k => <PulseiraDe key={k.id} kid={k} kids={kids} comNome />)}</div>
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(PULSEIRA + 1)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 

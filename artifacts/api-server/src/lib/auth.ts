@@ -20,6 +20,10 @@ export function verifyPassword(password: string, stored: string): boolean {
   return expected.length === candidate.length && timingSafeEqual(candidate, expected);
 }
 
+/** Quem criou a conta com Google ou Apple ainda não tem senha própria. */
+export const SEM_SENHA = "social";
+export const temSenha = (user: { passwordHash: string }) => user.passwordHash !== SEM_SENHA;
+
 export async function createSession(userId: number, res: Response): Promise<string> {
   const id = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
@@ -68,6 +72,7 @@ export function publicUser(user: {
   relationship: string;
   role: string;
   photoUrl?: string | null;
+  passwordHash?: string;
 }) {
-  return { id: user.id, name: user.name, email: user.email, phone: user.phone, relationship: user.relationship, role: user.role, photoUrl: user.photoUrl ?? null };
+  return { id: user.id, name: user.name, email: user.email, phone: user.phone, relationship: user.relationship, role: user.role, photoUrl: user.photoUrl ?? null, hasPassword: user.passwordHash !== SEM_SENHA };
 }

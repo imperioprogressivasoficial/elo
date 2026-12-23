@@ -76,7 +76,7 @@ export function IndiquePage({ AppShell }: { AppShell: React.ComponentType<{ chil
   const [s, setS] = useState<Statement | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { api<Statement>('/indicacao').then(setS).catch(e => setErr((e as Error).message)); }, []);
-  return <AppShell><div className="stagger"><PageHeader eyebrow="indique e ganhe" title="Indique o ELO" description="Cada família que assinar pelo seu código vira desconto no seu plano, todo mês." />
+  return <AppShell><div className="stagger"><PageHeader title="Indique o ELO" description="Cada família que assinar pelo seu código vira desconto no seu plano, todo mês." />
     <div className="max-w-2xl space-y-4">
       {err && <Card><p className="font-semibold">{err}</p></Card>}
       {!s && !err && <Card><div className="h-28 animate-pulse rounded-2xl bg-foreground/[.05]" /></Card>}

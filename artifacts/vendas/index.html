@@ -165,6 +165,7 @@ figure{margin:0}figcaption{text-align:center;font-weight:600;font-size:.9rem;col
 /* Arte "Embarque seguro" */
 .banner{background:#fff;padding:0;overflow:hidden}
 .banner img{display:block;width:100%;height:auto}
+.banner img.foto{height:clamp(420px,56vw,780px);object-fit:cover;object-position:50% 42%}
 .banner .reveal{transform:scale(1.04)}
 .banner .reveal.in{transform:none;transition-duration:1.4s}
 /* Celular com tela curva e vidro */
@@ -206,6 +207,7 @@ body.lock{overflow:hidden}
 .wrist{background:var(--tf);padding:0}
 .wrist .grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;min-height:80vh}
 .wrist .sub{color:#145a55}
+.wrist img.prod{width:auto;max-width:100%;max-height:74vh;margin:0 auto;padding:40px 0;-webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 34px 34px rgba(6,60,56,.32))}
 .wrist img{width:100%;height:auto;display:block;-webkit-mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(to right,transparent,#000 22%,#000 78%,transparent)}
 @media(max-width:860px){.wrist .grid{grid-template-columns:1fr;padding-top:96px;gap:2rem;min-height:0}.wrist .wrap{width:100%}.wrist .grid>div{padding:0 5vw}}
 
@@ -278,6 +280,7 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
 .btn .ic{width:1.15em;height:1.15em;margin:-.1em .5em 0 -.15em;flex:none}
 /* transição tiffany entre a dobra e o banner */
 .banner{position:relative}
+.banner:has(.foto)::before{height:clamp(50px,7vw,110px)}
 .banner::before{content:"";position:absolute;inset:0 0 auto 0;height:clamp(90px,16vw,260px);z-index:1;pointer-events:none;background:linear-gradient(180deg,var(--fold,var(--tf)) 0%,rgba(129,216,208,.55) 38%,rgba(129,216,208,0) 100%)}
 .banner::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--fold,var(--tf));z-index:1}
 /* um celular com o app em movimento */
@@ -529,7 +532,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 </div></header>
 
 <section class="banner" aria-label="Embarque seguro, pais tranquilos">
-  <img class="reveal" src="img/embarque-seguro.jpg?v=1" srcset="img/embarque-seguro-1000.jpg?v=1 1000w, img/embarque-seguro.jpg?v=1 2048w" sizes="100vw" alt="Embarque seguro, pais tranquilos. Pulseira ELO com QR Code: cada criança identificada na entrada e na saída da van e do ônibus escolar." width="2048" height="1152">
+  <img class="reveal foto" src="img/motorista2.jpg?v=5" alt="Crianças de mochila entrando na van escolar com a ajuda da monitora" width="1100" height="1375">
 </section>
 
 <section class="real" id="isso-acontece" aria-labelledby="real-title"><div class="wrap">
@@ -588,7 +591,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <p class="sub reveal d1">Higiênica e ecológica. Uma por criança, ligada ao nome dela no app.</p>
     <div class="cta reveal d2" style="justify-content:flex-start"><a class="btn btn-ink" href="carrinho"><svg class="ic" aria-hidden="true"><use href="#cart"/></svg>Quero o ELO</a></div>
   </div>
-  <img class="reveal d1" src="img/pulso-crianca.jpg?v=4" alt="Criança usando a pulseira ELO de silicone azul Tiffany com QR Code" width="1100" height="1375">
+  <img class="reveal d1 prod" src="img/pulseira-tiffany.webp" loading="lazy" alt="Pulseira ELO de silicone azul Tiffany com QR Code e chip de aproximação" width="708" height="1004">
 </div></section>
 
 <section class="nfc" id="pulseira"><div class="wrap center">
