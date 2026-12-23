@@ -61,7 +61,7 @@ a{color:inherit}
   const app = document.getElementById('app'), top = document.getElementById('top');
   const HEX = { tiffany: '#3fd8d4', azul: '#1769e8', verde: '#3ed62a', amarelo: '#ffd21f', vermelho: '#ee1f1f', preto: '#1d1d1f' };
   const ST = { pending: 'Aguardando pagamento', paid: 'Pago', production: 'Gravando chip', shipped: 'Enviado', delivered: 'Entregue', canceled: 'Cancelado' };
-  const money = c => 'R$\u00a0' + (c / 100).toFixed(2).replace('.', ',');
+  const money = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const when = iso => iso ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }).format(new Date(iso)) : '';
   let data = null, filter = 'all', view = 'pedidos', partners = null;
@@ -145,12 +145,14 @@ a{color:inherit}
     topBar();
     const list = os.filter(o => filter === 'all' || o.status === filter);
     app.innerHTML = `
-      <div class="card"><div class="row"><b>InfiniteTag</b><input id="tag" placeholder="sua_infinitetag (sem $)" value="${esc(data.infinitepayHandle || '')}" style="flex:1;min-width:200px"><button id="tagsave">Salvar</button></div>
-        <p class="mut" style="margin-top:8px">${data.infinitepayHandle ? 'Pagamento ligado: o carrinho abre o checkout da InfinitePay (Pix ou cartão).' : 'Sem InfiniteTag: os pedidos ficam salvos e o pagamento é combinado com o cliente.'}</p><p class="msg" id="tagmsg"></p></div>
-      <div class="stats"><div><b>${os.length}</b><small>pedidos</small></div><div><b>${paid.length}</b><small>pagos</small></div><div><b>${paid.reduce((n, o) => n + o.items.filter(i => !i.onlyCard).length, 0)}</b><small>pulseiras pagas · ${paid.reduce((n, o) => n + o.items.filter(i => i.card).length, 0)} cartões</small></div><div><b>${money(paid.reduce((n, o) => n + o.totalCents, 0))}</b><small>recebido (1º mês)</small></div></div>
+      <div class="card"><div class="row"><b>Kiwify</b><span class="pill ${data.kiwify ? 'paid' : ''}">${data.kiwify ? 'ligada' : 'desligada'}</span><input id="tag" type="password" autocomplete="off" placeholder="${data.kiwify ? 'Colar outro token' : 'Cole aqui o token do webhook'}" style="flex:1;min-width:200px"><button id="tagsave">Salvar</button></div>
+        <p class="mut" style="margin-top:8px">${data.kiwify ? 'O carrinho abre o checkout da Kiwify e cada pagamento entra aqui sozinho.' : 'Na Kiwify: Apps › Webhooks › Criar webhook. Use a URL abaixo, escolha o produto ELO Criança, marque todos os eventos e cole aqui o token.'}</p>
+        <p class="mut" style="margin-top:6px"><code>${location.origin}/api/loja/kiwify/webhook</code></p><p class="msg" id="tagmsg"></p>
+        ${(data.notices || []).slice(0, 5).map(n => `<p class="mut" style="margin-top:6px">${when(n.at)} · ${n.ok ? '' : '<b>Conferir:</b> '}${esc(n.text)}</p>`).join('')}</div>
+      <div class="stats"><div><b>${os.length}</b><small>pedidos</small></div><div><b>${paid.length}</b><small>pagos</small></div><div><b>${paid.reduce((n, o) => n + o.items.filter(i => !i.onlyCard && !i.renew).length, 0)}</b><small>pulseiras pagas · ${paid.reduce((n, o) => n + o.items.filter(i => i.card).length, 0)} cartões</small></div><div><b>${money(paid.reduce((n, o) => n + o.totalCents, 0))}</b><small>recebido</small></div></div>
       <div class="tabs">${[['all', 'Todos'], ...Object.entries(ST)].map(([k, v]) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${v} ${k === 'all' ? os.length : os.filter(o => o.status === k).length}</button>`).join('')}</div>
       ${list.length ? list.map(o => `<div class="card o" data-code="${o.code}">
-        <div><h3><code>${o.code}</code><span class="pill ${o.status}">${ST[o.status] || o.status}</span>${o.partnerId ? '<span class="pill">indicado</span>' : ''}</h3><p class="mut">${when(o.createdAt)} · ${money(o.totalCents)}${o.captureMethod ? ` · ${o.captureMethod === 'pix' ? 'Pix' : 'Cartão'}` : ''}</p>
+        <div><h3><code>${o.code}</code><span class="pill ${o.status}">${ST[o.status] || o.status}</span>${o.items.some(i => i.renew) ? '<span class="pill">renovação</span>' : ''}${o.partnerId ? '<span class="pill">indicado</span>' : ''}</h3><p class="mut">${when(o.createdAt)} · ${money(o.totalCents)}${o.captureMethod ? ` · ${o.captureMethod === 'pix' ? 'Pix' : 'Cartão'}` : ''}</p>
           <p style="margin-top:8px;font-weight:600">${esc(o.customerName)}</p><p class="mut"><a href="https://wa.me/${o.phone.replace(/\D/g, '').replace(/^(?!55)/, '55')}" target="_blank" rel="noopener">${esc(o.phone)}</a> · ${esc(o.email)}</p>
           <p class="mut">${esc(o.street)}, ${esc(o.number)}${o.complement ? ` – ${esc(o.complement)}` : ''} · ${esc(o.neighborhood)} · ${esc(o.city)}/${esc(o.state)} · CEP ${esc(o.cep)}</p>
           <p class="mut" style="margin-top:6px"><a href="pedido?c=${o.code}" target="_blank" rel="noopener">Página de rastreio ›</a></p></div>
@@ -162,7 +164,7 @@ a{color:inherit}
     app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
     document.getElementById('tagsave').onclick = async () => {
       const m = document.getElementById('tagmsg');
-      try { const r = await call('/infinitepay', { method: 'PUT', body: JSON.stringify({ handle: document.getElementById('tag').value }) }); data.infinitepayHandle = r.infinitepayHandle; m.className = 'msg'; m.textContent = 'Salvo.'; setTimeout(render, 900); }
+      try { const token = document.getElementById('tag').value.trim(); if (!token) { m.className = 'msg err'; m.textContent = 'Cole o token primeiro.'; return; } const r = await call('/kiwify', { method: 'PUT', body: JSON.stringify({ token }) }); data.kiwify = r.kiwify; m.className = 'msg'; m.textContent = 'Salvo.'; setTimeout(render, 900); }
       catch (e) { m.className = 'msg err'; m.textContent = e.message; }
     };
     app.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {

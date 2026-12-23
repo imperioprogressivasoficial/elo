@@ -195,12 +195,11 @@ function Earnings({ org, setOrg }: { org: Org; setOrg: (o: Org) => void }) {
   }
   const start = async (id: number) => { setError(''); try { await call(`/painel/vans/${id}/ganhos`, { method: 'POST' }); reload(); } catch (e) { setError((e as Error).message); } };
   const list = data.vans.map(v => v.statement).filter((s): s is Statement => !!s);
-  const pay = async () => { const r = await call<{ checkoutUrl: string | null }>('/painel/mensalidade', { method: 'POST' }); if (!r.checkoutUrl) throw new Error('O pagamento não abriu. Tente de novo em instantes.'); window.location.href = r.checkoutUrl; };
   const cars = <section className="pn-card"><h2>Por veículo</h2><p className="mt-1 text-[14.5px] text-muted-foreground">Cada motorista tem o próprio código. Mande o link dele para os pais daquela rota.</p>{error && <p className="pn-err mt-2" role="alert">{error}</p>}
     <div className="mt-2">{data.vans.map(v => <div key={v.vanId} className="flex flex-wrap items-center gap-3 border-b border-border py-3 text-[15px] last:border-0" data-testid={`gain-${v.vanId}`}><span className="min-w-0 flex-1"><b className="block truncate">{v.driverName}</b><small className="text-[13px] text-muted-foreground">{[v.plate, v.statement ? `${v.statement.children} ${v.statement.children === 1 ? 'criança' : 'crianças'} pelo código` : 'Ganhos desligados'].filter(Boolean).join(' · ')}</small></span>{v.statement && v.links ? <><b>{money(v.statement.thisMonth.runningCents)}</b><CopyButton className="pn-btn alt !px-3.5 !py-2 !text-[14px]" text={v.links.shareUrl} label="Copiar link" /></> : <button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => start(v.vanId)}>Ativar ganhos</button>}</div>)}</div></section>;
   return <><Head title="Carteira" text="Ganhos de todos os motoristas da empresa, em um lugar só." />
     {!data.vans.length ? <div className="pn-card"><Empty title="Cadastre um veículo primeiro" text="Os ganhos são separados por motorista." /></div>
-      : list.length ? <Carteira kind="empresa" list={list} pix={pix} due={due} onPay={pay}>{cars}</Carteira> : <div className="pn-grid"><section className="pn-card">{pix}</section>{cars}</div>}</>;
+      : list.length ? <Carteira kind="empresa" list={list} pix={pix} due={due}>{cars}</Carteira> : <div className="pn-grid"><section className="pn-card">{pix}</section>{cars}</div>}</>;
 }
 
 /** Endereço da escola: é ele que o GPS do transporte usa para marcar a chegada. */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { calc, CARTAO, type Cenario } from '@/cenario';
+import { calc, type Cenario } from '@/cenario';
 import { Balance, Split } from '@/graficos';
 import { LOTE, PLANO, plano, PRECO } from '@/precos';
 import { call, money } from '@/painel-ui';
@@ -10,11 +10,11 @@ type Source = 'seu' | 'plano' | 'exemplo';
 type K = keyof Cenario;
 const PCT: K[] = ['taxaFamilia', 'taxaMotorista', 'imposto'];
 /** Ponto de partida: o modelo do ELO com os custos planejados. O que ainda não é nota fiscal aparece marcado na tela. */
-const BASE: Cenario = { anual: PRECO.anual, mensal: PRECO.mensal, adesao: PRECO.adesao, motorista: PRECO.motorista, pctAnual: 70, taxaFamilia: 15, taxaMotorista: 15, imposto: PLANO.imposto!.v / 100, pulseira: plano('pulseira', 'embalagem', 'freteFamilia'), adesivo: plano('adesivo', 'freteAdesivo'), kit: plano('cracha', 'blusa', 'pulseiraKit', 'caneta', 'caderno', 'caixa', 'freteKit'), fixo: plano('servidor', 'sms', 'lojas', 'equipe', 'outros'), comMotorista: 30, comEscola: 20, escolas: 50, motoristas: 10, familias: 15, meta: 10 };
+const BASE: Cenario = { anual: PRECO.anual, mensal: PRECO.mensal, adesao: PRECO.adesao, motorista: PRECO.motorista, pctAnual: 70, taxaFamilia: 17.3, taxaMotorista: 15, imposto: PLANO.imposto!.v / 100, pulseira: plano('pulseira', 'embalagem', 'freteFamilia'), adesivo: plano('adesivo', 'freteAdesivo'), kit: plano('cracha', 'blusa', 'pulseiraKit', 'caneta', 'caderno', 'caixa', 'freteKit'), fixo: plano('servidor', 'sms', 'lojas', 'equipe', 'outros'), comMotorista: 30, comEscola: 20, escolas: 50, motoristas: 10, familias: 15, meta: 10 };
 const EXAMPLE: K[] = ['pctAnual', 'escolas', 'motoristas', 'familias', 'meta'], PLANNED: K[] = ['imposto', 'pulseira', 'adesivo', 'kit', 'fixo'];
 /** Mesma base do cenário, para a página do modelo de negócio. */
 export { BASE as MODELO };
-const CHANNEL: [number, string][] = [[0, 'Pix no site'], [CARTAO, 'Cartão no site'], [15, 'Apple e Google']];
+const CHANNEL: [number, string][] = [[17.3, 'Kiwify'], [15, 'Apple e Google']];
 const MODELS: { id: string; name: string; text: string; set: Partial<Cenario> }[] = [
   { id: 'elo', name: 'Modelo do ELO', text: 'Família R$\u00a0239,90, motorista 30%', set: { anual: PRECO.anual, mensal: PRECO.mensal, motorista: PRECO.motorista, comMotorista: 30, comEscola: 20 } },
   { id: 'hoje', name: 'Preço antigo', text: 'Família R$\u00a0179,90, motorista 50%', set: { anual: 17990, mensal: 1990, motorista: 9700, comMotorista: 50, comEscola: 0 } },

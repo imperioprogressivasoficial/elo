@@ -35,7 +35,8 @@ app.use(cookieParser());
 app.put("/api/storage/upload/:id", express.raw({ type: () => true, limit: "16mb" }), (req, res, next) => {
   handleUpload(req, res).catch(next);
 });
-app.use(express.json());
+// O aviso da Kiwify é conferido sobre o corpo exatamente como chegou.
+app.use(express.json({ verify: (req, _res, buf) => { if (req.url?.startsWith("/api/loja/kiwify")) (req as typeof req & { rawBody?: Buffer }).rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);

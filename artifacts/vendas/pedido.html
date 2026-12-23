@@ -82,7 +82,8 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
 (() => {
   const app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
-  const code = (params.get('c') || params.get('order_nsu') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const paidNow = params.get('pago') === '1';
+  const code = (params.get('c') || (paidNow && localStorage.getItem('elo.ultimoPedido')) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const HEX = { tiffany: '#3fd8d4', azul: '#1769e8', verde: '#3ed62a', amarelo: '#ffd21f', vermelho: '#ee1f1f', preto: '#1d1d1f' };
   const NAME = { tiffany: 'Tiffany', azul: 'Azul', verde: 'Verde', amarelo: 'Amarelo', vermelho: 'Vermelho', preto: 'Preto' };
   const STEPS = [['pending', 'Pedido feito'], ['paid', 'Pagamento aprovado'], ['production', 'Gravando o chip'], ['shipped', 'A caminho'], ['delivered', 'Entregue']];
@@ -105,7 +106,7 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
     const at = st => (o.history || []).find(h => h.status === st)?.at;
     const cls = o.status === 'canceled' ? 'cancel' : o.status === 'pending' ? 'wait' : '';
     const sub = {
-      pending: o.checkoutUrl ? 'Falta só o pagamento. Pix ou cartão.' : 'Recebemos seu pedido. Vamos chamar no seu celular para combinar o pagamento.',
+      pending: paidNow ? 'Estamos confirmando o pagamento. Esta página atualiza sozinha.' : o.checkoutUrl ? 'Falta só o pagamento. Pix ou cartão.' : 'Recebemos seu pedido. Vamos chamar no seu celular para combinar o pagamento.',
       paid: 'Agora vamos gravar o chip NFC com o código da criança.',
       production: 'Os chips estão sendo gravados e conferidos.',
       shipped: o.trackingCode ? 'Use o código de rastreio abaixo para acompanhar a entrega.' : 'A pulseira já saiu para entrega.',
@@ -120,7 +121,7 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
     app.innerHTML = `
       <div class="hero ${cls}"><span class="pulse"></span><span class="pulse b"></span><span class="code">${esc(o.code)}</span>
         <small>Pedido de ${esc(o.firstName)}</small><b>${esc(o.statusLabel)}</b><p>${esc(sub)}</p></div>
-      ${o.status === 'pending' && o.checkoutUrl ? `<a class="btn tf" href="${esc(o.checkoutUrl)}">Pagar agora · ${money(o.totalCents)}</a>` : ''}
+      ${o.status === 'pending' && o.checkoutUrl && !paidNow ? `<a class="btn tf" href="${esc(o.checkoutUrl)}">Pagar agora · ${money(o.totalCents)}</a>` : ''}
       ${steps}
       <div class="card"><p class="h3">Itens</p>${o.items.map(it => `<div class="line"><i style="background:${HEX[it.color] || '#3fd8d4'}"></i><span><b style="font-weight:600">${esc(it.childName)}</b><small>${it.onlyCard ? 'Cartão de documentos' : `${it.plan === 'mensal' ? 'Plano mensal' : it.plan === 'anual' ? 'Plano anual' : 'Pulseira'} · pulseira ${NAME[it.color] || it.color} ${esc(it.size)}&nbsp;mm${it.card ? ' + cartão de documentos' : ''}${it.extra ? ' + pulseira extra' : ''}`}</small></span></div>`).join('')}
         <div class="line"><span>Total</span><b>${money(o.totalCents)}</b></div>
@@ -133,12 +134,7 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
 
   async function load(first) {
     try {
-      let r;
-      const nsu = params.get('transaction_nsu'), slug = params.get('slug');
-      if (first && nsu && slug) {
-        r = await fetch(`/api/loja/pedidos/${code}/confirmar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transaction_nsu: nsu, slug, capture_method: params.get('capture_method'), receipt_url: params.get('receipt_url') }) });
-        history.replaceState(null, '', `pedido?c=${code}`);
-      } else r = await fetch(`/api/loja/pedidos/${code}`);
+      const r = await fetch(`/api/loja/pedidos/${code}`);
       const data = await r.json();
       if (!r.ok) { ask(data.error); return; }
       localStorage.setItem('elo.ultimoPedido', data.code);

@@ -107,8 +107,8 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
     setBusy(true); setError('');
     try {
       localStorage.setItem(ADDR_KEY, JSON.stringify({ ...f, name: '', phone: '', email: '' }));
-      const r = await api<{ code: string; checkoutUrl: string | null }>('/loja/cartao', { method: 'POST', body: JSON.stringify({ childId: card.childId, ...f }) });
-      window.location.href = r.checkoutUrl || `/vendas/pedido?c=${r.code}&novo=1`;
+      const r = await api<{ code: string }>('/loja/cartao', { method: 'POST', body: JSON.stringify({ childId: card.childId, ...f }) });
+      window.location.href = `/vendas/pedido?c=${r.code}&novo=1`;
     } catch (e) { setError((e as Error).message); setBusy(false); }
   };
   const onCard = dc?.documents.filter(d => d.onCard).length ?? 0;
@@ -163,8 +163,8 @@ function PhysicalCard({ card, dark }: { card: Card; dark: boolean }) {
         </label>)}
       </div>
       {error && <p className="mt-3 text-[13.5px] font-semibold text-destructive">{error}</p>}
-      <button onClick={order} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background disabled:opacity-60" data-testid="button-pay-card"><Check size={18} />{busy ? 'Enviando…' : 'Ir para o pagamento · R$\u00a029,90'}</button>
-      <p className="mt-2 text-center text-[12.5px] text-muted-foreground">Pix ou cartão pela InfinitePay. {dc?.cardCode ? 'Sai com o mesmo QR. Perdeu o antigo? Troque o PIN.' : ''}</p>
+      <button onClick={order} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-bold text-background disabled:opacity-60" data-testid="button-pay-card"><Check size={18} />{busy ? 'Enviando…' : 'Pedir o cartão · R$\u00a029,90'}</button>
+      <p className="mt-2 text-center text-[12.5px] text-muted-foreground">O ELO chama você no celular para combinar o pagamento. {dc?.cardCode ? 'Sai com o mesmo QR. Perdeu o antigo? Troque o PIN.' : ''}</p>
     </div>}
   </section>;
 }

@@ -1,23 +1,31 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { childrenTable, db, notificationsTable, ordersTable, partnerPayoutsTable, partnersTable, settingsTable, usersTable, vansTable } from "@workspace/db";
+import { childrenTable, db, notificationsTable, ordersTable, partnersTable, usersTable, vansTable } from "@workspace/db";
 import { covers, paidOrders, planState, type Cover, type PlanKind } from "../lib/plano";
 import { sessionOrg } from "../lib/painel";
 import { sendEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 import { addNotification, brTime, DEMO_DOMAIN, familyOwnerId, ownerId, vanByCode } from "./elo";
 import { MONTHLY_CENTS } from "../lib/precos";
-import { createOrder, openOrder, PLANS, setting, type Customer } from "./loja";
+import { createOrder, kiwifyOn, PLANS, type Customer } from "./loja";
+import { kiwifyData, MAX_KIDS } from "../lib/kiwify";
 import { statement } from "./parceiros";
 
 /**
  * Recorrência: situação do plano de cada criança, renovação pelo app, avisos antes de vencer e mensalidade do motorista.
- * A InfinitePay não tem cobrança automática no checkout: a família recebe o aviso e paga pelo link (Pix ou cartão).
+ * A Kiwify cobra a assinatura sozinha. Aqui só renova quem está sem assinatura ativa (cancelou ou o pagamento não passou).
  * Plano vencido não desliga nada: segurança da criança não é bloqueada por pagamento. O app avisa até renovar.
  */
 const router: IRouter = Router();
 type Order = typeof ordersTable.$inferSelect;
 const group = (list: Cover[]) => { const m = new Map<string, Cover[]>(); for (const c of list) m.set(c.bandCode, [...(m.get(c.bandCode) ?? []), c]); return m; };
+
+/** Pulseiras com cobrança automática ligada: a última assinatura paga continua ativa. */
+function autoBands(orders: Order[]) {
+  const last = new Map<string, Order>();
+  for (const o of [...orders].sort((a, b) => a.paidAt!.getTime() - b.paidAt!.getTime())) for (const i of o.items) if (i.bandCode && !i.onlyCard) last.set(i.bandCode, o);
+  return new Set([...last].filter(([, o]) => kiwifyData(o.checkoutData)?.subscription === "active").map(([band]) => band));
+}
 
 async function familyKids(userId: number) {
   const rootId = await familyOwnerId(userId);
@@ -28,12 +36,12 @@ router.get("/plano", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const { kids } = await familyKids(userId);
   const orders = await paidOrders();
-  const byBand = group(covers(orders));
+  const byBand = group(covers(orders)), auto = autoBands(orders);
   const bands = new Set(kids.map((k) => k.bandCode).filter(Boolean));
   const paid = orders.filter((o) => o.items.some((i) => bands.has(i.bandCode))).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
   res.json({
     prices: { anual: PLANS.anual.cents, mensal: MONTHLY_CENTS },
-    children: kids.map((k) => ({ id: k.id, name: k.preferredName || k.name, photoUrl: k.photoUrl, ...planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []) })),
+    children: kids.map((k) => ({ id: k.id, name: k.preferredName || k.name, photoUrl: k.photoUrl, auto: !!k.bandCode && auto.has(k.bandCode), ...planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []) })),
     payments: paid.slice(0, 24).map((o) => ({ code: o.code, at: o.paidAt, cents: o.totalCents, method: o.captureMethod, receiptUrl: o.receiptUrl })),
   });
 });
@@ -47,6 +55,9 @@ router.post("/plano/renovar", async (req, res): Promise<void> => {
   const kids = (await familyKids(userId)).kids.filter((k) => wanted.has(k.id) && k.bandCode);
   if (!plan || !kids.length) { res.status(400).json({ error: "Escolha o plano e a criança." }); return; }
   const orders = (await paidOrders()).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
+  if (kids.length > MAX_KIDS) { res.status(400).json({ error: `Renove até ${MAX_KIDS} crianças por vez.` }); return; }
+  const auto = autoBands(orders);
+  if (kids.some((k) => auto.has(k.bandCode!))) { res.status(409).json({ error: "Este plano já renova sozinho. Não precisa pagar de novo." }); return; }
   const of = (band: string) => orders.find((o) => o.items.some((i) => i.bandCode === band && !i.onlyCard));
   const last = kids.map((k) => of(k.bandCode!));
   if (last.some((o) => !o)) { res.status(400).json({ error: "Esta criança ainda não tem plano. Peça a pulseira primeiro." }); return; }
@@ -56,10 +67,10 @@ router.post("/plano/renovar", async (req, res): Promise<void> => {
   const from = last[0]!;
   const customer: Customer = { customerName: user.name, phone: user.phone.replace(/[^\d+]/g, ""), email: user.email, cep: from.cep, street: from.street, number: from.number, complement: from.complement, neighborhood: from.neighborhood, city: from.city, state: from.state };
   const items = kids.map((k) => ({ childName: k.preferredName || k.name, color: k.bandColor ?? "tiffany", size: k.bandSize ?? "", bandCode: k.bandCode!, card: false, plan, renew: true }));
-  res.status(201).json(await createOrder(req, customer, items, from.partnerId));
+  res.status(201).json(await createOrder(customer, items, from.partnerId));
 });
 
-/* ---------- Mensalidade do motorista ---------- */
+/* ---------- Mensalidade do motorista: descontada dos ganhos. A Kiwify só cobra valor fixo, então não há link para a diferença. ---------- */
 
 async function driverDue(vanId: number) {
   const [p] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, vanId));
@@ -68,23 +79,11 @@ async function driverDue(vanId: number) {
   const open = s.months.filter((m) => m.closed && m.settledCents === null);
   return { partner: p, months: open.map((m) => m.month), dueCents: Math.max(0, -s.balanceCents) };
 }
-const feeItem = (due: { partner: typeof partnersTable.$inferSelect; months: string[] }, name: string) => ({ childName: `Mensalidade ${name}`, color: "", size: "", bandCode: "", card: false, onlyCard: true, driverFee: [String(due.partner.id), ...due.months] });
-const feeCustomer = (customerName: string, phone: string, email = ""): Customer => ({ customerName, phone, email, cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" });
-const payOn = async () => !!(await setting("infinitepay_handle"));
-const PAY_OFF = "O pagamento pelo app ainda não está ligado. O ELO vai avisar você.";
 
 router.get("/driver/:code/mensalidade", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
   const due = van.isDemo ? null : await driverDue(van.id);
-  res.json({ dueCents: due?.dueCents ?? 0, months: due?.dueCents ? due.months : [], payOn: await payOn() });
-});
-/** O que faltou para cobrir a mensalidade depois dos ganhos. Pagou, os meses fechados ficam acertados. */
-router.post("/driver/:code/mensalidade", async (req, res): Promise<void> => {
-  const van = (await vanByCode(req.params.code))!;
-  const due = van.isDemo ? null : await driverDue(van.id);
-  if (!due || due.dueCents < 100) { res.status(400).json({ error: "Nada para pagar agora." }); return; }
-  if (!(await payOn())) { res.status(503).json({ error: PAY_OFF }); return; }
-  res.status(201).json(await openOrder(req, feeCustomer(due.partner.name, due.partner.phone), [feeItem(due, van.driverName)], due.dueCents, [{ description: `Mensalidade ELO Transporte: ${van.driverName}`, price: due.dueCents, quantity: 1 }]));
+  res.json({ dueCents: due?.dueCents ?? 0, months: due?.dueCents ? due.months : [] });
 });
 
 /** Empresa: um pagamento só para todos os veículos que ficaram devendo. */
@@ -96,26 +95,12 @@ async function fleetDue(orgId: number) {
 router.get("/painel/mensalidade", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;
   const list = org.kind === "empresa" && !org.isDemo ? await fleetDue(org.id) : [];
-  res.json({ dueCents: list.reduce((n, d) => n + d.dueCents, 0), vans: list.map((d) => ({ name: d.name, dueCents: d.dueCents })), payOn: await payOn() });
-});
-router.post("/painel/mensalidade", async (req, res): Promise<void> => {
-  const org = await sessionOrg(req, res); if (!org) return;
-  const list = org.kind === "empresa" && !org.isDemo ? await fleetDue(org.id) : [];
-  if (!list.length) { res.status(400).json({ error: "Nada para pagar agora." }); return; }
-  if (!(await payOn())) { res.status(503).json({ error: PAY_OFF }); return; }
-  res.status(201).json(await openOrder(req, feeCustomer(org.contactName, org.phone, org.email), list.map((d) => feeItem(d, d.name)), list.reduce((n, d) => n + d.dueCents, 0), list.map((d) => ({ description: `Mensalidade ELO Transporte: ${d.name}`, price: d.dueCents, quantity: 1 }))));
+  res.json({ dueCents: list.reduce((n, d) => n + d.dueCents, 0), vans: list.map((d) => ({ name: d.name, dueCents: d.dueCents })) });
 });
 
-/** Depois do pagamento confirmado: acerta os meses do motorista ou avisa a família que renovou. */
+/** Depois do pagamento confirmado: avisa a família que renovou. */
 export async function afterPaid(order: Order) {
   try {
-    for (const item of order.items) if (item.driverFee?.length) {
-      const [id, ...months] = item.driverFee;
-      const [p] = await db.select().from(partnersTable).where(eq(partnersTable.id, Number(id)));
-      if (!p) continue;
-      const s = await statement(p);
-      for (const m of s.months.filter((x) => months.includes(x.month) && x.settledCents === null)) await db.insert(partnerPayoutsTable).values({ partnerId: p.id, month: m.month, cents: m.netCents, note: `Pago pelo pedido ${order.code}` }).onConflictDoNothing();
-    }
     const bands = order.items.filter((i) => i.renew).map((i) => i.bandCode);
     if (!bands.length) return;
     const kids = await db.select().from(childrenTable).where(inArray(childrenTable.bandCode, bands));
@@ -130,13 +115,16 @@ const day = (d: Date) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", mont
 export async function planReminders(now = new Date()) {
   const hour = Number(brTime(now).time.slice(0, 2));
   if (hour < 8 || hour >= 20) return;
-  const byBand = group(covers(await paidOrders()));
+  const orders = await paidOrders();
+  const byBand = group(covers(orders)), auto = autoBands(orders);
   const bands = [...byBand.keys()];
   if (!bands.length) return;
   const kids = await db.select().from(childrenTable).where(inArray(childrenTable.bandCode, bands));
   for (const k of kids) {
     const p = planState(byBand.get(k.bandCode!)!, now);
     if (!p.until || p.days === null || p.days > 7 || p.days < -30) continue;
+    // Quem tem cobrança automática não recebe pedido para renovar; se o pagamento falhar, a Kiwify avisa e o aviso sai de lá.
+    if (auto.has(k.bandCode!)) continue;
     const step = p.days <= 0 ? "venceu" : p.days === 1 ? "vespera" : "semana";
     const key = `plano:${k.id}:${p.until.toISOString().slice(0, 10)}:${step}`;
     const [sent] = await db.select({ id: notificationsTable.id }).from(notificationsTable).where(eq(notificationsTable.eventKey, key)).limit(1);
@@ -162,14 +150,13 @@ router.get("/admin/receita", async (_req, res): Promise<void> => {
   for (const o of orders) { const m = brTime(o.paidAt!).date.slice(0, 7), cur = months.get(m) ?? { cents: 0, orders: 0, renewals: 0 }; months.set(m, { cents: cur.cents + o.totalCents, orders: cur.orders + 1, renewals: cur.renewals + (o.items.some((i) => i.renew) ? 1 : 0) }); }
   const drivers = await db.select({ id: partnersTable.id }).from(partnersTable).where(and(eq(partnersTable.kind, "motorista"), eq(partnersTable.active, true)));
   const pending = await db.select({ cents: ordersTable.totalCents }).from(ordersTable).where(eq(ordersTable.status, "pending"));
-  const [handle] = await db.select().from(settingsTable).where(eq(settingsTable.key, "infinitepay_handle"));
   const vans = await db.select({ id: vansTable.id }).from(vansTable).where(and(eq(vansTable.isDemo, false), isNotNull(vansTable.locationAt)));
   res.json({
     month, active: { anual, mensal, soon, expired }, drivers: drivers.length, vansUsed: vans.length,
     // Mensalidade equivalente: anual dividido por 12 + mensal. É o contratado hoje, não previsão.
     monthlyCents: Math.round(anual * PLANS.anual.cents / 12) + mensal * MONTHLY_CENTS,
     months: [...months].map(([m, v]) => ({ month: m, ...v })).sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12),
-    pending: { orders: pending.length, cents: pending.reduce((n, o) => n + o.cents, 0) }, paymentsOn: !!handle?.value,
+    pending: { orders: pending.length, cents: pending.reduce((n, o) => n + o.cents, 0) }, paymentsOn: await kiwifyOn(),
   });
 });
 

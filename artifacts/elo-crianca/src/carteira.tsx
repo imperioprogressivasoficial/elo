@@ -11,7 +11,7 @@ export type Statement = {
   people: { name: string; family: string; plan: string; linked: boolean; bippedThisMonth: boolean; thisMonthCents: number; totalCents: number }[];
   months: Month[];
 };
-export type Due = { dueCents: number; payOn: boolean };
+export type Due = { dueCents: number };
 const signed = (c: number) => (c < 0 ? `− ${money(-c)}` : money(c));
 const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((n, x) => n + f(x), 0);
 
@@ -34,20 +34,19 @@ export function Pix({ value, onSave, note }: { value: string | null; onSave?: (v
     {note && <p className="mt-2 text-[14px] text-muted-foreground">{note}</p>}{err && <p className="pn-err mt-2" role="alert">{err}</p>}</div>;
 }
 
-export function Carteira({ list, kind, pix, due, onPay, children }: { list: Statement[]; kind: 'motorista' | 'escola' | 'empresa'; pix: React.ReactNode; due?: Due | null; onPay?: () => Promise<void>; children?: React.ReactNode }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [all, setAll] = useState(false);
+export function Carteira({ list, kind, pix, due, children }: { list: Statement[]; kind: 'motorista' | 'escola' | 'empresa'; pix: React.ReactNode; due?: Due | null; children?: React.ReactNode }) {
+  const [all, setAll] = useState(false);
   const months = joinMonths(list), balance = sum(list, s => s.balanceCents), running = sum(list, s => s.thisMonth.runningCents);
   const waiting = sum(months, m => m.waitingCents), got = sum(list.flatMap(s => s.months), m => Math.max(0, m.settledCents ?? 0));
   const fee = kind === 'escola' ? 0 : sum(list, s => s.partner.monthlyFeeCents), one = list[0]?.perChildCents ?? 0;
   const missing = fee > running && one > 0 ? Math.ceil((fee - running) / one) : 0;
   const owes = !!due && due.dueCents > 0, chart = [...months].reverse().slice(-12);
-  const pay = async () => { setBusy(true); setErr(''); try { await onPay?.(); } catch (e) { setErr((e as Error).message); setBusy(false); } };
   const people = list.flatMap(s => s.people).sort((a, b) => b.thisMonthCents - a.thisMonthCents), drivers = list.flatMap(s => (kind === 'escola' ? s.drivers : []));
   const state = (m: Month) => (m.month === months[0]?.month ? 'Em andamento' : m.settledCents !== null ? (m.settledCents < 0 ? 'Mensalidade paga' : m.settledCents > 0 ? 'Pago no Pix' : 'Acertado') : m.waitingCents ? (m.earnedCents ? 'Parte aguardando' : 'Aguardando') : m.netCents < 0 ? 'A pagar' : m.netCents > 0 ? 'A receber' : 'Sem valor');
   return <div className="pn-grid" data-testid="carteira">
     <section className="pn-hero w7"><small>{balance < 0 ? 'A pagar' : 'A receber'}</small><b className="big" data-testid="saldo">{money(Math.abs(balance))}</b>
       <small>{balance < 0 ? 'A mensalidade do app passou dos ganhos nos meses fechados.' : balance > 0 ? 'Meses fechados que ainda vão para o seu Pix.' : 'Nenhum mês fechado com valor a receber.'}</small>
-      {owes && onPay && <div className="mb-6"><button className="pn-btn !bg-white !text-[#0b1f1e]" onClick={pay} disabled={busy || !due.payOn} data-testid="pay-fee">{busy ? 'Abrindo o pagamento…' : `Pagar ${money(due.dueCents)}`}</button>{!due.payOn && <p className="mt-2 text-[14px] text-white/85">O pagamento pelo app ainda não está ligado. O ELO avisa você.</p>}{err && <p className="mt-2 text-[14px] font-semibold text-[#ffd0ca]" role="alert">{err}</p>}</div>}
+      {owes && <p className="mb-6 text-[14px] text-white/85" data-testid="fee-due">O valor de {money(due.dueCents)} sai dos seus próximos ganhos. Você não precisa pagar agora.</p>}
       <dl><div><dt>Este mês, até agora</dt><dd>{money(running)}</dd></div><div><dt>{kind === 'escola' ? 'Aguardando' : 'Aguardando 30 dias'}</dt><dd>{money(waiting)}</dd></div><div><dt>Já recebido</dt><dd>{money(got)}</dd></div></dl></section>
     <section className="pn-card w5 grid content-start gap-5">{pix}
       {fee > 0 ? <div className="border-t border-border pt-5"><h2>{kind === 'empresa' ? 'Mensalidade da frota' : 'Mensalidade do app'}</h2><Rows max={fee} data={[{ label: 'Ganhos deste mês', value: Math.min(running, fee), detail: `de ${money(fee)}` }]} format={() => money(running)} />

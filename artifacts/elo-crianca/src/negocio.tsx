@@ -8,7 +8,7 @@ import { Oferta } from '@/oferta';
 type Boxes = Record<string, string[]>;
 /** Texto inicial. O que for editado no painel fica no banco e substitui o daqui. */
 const CANVAS: [string, string, string, string[]][] = [
-  ['parceiros', 'pa', 'Parceiros principais', ['Motoristas autônomos e empresas de transporte escolar', 'Escolas particulares que indicam motoristas', 'Condomínios, pela portaria', 'Gráficas: adesivo, crachá, blusa e caixa do kit', 'Fornecedor da pulseira com chip', 'Apple, Google e InfinitePay para receber']],
+  ['parceiros', 'pa', 'Parceiros principais', ['Motoristas autônomos e empresas de transporte escolar', 'Escolas particulares que indicam motoristas', 'Condomínios, pela portaria', 'Gráficas: adesivo, crachá, blusa e caixa do kit', 'Fornecedor da pulseira com chip', 'Kiwify para receber; Apple e Google para o app']],
   ['atividades', 'at', 'Atividades principais', ['Manter app, mapa e avisos no ar', 'Trazer e treinar motoristas', 'Gravar e enviar pulseiras', 'Atender famílias e proteger os dados das crianças']],
   ['recursos', 'rc', 'Recursos principais', ['App do pai, do motorista, da escola e da portaria', 'Pulseira com NFC e QR Code', 'Rede de motoristas ativos', 'Confiança: dado de criança bem guardado']],
   ['valor', 'va', 'Proposta de valor', ['Motorista: rota pronta, ninguém esquecido e carteira com renda extra', 'Escola: cada aluno na tela e receita por motorista ativo', 'Pai: sabe onde o filho está e quando embarcou', 'Portaria: sabe quem chega antes de abrir', 'Só a pulseira prova que a criança embarcou de fato']],

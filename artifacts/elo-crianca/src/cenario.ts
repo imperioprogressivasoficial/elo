@@ -6,8 +6,8 @@ export type Cenario = {
   comMotorista: number; comEscola: number; escolas: number;
   motoristas: number; familias: number; meta: number;
 };
-/** Adesão da pulseira é produto físico: fica fora da loja, no cartão do site. */
-export const CARTAO = 4.2;
+/** Parte percentual da Kiwify sobre a adesão. A parte fixa (R$ 2,49) já está na taxa da mensalidade. */
+const CARTAO = 8.99;
 
 export function calc(c: Cenario) {
   const p = (n: number) => n / 100;

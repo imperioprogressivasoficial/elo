@@ -18,8 +18,7 @@ export function DriverWallet({ code, driverName }: { code: string; driverName: s
   const head = <Head title="Carteira" text={w?.s ? `Você recebe ${w.s.partner.sharePct}% da mensalidade de cada família que entrar pelo seu código.` : undefined} />;
   if (!w) return <>{head}{err ? <p className="pn-note" role="alert">{err}</p> : <div className="skeleton h-[50dvh] rounded-[22px]" />}</>;
   if (!w.s) return <>{head}<div className="mx-auto max-w-xl"><DriverOffer code={code} driverName={driverName} onDone={load} /></div></>;
-  const pay = async () => { const r = await api<{ checkoutUrl: string | null }>(`/driver/${code}/mensalidade`, { method: 'POST' }); if (!r.checkoutUrl) throw new Error('O pagamento não abriu. Tente de novo em instantes.'); window.location.href = r.checkoutUrl; };
   const pix = w.company ? <div><h2>Quem recebe</h2><p className="mt-2 text-[15px]">Os ganhos deste veículo vão para <b>{w.company}</b>.</p></div>
     : <Pix value={w.pixKey} onSave={async pixKey => { const r = await api<{ pixKey: string }>(`/driver/${code}/recebimento`, { method: 'PUT', body: JSON.stringify({ pixKey }) }); setW(x => x && { ...x, pixKey: r.pixKey }); }} />;
-  return <>{head}<Carteira kind="motorista" list={[w.s]} pix={pix} due={w.due} onPay={w.company ? undefined : pay}><section className="pn-card" data-testid="driver-share"><h2 className="mb-3">Convide as famílias</h2><ShareBox s={w.s} /></section></Carteira></>;
+  return <>{head}<Carteira kind="motorista" list={[w.s]} pix={pix} due={w.due}><section className="pn-card" data-testid="driver-share"><h2 className="mb-3">Convide as famílias</h2><ShareBox s={w.s} /></section></Carteira></>;
 }

@@ -1,20 +1,20 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, desc, eq } from "drizzle-orm";
-import { db, ordersTable, settingsTable, usersTable } from "@workspace/db";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { childrenTable, db, ordersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
-import { newBandCode, ownedChild, ownerId } from "./elo";
+import { addNotification, newBandCode, ownedChild, ownerId } from "./elo";
 import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
 import { afterPaid } from "./plano";
-
+import { checkoutUrl, kiwifyData, MAX_KIDS, planById, planFor, validSignature, type KiwifyData, type KiwifyEvent } from "../lib/kiwify";
 import { ANNUAL_CENTS, CARD_CENTS, EXTRA_CENTS, MONTHLY_CENTS, SETUP_CENTS } from "../lib/precos";
 /**
- * Loja da página de vendas: carrinho → pedido → Checkout InfinitePay → rastreio do pedido.
+ * Loja da página de vendas: carrinho → pedido → checkout da Kiwify → rastreio do pedido.
  * Preço: o app é a assinatura e a pulseira vai de presente. Plano anual R$ 239,90 (sem adesão) ou mensal R$ 29,90 + adesão de R$ 29,90
  * (cobrados hoje: adesão + 1º mês). Cartão de documentos R$ 29,90 e pulseira extra (reserva) R$ 39,90, pagos uma vez.
- * O cartão tem código próprio (QR → /d/CÓDIGO) e abre os documentos só com o PIN dos pais; o cartão no celular é grátis no app. A InfiniteTag fica no banco (elo_settings),
- * configurada pela página de pedidos; sem ela o pedido é salvo e o pagamento é combinado depois.
+ * O cartão tem código próprio (QR → /d/CÓDIGO) e abre os documentos só com o PIN dos pais; o cartão no celular é grátis no app. O token do webhook da Kiwify fica no banco (elo_settings),
+ * configurado pela página de pedidos; sem ele o pedido é salvo e o pagamento é combinado depois.
  */
 const router: IRouter = Router();
 
@@ -31,7 +31,6 @@ const STATUS_LABEL: Record<string, string> = {
   shipped: "A caminho", delivered: "Entregue", canceled: "Cancelado",
 };
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const API = "https://api.checkout.infinitepay.io";
 
 const newOrderCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 const nowIso = () => new Date().toISOString();
@@ -57,17 +56,12 @@ export function isAdmin(req: Request) {
   return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
-function origin(req: Request) {
-  const proto = String(req.headers["x-forwarded-proto"] ?? req.protocol).split(",")[0];
-  return `${proto}://${req.headers["x-forwarded-host"] ?? req.headers.host}`;
-}
-
 /** O que o cliente vê no rastreio (sem e-mail, telefone ou endereço completo). */
 function publicOrder(o: typeof ordersTable.$inferSelect) {
   return {
     code: o.code, status: o.status, statusLabel: STATUS_LABEL[o.status] ?? o.status,
     firstName: o.customerName.split(" ")[0], city: o.city, state: o.state,
-    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard, plan: i.plan ?? null, extra: !!i.extra, renew: !!i.renew, driverFee: !!i.driverFee })),
+    items: o.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, card: !!i.card, onlyCard: !!i.onlyCard, plan: i.plan ?? null, extra: !!i.extra, renew: !!i.renew })),
     totalCents: o.totalCents, checkoutUrl: o.status === "pending" ? o.checkoutUrl : null,
     receiptUrl: o.receiptUrl, trackingCode: o.trackingCode, captureMethod: o.captureMethod,
     history: o.history, createdAt: o.createdAt, paidAt: o.paidAt,
@@ -76,7 +70,7 @@ function publicOrder(o: typeof ordersTable.$inferSelect) {
 
 export function clean(v: unknown, max = 120) { return String(v ?? "").trim().slice(0, max); }
 
-export type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[]; planCents?: number };
+export type Item = { childName: string; color: string; size: string; bandCode: string; card: boolean; onlyCard?: boolean; cardCode?: string; plan?: Plan; extra?: boolean; extraCode?: string; renew?: boolean; planCents?: number };
 
 /** Dados de entrega, iguais no carrinho e no pedido de cartão pelo app. */
 function readCustomer(b: Record<string, unknown>) {
@@ -94,51 +88,31 @@ function readCustomer(b: Record<string, unknown>) {
   return { customer, error };
 }
 
-/** Salva o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
 export type Customer = ReturnType<typeof readCustomer>["customer"];
-export async function createOrder(req: Request, customer: Customer, list: Item[], partnerId: number | null = null) {
+export const kiwifyOn = async () => !!(await setting("kiwify_token"));
+
+/**
+ * Salva o pedido e devolve o link da Kiwify com o plano certo para a quantidade de crianças.
+ * Cartão físico e pulseira extra não têm preço na assinatura: esses pedidos ficam salvos e o pagamento é combinado.
+ */
+export async function createOrder(customer: Customer, list: Item[], partnerId: number | null = null) {
   // A comissão sai do preço que a família pagou, mesmo que a tabela mude depois.
-  const items = list.map((i) => (i.onlyCard || i.driverFee ? i : { ...i, planCents: i.plan === "mensal" ? MONTHLY_CENTS : ANNUAL_CENTS }));
+  const items = list.map((i) => (i.onlyCard ? i : { ...i, planCents: i.plan === "mensal" ? MONTHLY_CENTS : ANNUAL_CENTS }));
   const bands = items.filter((i) => !i.onlyCard);
   const cards = items.filter((i) => i.card).length;
   const extras = bands.filter((i) => i.extra).length;
   // Na renovação não tem adesão nem pulseira nova.
   const planCents = (i: Item) => (i.renew && i.plan === "mensal" ? MONTHLY_CENTS : PLANS[i.plan ?? "anual"].cents);
   const totalCents = bands.reduce((n, i) => n + planCents(i), 0) + CARD_CENTS * cards + EXTRA_CENTS * extras;
-  return openOrder(req, customer, items, totalCents, [
-    ...bands.map((i) => ({ description: i.renew ? `Renovação ELO, plano ${i.plan}: ${i.childName}` : `${PLANS[i.plan ?? "anual"].label}: ${i.color} ${i.size} mm (${i.childName})`, price: planCents(i), quantity: 1 })),
-    ...(cards ? [{ description: "Cartão de documentos ELO com chip NFC", price: CARD_CENTS, quantity: cards }] : []),
-    ...(extras ? [{ description: "Pulseira extra ELO (reserva)", price: EXTRA_CENTS, quantity: extras }] : []),
-  ], partnerId);
-}
-
-/** Grava o pedido e, com InfiniteTag configurada, cria o link de pagamento. */
-export async function openOrder(req: Request, customer: Customer, items: Item[], totalCents: number, lines: { description: string; price: number; quantity: number }[], partnerId: number | null = null) {
   const code = newOrderCode();
-  const [order] = await db.insert(ordersTable).values({ code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }] }).returning();
-  const handle = await setting("infinitepay_handle");
-  if (!handle) return { code, checkoutUrl: null };
-  const digits = customer.phone.replace(/\D/g, "");
-  const payload = {
-    handle, order_nsu: code,
-    redirect_url: `${origin(req)}/vendas/pedido?c=${code}`,
-    webhook_url: `${origin(req)}/api/loja/infinitepay/webhook`,
-    items: lines,
-    customer: { name: customer.customerName, email: customer.email, phone_number: `+${digits.startsWith("55") ? digits : `55${digits}`}` },
-    // Renovação e mensalidade não têm entrega: sem endereço completo, nem manda.
-    ...(customer.cep && customer.street ? { address: { cep: customer.cep, street: customer.street, number: customer.number, neighborhood: customer.neighborhood, city: customer.city, state: customer.state, complement: customer.complement } } : {}),
-  };
-  try {
-    const r = await fetch(`${API}/links`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(12_000) });
-    const data = await r.json().catch(() => ({})) as Record<string, unknown>;
-    const url = [data.url, data.link, data.checkout_url, (data.data as Record<string, unknown> | undefined)?.url].find((v) => typeof v === "string" && v.startsWith("http")) as string | undefined;
-    await db.update(ordersTable).set({ checkoutData: data, checkoutUrl: url ?? null, updatedAt: new Date() }).where(eq(ordersTable.id, order.id));
-    if (!r.ok || !url) logger.warn({ status: r.status, code }, "InfinitePay não devolveu o link");
-    return { code, checkoutUrl: url ?? null };
-  } catch (err) {
-    logger.warn({ err, code }, "InfinitePay fora do ar");
-    return { code, checkoutUrl: null };
-  }
+  const first = bands[0];
+  const plan = first && !cards && !extras && (await kiwifyOn()) ? planFor(first.plan === "mensal" ? (first.renew ? "volta" : "mensal") : "anual", bands.length) : null;
+  const url = plan && plan.firstCents === totalCents ? checkoutUrl(plan, code, customer) : null;
+  await db.insert(ordersTable).values({
+    code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }],
+    ...(url ? { checkoutUrl: url, checkoutData: { provider: "kiwify", planId: plan!.id } satisfies KiwifyData } : {}),
+  });
+  return { code, checkoutUrl: url };
 }
 
 router.post("/loja/pedidos", async (req, res): Promise<void> => {
@@ -149,12 +123,13 @@ router.post("/loja/pedidos", async (req, res): Promise<void> => {
     childName: clean(i.childName, 60), color: String(i.color), size: String(i.size), bandCode: newBandCode(), card: i.card === true, plan, extra: i.extra === true,
   })).map((i: Item) => ({ ...i, ...(i.card ? { cardCode: newBandCode() } : {}), ...(i.extra ? { extraCode: newBandCode() } : {}) }));
   if (!items.length) { res.status(400).json({ error: "O carrinho está vazio." }); return; }
+  if (items.length > MAX_KIDS) { res.status(400).json({ error: `Até ${MAX_KIDS} crianças por pedido. Para mais, faça outro pedido.` }); return; }
   if (items.some((i) => i.childName.length < 2 || !(COLORS as readonly string[]).includes(i.color) || !(SIZES as readonly string[]).includes(i.size))) {
     res.status(400).json({ error: "Confira o nome, a cor e o tamanho de cada pulseira." }); return;
   }
   const { customer, error } = readCustomer(b);
   if (error) { res.status(400).json({ error }); return; }
-  res.status(201).json(await createOrder(req, customer, items, await referralPartnerId(b.ref, customer.email)));
+  res.status(201).json(await createOrder(customer, items, await referralPartnerId(b.ref, customer.email)));
 });
 
 /** Cartão de documentos pedido pelo app: já sai com o código do cartão da criança. Só os pais pedem. */
@@ -168,7 +143,7 @@ router.post("/loja/cartao", async (req, res): Promise<void> => {
   if (error) { res.status(400).json({ error }); return; }
   const cardCode = await ensureCardCode(child);
   const color = (COLORS as readonly string[]).includes(child.bandColor ?? "") ? child.bandColor! : "tiffany";
-  res.status(201).json(await createOrder(req, customer, [{ childName: child.preferredName || child.name, color, size: "", bandCode: child.bandCode ?? "", card: true, onlyCard: true, cardCode }]));
+  res.status(201).json(await createOrder(customer, [{ childName: child.preferredName || child.name, color, size: "", bandCode: child.bandCode ?? "", card: true, onlyCard: true, cardCode }]));
 });
 
 router.get("/loja/pedidos/:code", async (req, res): Promise<void> => {
@@ -177,48 +152,102 @@ router.get("/loja/pedidos/:code", async (req, res): Promise<void> => {
   res.json(publicOrder(order));
 });
 
-/** Confirma o pagamento na InfinitePay (nunca confia só no retorno ou no webhook). */
-async function confirmPayment(code: string, transactionNsu: string, slug: string, extra: { captureMethod?: string; receiptUrl?: string }) {
-  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.code, code));
-  if (!order) return null;
-  if (order.status !== "pending") return order;
-  const handle = await setting("infinitepay_handle");
-  if (!handle || !transactionNsu || !slug) return order;
-  const r = await fetch(`${API}/payment_check`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ handle, order_nsu: code, transaction_nsu: transactionNsu, slug }), signal: AbortSignal.timeout(12_000),
+/* ---------- Avisos da Kiwify ---------- */
+
+type Order = typeof ordersTable.$inferSelect;
+type Notice = { at: string; event: string; ok: boolean; text: string };
+/** Guarda os últimos avisos para a equipe conferir. Sem dados do cliente. */
+async function logNotice(event: string, ok: boolean, text: string) {
+  let list: Notice[] = [];
+  try { list = JSON.parse((await setting("kiwify_avisos")) ?? "[]") as Notice[]; } catch { /* começa de novo */ }
+  await saveSetting("kiwify_avisos", JSON.stringify([{ at: nowIso(), event, ok, text }, ...list].slice(0, 20)));
+}
+const notifyFamilies = async (order: Order, title: string, text: string, key: string) => {
+  const bands = order.items.map((i) => i.bandCode).filter(Boolean);
+  if (!bands.length) return;
+  const kids = await db.select({ familyId: childrenTable.familyId }).from(childrenTable).where(inArray(childrenTable.bandCode, bands));
+  for (const id of new Set(kids.map((k) => k.familyId))) await addNotification(id, title, text, "plan", `${key}:${id}`, "/plano");
+};
+const bySubscription = (id: string) => eq(sql`${ordersTable.checkoutData}->>'subscriptionId'`, id);
+
+/** Primeira cobrança confirma o pedido. Cada cobrança seguinte da mesma assinatura vira uma renovação paga, com a mesma pulseira. */
+async function kiwifyPaid(e: KiwifyEvent) {
+  const orderId = clean(e.order_id, 80), subId = clean(e.subscription_id ?? e.Subscription?.id, 80);
+  const plan = planById(e.Subscription?.plan?.id);
+  if (!orderId || !plan) return { ok: false, text: "Pagamento de um plano que não é do ELO." };
+  if (!subId) return { ok: false, text: `Pagamento ${orderId} sem assinatura. Confira na Kiwify.` };
+  const now = new Date();
+  const paid = {
+    transactionNsu: orderId, captureMethod: /pix/.test(e.payment_method ?? "") ? "pix" : clean(e.payment_method, 30) || null, paidAt: now, updatedAt: now,
+    checkoutData: { provider: "kiwify", planId: plan.id, subscriptionId: subId, subscription: "active", nextPayment: e.Subscription?.next_payment ?? null } satisfies KiwifyData,
+  };
+  const result = await db.transaction(async (tx) => {
+    // Dois avisos da mesma assinatura ao mesmo tempo entram um de cada vez.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${subId}))`);
+    const [seen] = await tx.select().from(ordersTable).where(eq(ordersTable.transactionNsu, orderId)).limit(1);
+    if (seen) return { order: null, text: `Pedido ${seen.code} já estava pago.` };
+    const [prev] = await tx.select().from(ordersTable).where(bySubscription(subId)).orderBy(desc(ordersTable.paidAt)).limit(1);
+    if (prev) {
+      const items = prev.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, bandCode: i.bandCode, card: false, plan: plan.plan, renew: true, planCents: i.planCents }));
+      const { id: _id, code: _code, trackingCode: _t, receiptUrl: _r, createdAt: _c, checkoutUrl: _u, ...same } = prev;
+      const at = now.toISOString();
+      const [order] = await tx.insert(ordersTable).values({ ...same, ...paid, code: newOrderCode(), status: "delivered", items, totalCents: items.reduce((n, i) => n + (i.planCents ?? 0), 0), history: [{ status: "paid", at }, { status: "delivered", at, note: "renovação" }] }).returning();
+      return { order: order!, text: `Renovação ${order!.code} do pedido ${prev.code}.` };
+    }
+    const pending = eq(ordersTable.status, "pending"), samePlan = eq(sql`${ordersTable.checkoutData}->>'planId'`, plan.id);
+    const code = clean(e.TrackingParameters?.s1 || e.TrackingParameters?.sck, 12).toUpperCase();
+    let [found] = code ? await tx.select().from(ordersTable).where(and(eq(ordersTable.code, code), pending)) : [];
+    if (found && kiwifyData(found.checkoutData)?.planId !== plan.id) return { order: null, bad: true, text: `Pedido ${code} pago com outro plano. Confira na Kiwify.` };
+    if (!found && !code) {
+      // Sem o código do pedido: só confirma quando existe um único pedido em aberto com o mesmo e-mail e plano.
+      const email = clean(e.Customer?.email).toLowerCase();
+      const list = email ? await tx.select().from(ordersTable).where(and(eq(ordersTable.email, email), pending, samePlan)).limit(2) : [];
+      if (list.length === 1) found = list[0];
+    }
+    if (!found) return { order: null, bad: true, text: `Pagamento ${orderId} sem pedido em aberto. Confira na Kiwify.` };
+    const ships = found.items.some((i) => !i.renew), at = now.toISOString();
+    const [order] = await tx.update(ordersTable).set({ ...paid, status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
+    return { order: order!, text: `Pedido ${order!.code} pago.` };
   });
-  const check = await r.json().catch(() => ({})) as { success?: boolean; paid?: boolean; amount?: number; capture_method?: string };
-  if (!check.success || !check.paid) return order;
-  if (typeof check.amount === "number" && check.amount < order.totalCents) { logger.warn({ code, amount: check.amount }, "Valor pago menor que o pedido"); return order; }
-  const [updated] = await db.update(ordersTable).set({
-    status: "paid", paidAt: new Date(), transactionNsu, captureMethod: check.capture_method ?? extra.captureMethod ?? null,
-    receiptUrl: extra.receiptUrl ?? order.receiptUrl, history: [...order.history, { status: "paid", at: nowIso() }], updatedAt: new Date(),
-  }).where(and(eq(ordersTable.id, order.id), eq(ordersTable.status, "pending"))).returning();
-  if (updated) await afterPaid(updated);
-  return updated ?? order;
+  if (result.order) await afterPaid(result.order);
+  return { ok: !("bad" in result), text: result.text };
 }
 
-router.post("/loja/pedidos/:code/confirmar", async (req, res): Promise<void> => {
-  const code = String(req.params.code).toUpperCase();
-  try {
-    const order = await confirmPayment(code, clean(req.body?.transaction_nsu), clean(req.body?.slug), { captureMethod: clean(req.body?.capture_method), receiptUrl: clean(req.body?.receipt_url, 400) || undefined });
-    if (!order) { res.status(404).json({ error: "Pedido não encontrado." }); return; }
-    res.json(publicOrder(order));
-  } catch (err) {
-    logger.warn({ err, code }, "payment_check falhou");
-    res.status(502).json({ error: "Não deu para confirmar o pagamento agora. Atualize em instantes." });
+async function kiwifyEvent(e: KiwifyEvent) {
+  const type = clean(e.webhook_event_type, 40), orderId = clean(e.order_id, 80), subId = clean(e.subscription_id ?? e.Subscription?.id, 80);
+  if ((type === "order_approved" || type === "subscription_renewed") && e.order_status === "paid") return kiwifyPaid(e);
+  if (type === "order_refunded" || type === "chargeback") {
+    const [order] = await db.select().from(ordersTable).where(eq(ordersTable.transactionNsu, orderId));
+    if (!order) return { ok: false, text: `Devolução ${orderId} sem pedido no ELO.` };
+    if (order.status !== "canceled") await db.update(ordersTable).set({ status: "canceled", history: [...order.history, { status: "canceled", at: nowIso(), note: type === "chargeback" ? "contestado no cartão" : "devolvido" }], updatedAt: new Date() }).where(eq(ordersTable.id, order.id));
+    return { ok: true, text: `Pedido ${order.code} ${type === "chargeback" ? "contestado" : "devolvido"}.` };
   }
-});
+  if (type === "subscription_canceled" || type === "subscription_late") {
+    const list = subId ? await db.select().from(ordersTable).where(bySubscription(subId)).orderBy(desc(ordersTable.paidAt)) : [];
+    if (!list.length) return { ok: false, text: `Assinatura ${subId} sem pedido no ELO.` };
+    const state = type === "subscription_late" ? "late" : "canceled";
+    for (const o of list) await db.update(ordersTable).set({ checkoutData: { ...kiwifyData(o.checkoutData)!, subscription: state }, updatedAt: new Date() }).where(eq(ordersTable.id, o.id));
+    if (state === "late") await notifyFamilies(list[0]!, "O pagamento do plano não passou", "Confira o cartão ou o Pix. A Kiwify mandou um e-mail com o link para pagar.", `atraso:${orderId || subId}`);
+    return { ok: true, text: `Pedido ${list[0]!.code}: assinatura ${state === "late" ? "atrasada" : "cancelada"}.` };
+  }
+  return { ok: true, text: "Aviso recebido, nada para mudar." };
+}
 
-/** Webhook da InfinitePay: responde na hora e confere o pagamento em seguida. */
-router.post("/loja/infinitepay/webhook", (req, res): void => {
-  const b = req.body ?? {};
-  const code = clean(b.order_nsu).toUpperCase();
-  if (!code) { res.status(400).json({ error: "order_nsu ausente" }); return; }
-  res.json({ ok: true });
-  confirmPayment(code, clean(b.transaction_nsu), clean(b.invoice_slug ?? b.slug), { captureMethod: clean(b.capture_method), receiptUrl: clean(b.receipt_url, 400) || undefined })
-    .catch((err) => logger.warn({ err, code }, "Webhook: payment_check falhou"));
+/** Só vale com a assinatura do token. Erro nosso devolve 500 e a Kiwify manda de novo. */
+router.post("/loja/kiwify/webhook", async (req, res): Promise<void> => {
+  const token = await setting("kiwify_token");
+  if (!token) { res.status(503).json({ error: "Kiwify desligada." }); return; }
+  if (!validSignature((req as Request & { rawBody?: Buffer }).rawBody, req.query.signature, token)) { res.status(401).json({ error: "Assinatura inválida." }); return; }
+  const event = (req.body ?? {}) as KiwifyEvent;
+  try {
+    const r = await kiwifyEvent(event);
+    await logNotice(clean(event.webhook_event_type, 40) || "teste", r.ok, r.text);
+    if (!r.ok) logger.warn({ orderId: event.order_id }, r.text);
+    res.json({ ok: true });
+  } catch (err) {
+    logger.error({ err, orderId: event.order_id }, "Aviso da Kiwify falhou");
+    res.status(500).json({ error: "Tente de novo." });
+  }
 });
 
 /* ---------- Página de pedidos (equipe ELO) ---------- */
@@ -226,7 +255,7 @@ router.post("/loja/infinitepay/webhook", (req, res): void => {
 router.get("/loja/admin/pedidos", async (req, res): Promise<void> => {
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
   const orders = await db.select().from(ordersTable).orderBy(desc(ordersTable.createdAt)).limit(300);
-  res.json({ orders, infinitepayHandle: await setting("infinitepay_handle"), plans: PLANS, monthlyCents: MONTHLY_CENTS });
+  res.json({ orders, kiwify: await kiwifyOn(), notices: JSON.parse((await setting("kiwify_avisos")) ?? "[]"), plans: PLANS, monthlyCents: MONTHLY_CENTS });
 });
 
 router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {
@@ -243,13 +272,13 @@ router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {
   res.json(updated);
 });
 
-router.put("/loja/admin/infinitepay", async (req, res): Promise<void> => {
+router.put("/loja/admin/kiwify", async (req, res): Promise<void> => {
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
-  const handle = clean(req.body?.handle, 60).replace(/^\$/, "");
-  if (handle && !/^[a-z0-9._-]{2,60}$/i.test(handle)) { res.status(400).json({ error: "InfiniteTag inválida." }); return; }
-  if (handle) await saveSetting("infinitepay_handle", handle);
-  else await db.delete(settingsTable).where(eq(settingsTable.key, "infinitepay_handle"));
-  res.json({ infinitepayHandle: handle || null });
+  const token = clean(req.body?.token, 200);
+  if (token && !/^[\x21-\x7e]{6,200}$/.test(token)) { res.status(400).json({ error: "Token inválido. Copie o token do webhook na Kiwify." }); return; }
+  if (token) await saveSetting("kiwify_token", token);
+  else await db.delete(settingsTable).where(eq(settingsTable.key, "kiwify_token"));
+  res.json({ kiwify: !!token });
 });
 
 export default router;

@@ -25,7 +25,7 @@ export const PLANO: Record<string, { v: number; de: Origem; nota: string; url?: 
   lojas: { v: 4670, de: 'cotado', nota: 'Apple, US$ 99 por ano', url: 'https://developer.apple.com/programs/enroll/' },
   equipe: { v: 0, de: 'limite', nota: 'Sem salário no início' },
   outros: { v: 32000, de: 'limite', nota: 'Contador, domínio e e-mail' },
-  taxa: { v: 1500, de: 'cotado', nota: 'App Store e Google Play', url: 'https://developer.apple.com/app-store/small-business-program/' },
+  taxa: { v: 1732, de: 'pago', nota: 'Kiwify no plano mensal: 8,99% + R$ 2,49 por cobrança. No anual cai para 10%' },
   imposto: { v: 1550, de: 'limite', nota: 'Simples, faixa mais cara para software. Pode cair para 6%', url: 'https://agilize.com.br/artigos/simples-nacional-para-software' },
 };
 export const plano = (...keys: string[]) => keys.reduce((n, k) => n + PLANO[k]!.v, 0);
