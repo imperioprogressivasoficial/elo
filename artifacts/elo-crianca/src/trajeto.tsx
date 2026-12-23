@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
 import { IconBand, ReadIcon, readSentence } from '@/components/icons';
-import { Alfa, useDark } from '@/tema';
+import { useDark } from '@/tema';
 import { BotaoVoz, LinhaRota, NotaParadas, rotaNoMapa, useRota, useVozRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
@@ -492,7 +492,6 @@ function KidBar({ kids, active, onKid, onAll }: { kids: Kid[] | undefined; activ
   return <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-6 lg:pt-6"><div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
     {onAll && <button onClick={onAll} aria-pressed={active === null} className={`${chip(active === null)} !pl-4`} data-testid="button-child-todos">Todos</button>}
     {kids?.map(item => <button key={item.id} onClick={() => onKid(item.id)} aria-pressed={item.id === active} className={chip(item.id === active)} data-testid={`button-child-${item.id}`}><Face kid={item} size={32} />{kidName(item)}</button>)}
-    <span className="ml-auto shrink-0 lg:hidden"><Alfa /></span>
   </div></div>;
 }
 

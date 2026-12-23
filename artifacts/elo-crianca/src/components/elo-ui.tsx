@@ -18,11 +18,11 @@ export const navItems = [
 /** Quem cuida em casa (babá, cuidadora) vê só o que usa. */
 export const caregiverNavItems = (SO_TRANSPORTE ? ['/trajeto', '/rotina', '/menu'] : ['/casa', '/trajeto', '/menu']).map(href => navItems.find(item => item.href === href)!);
 
-export function Logo({ light = false, animateMark = false, label = 'Criança', href = '/' }: { light?: boolean; animateMark?: boolean; label?: string; href?: string }) {
+export function Logo({ light = false, animateMark = false, label = 'Criança', href = '/', alfa = false }: { light?: boolean; animateMark?: boolean; label?: string; href?: string; alfa?: boolean }) {
   return <Link href={href} className="flex items-center gap-2.5" data-testid="link-logo" aria-label={`ELO ${label}`}>
     <EloSymbol className={`h-[26px] w-auto text-[#04C6BF] ${animateMark ? 'login-logo-mark' : ''}`} />
     <EloWordmark className={`h-[19px] w-auto ${light ? 'text-white' : 'text-[#04C6BF]'}`} />
-    <span className={`brand-font text-[15px] font-bold leading-none ${light ? 'text-white/80' : 'text-foreground/70'}`}>{label}</span>
+    <span className="relative leading-none"><span className={`brand-font block text-[15px] font-bold leading-none ${light ? 'text-white/80' : 'text-foreground/70'}`}>{label}</span>{alfa && <Alfa light={light} />}</span>
   </Link>;
 }
 
@@ -38,11 +38,11 @@ export function Shell({ children, userName = 'Responsável', photo = '', unread 
   const here = tabs.findIndex(t => isOn(t.href));
   const avatar = photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : userName.slice(0, 1).toUpperCase();
   return <div className={`min-h-[100dvh] bg-background text-foreground app-body ${bare ? 'trip-page' : ''}`}>
-    <aside className="app-side"><div className="mb-6 flex items-center gap-2.5 px-2.5"><Logo /><Alfa /></div><nav aria-label="Menu">{side.map(i => { const Icon = i.icon as React.ElementType; const on = isOn(i.href); return <Link key={i.href} href={i.href} className={`app-link ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} data-testid={`side-${i.test}`}><Icon size={20} strokeWidth={2} />{i.label}{i.href === '/notificacoes' && unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}</Link>; })}</nav><div className="mt-auto grid gap-3 pt-6"><div className="px-1.5"><ThemeSwitch texto /></div><div className="flex items-center gap-3 px-1.5"><Link href="/configuracoes" className="flex min-w-0 flex-1 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-[15px] font-semibold text-background">{avatar}</span><b className="truncate text-[14.5px]">{userName}</b></Link>{onLogout && <button onClick={onLogout} aria-label="Sair" title="Sair" className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.06]" data-testid="side-logout"><LogOut size={17} /></button>}</div></div></aside>
+    <aside className="app-side"><div className="mb-6 flex items-center gap-2.5 px-2.5"><Logo alfa /></div><nav aria-label="Menu">{side.map(i => { const Icon = i.icon as React.ElementType; const on = isOn(i.href); return <Link key={i.href} href={i.href} className={`app-link ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} data-testid={`side-${i.test}`}><Icon size={20} strokeWidth={2} />{i.label}{i.href === '/notificacoes' && unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}</Link>; })}</nav><div className="mt-auto grid gap-3 pt-6"><div className="px-1.5"><ThemeSwitch texto /></div><div className="flex items-center gap-3 px-1.5"><Link href="/configuracoes" className="flex min-w-0 flex-1 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-[15px] font-semibold text-background">{avatar}</span><b className="truncate text-[14.5px]">{userName}</b></Link>{onLogout && <button onClick={onLogout} aria-label="Sair" title="Sair" className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.06]" data-testid="side-logout"><LogOut size={17} /></button>}</div></div></aside>
     {bare ? children : <main className="min-w-0">
       {!hideHeader && <header className="app-top sticky top-0 z-20 border-b border-foreground/[.06] bg-background/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto box-content flex h-[60px] max-w-[1100px] items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
-          <div className="flex items-center gap-2"><Logo /><Alfa /></div>
+          <div className="flex items-center gap-2"><Logo alfa /></div>
           <div className="ml-auto flex items-center gap-1.5">
             <Link href="/notificacoes" className="relative grid h-10 w-10 place-items-center rounded-full text-foreground/70 transition hover:bg-foreground/[.06]" aria-label="Notificações" data-testid="link-header-notifications"><IconBell size={22} />{unread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-background bg-[#ff3b30]" />}</Link>
             <Link href="/configuracoes" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-foreground text-[13px] font-semibold text-background" aria-label="Meu perfil" data-testid="link-header-profile">{avatar}</Link>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
-import { GRUPOS, ligarSom, tocar, urlDoSom, useSom, type Som } from '@/som';
+import { GRUPOS, tocar, urlDoSom, type Som } from '@/som';
 import '@/sons.css';
 
 /** Desenho do som: a altura das barras vem do próprio arquivo. */
@@ -25,7 +25,7 @@ function Linha({ s, nome, texto, on, onPlay }: { s: Som; nome: string; texto: st
 }
 /** Página para ouvir todos os sons do app. */
 export default function SonsPage() {
-  const ligado = useSom(); const [on, setOn] = useState<Som | null>(null); const stop = useRef<() => void>(() => {}); const fila = useRef<Som[]>([]);
+  const [on, setOn] = useState<Som | null>(null); const stop = useRef<() => void>(() => {}); const fila = useRef<Som[]>([]);
   useEffect(() => () => { fila.current = []; stop.current(); }, []);
   const play = (s: Som, seguir = false) => {
     stop.current(); if (!seguir) fila.current = [];
@@ -37,8 +37,7 @@ export default function SonsPage() {
     <header><Logo /></header>
     <h1>Os sons do ELO</h1>
     <p className="sn-lead">Dois intervalos presos pela mesma nota, como os dois elos da logo. Todos os sons nascem dessa frase: ré, lá, mi.</p>
-    <div className="sn-act"><button className="sn-all" onClick={todos} data-testid="som-todos">{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}{on ? 'Parar' : 'Ouvir todos'}</button>
-      <button className="sn-sw" role="switch" aria-checked={ligado} onClick={() => ligarSom(!ligado)} data-testid="som-liga"><span>Sons no app</span><i /></button></div>
+    <div className="sn-act"><button className="sn-all" onClick={todos} data-testid="som-todos">{on ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}{on ? 'Parar' : 'Ouvir todos'}</button></div>
     {GRUPOS.map(g => <section key={g.titulo}><h2>{g.titulo}</h2><ul>{g.itens.map(([s, nome, texto]) => <Linha key={s} s={s} nome={nome} texto={texto} on={on === s} onPlay={() => play(s)} />)}</ul></section>)}
     <p className="sn-nota">Não ouviu nada? Aumente o volume de mídia e, no iPhone, tire do modo silencioso. Os sons tocam com o app aberto. Com o app fechado, o aviso chega com o som do seu celular.</p>
   </div></div>;

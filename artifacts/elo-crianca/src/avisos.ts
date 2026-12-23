@@ -1,0 +1,47 @@
+/** Notificações neste celular: um só ligar e desligar. Desligadas, também não aparece faixa nem toca som com o app aberto. */
+export type EstadoAvisos = 'on' | 'off' | 'blocked' | 'unsupported' | 'ios-install';
+const KEY = 'elo.avisos';
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+const temPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const guardar = (on: boolean) => { try { if (on) localStorage.removeItem(KEY); else localStorage.setItem(KEY, '0'); } catch { /* modo privado */ } };
+export const avisosCalados = () => { try { return localStorage.getItem(KEY) === '0'; } catch { return false; } };
+
+function b64ToBytes(value: string) {
+  const pad = '='.repeat((4 - (value.length % 4)) % 4);
+  return Uint8Array.from(atob((value + pad).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+}
+async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const r = await fetch(`/api${path}`, { method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error('Não deu para mudar agora. Tente de novo.');
+  return (r.status === 204 ? undefined : await r.json().catch(() => undefined)) as T;
+}
+
+export async function estadoAvisos(): Promise<EstadoAvisos> {
+  if (!temPush()) return isIos() && !isStandalone() ? 'ios-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  if (avisosCalados()) return 'off';
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!(await reg?.pushManager.getSubscription())) return 'off';
+  const { prefs } = await call<{ prefs: { push: boolean } }>('/auth/notify-prefs');
+  return prefs.push === false ? 'off' : 'on';
+}
+/** Pede a permissão e inscreve o aparelho. Chamar direto no toque da pessoa: o iPhone recusa fora dele. */
+export async function ligarAvisos(): Promise<EstadoAvisos> {
+  if (!temPush()) return estadoAvisos();
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
+  const { pushKey } = await call<{ pushKey: string | null }>('/auth/notify-prefs');
+  if (!pushKey) throw new Error('Não deu para ligar agora. Tente de novo.');
+  const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register('/sw.js'));
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushKey) }));
+  await call('/push/subscribe', 'POST', sub.toJSON());
+  await call('/auth/notify-prefs', 'PUT', { push: true });
+  guardar(true); return 'on';
+}
+export async function desligarAvisos(): Promise<EstadoAvisos> {
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (sub) { await call('/push/unsubscribe', 'POST', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  guardar(false); return 'off';
+}

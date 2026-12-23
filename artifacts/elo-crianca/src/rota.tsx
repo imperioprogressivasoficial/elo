@@ -1,4 +1,4 @@
-import { somLigado, tocar } from '@/som';
+import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
@@ -196,7 +196,7 @@ export default function RotaPage({ code, badge, fix, kids, scanning, onManual, o
   };
   /** Nas paradas toca o som do ELO e a voz vem logo depois. */
   const sayAfter = useRef(0);
-  const sayStop = (som: 'proxima_parada' | 'chegou_parada', text: string) => { tocar(som); clearTimeout(sayAfter.current); sayAfter.current = window.setTimeout(() => say(text), somLigado() ? (som === 'chegou_parada' ? 900 : 700) : 0); };
+  const sayStop = (som: 'proxima_parada' | 'chegou_parada', text: string) => { tocar(som); clearTimeout(sayAfter.current); sayAfter.current = window.setTimeout(() => say(text), som === 'chegou_parada' ? 900 : 700); };
   useEffect(() => () => clearTimeout(sayAfter.current), []);
   useEffect(() => {
     if (!plan?.route || !next) return;

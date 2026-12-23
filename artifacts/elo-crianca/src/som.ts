@@ -1,16 +1,7 @@
-import { useSyncExternalStore } from 'react';
-
 /** Sons do ELO, feitos só para o app (scripts/som/gera.py). Tocam com o app aberto; fechado, o aviso usa o som do aparelho. */
 const FILES = import.meta.glob('./assets/som/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export type Som = 'abertura' | 'van_saiu' | 'chegando' | 'embarcou' | 'desembarcou' | 'nao_embarcou' | 'alerta' | 'ocorrencia' | 'encontrada' | 'chamada' | 'aviso' | 'pagamento' | 'leitura_ok' | 'leitura_erro' | 'proxima_parada' | 'chegou_parada' | 'portaria' | 'sucesso' | 'toque' | 'botao';
 export const urlDoSom = (s: Som) => FILES[`./assets/som/${s}.mp3`];
-
-/* ---------- ligado ou desligado ---------- */
-const KEY = 'elo.som';
-const listen = (fn: () => void) => { window.addEventListener('elo-som', fn); return () => window.removeEventListener('elo-som', fn); };
-export const somLigado = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
-export const ligarSom = (on: boolean) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* modo privado */ } window.dispatchEvent(new Event('elo-som')); if (on) tocar('aviso'); };
-export const useSom = () => useSyncExternalStore(listen, somLigado, () => true);
 
 /* ---------- motor ---------- */
 let ctx: AudioContext | null = null;
@@ -34,9 +25,8 @@ export function prepararSom() {
   // No iPhone o áudio dorme quando o app sai da tela: acorda no toque seguinte.
   window.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }, { capture: true, passive: true });
 }
-/** Toca um som. Devolve a função que para. `sempre` ignora o botão de desligar (página de ouvir os sons e alertas de criança). */
+/** Toca um som. Devolve a função que para. `sempre` toca mesmo repetido ou atrasado (página de ouvir os sons e alertas de criança). */
 export function tocar(s: Som, o: { laco?: boolean; sempre?: boolean; volume?: number; fim?: () => void } = {}): () => void {
-  if (!o.sempre && !somLigado()) return () => {};
   const now = Date.now(); if (!o.sempre && now - (last.get(s) ?? 0) < (s === 'toque' ? 40 : 400)) return () => {}; last.set(s, now);
   const c = context(); if (!c) return () => {};
   if (c.state !== 'running') c.resume().catch(() => {});
@@ -67,6 +57,8 @@ export function somDoAviso(n: { title: string; type?: string }): Som | null {
   return n.type === 'vanlog' || n.type === 'vanalert' ? 'ocorrencia' : 'aviso';
 }
 const PESO: Som[] = ['alerta', 'encontrada', 'nao_embarcou', 'chegando', 'embarcou', 'desembarcou', 'van_saiu', 'ocorrencia', 'pagamento', 'aviso'];
+/** Criança que ficou na van ou foi encontrada: avisa sempre, mesmo com as notificações desligadas. */
+export const urgente = (n: { title: string; type?: string }) => n.type === 'onboard' || n.type === 'found' || ['alerta', 'encontrada'].includes(somDoAviso(n) ?? '');
 /** Chegaram vários avisos juntos: toca só o mais importante. */
 export function tocarAvisos(list: { title: string; type?: string }[]) {
   const s = list.map(somDoAviso).filter((x): x is Som => !!x).sort((a, b) => PESO.indexOf(a) - PESO.indexOf(b))[0];
@@ -82,7 +74,7 @@ export const GRUPOS: { titulo: string; itens: [Som, string, string][] }[] = [
     ['embarcou', 'Embarcou', 'O fecho da pulseira e o sino subindo'],
     ['desembarcou', 'Desembarcou', 'A mesma frase descendo: chegou bem'],
     ['nao_embarcou', 'Não embarcou', 'A van passou e a pulseira não foi lida'],
-    ['alerta', 'Criança ainda na van', 'O único que toca mesmo com os sons desligados'],
+    ['alerta', 'Criança ainda na van', 'Alguém ficou a bordo no fim do trajeto'],
     ['encontrada', 'Encontraram a criança', 'Alguém leu a pulseira e mandou a localização'],
     ['ocorrencia', 'Recado do motorista', 'Atraso, objeto esquecido e outros registros'],
     ['chamada', 'Chamada de vídeo', 'Toca em sequência até atender'],

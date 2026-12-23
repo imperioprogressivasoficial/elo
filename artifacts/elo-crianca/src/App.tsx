@@ -13,9 +13,10 @@ import { CrachaPage } from '@/equipe';
 import { EmbarquePage, PortariaPage } from '@/embarque';
 import { PlanoPage } from '@/plano';
 import { Forgot, NovaSenhaPage } from '@/senha';
-import { Alfa, ThemeSwitch } from '@/tema';
+import { ThemeSwitch } from '@/tema';
 import { rotaNoMapa, useRota } from '@/rota-pai';
-import { tocar, tocarAvisos } from '@/som';
+import { avisosCalados, ligarAvisos } from '@/avisos';
+import { tocar, tocarAvisos, urgente } from '@/som';
 import { ExcluirContaPage } from '@/excluir';
 import { enviarFoto } from '@/foto';
 import { BoasVindas, jaViu } from '@/inicio';
@@ -106,11 +107,8 @@ function useBrowserNotificationFeed(notifications?: Aviso[]) {
     const newItems = notifications.filter(item => !seenIds.current?.has(item.id));
     seenIds.current = currentIds;
     if (!newItems.length) return;
-    if (document.visibilityState === 'visible') { const show = newItems.filter(item => !/^(Foto|Perfil atualizado|Criança adicionada|Senha|Documento|Pulseira vinculada)/.test(item.title)); if (show.length) { tocarAvisos(show); setFresh(show[0]); } return; }
-    if (!('Notification' in window) || window.Notification.permission !== 'granted') return;
-    newItems.slice(0, 3).forEach(item => {
-      new window.Notification(item.title, { body: item.message, icon: '/favicon.ico', tag: `elo-notification-${item.id}` });
-    });
+    if (document.visibilityState === 'visible') { const show = newItems.filter(item => (!avisosCalados() || urgente(item)) && !/^(Foto|Perfil atualizado|Criança adicionada|Senha|Documento|Pulseira vinculada)/.test(item.title)); if (show.length) { tocarAvisos(show); setFresh(show[0]); } return; }
+    // App fora da tela: quem avisa é a notificação do celular.
   }, [notifications]);
   return { fresh, dismiss: () => setFresh(null) };
 }
@@ -142,12 +140,14 @@ function AppShell({ children, bare = false, hideHeader = false }: { children: Re
 const TRIP_IMG: Record<string, string> = { board: '/home/card-transporte.webp', alight: '/home/card-transporte.webp', school: '/home/card-escola.webp', trip: '/home/card-passeio.webp', other: '/home/card-escola.webp' };
 
 function PromoAvisos() {
+  // Quem aceitou este convite antes só deu a permissão; aqui o aparelho passa a receber de verdade.
+  useEffect(() => { try { if (localStorage.getItem('elo.promo.avisos') !== '1') return; if ('Notification' in window && Notification.permission === 'granted') ligarAvisos().then(() => localStorage.setItem('elo.promo.avisos', '2')).catch(() => {}); } catch { /* modo privado */ } }, []);
   const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !localStorage.getItem('elo.promo.avisos'));
   if (!show) return null;
   const close = () => { localStorage.setItem('elo.promo.avisos', '1'); setShow(false); };
   return <div className="promo-pill fixed bottom-[calc(max(14px,env(safe-area-inset-bottom))+84px)] left-1/2 z-30 flex w-[calc(100%-2.5rem)] max-w-[420px] -translate-x-1/2 items-center gap-3 rounded-full py-2 pl-2 pr-2" data-testid="promo-avisos">
     <span className="tile tile-teal !h-9 !w-9 shrink-0 !rounded-full"><IconBell size={17} /></span>
-    <button className="min-w-0 flex-1 text-left" onClick={() => { Notification.requestPermission().finally(close); }} data-testid="button-promo-avisos"><strong className="block truncate text-[14.5px] font-semibold">Ative os avisos da pulseira</strong><small className="block truncate text-[12.5px] text-muted-foreground">Saiba na hora de cada leitura</small></button>
+    <button className="min-w-0 flex-1 text-left" onClick={() => { ligarAvisos().then(() => { close(); localStorage.setItem('elo.promo.avisos', '2'); }, close); }} data-testid="button-promo-avisos"><strong className="block truncate text-[14.5px] font-semibold">Ative as notificações</strong><small className="block truncate text-[12.5px] text-muted-foreground">Saiba na hora que seu filho embarcou</small></button>
     <button onClick={close} aria-label="Dispensar" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/[.06]"><X size={16} /></button>
   </div>;
 }
@@ -190,7 +190,7 @@ function HomePage() {
   ];
   return <AppShell hideHeader><div className="space-y-7 pb-16">
     <div className="flex items-center justify-between gap-3 lg:hidden">
-      <div className="flex items-center gap-2"><Logo /><Alfa /></div>
+      <div className="flex items-center gap-2"><Logo alfa /></div>
       <Link href="/notificacoes" className="relative flex shrink-0 items-center gap-1.5 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[14px] font-semibold" data-testid="link-home-avisos"><IconBell size={17} />Avisos{unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#ff3b30]" />}</Link>
     </div>
     <Link href="/trajeto" className="-mt-3 flex min-w-0 items-center gap-2 lg:mt-0" data-testid="link-home-status">
@@ -492,7 +492,7 @@ function NotificationsPage() {
 }
 
 function AuthLayout({ children, title, text }: { children: React.ReactNode; eyebrow?: string; title: string; text: string }) {
-  return <div className="noise grid min-h-[100dvh] bg-background lg:grid-cols-[.9fr_1.1fr]"><div className="relative hidden overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between"><img src={loginHero} alt="" className="absolute inset-0 h-full w-full object-cover" /><span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(200deg,rgba(6,34,38,.5)_0%,rgba(6,34,38,.2)_35%,rgba(6,34,38,.88)_88%)]" /><div className="relative z-10 flex items-center gap-2.5"><Logo light animateMark /><Alfa light /></div><div className="relative z-10 max-w-md"><p className="mb-4 text-[16px] font-semibold text-white">Transporte escolar com segurança</p><h1 className="brand-font text-6xl font-bold leading-[.95] text-white tracking-[-.06em]">Saiba onde<br />seu filho<br />está.</h1><p className="mt-6 max-w-xs text-[17px] leading-relaxed text-white">A pulseira registra o embarque e o desembarque. Você acompanha a van ao vivo.</p></div><p className="relative z-10 text-[14px] text-white">ELO Criança</p></div><div className="flex items-center justify-center p-6 md:p-12"><div className="w-full max-w-[420px]"><div className="mb-10 flex items-center gap-2.5 lg:hidden"><Logo animateMark /><Alfa /></div><h2 className="brand-font text-4xl font-bold tracking-[-.045em]">{title}</h2><p className="mt-3 max-w-sm text-[16px] leading-relaxed text-muted-foreground">{text}</p>{children}<div className="mt-8 flex justify-center"><ThemeSwitch /></div></div></div></div>;
+  return <div className="noise grid min-h-[100dvh] bg-background lg:grid-cols-[.9fr_1.1fr]"><div className="relative hidden overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between"><img src={loginHero} alt="" className="absolute inset-0 h-full w-full object-cover" /><span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(200deg,rgba(6,34,38,.5)_0%,rgba(6,34,38,.2)_35%,rgba(6,34,38,.88)_88%)]" /><div className="relative z-10 flex items-center gap-2.5"><Logo light animateMark alfa /></div><div className="relative z-10 max-w-md"><p className="mb-4 text-[16px] font-semibold text-white">Transporte escolar com segurança</p><h1 className="brand-font text-6xl font-bold leading-[.95] text-white tracking-[-.06em]">Saiba onde<br />seu filho<br />está.</h1><p className="mt-6 max-w-xs text-[17px] leading-relaxed text-white">A pulseira registra o embarque e o desembarque. Você acompanha a van ao vivo.</p></div><p className="relative z-10 text-[14px] text-white">ELO Criança</p></div><div className="flex items-center justify-center p-6 md:p-12"><div className="w-full max-w-[420px]"><div className="mb-10 flex items-center gap-2.5 lg:hidden"><Logo animateMark alfa /></div><h2 className="brand-font text-4xl font-bold tracking-[-.045em]">{title}</h2><p className="mt-3 max-w-sm text-[16px] leading-relaxed text-muted-foreground">{text}</p>{children}<div className="mt-8 flex justify-center"><ThemeSwitch /></div></div></div></div>;
 }
 
 function LoginMotionScreen() {

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { LogOut } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
-import { Alfa, ThemeSwitch } from '@/tema';
+import { ThemeSwitch } from '@/tema';
 import './painel.css';
 
 export type Tab = { id: string; label: string; icon: React.ElementType };
@@ -41,12 +41,12 @@ export function PanelFrame({ base, tabs, tab, title, name, detail, onLogout, chi
   const href = (id: string) => (id === tabs[0].id ? base : `${base}/${id}`);
   useEffect(() => { const prev = document.title; document.title = `${title} · ELO`; return () => { document.title = prev; }; }, [title]);
   return <div className="pn">
-    <aside className="pn-side"><div className="flex items-center gap-2 px-3"><Logo light label="Painel" href={base} /><Alfa light /></div>
+    <aside className="pn-side"><div className="flex items-center gap-2 px-3"><Logo light label="Painel" href={base} alfa /></div>
       <div className="who"><b>{name}</b><small>{detail}</small></div>
       <nav aria-label="Painel" className="grid gap-1">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={`pn-link ${tab === t.id ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} data-testid={`side-${t.id}`}><t.icon size={19} />{t.label}</Link>)}</nav>
       <div className="pn-theme"><ThemeSwitch texto /></div><button onClick={onLogout} className="pn-link out" data-testid="button-panel-logout"><LogOut size={19} />Sair</button>
     </aside>
-    <div className="pn-top"><span className="flex items-center gap-2"><Logo label="Painel" href={base} /><Alfa /></span><button onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Sair"><LogOut size={17} /></button></div>
+    <div className="pn-top"><span className="flex items-center gap-2"><Logo label="Painel" href={base} alfa /></span><button onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Sair"><LogOut size={17} /></button></div>
     <main className="pn-main">{children}</main>
     <TabBar className="pn-tabs" label="Painel" active={tabs.findIndex(t => t.id === tab)} items={tabs.map(t => ({ href: href(t.id), label: t.label, test: `tab-${t.id}`, icon: () => <t.icon size={24} /> }))} />
   </div>;

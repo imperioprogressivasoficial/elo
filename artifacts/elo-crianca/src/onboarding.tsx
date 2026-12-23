@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
-import { BandCard, PushCard } from '@/conta';
+import { AvisosRow, BandCard } from '@/conta';
 import { enviarFoto } from '@/foto';
 import { BoasVindas, jaViu } from '@/inicio';
-import { SomSwitch } from '@/som-botao';
 import { tocar } from '@/som';
 import { Face, PlacesEditor, type Places } from '@/trajeto';
 import { SO_TRANSPORTE } from '@/foco';
@@ -41,11 +40,9 @@ export function OnboardingFlow() {
   const [routine, setRoutine] = useState(true);
   const [caregiver, setCaregiver] = useState<string | null>(null);
   const [cgOpen, setCgOpen] = useState(false);
-  const [pushKey, setPushKey] = useState<string | null>(null);
 
   useEffect(() => {
     api<Kid[]>('/children').then(setKids).catch((e: { status?: number }) => { if (e.status === 401) setLocation('/login'); else setKids([]); });
-    api<{ pushKey: string | null }>('/auth/notify-prefs').then(r => setPushKey(r.pushKey)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (kids?.length) void loadInfo(kids); }, [kids]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,10 +154,9 @@ export function OnboardingFlow() {
       </section>}
 
       {step === AVISOS && <section className="mt-2 flex flex-1 flex-col">
-        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Avisos e sons</h1>
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Ative as notificações</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">A van saiu, está chegando, embarcou, desembarcou: chega na tela, mesmo com o app fechado.</p>
-        <div className="group-ios mt-6"><PushCard pushKey={pushKey} devices={0} onChanged={() => {}} /></div>
-        <div className="mt-4 rounded-[22px] bg-card p-4 ring-1 ring-foreground/10"><SomSwitch /></div>
+        <div className="group-ios mt-6"><AvisosRow /></div>
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={done} data-testid="button-onb-finish">Começar a usar o ELO <ChevronRight size={18} /></Button></div>
       </section>}
     </div>

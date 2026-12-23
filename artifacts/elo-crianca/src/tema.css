@@ -11,7 +11,7 @@
 .tema-ic svg:first-child, .dark .tema-ic svg:last-child { opacity: 0; transform: rotate(-80deg) scale(.4); }
 .dark .tema-ic svg:first-child { opacity: 1; transform: none; }
 .tema-troca::view-transition-old(root), .tema-troca::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-.alfa { align-self: center; padding-top: 1px; font-size: 12.5px; font-weight: 600; line-height: 1; letter-spacing: -.005em; color: hsl(var(--foreground) / .62); }
+.alfa { position: absolute; top: calc(100% + 3px); left: 1px; font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: .02em; white-space: nowrap; color: hsl(var(--foreground) / .66); }
 .alfa-light { color: rgba(255, 255, 255, .8); }
 
 /* App do pai no computador: menu na lateral, conteúdo usando a largura. */

@@ -14,8 +14,7 @@ import { PublicBand } from '@/achados';
 import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } from '@/faltas';
 import { DriverLog } from '@/ocorrencias';
 import { DriverTeam } from '@/equipe';
-import { Alfa, ThemeSwitch } from '@/tema';
-import { SomSwitch } from '@/som-botao';
+import { ThemeSwitch } from '@/tema';
 import { tocar } from '@/som';
 import type { Fix } from '@/rota';
 import './motorista.css';
@@ -275,14 +274,13 @@ export function DriverPage() {
   const menu = <nav className="dr-top" aria-label="Transporte">{TABS.map(([id, label, Icon]) => <Link key={id} href={`/motorista/${code}${id ? `/${id}` : ''}`} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} data-testid={`top-${id || 'inicio'}`}><Icon size={18} />{label}</Link>)}</nav>;
 
   return <div className={`dr min-h-[100dvh] bg-background px-5 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground ${full ? 'dr-full' : 'pb-10'}`}>
-    <header className={`mx-auto mb-5 flex items-center justify-between gap-3 ${full ? 'dr-wide' : 'max-w-md'}`}><span className="flex items-center gap-2"><Logo label="Transporte" href={`/motorista/${code}`} /><Alfa /></span>{full && menu}{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</header>
+    <header className={`mx-auto mb-5 flex items-center justify-between gap-3 ${full ? 'dr-wide' : 'max-w-md'}`}><span className="flex items-center gap-2"><Logo label="Transporte" href={`/motorista/${code}`} alfa /></span>{full && menu}{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</header>
     {full && <TabBar className="dr-tabs" label="Transporte" active={TABS.findIndex(([id]) => id === tab)} items={TABS.map(([id, label, Icon]) => ({ href: `/motorista/${code}${id ? `/${id}` : ''}`, label, test: `drv-${id || 'inicio'}`, icon: () => <Icon size={24} /> }))} />}
     {tab && sharing && <Link href={`/motorista/${code}`} className="dr-wide dr-on"><span className="live-dot h-2.5 w-2.5 rounded-full bg-[#30d158]" />Trajeto em andamento<ChevronRight size={17} className="ml-auto" /></Link>}
     {(tab === 'resumo' || tab === 'carteira') && info && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}>{tab === 'resumo' ? <DriverSummary code={code} /> : <DriverWallet code={code} driverName={info.van.driverName} />}</Suspense></div>}
     {tab === 'conta' && info && <div className="mx-auto max-w-md space-y-6"><DriverTeam code={code} badge={info.badge} demo={!!info.isDemo} photo={driverPhoto} onChanged={load} />
       <section><h2 className="mb-2 font-display text-[20px] font-bold">Código para os pais</h2><Card><p className="font-data text-[32px] font-bold leading-none tracking-[.14em]">{info.van.code}</p><p className="mt-2.5 text-[14.5px] text-muted-foreground">Os pais digitam no app para conectar a criança ao seu transporte.</p></Card></section>
-      <section><h2 className="mb-2 font-display text-[20px] font-bold">Aparência</h2><ThemeSwitch texto /></section>
-      <section><h2 className="mb-2 text-[20px] font-bold">Sons</h2><SomSwitch /></section></div>}
+      <section><h2 className="mb-2 font-display text-[20px] font-bold">Aparência</h2><ThemeSwitch texto /></section></div>}
     <div className={tab ? 'hidden' : 'mx-auto max-w-md space-y-5'}>
       {error && !info && <Card><p className="font-semibold">Link inválido</p><p className="mt-1 text-sm text-muted-foreground">{error}. Peça um novo link à empresa de transporte.</p></Card>}
       {info && <>
