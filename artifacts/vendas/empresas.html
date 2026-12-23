@@ -62,8 +62,8 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .free-note b{width:.55rem;height:.55rem;border-radius:50%;background:var(--ink);box-shadow:0 0 0 4px rgba(11,31,30,.12)}
 .shot{position:relative}
 .shot .ph{border-radius:36px;overflow:hidden;box-shadow:0 60px 90px -40px rgba(8,70,65,.65);aspect-ratio:4/5;background:#cfe9e5}
-.shot .ph img{display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.08);transition:transform 2.2s cubic-bezier(.2,.7,.2,1)}
-.shot.in .ph img{transform:none}
+.shot .ph img,.shot .ph video{display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.08);transition:transform 2.2s cubic-bezier(.2,.7,.2,1)}
+.shot.in .ph img,.shot.in .ph video{transform:none}
 .chipf{position:absolute;display:flex;align-items:center;gap:.7rem;padding:.75rem 1rem .75rem .8rem;border-radius:20px;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);box-shadow:0 20px 40px -16px rgba(8,70,65,.5);font-size:.86rem;font-weight:700;white-space:nowrap;opacity:0;transform:translateY(16px);transition:opacity .9s .9s,transform .9s .9s cubic-bezier(.2,.8,.2,1)}
 .shot.in .chipf{opacity:1;transform:none}
 .chipf small{display:block;font-weight:500;color:var(--mut);font-size:.76rem}
@@ -340,6 +340,20 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 @media(max-width:900px){.mot ul{grid-template-columns:1fr 1fr}}@media(max-width:520px){.mot ul{gap:.7rem;margin-top:2.2rem}.mot a{min-height:206px;padding:1.2rem 1.1rem;border-radius:24px}.mot b{font-size:1.2rem}.mot span{font-size:.95rem}}
 #confere{padding-bottom:6rem}
 .wal{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%)}
+/* fotos e filmes do dia */
+.wrist .grid>.gente{padding:0}.wrist .gente{position:relative;width:100%;max-width:440px;aspect-ratio:4/5;margin:3rem auto;overflow:hidden;border-radius:40px;box-shadow:0 60px 90px -46px rgba(6,60,56,.75)}
+.wrist .gente>*{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 62%;-webkit-mask-image:none;mask-image:none}
+.dia{background:#fff;padding:clamp(5rem,10vw,9rem) 0}
+.dia .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,2vw,26px);margin-top:3.4rem}
+.dia figure{position:relative;margin:0;overflow:hidden;border-radius:34px;aspect-ratio:9/14;background:#cfe9e5;color:#fff;isolation:isolate}
+.dia figure>img,.dia figure>video{display:block;width:100%;height:100%;object-fit:cover}
+.dia figure::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(5,26,34,.86))}
+.dia .sub{text-wrap:balance}.dia figure figcaption{position:absolute;z-index:1;left:24px;right:20px;bottom:22px;margin:0;color:#fff;text-align:left}
+.dia figcaption i{display:block;width:34px;height:4px;margin-bottom:12px;border-radius:9px;background:#fa3c6e}
+.dia figcaption b{display:block;font-size:clamp(1.25rem,2vw,1.6rem);font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.dia figcaption span{display:block;margin-top:6px;font-size:.98rem;line-height:1.4;opacity:.9}
+@media(max-width:820px){.dia .tres{display:flex;margin-inline:-5vw;padding-inline:5vw;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:5vw;scrollbar-width:none}.dia .tres::-webkit-scrollbar{display:none}.dia figure{flex:0 0 74%;scroll-snap-align:start}.wrist .gente{max-width:360px;margin:1rem auto 4rem}}
+.shot .ph video{object-position:50% 34%}.shot .chipf.c1{left:auto;right:-14px;top:22px}
 </style>
 </head>
 <body>
@@ -364,7 +378,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <p class="free-note reveal d3"><b></b><span>Ganhe <span data-pct="motorista">30%</span> de cada família que indicar</span></p>
   </div>
   <div class="shot reveal d1">
-    <div class="ph"><img src="img/motorista2.jpg?v=5" alt="Monitora do transporte escolar acompanhando o embarque das crianças na van" width="1100" height="1375"></div>
+    <div class="ph"><video class="filme" poster="img/foto-embarque.jpg" muted loop playsinline preload="none" data-src="img/video-embarque.mp4" aria-label="Motorista aproxima o celular da pulseira da menina e ela entra na van"></video></div>
     <div class="chipf c1" aria-hidden="true"><span class="av">L</span><div>Lucas está a bordo<small>Transporte escolar · ao vivo</small></div></div>
     <div class="chipf c2" aria-hidden="true"><span class="dot"></span>Embarque registrado<span class="t">07:12</span></div>
   </div>
@@ -486,7 +500,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <h2 class="reveal">Uma pulseira<br>por criança.</h2>
     <p class="sub reveal d1">Silicone com chip NFC, em 6 cores. Coloca no embarque, tira quando chega em casa. O motorista aproxima o celular e o horário fica registrado.</p>
   </div>
-  <img class="reveal d1 prod" src="img/pulseira-tiffany.webp" loading="lazy" alt="Pulseira ELO de silicone azul Tiffany com QR Code e chip de aproximação" width="708" height="1004">
+  <div class="gente reveal d1"><video class="filme" poster="img/foto-pulso.jpg" muted loop playsinline preload="none" data-src="img/video-pulso.mp4" aria-label="Criança com a pulseira ELO azul Tiffany no pulso, segurando a alça da mochila"></video></div>
 </div></section>
 
 <section class="nfc" id="pulseira"><div class="wrap center">
@@ -516,7 +530,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     <p class="sub reveal d1">Quatro passos, do cadastro ao trajeto.</p>
   </div>
   <div class="grid">
-    <div class="pic reveal"><img src="img/motorista-van.jpg" alt="Motorista do transporte escolar com o celular na mão, sentado na van" width="1100" height="868" loading="lazy"></div>
+    <div class="pic reveal"><img src="img/foto-escola.jpg" alt="Menina com a pulseira ELO desce da van escolar e cumprimenta a monitora" width="1080" height="1920" loading="lazy" style="object-position:50% 45%"></div>
     <ol>
       <li class="reveal"><span class="num">01</span><div><h3>Cadastre os veículos.</h3><p>Crie a conta no painel e cadastre cada carro, van ou ônibus.</p></div></li>
       <li class="reveal d1"><span class="num">02</span><div><h3>O motorista entra.</h3><p>Ele aponta a câmera para o QR Code do painel e o app abre no celular dele.</p></div></li>
@@ -637,5 +651,6 @@ document.querySelectorAll('.vstage video').forEach(v=>{const io=new Intersection
 </script>
 <script>(function(){var r=new URLSearchParams(location.search).get("ref");if(r&&/^[A-Za-z0-9]{6}$/.test(r))localStorage.setItem("elo.ref",r.toUpperCase());})();</script>
 <script src="regras.js" defer></script>
+<script>(()=>{const v=document.querySelectorAll('video[data-src]');if(!('IntersectionObserver'in window)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const o=new IntersectionObserver(es=>es.forEach(({target:t,isIntersecting:i})=>{if(i){if(!t.src)t.src=t.dataset.src;t.play().catch(()=>{})}else t.pause()}),{rootMargin:'120px'});v.forEach(x=>o.observe(x))})()</script>
 </body>
 </html>

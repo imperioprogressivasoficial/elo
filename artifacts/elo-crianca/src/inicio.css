@@ -20,3 +20,4 @@
 .onb-foto em { position: absolute; right: -2px; bottom: 0; display: grid; width: 38px; height: 38px; place-items: center; border: 3px solid hsl(var(--background)); border-radius: 50%; background: var(--rosa-f); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .ini-f img { transition: none; transform: none; } }
 .ini-logo .l2 .brand-font { color: rgba(16, 50, 74, .74) !important; } .ini-logo .l2 .text-white { color: #04c6bf; }
+.ini-f video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; } .ini-f video.ok { opacity: 1; }

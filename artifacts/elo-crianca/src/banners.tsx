@@ -3,10 +3,10 @@ import { ChevronRight } from 'lucide-react';
 
 /** Banners das telas. Para trocar a foto, basta trocar o arquivo em public/inicio. */
 const BANNERS = {
-  pulseira: { href: '/pulseira', titulo: 'Sua pulseira chegou?', texto: 'Ative em um minuto', acao: 'Ativar', img: '/objetos/pulseira.webp', tipo: 'produto', pos: '50% 50%' },
-  mapa: { href: '/trajeto', titulo: 'Veja a van no caminho', texto: 'As paradas e quanto falta', acao: 'Abrir mapa', img: '/inicio/embarque.webp', tipo: 'foto', pos: '40% 62%' },
+  pulseira: { href: '/pulseira', titulo: 'Sua pulseira chegou?', texto: 'Ative em um minuto', acao: 'Ativar', img: '/objetos/chegou.webp', tipo: 'produto', pos: '50% 50%' },
+  mapa: { href: '/trajeto', titulo: 'Veja a van no caminho', texto: 'As paradas e quanto falta', acao: 'Abrir mapa', img: '/inicio/foto-na-van.webp', tipo: 'foto', pos: '50% 36%' },
   pessoas: { href: '/pessoas', titulo: 'Quem mais acompanha?', texto: 'Cada um no próprio celular', acao: 'Criar acesso', img: '/inicio/pai.webp', tipo: 'foto', pos: '50% 22%' },
-  indique: { href: '/indique', titulo: 'Indique e ganhe', texto: 'Com 5 famílias, seu plano sai de graça', acao: 'Indicar', img: '/inicio/2.webp', tipo: 'foto', pos: '60% 26%' },
+  indique: { href: '/indique', titulo: 'Indique e ganhe', texto: 'Com 5 famílias, seu plano sai de graça', acao: 'Indicar', img: '/inicio/foto-mae.webp', tipo: 'foto', pos: '50% 37%' },
 } as const;
 export type Banner = keyof typeof BANNERS;
 
