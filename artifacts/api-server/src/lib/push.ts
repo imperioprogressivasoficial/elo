@@ -25,7 +25,7 @@ export async function vapidPublicKey() {
 }
 
 /** Aviso de uma viagem em andamento: saiu, chegando, embarcou, chegou. */
-export const avisoDaViagem = (title: string) => !/não /i.test(title) && /^A van (de .+ (saiu|chegou na escola)|está chegando|chegou)| (des)?embarcou | está chegando (em casa|na escola)/i.test(title);
+export const avisoDaViagem = (title: string) => !/não /i.test(title) && /^A van (de .+ (saiu|chegou na escola)|está chegando|chegou)| (des)?embarcou | está chegando (em casa|na escola)| é a próxima parada/i.test(title);
 
 /** Manda o aviso para todos os celulares da pessoa. Celular que saiu (404/410) é removido. */
 type Aviso = { title: string; body: string; url?: string; tag?: string; viagem?: boolean; foto?: string };

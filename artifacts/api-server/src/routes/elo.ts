@@ -113,6 +113,7 @@ import {
 import { allowed, cheio, ipOf } from "./achados";
 import { objectStorage, tipoSeguro } from "./storage";
 import { avisoDaViagem, sendPush, vapidPublicKey } from "../lib/push";
+import { previsoes } from "../lib/previsao";
 import { emiteMudanca, emitePosicao } from "../lib/vivo";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
@@ -1934,7 +1935,7 @@ router.post("/driver/:code/location", async (req, res): Promise<void> => {
     if (trecho.length) await db.update(vansTable).set({ trail: [...previous, ...trecho].slice(-TRAIL_MAX) }).where(eq(vansTable.id, van.id));
   } catch (error) { req.log.warn({ err: error }, "Traçado da van falhou"); }
   gateNear(van, [lat, lng]).catch((error) => req.log.warn({ err: error }, "Aviso da portaria falhou"));
-  tripAlerts(van, [lat, lng], speed, stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
+  tripAlerts({ ...van, lat, lng, locationAt }, [lat, lng], speed, stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
 });
 
 router.post("/leads", async (req, res): Promise<void> => {
@@ -2071,6 +2072,8 @@ async function schoolArrival(van: VanViva, pos: Point, kids: Kid[], date: string
 
 /** Trajetos de que a família já soube que a van saiu, para avisar também quem entra no trajeto seguinte sem a van parar. */
 const saiu = new Set<string>();
+/** Crianças que ainda tinham paradas na frente delas nesta viagem: quando chega a vez, a família é avisada. */
+const naFila = new Map<string, number>();
 async function tripAlerts(van: VanViva, pos: Point, speed: number | null, newTrip: boolean) {
   if (van.isDemo) return;
   const { date, time } = brTime();
@@ -2082,16 +2085,20 @@ async function tripAlerts(van: VanViva, pos: Point, speed: number | null, newTri
   const vez = van.trajeto ? `t${van.trajeto.id}` : period;
   if (van.trajeto) { const k = `${van.id}:${date}:${vez}`; if (!saiu.has(k)) { newTrip = true; if (saiu.size > 5000) saiu.clear(); saiu.add(k); } }
   await schoolArrival(van, pos, kids, date, period, time);
+  for (const [key, at] of naFila) if (Date.now() - at > 6 * 3600_000) naFila.delete(key);
   for (const [key, at] of nearStop) if (Date.now() - at > 6 * 3600_000) nearStop.delete(key);
   const last = await lastBandEvents(kids.map((kid) => kid.id));
   const kmh = Math.min(70, Math.max(12, speed && speed > 0 ? speed * 3.6 : 25));
-  const absent = await absencesOn(kids.map((kid) => kid.id), date);
+  const [absent, rota] = await Promise.all([absencesOn(kids.map((kid) => kid.id), date), previsoes(van)]);
+  const as = (segundos: number) => brTime(new Date(Date.now() + segundos * 1000)).time;
   for (const kid of kids) {
     // "Hoje não vai": sem "a van saiu", "está chegando" nem "não embarcou". Se embarcar mesmo assim, os avisos voltam.
     if (isAbsent(absent.get(kid.id), period) && last.get(kid.id)?.type !== "board") continue;
     const label = kid.preferredName || kid.name;
+    const p = rota.get(kid.id);
     if (newTrip) {
-      await addNotification(kid.familyId, `A van de ${label} saiu`, `${van.driverName} começou o trajeto às ${time}. Acompanhe ao vivo.`, "van", `saiu:${van.id}:${kid.id}:${date}:${vez}`);
+      const conta = !p ? "Acompanhe ao vivo." : period === "manha" ? `${label} é a ${p.vez}ª parada, por volta das ${as(p.segundos)}.` : `Passa na escola por volta das ${as(p.segundos)}.`;
+      await addNotification(kid.familyId, `A van de ${label} saiu`, `${van.driverName} começou o trajeto às ${time}. ${conta}`, "van", `saiu:${van.id}:${kid.id}:${date}:${vez}`);
     }
     const ev = last.get(kid.id);
     const now = ev && destaViagem(ev, van) ? ev.type : null;
@@ -2102,8 +2109,14 @@ async function tripAlerts(van: VanViva, pos: Point, speed: number | null, newTri
     const lng = dest === "home" ? kid.homeLng : kid.schoolLng;
     if (lat == null || lng == null) continue;
     const d = meters(pos, [lat, lng]);
-    const eta = Math.max(1, Math.round(((d * 1.3) / 1000 / kmh) * 60));
-    if (d > 250 && (eta <= 5 || d <= 1200)) {
+    // Pela rota de verdade, com as paradas que vêm antes. Sem a rota, vale a distância.
+    const eta = Math.max(1, Math.round(p ? p.segundos / 60 : ((d * 1.3) / 1000 / kmh) * 60));
+    const fila = `${kid.id}:${date}:${vez}:${pickup ? "busca" : "entrega"}`;
+    if (p && p.antes > 0) naFila.set(fila, Date.now());
+    else if (p && dest === "home" && naFila.delete(fila) && p.segundos > 330) {
+      await addNotification(kid.familyId, `${label} é a próxima parada`, `${van.driverName} chega por volta das ${as(p.segundos)}, em cerca de ${eta} min.`, "van", `proxima:${fila}`);
+    }
+    if (d > 250 && (p ? p.segundos <= 330 : eta <= 5 || d <= 1200)) {
       const [title, message] = pickup
         ? dest === "home"
           ? [`A van está chegando para buscar ${label}`, `${van.driverName} chega em cerca de ${eta} min. Deixe ${label} pronto.`]
@@ -2114,6 +2127,8 @@ async function tripAlerts(van: VanViva, pos: Point, speed: number | null, newTri
     // A van passou pelo ponto e a pulseira não foi lida: avisa a família.
     const key = `${kid.id}:${date}:${vez}`;
     if (!pickup) { nearStop.delete(key); continue; }
+    // Passou na rua a caminho de outra parada: ainda não é a vez desta casa.
+    if (p && p.antes > 0 && !nearStop.has(key) && (d > 60 || (speed ?? 0) > 2)) continue;
     if (d <= 150) {
       if (!nearStop.has(key)) await addNotification(kid.familyId, dest === "home" ? `A van chegou para buscar ${label}` : `A van chegou para buscar ${label} na escola`, `${van.driverName} está ${dest === "home" ? "na porta" : "na porta da escola"} desde ${time}.`, "van", `naporta:${key}`);
       nearStop.set(key, Date.now());

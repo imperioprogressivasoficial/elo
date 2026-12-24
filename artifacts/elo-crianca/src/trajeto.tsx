@@ -342,8 +342,8 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     update({ van, kid, places, route: next, stops }) {
       route = next;
       // Paradas de outras famílias: só um ponto numerado, em lugar aproximado.
-      const others = (stops ?? []).filter(s => !s.mine && s.lat != null && s.lng != null), key = others.map(s => `${s.lat!.toFixed(5)},${s.lng!.toFixed(5)}`).join('|') + (next?.kind ?? '');
-      if (key !== stopKey) { stopKey = key; stopMarks.forEach(m => m.remove()); stopMarks = others.map((s, i) => { const d = document.createElement('div'); d.className = `stop-ml ${next?.kind === 'plan' ? 'plano' : ''}`; d.textContent = String(i + 1); return new ml.Marker({ element: d, anchor: 'center' }).setLngLat([s.lng!, s.lat!]).addTo(map); }); }
+      const others = (stops ?? []).filter(s => !s.mine && s.lat != null && s.lng != null), key = others.map(s => `${s.n}:${s.lat!.toFixed(5)},${s.lng!.toFixed(5)}`).join('|') + (next?.kind ?? '');
+      if (key !== stopKey) { stopKey = key; stopMarks.forEach(m => m.remove()); stopMarks = others.map(s => { const d = document.createElement('div'); d.className = `stop-ml ${next?.kind === 'plan' ? 'plano' : ''}`; d.textContent = String(s.n); return new ml.Marker({ element: d, anchor: 'center' }).setLngLat([s.lng!, s.lat!]).addTo(map); }); }
       for (const kind of ['home', 'school'] as const) {
         const place = places?.[kind];
         if (place) {

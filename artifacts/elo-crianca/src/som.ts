@@ -49,7 +49,7 @@ const REGRAS: [RegExp, Som][] = [
   [/não desembarcou|ainda está|constam? a bordo|esquecid/i, 'alerta'],
   [/encontrou/i, 'encontrada'],
   [/não embarcou|não vai hoje|não liberou|cobrança|venceu|vence/i, 'nao_embarcou'],
-  [/está chegando|chegou na escola|chegou para buscar/i, 'chegando'],
+  [/está chegando|próxima parada|chegou na escola|chegou para buscar/i, 'chegando'],
   [/van de .+ saiu/i, 'van_saiu'],
   [/desembarcou|saiu da escola/i, 'desembarcou'],
   [/embarcou/i, 'embarcou'],

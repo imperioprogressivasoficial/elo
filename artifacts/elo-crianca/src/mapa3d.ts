@@ -66,7 +66,7 @@ export const paraVan = (marca: object) => { const e = andando.get(marca); if (e)
 export const rumoDaVan = (marca: object) => andando.get(marca)?.graus ?? 0;
 
 /** Aviso de uma viagem em andamento. A mesma regra está em api-server/src/lib/push.ts. */
-export const avisoDaViagem = (t: string) => !/não /i.test(t) && /^A van (de .+ (saiu|chegou na escola)|está chegando|chegou)| (des)?embarcou | está chegando (em casa|na escola)/i.test(t);
+export const avisoDaViagem = (t: string) => !/não /i.test(t) && /^A van (de .+ (saiu|chegou na escola)|está chegando|chegou)| (des)?embarcou | está chegando (em casa|na escola)| é a próxima parada/i.test(t);
 /** Rumo entre dois pontos [lng, lat]. */
 export const rumo = (a: [number, number], b: [number, number]) => (Math.atan2((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 180) / Math.PI;
 /** Rumo no fim de um caminho [lng, lat], sem se confundir com o tremor do GPS parado. */

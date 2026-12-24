@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { GraduationCap, House, MapPin } from 'lucide-react';
+import { Check, GraduationCap, House, MapPin } from 'lucide-react';
 import { api, Face, kidName, kmText, type Kid, type TripRoute } from '@/trajeto';
 import { useAtiva } from '@/ativa';
 import '@/rota-pai.css';
 
-export type Parada = { mine: boolean; kind: 'casa' | 'ponto' | 'escola' | 'parada'; label: string | null; lat: number | null; lng: number | null; meters: number | null; seconds: number | null };
-export type Rota = { live: boolean; reason: string | null; sentido: 'ida' | 'volta' | null; onboard: boolean; before: number; target: Parada['kind'] | null; seconds: number | null; meters: number | null; stops: Parada[]; coords: [number, number][]; lento?: [number, number][][] };
+export type Parada = { mine: boolean; /** Número da parada na viagem inteira. */ n: number; kind: 'casa' | 'ponto' | 'escola' | 'parada'; label: string | null; lat: number | null; lng: number | null; meters: number | null; seconds: number | null };
+export type Rota = { live: boolean; /** Rua em que a van está agora. */ rua: string | null; reason: string | null; sentido: 'ida' | 'volta' | null; onboard: boolean; before: number; /** Número da parada da criança nesta viagem. */ vez: number; /** Paradas que a van já fez. */ feitas: number; target: Parada['kind'] | null; seconds: number | null; meters: number | null; stops: Parada[]; coords: [number, number][]; lento?: [number, number][][] };
 
 /** O caminho da van até a criança, com as paradas antes dela. Ao vivo atualiza a cada 5 s. */
 export function useRota(childId: number | null, on: boolean) {
@@ -22,10 +22,15 @@ export function useRota(childId: number | null, on: boolean) {
 /** Mesmo formato do mapa: a linha até a última parada da criança. */
 export const rotaNoMapa = (r: Rota | null): TripRoute | null => (r && r.coords.length > 1 && r.target ? { kind: r.live ? 'live' : 'plan', to: r.target === 'escola' ? 'school' : 'home', pickup: !r.onboard, coords: r.coords, lento: r.lento, distance: r.meters ?? 0 } : null);
 export const minutos = (s: number | null) => (s == null ? '' : s < 60 ? '1 min' : `${Math.round(s / 60)} min`);
+const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' });
+/** A hora em que a van chega, para a família se programar. */
+export const chegaAs = (s: number | null) => (s == null ? '' : HORA.format(Date.now() + s * 1000));
+/** Resumo curto para o cartão do Início. */
+export const resumoRota = (r: Rota | null) => (!r?.live || r.seconds == null ? '' : `${r.before ? `${paradas(r.before)} antes` : 'Próxima parada'} · chega às ${chegaAs(r.seconds)}`);
 const paradas = (n: number) => `${n} ${n === 1 ? 'parada' : 'paradas'}`;
 
 export function fraseRota(r: Rota, name: string) {
-  const eta = r.live && r.seconds != null ? `${minutos(r.seconds)}${r.meters ? ` · ${kmText(r.meters)}` : ''}` : '';
+  const eta = r.live && r.seconds != null ? `chega às ${chegaAs(r.seconds)}` : '';
   if (!r.live) {
     const a = r.stops.findIndex(s => s.mine), b = r.stops.findLastIndex(s => s.mine), mid = Math.max(0, b - a - 1);
     if (r.sentido === 'ida') return { title: r.before ? `${paradas(r.before)} antes de ${name}` : `${name} é a primeira parada`, side: 'previsto' };
@@ -35,27 +40,30 @@ export function fraseRota(r: Rota, name: string) {
   return { title: r.onboard ? `${paradas(r.before)} até ${r.target === 'escola' ? 'a escola' : 'a casa'}` : `${paradas(r.before)} antes de ${name}`, side: eta };
 }
 
-/** Linha do trajeto: a van, cada parada, a casa e a escola, com o tempo de cada uma. */
+type Linha = { key: string; tipo: 'feita' | 'van' | 'mine' | 'stop' | 'mais'; icone: React.ReactNode; t: string; s?: string | null; seg?: number | null };
+/** As paradas de cima para baixo, com a rua e a hora de cada uma: o que a van já fez, onde ela está, quem vem antes e a parada da criança. */
 export function LinhaRota({ rota, kid }: { rota: Rota; kid?: Kid }) {
-  const name = kidName(kid), f = fraseRota(rota, name);
-  let n = 0;
-  // Muitas paradas seguidas viram uma só, com o número dentro, para caber no celular.
-  const nodes: { key: string; mine: boolean; n?: number; kind: Parada['kind']; text: string; qtd: number; time: string }[] = [];
-  const outras = rota.stops.filter(s => !s.mine).length;
-  rota.stops.forEach((s, i) => {
-    if (s.mine) { nodes.push({ key: `m${i}`, mine: true, kind: s.kind, text: s.kind === 'escola' ? 'Escola' : s.kind === 'ponto' ? 'Ponto' : 'Casa', qtd: 1, time: rota.live ? minutos(s.seconds) : '' }); return; }
-    n++; const last = nodes.at(-1);
-    if (outras > 3 && last && !last.mine) { last.qtd++; last.text = `${last.qtd} paradas`; last.time = rota.live ? minutos(s.seconds) : ''; return; }
-    nodes.push({ key: `p${i}`, mine: false, kind: 'parada', n, text: '', qtd: 1, time: rota.live ? minutos(s.seconds) : '' });
-  });
+  const name = kidName(kid), f = fraseRota(rota, name), [todas, setTodas] = useState(() => window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches);
+  const linhas: Linha[] = [], dela = rota.stops.map((s, i) => (s.mine ? i : -1)).filter(i => i >= 0), alvo = rota.sentido === 'volta' ? dela.at(-1) ?? 0 : dela[0] ?? 0;
+  if (rota.live && rota.feitas > 0 && todas) linhas.push({ key: 'feitas', tipo: 'feita', icone: <Check size={14} strokeWidth={3} />, t: `${paradas(rota.feitas)} já ${rota.feitas === 1 ? 'feita' : 'feitas'}` });
+  if (rota.live) linhas.push({ key: 'van', tipo: 'van', icone: rota.onboard ? <Face kid={kid} size={26} /> : <VanIcon />, t: rota.onboard ? `${name} está na van` : 'A van está aqui', s: [rota.rua, rota.meters ? `a ${kmText(rota.meters)} ${rota.target === 'escola' ? 'da escola' : 'de casa'}` : ''].filter(Boolean).join(', ').replace(/^a /, 'A ') });
+  const mostra = (s: Parada, i: number) => linhas.push(s.mine
+    ? { key: `m${i}`, tipo: 'mine', icone: s.kind === 'escola' ? <GraduationCap size={15} /> : s.kind === 'ponto' ? <MapPin size={14} /> : <House size={14} />, t: s.kind === 'escola' ? 'Escola' : s.kind === 'ponto' ? 'Ponto de encontro' : 'Sua casa', s: s.label, seg: s.seconds }
+    : { key: `p${i}`, tipo: 'stop', icone: s.n, t: s.label ?? `Parada ${s.n}`, seg: s.seconds });
+  // Fechada, a lista mostra a próxima parada e a da criança. As do meio abrem com um toque.
+  let guarda: Parada[] = [];
+  const solta = () => { if (guarda.length === 1) mostra(guarda[0], rota.stops.indexOf(guarda[0])); else if (guarda.length) linhas.push({ key: `g${guarda[0].n}`, tipo: 'mais', icone: null, t: `Mais ${paradas(guarda.length)}` }); guarda = []; };
+  rota.stops.forEach((s, i) => { if (!todas && i > alvo && rota.stops.length > 3) return; if (!todas && !s.mine && i > 0) { guarda.push(s); return; } solta(); mostra(s, i); });
+  solta();
+  const cabe = rota.stops.length <= 2 && !rota.feitas;
   return <div className="rp" data-testid="card-rota-pai">
     <p className="rp-t"><b>{f.title}</b>{f.side && <span>{f.side}</span>}</p>
     <ol className={rota.live ? 'live' : ''}>
-      {rota.live && <li className="van"><i><Face kid={rota.onboard ? kid : undefined} size={34} />{!rota.onboard && <VanIcon />}</i><b>Agora</b><small>{'\u00a0'}</small></li>}
-      {nodes.map(s => <li key={s.key} className={s.mine ? 'mine' : 'stop'}><i>{s.mine ? (s.kind === 'escola' ? <GraduationCap size={17} /> : s.kind === 'ponto' ? <MapPin size={16} /> : <House size={16} />) : s.qtd > 1 ? '' : s.n}</i>{s.text ? <b>{s.text}</b> : <b className="sr-only">Parada {s.n}</b>}<small>{s.time || '\u00a0'}</small></li>)}
+      {linhas.map(l => <li key={l.key} className={l.tipo}><i>{l.icone}</i><span className="rp-l">{l.tipo === 'mais' ? <button type="button" onClick={() => setTodas(true)} data-testid="rota-mais">{l.t}</button> : <b>{l.t}</b>}{l.s && <small>{l.s}</small>}</span>{rota.live && l.seg != null && <span className="rp-h"><b>{chegaAs(l.seg)}</b><small>{minutos(l.seg)}</small></span>}</li>)}
     </ol>
+    {!cabe && <button type="button" className="rp-v" onClick={() => setTodas(v => !v)} aria-expanded={todas} data-testid="rota-todas">{todas ? 'Mostrar menos' : 'Ver todas as paradas'}</button>}
   </div>;
 }
 /** Por que as outras paradas não têm nome. */
-export const NotaParadas = ({ rota }: { rota: Rota | null }) => (rota?.stops.some(s => !s.mine) ? <p className="rp-n">Por segurança, as paradas das outras famílias aparecem em um ponto aproximado, sem nome nem endereço. O mesmo vale para a sua casa no mapa das outras famílias.</p> : null);
+export const NotaParadas = ({ rota }: { rota: Rota | null }) => (rota?.stops.some(s => !s.mine) ? <p className="rp-n">Por segurança, das outras paradas você vê só a rua, sem o número e sem o nome da criança. As outras famílias veem o mesmo da sua casa.</p> : null);
 const VanIcon = () => <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><rect x="3" y="8" width="26" height="15" rx="4" fill="#fff" /><rect x="6" y="11" width="6" height="5" rx="1.2" fill="#0f8f80" /><rect x="14" y="11" width="6" height="5" rx="1.2" fill="#0f8f80" /><rect x="22" y="11" width="5" height="5" rx="1.2" fill="#0f8f80" /><circle cx="10" cy="24" r="2.6" fill="#fff" /><circle cx="22" cy="24" r="2.6" fill="#fff" /></svg>;

@@ -8,6 +8,8 @@ import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
 import { pontosDoQuadro } from "../lib/pontos";
+import { ensinaPrevisao, type Previsao } from "../lib/previsao";
+import { soRua } from "../lib/rua";
 import { trafego, type Trafego } from "../lib/trafego";
 import { comTrajeto, escolaDe, vaiAgora, type VanViva } from "../lib/trajetos";
 import { gateStatus } from "./portaria";
@@ -72,7 +74,8 @@ function bestOrder(cost: number[][], groupA: number[], groupB: number[], first?:
 type Van = VanViva;
 type Plan = Awaited<ReturnType<typeof buildPlan>>;
 /** Último trajeto calculado de cada veículo: os pais acompanham a mesma ordem que o motorista está seguindo. */
-const plans = new Map<number, { at: number; plan: Plan; agora: Trafego | null }>();
+type Guardado = { at: number; plan: Plan; agora: Trafego | null; /** Quem o motorista pulou neste trajeto. */ pular: Set<number> };
+const plans = new Map<number, Guardado>();
 const linha = (plan: Plan) => (plan.route?.geometry.coordinates ?? []).map(([x, y]) => [y, x] as Point);
 const transito = (van: Van, plan: Plan) => (van.isDemo ? Promise.resolve(null) : trafego(`van${van.id}`, linha(plan)));
 /** Segundos até cada ponto da rota com o trânsito de agora: o ritmo do dia no caminho todo e, em cada trecho parado, o atraso dele. */
@@ -83,7 +86,7 @@ function comTransito(route: OsrmRoute["routes"] extends (infer R)[] | undefined 
 }
 
 /** Paradas em ordem e caminho pelas ruas, a partir de onde o veículo está. */
-async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: number | null; skip: Set<number>; first?: string }) {
+async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: number | null; skip: Set<number>; first?: string; /** Mantém a ordem que o motorista já está seguindo. */ ordem?: string[] }) {
   const { date } = brTime();
   const { ida, lat, lng, skip } = o;
   const todos = await withSchool(await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)).orderBy(childrenTable.name));
@@ -94,6 +97,13 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
   const missing: { id: number; name: string; place: "casa" | "escola" }[] = [];
   const out: string[] = [];
   let done = 0;
+  // Paradas que a van já fez nesta viagem, para o pai saber em qual ela está.
+  const feitos: { kind: Stop["kind"]; at: Point; gate: number | null }[] = [];
+  const feito = (kid: (typeof kids)[number], kind: Stop["kind"]) => {
+    const at: Point | null = kind === "home" ? (kid.homeLat != null && kid.homeLng != null ? [kid.homeLat, kid.homeLng] : null) : (kid.schoolLat != null && kid.schoolLng != null ? [kid.schoolLat, kid.schoolLng] : null);
+    const gate = kind === "home" ? kid.gateId : null;
+    if (at && !feitos.some((f) => f.kind === kind && ((gate !== null && f.gate === gate) || meters(f.at, at) < (kind === "home" ? 30 : 90)))) feitos.push({ kind, at, gate });
+  };
   const put = (kid: (typeof kids)[number], kind: "home" | "school", action: "board" | "alight") => {
     const at: Point | null = kind === "home" ? (kid.homeLat != null && kid.homeLng != null ? [kid.homeLat, kid.homeLng] : null) : (kid.schoolLat != null && kid.schoolLng != null ? [kid.schoolLat, kid.schoolLng] : null);
     const name = kid.preferredName || kid.name;
@@ -111,25 +121,27 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
     if (!onboard && isAbsent(absent.get(kid.id), ida ? "manha" : "tarde")) { out.push(kid.preferredName || kid.name); continue; }
     if (!onboard && skip.has(kid.id)) continue;
     // Já fez este trajeto há pouco: não entra de novo na rota.
-    if (ev?.type === "alight" && destaViagem(ev, van) && Date.now() - ev.at.getTime() < 3 * 3600_000) { done++; continue; }
-    if (!onboard) put(kid, ida ? "home" : "school", "board");
+    if (ev?.type === "alight" && destaViagem(ev, van) && Date.now() - ev.at.getTime() < 3 * 3600_000) { done++; feito(kid, "home"); feito(kid, "school"); continue; }
+    if (!onboard) put(kid, ida ? "home" : "school", "board"); else feito(kid, ida ? "home" : "school");
     put(kid, ida ? "school" : "home", "alight");
   }
   const gates = await gateStatus([...new Set(stops.map((s) => s.gateId).filter((x): x is number => x !== null))], van.id);
   for (const s of stops) if (s.gateId !== null) { s.gate = gates.get(s.gateId) ?? null; if (s.gate) s.label = s.gate.name; }
-  const base = { sentido: ida ? "ida" : "volta", demo: van.isDemo, start: lat != null && lng != null ? { lat, lng } : null, missing, absent: out, done, trajeto: van.trajeto?.id ?? null };
+  const base = { sentido: ida ? "ida" : "volta", demo: van.isDemo, start: lat != null && lng != null ? { lat, lng } : null, missing, absent: out, done, trajeto: van.trajeto?.id ?? null,
+    feitas: feitos.filter((f) => !stops.some((s) => s.kind === f.kind && ((f.gate !== null && s.gateId === f.gate) || meters([s.lat, s.lng], f.at) < (f.kind === "home" ? 30 : 90)))).length };
   if (!stops.length || lat == null || lng == null) return { ...base, sorted: stops, route: undefined };
   const points: Point[] = [[lat, lng], ...stops.map((s) => [s.lat, s.lng] as Point)];
   const path = (list: Point[]) => list.map(([y, x]) => `${x.toFixed(6)},${y.toFixed(6)}`).join(";");
   const straight = points.map((a) => points.map((b) => meters(a, b) / 7));
-  const table = points.length > 2 && points.length <= 90 ? await osrm<{ code?: string; durations?: (number | null)[][] }>(`/table/v1/driving/${path(points)}?annotations=duration`, 6000) : null;
+  const segue = o.ordem && stops.every((s) => o.ordem!.includes(s.key));
+  const table = !segue && points.length > 2 && points.length <= 90 ? await osrm<{ code?: string; durations?: (number | null)[][] }>(`/table/v1/driving/${path(points)}?annotations=duration`, 6000) : null;
   const cost = table?.code === "Ok" && table.durations ? straight.map((row, i) => row.map((v, j) => table.durations![i]?.[j] ?? v * 3)) : straight;
   const first = stops.findIndex((s) => s.key === o.first);
   const group = (kind: string) => stops.map((s, i) => (s.kind === kind ? i + 1 : 0)).filter(Boolean);
-  const order = bestOrder(cost, group(ida ? "home" : "school"), group(ida ? "school" : "home"), first < 0 ? undefined : first + 1);
+  const order = segue ? stops.map((_, i) => i + 1).sort((a, b) => o.ordem!.indexOf(stops[a - 1].key) - o.ordem!.indexOf(stops[b - 1].key)) : bestOrder(cost, group(ida ? "home" : "school"), group(ida ? "school" : "home"), first < 0 ? undefined : first + 1);
   // Escolas com horários diferentes: primeiro a que abre (ou solta) antes.
   const vagas = order.map((n, i) => (stops[n - 1].kind === "school" ? i : -1)).filter((i) => i >= 0), porHora = vagas.map((i) => order[i]).sort((a, b) => (stops[a - 1].hora ?? "99").localeCompare(stops[b - 1].hora ?? "99"));
-  if (!o.first) vagas.forEach((i, n) => { order[i] = porHora[n]; });
+  if (!o.first && !segue) vagas.forEach((i, n) => { order[i] = porHora[n]; });
   const sorted = order.map((n) => stops[n - 1]);
   const trip = await osrm<OsrmRoute>(`/route/v1/driving/${path([points[0], ...order.map((n) => points[n])])}?steps=true&overview=full&geometries=geojson&continue_straight=false`, 7000);
   return { ...base, sorted, route: trip?.code === "Ok" ? trip.routes?.[0] : undefined };
@@ -150,14 +162,15 @@ router.get("/driver/:code/rota", async (req, res): Promise<void> => {
   const { ida } = sentidoDe(van);
   const num = (raw: unknown, max: number) => { const n = Number(raw); return raw !== undefined && raw !== "" && Number.isFinite(n) && Math.abs(n) <= max ? n : null; };
   const live = van.isDemo ? demoLive(van).van : van;
+  // Quem não apareceu no ponto: o motorista pula e a rota segue. Se já embarcou, continua na rota.
+  const pular = new Set(String(req.query.pular ?? "").split(",").map(Number).filter(Number.isInteger).slice(0, 60));
   const plan = await buildPlan(van, {
     ida, first: typeof req.query.primeiro === "string" ? req.query.primeiro : undefined,
     lat: van.isDemo ? live.lat : num(req.query.lat, 90) ?? van.lat, lng: van.isDemo ? live.lng : num(req.query.lng, 180) ?? van.lng,
-    // Quem não apareceu no ponto: o motorista pula e a rota segue. Se já embarcou, continua na rota.
-    skip: new Set(String(req.query.pular ?? "").split(",").map(Number).filter(Number.isInteger).slice(0, 60)),
+    skip: pular,
   });
   const agora = await transito(van, plan);
-  plans.set(van.id, { at: Date.now(), plan, agora });
+  plans.set(van.id, { at: Date.now(), plan, agora, pular });
   const { sorted, route, ...base } = plan;
   const coords = linha(plan), tempo = comTransito(route, agora);
   let clock = 0, gone = 0;
@@ -210,15 +223,63 @@ function spur(line: Point[], acc: number[], m: number) {
 /** Parada de outra família: o ponto sai do lugar certo, sempre para o mesmo lado, para não apontar a casa de ninguém. */
 const shift = (key: string) => { let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 9973; return (h % 2 ? 1 : -1) * (90 + (h % 80)); };
 
+/** A linha da rota e quantos metros já foram andados em cada ponto dela. */
+function mede(p: Plan) { const line = linha(p), acc = [0]; for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + meters(line[i - 1], line[i])); return { line, acc }; }
+type AoVivo = { plan: Plan; agora: Trafego | null; line: Point[]; acc: number[]; pos: { m: number; off: number } | null };
+const calculando = new Map<number, Promise<AoVivo>>();
+/** A rota que o motorista está seguindo, com a van no lugar de agora. Calcula de novo quando fica velha ou quando a van sai do caminho. */
+async function rotaViva(van: Van, validade: number): Promise<AoVivo> {
+  const at: Point = [van.lat!, van.lng!], { ida } = sentidoDe(van), hit = plans.get(van.id);
+  const mesma = !!hit && (van.isDemo || ((hit.plan.sentido === "ida") === ida && hit.plan.trajeto === (van.trajeto?.id ?? null)));
+  const plan = hit && mesma && Date.now() - hit.at < 5 * 60_000 && hit.plan.start ? hit.plan : null;
+  if (hit && plan) {
+    const shape = mede(plan), pos = shape.line.length > 1 ? along(shape.line, shape.acc, at) : null;
+    if (pos && !(pos.off > 220 && Date.now() - hit.at > 20_000) && Date.now() - hit.at <= validade) return { plan, agora: hit.agora, ...shape, pos };
+    // Ainda no caminho: a ordem das paradas continua a do motorista.
+    if (pos && pos.off <= 220) return refaz(van, at, { ida: plan.sentido === "ida", pular: hit.pular, ordem: plan.sorted.map((s) => s.key) });
+  }
+  return refaz(van, at, { ida: plan ? plan.sentido === "ida" : ida, pular: mesma && Date.now() - hit!.at < 60 * 60_000 ? hit!.pular : new Set() });
+}
+/** Vários pais e os avisos pedem ao mesmo tempo: a conta é uma só por veículo. */
+function refaz(van: Van, at: Point, o: { ida: boolean; pular: Set<number>; ordem?: string[] }): Promise<AoVivo> {
+  const ja = calculando.get(van.id); if (ja) return ja;
+  const p = (async () => {
+    const plan = await buildPlan(van, { ida: o.ida, lat: at[0], lng: at[1], skip: o.pular, ordem: o.ordem }), agora = await transito(van, plan);
+    plans.set(van.id, { at: Date.now(), plan, agora, pular: o.pular }); if (plans.size > 2000) plans.delete(plans.keys().next().value!);
+    const shape = mede(plan); return { plan, agora, ...shape, pos: shape.line.length > 1 ? along(shape.line, shape.acc, at) : null };
+  })().finally(() => calculando.delete(van.id));
+  calculando.set(van.id, p); return p;
+}
+/** Metros e segundos de cada parada desde o começo da rota, já com o trânsito. `quando` diz em que segundo da rota a van está. */
+function marcos({ plan, agora, acc }: Pick<AoVivo, "plan" | "agora" | "acc">) {
+  const { sorted, route } = plan, factor = route && acc.length > 1 ? acc.at(-1)! / Math.max(1, route.legs.reduce((s, l) => s + l.distance, 0)) : 1, tempo = comTransito(route, agora);
+  let gone = 0, clock = 0;
+  const marks = sorted.map((s, i) => { gone += (route?.legs[i]?.distance ?? 0) * factor; clock += route?.legs[i]?.duration ?? 0; return { s, i, m: gone, t: tempo(clock, gone / factor) }; });
+  const quando = (here: number) => { if (!route) return 0; const n = marks.find((x) => x.m > here); if (!n) return marks.at(-1)?.t ?? 0; const p = marks[n.i - 1] ?? { m: 0, t: 0 }; return p.t + (n.t - p.t) * ((here - p.m) / Math.max(1, n.m - p.m)); };
+  return { marks, quando, factor };
+}
+/** Para os avisos: quanto falta para a van chegar em cada criança. */
+ensinaPrevisao(async (van) => {
+  const out = new Map<number, Previsao>(); if (van.lat == null || van.lng == null) return out;
+  const viva = await rotaViva(van, 4 * 60_000); if (!viva.plan.route || !viva.pos) return out;
+  const { marks, quando } = marcos(viva), here = viva.pos.m, hereT = quando(here);
+  for (const x of marks) for (const k of x.s.kids) {
+    if (out.has(k.id)) continue; // vale a primeira parada da criança: buscar vem antes de deixar
+    const antes = marks.filter((y) => y.i < x.i && y.m > here + 25).length;
+    out.set(k.id, { antes, segundos: Math.max(0, Math.round(x.t - hereT + antes * STOP_SECONDS)), vez: viva.plan.feitas + x.i + 1 });
+  }
+  return out;
+});
+
 /**
- * O caminho do transporte até a criança, com as paradas antes dela. Das outras famílias o pai só sabe que existe uma parada:
- * nunca nome, endereço ou o ponto exato. O caminho termina na última parada da própria criança.
+ * O caminho do transporte até a criança, com as paradas antes dela. Das outras famílias o pai vê a rua da parada:
+ * nunca o nome, o número ou o ponto exato. O caminho termina na última parada da própria criança.
  */
 router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const child = await ownedChild(Number(req.params.childId), userId);
   if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
-  const empty = (reason: string) => res.json({ live: false, lento: [], reason, sentido: null, onboard: false, before: 0, target: null, seconds: null, meters: null, stops: [], coords: [] });
+  const empty = (reason: string) => res.json({ live: false, rua: null, lento: [], reason, sentido: null, onboard: false, before: 0, vez: 0, feitas: 0, target: null, seconds: null, meters: null, stops: [], coords: [] });
   const [row] = child.vanId ? await db.select().from(vansTable).where(eq(vansTable.id, child.vanId)) : [];
   if (!row) { empty("sem-van"); return; }
   const van: Van = row.isDemo ? { ...row, ...demoLive(row).van } : await comTrajeto(row);
@@ -228,60 +289,48 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   const [placed] = await withSchool([child]);
   const mine = (s: Stop) => s.kids.some((k) => k.id === child.id);
   let { ida } = sentidoDe(van);
-
-  const hit = plans.get(van.id);
-  let agora = hit?.agora ?? null;
-  let plan = hit && Date.now() - hit.at < 5 * 60_000 && hit.plan.start && (van.isDemo || ((hit.plan.sentido === "ida") === ida && hit.plan.trajeto === (van.trajeto?.id ?? null))) ? hit.plan : null;
   const at: Point | null = live ? [van.lat!, van.lng!] : null;
-  const measure = (p: Plan) => { const line = (p.route?.geometry.coordinates ?? []).map(([x, y]) => [y, x] as Point); const acc = [0]; for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + meters(line[i - 1], line[i])); return { line, acc }; };
-  let shape = plan ? measure(plan) : null;
-  let pos = plan && at && shape!.line.length > 1 ? along(shape!.line, shape!.acc, at) : null;
-  // Sem rota recente, ou o veículo saiu do caminho: calcula de novo (no máximo a cada 20 s por veículo).
-  if (live && (!plan || !pos || (pos.off > 220 && Date.now() - hit!.at > 20_000) || Date.now() - hit!.at > 90_000)) {
-    if (plan) ida = plan.sentido === "ida";
-    plan = await buildPlan(van, { ida, lat: van.lat, lng: van.lng, skip: new Set() });
-    agora = await transito(van, plan);
-    plans.set(van.id, { at: Date.now(), plan, agora }); if (plans.size > 2000) plans.delete(plans.keys().next().value!);
-    shape = measure(plan); pos = shape.line.length > 1 ? along(shape.line, shape.acc, at!) : null;
-  }
+  let plan: Plan, agora: Trafego | null, line: Point[], acc: number[], pos: AoVivo["pos"];
+  if (live) ({ plan, agora, line, acc, pos } = await rotaViva(van, 90_000));
   // Antes de a van sair: a ordem prevista, partindo de onde ela costuma começar o trajeto.
-  if (!live) {
+  else {
     agora = null;
     const start: Point | null = van.lat != null && van.lng != null ? [van.lat, van.lng] : placed.schoolLat != null && placed.schoolLng != null ? [placed.schoolLat, placed.schoolLng] : null;
     const key = -van.id, old = plans.get(key);
     if (old && Date.now() - old.at < 10 * 60_000 && (old.plan.sentido === "ida") === ida && old.plan.trajeto === (van.trajeto?.id ?? null)) plan = old.plan;
-    else { plan = await buildPlan(van, { ida, lat: start?.[0] ?? null, lng: start?.[1] ?? null, skip: new Set() }); plans.set(key, { at: Date.now(), plan, agora: null }); }
-    shape = measure(plan); pos = null;
+    else { plan = await buildPlan(van, { ida, lat: start?.[0] ?? null, lng: start?.[1] ?? null, skip: new Set() }); plans.set(key, { at: Date.now(), plan, agora: null, pular: new Set() }); }
+    ({ line, acc } = mede(plan)); pos = null;
   }
-  const { sorted, route } = plan!; const { line, acc } = shape!;
-  ida = plan!.sentido === "ida";
+  const { sorted, route } = plan;
+  ida = plan.sentido === "ida";
   const own = sorted.map((s, i) => (mine(s) ? i : -1)).filter((i) => i >= 0);
-  if (!own.length) { empty(isAbsent((await absencesOn([child.id], brTime().date)).get(child.id), ida ? "manha" : "tarde") ? "ausente" : plan!.missing.some((m) => m.id === child.id) ? "sem-endereco" : "sem-trajeto"); return; }
+  if (!own.length) { empty(isAbsent((await absencesOn([child.id], brTime().date)).get(child.id), ida ? "manha" : "tarde") ? "ausente" : plan.missing.some((m) => m.id === child.id) ? "sem-endereco" : "sem-trajeto"); return; }
   const onboard = own.length === 1;
-  // Metros e segundos de cada parada desde o começo da rota, já com o tempo de parar em cada uma.
-  const factor = route && acc.length > 1 ? acc.at(-1)! / Math.max(1, route.legs.reduce((s, l) => s + l.distance, 0)) : 1;
-  const tempo = comTransito(route, agora);
-  let gone = 0, clock = 0;
-  const marks = sorted.map((s, i) => { gone += (route?.legs[i]?.distance ?? 0) * factor; clock += route?.legs[i]?.duration ?? 0; return { s, i, m: gone, t: tempo(clock, gone / factor) }; });
+  const { marks, quando, factor } = marcos({ plan, agora, acc });
   const here = live ? pos?.m ?? 0 : onboard ? 0 : marks[own[0]].m;
-  const hereT = route ? (() => { const n = marks.find((x) => x.m > here); if (!n) return marks.at(-1)?.t ?? 0; const p = marks[n.i - 1] ?? { m: 0, t: 0 }; return p.t + (n.t - p.t) * ((here - p.m) / Math.max(1, n.m - p.m)); })() : 0;
+  const hereT = quando(here);
   const last = own.at(-1)!;
   const ahead = marks.filter((x) => x.i <= last && (mine(x.s) || x.m > here + 25));
   const end = marks[last].m;
   // O trecho que entra na rua da outra família e volta não aparece no mapa: a linha segue direto pela rua principal.
   const cuts = new Map(line.length > 1 ? ahead.filter((x) => !mine(x.s)).map((x) => [x.i, spur(line, acc, x.m)] as const) : []);
   const hidden = (m: number) => ahead.some((x) => { const d = cuts.get(x.i) ?? 0; return d > 0 && m > x.m - d && m < x.m + d; });
+  // Outra família: a rua do endereço ou, sem ela, a rua do mapa onde a van para.
+  const ruaDe = (x: (typeof ahead)[number]) => (x.s.kind === "school" ? "Outra escola" : soRua(x.s.label) ?? (route?.legs[x.i]?.steps.filter((s) => s.name).at(-1)?.name ?? null));
   const stops = ahead.map((x, n) => {
     const side = shift(x.s.key), cut = cuts.get(x.i) ?? 0;
     const me = mine(x.s), p: Point | null = me ? [x.s.lat, x.s.lng] : line.length > 1 ? pointAt(line, acc, Math.min(end, Math.max(here, x.m + side + Math.sign(side) * cut))) : null;
-    return { mine: me, kind: me ? (x.s.kind === "school" ? "escola" : x.s.spot === "ponto" ? "ponto" : "casa") : "parada", label: me ? x.s.label : null, lat: p?.[0] ?? null, lng: p?.[1] ?? null,
+    return { mine: me, n: plan.feitas + x.i + 1, kind: me ? (x.s.kind === "school" ? "escola" : x.s.spot === "ponto" ? "ponto" : "casa") : "parada", label: me ? x.s.label : ruaDe(x), lat: p?.[0] ?? null, lng: p?.[1] ?? null,
       meters: route ? Math.max(0, Math.round(x.m - here)) : null, seconds: route ? Math.max(0, Math.round(x.t - hereT + n * STOP_SECONDS)) : null };
   });
+  // A rua em que a van está agora.
+  const passosRota = live && pos && pos.off < 60 ? route?.legs.flatMap((l) => l.steps) ?? [] : [];
+  let andou = 0; const rua = passosRota.find((s) => (andou += s.distance * factor) > here)?.name || null;
   const goal = stops.findIndex((s) => s.mine);
   const coords = line.length > 1 ? [...(live && pos && pos.off < 220 ? [pointAt(line, acc, here)] : live ? [at!] : [pointAt(line, acc, here)]), ...line.filter((_, i) => acc[i] > here && acc[i] < end && !hidden(acc[i])), pointAt(line, acc, end)] : [];
   // Trechos engarrafados que ainda estão pela frente.
   const lento = live && agora && line.length > 1 ? agora.trechos.map((t) => [Math.max(here, t.de * acc.at(-1)!), Math.min(end, t.ate * acc.at(-1)!)]).filter(([a, b]) => b - a > 20).map(([a, b]) => [pointAt(line, acc, a), ...line.filter((_, i) => acc[i] > a && acc[i] < b && !hidden(acc[i])), pointAt(line, acc, b)]) : [];
-  res.json({ live, lento, reason: null, sentido: plan!.sentido, onboard, before: live || onboard ? goal : own[0], target: stops[goal].kind, meters: stops[goal].meters, seconds: live ? stops[goal].seconds : null, stops, coords });
+  res.json({ live, rua, lento, reason: null, sentido: plan.sentido, onboard, before: live || onboard ? goal : own[0], vez: plan.feitas + own[0] + 1, feitas: plan.feitas, target: stops[goal].kind, meters: stops[goal].meters, seconds: live ? stops[goal].seconds : null, stops, coords });
 });
 
 /* ---------- Auxiliares ---------- */

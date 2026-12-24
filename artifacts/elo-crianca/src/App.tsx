@@ -112,7 +112,7 @@ function useBrowserNotificationFeed(notifications?: Aviso[]) {
 function AvisoNaTela({ item, saindo, onClose }: { item: Aviso | null; saindo: boolean; onClose: () => void }) {
   const [, go] = useLocation(), { data: criancas } = useListChildren({ query: { queryKey: getListChildrenQueryKey(), enabled: !!item } });
   if (!item) return null;
-  const to = item.link || (/van|embarcou/i.test(item.title) ? '/trajeto' : '/notificacoes');
+  const to = item.link || (/van|embarcou|chegando|próxima parada/i.test(item.title) ? '/trajeto' : '/notificacoes');
   const kid = avisoDaViagem(item.title) ? criancas?.find(c => `${item.title} ${item.message}`.includes(c.preferredName || c.name)) : undefined;
   return <button key={item.id} className={`aviso-tela ${saindo ? 'sai' : ''}`} onClick={() => { onClose(); go(to); }} data-testid="aviso-tela">
     {kid ? <Face kid={kid} size={46} /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-gradient-to-br from-[#0AD3CB] to-[#03A8A2] text-white"><EloSymbol className="h-[13px] w-auto" /></span>}
