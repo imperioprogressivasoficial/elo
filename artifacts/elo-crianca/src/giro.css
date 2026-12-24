@@ -1,0 +1,22 @@
+/* 3D e bússola: um botão só, com duas partes, igual em todos os mapas. */
+.gm { display: grid; width: 44px; overflow: hidden; border-radius: 22px; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 14px 30px -14px rgba(5, 40, 38, .7), 0 0 0 .5px hsl(var(--foreground) / .1); -webkit-user-select: none; user-select: none; }
+.gm button { display: grid; width: 100%; height: 43px; place-items: center; font-size: 13.5px; font-weight: 700; color: hsl(var(--foreground) / .5); transition: background .16s, color .16s; }
+.gm button.on { color: #0d7568; } .dark .gm button.on { color: #6fd8ca; }
+.gm button + button { border-top: 1px solid hsl(var(--foreground) / .09); }
+.gm button:active { background: hsl(var(--foreground) / .07); }
+.gm .gm-b { cursor: grab; color: inherit; touch-action: none; } .gm .gm-b:active { cursor: grabbing; }
+.gm svg { width: 27px; height: 27px; }
+.gm.solto { position: absolute; z-index: 3; right: 13.5px; bottom: calc(env(safe-area-inset-bottom) + 40px); }
+.gm.alto { position: absolute; z-index: 3; right: 12px; top: 12px; }
+.gm.familia { position: absolute; z-index: 20; right: 16px; top: calc(max(14px, env(safe-area-inset-top)) + 92px); }
+.fl-map .fl-in { position: absolute; inset: 0; } .fl-map .gm { position: absolute; z-index: 2; right: 10px; top: 80px; width: 40px; } .fl-map .gm button { height: 39px; }
+/* App do motorista: acima dos botões de camadas e de centralizar. */
+.gm.dv-giro { position: absolute; right: 13.5px; bottom: calc(100% + 116px); transition: opacity .2s; } .dv-folha[data-pos=alto] .gm.dv-giro { opacity: 0; pointer-events: none; }
+@media (min-width: 1024px) and (min-height: 500px) { .gm.dv-giro { right: calc(100% + 17px); bottom: 124px; } .dv-folha[data-pos=alto] .gm.dv-giro { opacity: 1; pointer-events: auto; } }
+.rt .gm { position: absolute; z-index: 2; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 262px); } @media (max-height: 640px) { .rt .gm { bottom: calc(env(safe-area-inset-bottom) + 236px); } }
+/* Mapa dos pais */
+.mapa-lado { position: absolute; right: 16px; z-index: 20; display: grid; gap: 10px; }
+@media (min-width: 1024px) and (min-height: 500px) { .mapa-lado { right: 24px; bottom: 32px !important; } .map-stage .mapa-lado .recenter { right: auto; bottom: auto !important; } }
+/* Celular baixo: sobra uma faixa de mapa, os botões ficam deitados. */
+@media (max-height: 640px) and (max-width: 743px) { .mapa-lado { right: 46px; display: flex; gap: 8px; margin-bottom: -9px; } .mapa-lado .gm { width: auto; grid-auto-flow: column; } .mapa-lado .gm button { width: 38px; height: 36px; } .mapa-lado .gm button + button { border-top: 0; border-left: 1px solid hsl(var(--foreground) / .09); } .mapa-lado .recenter { width: 36px; height: 36px; } }
+@media (max-height: 640px) and (max-width: 743px) { .gm.dv-giro { right: 66px; bottom: calc(100% + 12px); width: auto; grid-auto-flow: column; } .gm.dv-giro button { width: 44px; height: 44px; } .gm.dv-giro button + button { border-top: 0; border-left: 1px solid hsl(var(--foreground) / .09); } }

@@ -98,4 +98,3 @@
 @media (min-width: 768px) { .grande { height: 167px; font-size: 17.5px; } .grande img, .grande svg { right: 19.5px; width: 128.5px; height: 128.5px; } .objs .obj-c { aspect-ratio: 1.35; } .objs .obj-c.redondo { aspect-ratio: 1; } }
 /* Celular estreito com a seta de voltar: a logo encolhe para o sininho caber inteiro. */
 @media (max-width: 374px) { .topo-in { gap: 7px; padding-inline: 12.5px; } .topo-in > .topo-bt + .logo-topo { width: 130px; } .topo-in > .topo-bt + .logo-topo > * { zoom: .84; } }
-.recenter.tres.on { color: #0d7568; } .dark .recenter.tres.on { color: #6fd8ca; }

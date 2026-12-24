@@ -1,3 +1,5 @@
+import { BotoesMapa, ligaGiro } from '@/giro';
+import { ligaRelevo } from '@/relevo';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
@@ -20,11 +22,12 @@ function MapaPino({ at, onMove }: { at: { lat: number; lng: number }; onMove: (p
       ml.setWorkerUrl(worker.default);
       map = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${isDark() ? 'dark' : 'positron'}`, center: [at.lng, at.lat], zoom: 16.6, attributionControl: false, dragRotate: false, pitchWithRotate: false });
       map.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
+      const m = map; m.once('load', () => ligaRelevo(m, { escuro: isDark(), graus: 40 })); ligaGiro(m, 'pino');
       map.on('moveend', e => { if ((e as { originalEvent?: unknown }).originalEvent) { const c = map!.getCenter(); onMove({ lat: c.lat, lng: c.lng }); } });
     })().catch(() => undefined);
     return () => { dead = true; map?.remove(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="map-bg absolute inset-0"><div ref={box} className="h-full w-full" /></div>;
+  return <div className="map-bg absolute inset-0"><div ref={box} className="h-full w-full" /><BotoesMapa mapa="pino" className="alto" /></div>;
 }
 
 type Recente = { nome?: string; label: string; lat: number; lng: number };

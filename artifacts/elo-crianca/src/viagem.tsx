@@ -1,3 +1,5 @@
+import { BotoesMapa, ligaGiro } from '@/giro';
+import { ligaRelevo } from '@/relevo';
 import { lugarNoMapa } from '@/mapa3d';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -38,15 +40,18 @@ function Mapa({ de, ate, ida, path, solto = false }: { de: Ponto | null; ate: Po
       m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
       m.once('load', () => {
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-        if (!path) return;
+        if (path) {
         m.addSource('cam', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: path.map(([a, o]) => [o, a]) } } });
         for (const [id, w, c] of [['cam-b', 9, dark ? '#0b1f1e' : '#ffffff'], ['cam-l', 5, '#12a392']] as const) m.addLayer({ id, type: 'line', source: 'cam', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c, 'line-width': w } });
+        }
+        if (solto) ligaRelevo(m, { antes: 'cam-b', escuro: dark, graus: 46 });
       });
+      if (solto) ligaGiro(m, 'viagem');
       for (const [p, casa] of [[de, ida], [ate, !ida]] as const) if (p) { const el = document.createElement('div'); el.className = 'vi-m'; el.innerHTML = lugarNoMapa(casa ? 'home' : 'school'); new ml.Marker({ element: el, offset: [0, 0] }).setLngLat([p.lng, p.lat]).addTo(m); }
     })().catch(() => undefined);
     return () => { dead = true; map?.remove(); };
   }, [dark, solto, de?.lat, de?.lng, ate?.lat, ate?.lng, path]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="map-bg absolute inset-0"><div ref={box} className="h-full w-full" /></div>;
+  return <div className="map-bg absolute inset-0"><div ref={box} className="h-full w-full" />{solto && <BotoesMapa mapa="viagem" className="solto" />}</div>;
 }
 
 /** Recado curto no pé da tela, com desfazer quando faz sentido. */

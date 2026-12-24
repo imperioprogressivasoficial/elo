@@ -1,4 +1,5 @@
-import { ligaRelevo, trocaRelevo, useRelevo } from '@/relevo';
+import { BotoesMapa, girando, ligaGiro } from '@/giro';
+import { ligaRelevo } from '@/relevo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ArrowLeft, ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
@@ -270,6 +271,9 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
   const semRelevo = ligaRelevo(map, { antes: 'plan-casing', escuro: isDark(), graus: 46 });
+  let graus = NaN; const viraJa = () => viraVan(node, graus - map.getBearing());
+  if (o.interactive) { ligaGiro(map, 'pai', { fundo: o.inset }); }
+  map.on('rotate', () => { if (Number.isFinite(graus)) viraJa(); });
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
   const pins = { home: new ml.Marker({ element: pinNodes.home }), school: new ml.Marker({ element: pinNodes.school }) };
   const pinOn = { home: false, school: false };
@@ -278,7 +282,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   node.className = 'm3-carro';
   const marker = new ml.Marker({ element: node, anchor: 'center' });
   let added = false; let follow = true; let html = '';
-  let cur: LL | null = null; let raf = 0; let graus = NaN, tracado = 0, camera = 0;
+  let cur: LL | null = null; let raf = 0; let tracado = 0, camera = 0;
   map.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) { follow = false; o.onDrag(); } });
   const focus = (target: LL, duration = 1400, easing?: (t: number) => number) => {
     const ch = map.getContainer().clientHeight;
@@ -303,7 +307,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       while (i < path.length - 1 && lengths[i] < goal) i++;
       const seg = lengths[i] - lengths[i - 1];
       const f = seg > 0 ? Math.min(1, Math.max(0, (goal - lengths[i - 1]) / seg)) : 1;
-      if (seg > 1) { const r = rumo(path[i - 1], path[i]); graus = Number.isFinite(graus) ? giraAos(graus, r, 1 - Math.exp((quadro - t) / 160)) : r; viraVan(node, graus); }
+      if (seg > 1) { const r = rumo(path[i - 1], path[i]); graus = Number.isFinite(graus) ? giraAos(graus, r, 1 - Math.exp((quadro - t) / 160)) : r; viraJa(); }
       cur = [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * f, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f];
       marker.setLngLat(cur);
       // O traçado cresce 12 vezes por segundo: é o que o olho percebe, e o celular não esquenta.
@@ -324,7 +328,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     // Margens que cabem no mapa: em telas pequenas o painel não pode “esmagar” o enquadramento.
     const top = Math.min(140, ch * 0.28); const bottom = Math.min(o.inset() + 30, Math.max(0, ch - top - 60)); const side = Math.min(72, cw * 0.16);
     if (ch - top - bottom < 160) { focus(pts[0], duration, easing); return; }
-    try { map.fitBounds([[w, so], [e, n]], { padding: { top, bottom, left: side, right: side }, maxZoom: 16.4, duration, ...(easing && { easing }) }); } catch { focus([(w + e) / 2, (so + n) / 2], duration); }
+    try { map.fitBounds([[w, so], [e, n]], { padding: { top, bottom, left: side, right: side }, maxZoom: 16.4, bearing: map.getBearing(), duration, ...(easing && { easing }) }); } catch { focus([(w + e) / 2, (so + n) / 2], duration); }
   };
   const view = (duration: number) => {
     const ahead: LL[] = (route?.kind === 'live' ? route.coords : []).map(([lat, lng]) => [lng, lat]);
@@ -359,18 +363,18 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       if (!coords.length) { if (first) { view(0); first = false; } else if (follow) view(1200); return; }
       const end = coords[coords.length - 1];
       const face = `${van3d}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
-      if (face !== html) { node.innerHTML = face; html = face; if (!Number.isFinite(graus)) graus = rumoFinal(coords) ?? van?.heading ?? 90; viraVan(node, graus); }
+      if (face !== html) { node.innerHTML = face; html = face; if (!Number.isFinite(graus)) graus = rumoFinal(coords) ?? van?.heading ?? 90; viraJa(); }
       if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
       if (cur && meters(cur, end) > 0.5) glide(coords); else draw(coords);
       // A câmera acompanha em movimentos longos; quem anda a cada segundo é a van.
       const px = map.project(end), { clientWidth: cw, clientHeight: ch } = map.getContainer(), fora = px.x < 36 || px.x > cw - 36 || px.y < 130 || px.y > ch - o.inset() - 20;
-      if (follow && performance.now() - camera > (fora ? 900 : 3500)) {
+      if (follow && !girando(map) && performance.now() - camera > (fora ? 900 : 3500)) {
         const ms = fora ? 1200 : 3800; camera = performance.now();
         const ahead: LL[] = (next?.kind === 'live' ? next.coords : []).map(([lat, lng]) => [lng, lat]);
         if (ahead.length) frame([end, ...ahead], ms, fora ? undefined : t => t); else focus(end, ms, fora ? undefined : t => t);
       }
     },
-    recenter() { follow = true; view(900); },
+    recenter() { follow = true; map.setBearing(0); view(900); },
     resize() { map.resize(); if (follow) view(600); },
     destroy() { cancelAnimationFrame(raf); semRelevo(); map.remove(); },
   };
@@ -483,7 +487,7 @@ function FamilyView({ kids, onKid }: { kids: Kid[]; onKid: (id: number) => void 
   const list = useFamilyLive(kids);
   const wide = window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden" data-testid="view-todos">
-    <FamilyMap list={list ?? []} onKid={onKid} soVan pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
+    <FamilyMap list={list ?? []} onKid={onKid} soVan botoes pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
     <KidBar kids={kids} active={null} onKid={onKid} onAll={() => {}} />
     <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos no mapa</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
   </div>;
@@ -546,15 +550,17 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const rota = useRota(childId, !!van && !absent);
   const desenho = useMemo(() => rotaNoMapa(rota), [rota]);
   const controls = useRef<{ recenter: () => void } | null>(null);
-  const recenter = () => { controls.current?.recenter(); setAway(false); }, tres = useRelevo();
+  const recenter = () => { controls.current?.recenter(); setAway(false); };
 
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
     <LiveMap van={van ?? null} kid={kid} places={places} route={absent ? null : desenho ?? route} stops={absent ? undefined : rota?.stops} inset={inset} onAway={setAway} controls={controls} />
 
     <KidBar kids={kids as Kid[] | undefined} active={childId} onKid={id => { sessionStorage.setItem('elo.trajeto', String(id)); setChildId(id); }} onAll={onAll} />
 
-    {away && (van || places.home || places.school) && <button onClick={recenter} className="recenter glass absolute right-4 z-20 grid h-11 w-11 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
-    <button onClick={trocaRelevo} aria-pressed={tres} className={`recenter tres glass absolute right-4 z-20 grid h-11 w-11 place-items-center rounded-full text-[13.5px] font-bold ${tres ? 'on' : ''}`} style={{ bottom: inset + (away ? 70 : 14) }} aria-label={tres ? 'Ver o mapa plano' : 'Ver o mapa em 3D'} data-testid="button-3d">3D</button>
+    <div className="mapa-lado" style={{ bottom: inset + 14 }}>
+      {away && (van || places.home || places.school) && <button onClick={recenter} className="recenter glass grid h-11 w-11 place-items-center rounded-full" aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
+      <BotoesMapa mapa="pai" />
+    </div>
 
     <div ref={sheet} className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]" data-testid="sheet-van">
       <button onClick={() => setOpen(v => !v)} className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-foreground/20" aria-label={open ? 'Recolher' : 'Expandir'} />

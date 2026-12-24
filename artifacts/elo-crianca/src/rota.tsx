@@ -1,4 +1,4 @@
-import { desliza, lugarNoMapa, paraVan, ritmo, rostos3d, rumoDaVan, van3d, viraVan } from '@/mapa3d';
+import { desliza, lugarNoMapa, paraVan, ritmo, rostos3d, van3d } from '@/mapa3d';
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
@@ -7,6 +7,7 @@ import { telHref } from '@/ficha';
 import { BotaoCamadas, ligaCamadas } from '@/camadas';
 import { api, isDark, photoSrc } from '@/trajeto';
 import { fatia, km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
+import { BotoesMapa, ligaGiro } from '@/giro';
 import { inclinacao, ligaRelevo } from '@/relevo';
 import './rota.css';
 
@@ -141,7 +142,7 @@ export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix,
       const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: s ? [s.lng, s.lat] : [-38.5014, -12.9714], zoom: 15.5, attributionControl: false });
       m.addControl(new ml.AttributionControl({ compact: true }), 'top-left');
       map.current = m;
-      m.on('rotate', () => { if (car.current) viraVan(car.current.getElement(), rumoDaVan(car.current) - m.getBearing()); });
+      ligaGiro(m, 'rota', { fundo: () => 260, vans: () => (car.current ? [car.current] : []), aoGirar: () => { live.current.free = true; setFree(true); } });
       m.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) setFree(true); });
       m.once('load', () => {
         const none = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as never;
@@ -236,6 +237,7 @@ export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix,
       {plan?.route && after && next?.type !== 'arrive' && after.leg === next?.leg && after.pos - next.pos < 250 && <div className="rt-then">Depois <Turn step={after} size={17} /></div>}
       {plan?.demo && <span className="rt-demo">Demonstração</span>}
     </div>
+    <BotoesMapa mapa="rota" />
     <div className="rt-side">
       <button onClick={flip} aria-label={muted ? 'Ligar a voz' : 'Desligar a voz'} aria-pressed={!muted} data-testid="rota-voice">{muted ? <VolumeX size={21} /> : <Volume2 size={21} />}</button>
       <button onClick={() => setList(true)} aria-label="Ver paradas" data-testid="rota-list"><List size={21} /></button>

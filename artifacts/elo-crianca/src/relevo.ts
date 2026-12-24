@@ -26,6 +26,6 @@ export function ligaRelevo(m: MlMap, o: { antes?: string; escuro: boolean; graus
     }, o.antes && m.getLayer(o.antes) ? o.antes : undefined);
   } catch { return () => undefined; /* o estilo do mapa mudou: segue plano */ }
   const poe = (ms: number) => { m.setLayoutProperty('predios', 'visibility', ligado ? 'visible' : 'none'); if (ms) m.easeTo({ pitch: inclinacao(o.graus), duration: ms }); else m.setPitch(inclinacao(o.graus)); };
-  const muda = () => poe(500); poe(0); ouvintes.add(muda);
+  const muda = () => poe(500); poe(0); ouvintes.add(muda); m.once('remove', () => ouvintes.delete(muda));
   return () => { ouvintes.delete(muda); };
 }

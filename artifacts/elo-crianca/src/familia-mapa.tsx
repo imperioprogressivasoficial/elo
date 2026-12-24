@@ -1,3 +1,5 @@
+import { BotoesMapa, ligaGiro } from '@/giro';
+import { ligaRelevo } from '@/relevo';
 import { desliza, lugarNoMapa, paraVan, rumoFinal, van3d } from '@/mapa3d';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
@@ -31,8 +33,8 @@ export function useFamilyLive(kids: Kid[] | undefined, on = true) {
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const face = (kid: Kid) => { const src = photoSrc(kid.photoUrl); return `<span class="face-avatar" style="width:42px;height:42px;font-size:17px">${src ? `<img src="${esc(src)}" alt="" onerror="this.replaceWith('${esc(kidName(kid).slice(0, 1).toUpperCase()).replace(/['\\&]/g, '')}')">` : esc(kidName(kid).slice(0, 1).toUpperCase())}</span>`; };
 
-export function FamilyMap(props: { list: KidLive[]; soVan?: boolean; interactive?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void }) { const dark = useDark(); return <Inner key={dark ? 'e' : 'c'} dark={dark} {...props} />; }
-function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { list: KidLive[]; soVan?: boolean; interactive?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void; dark: boolean }) {
+export function FamilyMap(props: { list: KidLive[]; soVan?: boolean; interactive?: boolean; botoes?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void }) { const dark = useDark(); return <Inner key={dark ? 'e' : 'c'} dark={dark} {...props} />; }
+function Inner({ list, soVan = false, interactive = true, botoes = false, pad, onKid, dark }: { list: KidLive[]; soVan?: boolean; interactive?: boolean; botoes?: boolean; pad?: { top: number; bottom: number; left: number; right: number }; onKid?: (id: number) => void; dark: boolean }) {
   const box = useRef<HTMLDivElement>(null), map = useRef<MlMap | null>(null), lib = useRef<typeof import('maplibre-gl') | null>(null);
   const marks = useRef(new Map<string, { m: Marker; el: HTMLElement }>()); const fitted = useRef('');
   const live = useRef({ list, pad, onKid, soVan }); live.current = { list, pad, onKid, soVan };
@@ -70,11 +72,15 @@ function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { 
       m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
       m.once('load', () => m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
       map.current = m; draw();
+      if (interactive) {
+        m.once('load', () => ligaRelevo(m, { escuro: dark, graus: 46 }));
+        ligaGiro(m, 'familia', { fundo: () => live.current.pad?.bottom ?? 0, vans: () => [...marks.current.values()].filter(x => x.el.classList.contains('fam-van')).map(x => x.m) });
+      }
     })().catch(() => undefined);
     return () => { dead = true; for (const x of marks.current.values()) paraVan(x.m); marks.current.clear(); map.current?.remove(); map.current = null; };
   }, []);
   useEffect(draw, [list, pad?.bottom, pad?.left]);
-  return <div className="map-bg absolute inset-0" data-testid="map-family"><div ref={box} className="h-full w-full" /></div>;
+  return <div className="map-bg absolute inset-0" data-testid="map-family"><div ref={box} className="h-full w-full" />{botoes && <BotoesMapa mapa="familia" className="familia" />}</div>;
 }
 
 export function FamilyRows({ list, onKid }: { list: KidLive[]; onKid: (id: number) => void }) {

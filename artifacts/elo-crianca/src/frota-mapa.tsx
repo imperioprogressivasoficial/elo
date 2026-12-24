@@ -1,3 +1,5 @@
+import { BotoesMapa, girando, ligaGiro } from '@/giro';
+import { ligaRelevo } from '@/relevo';
 import { desliza, paraVan, van3d } from '@/mapa3d';
 import { useEffect, useRef } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
@@ -39,13 +41,13 @@ function Inner({ vans, selected, onSelect }: Props) {
     }
     // Enquadra quando muda o conjunto de veículos em rota; depois respeita o que a pessoa moveu.
     const key = on.map(v => v.id).join(',');
-    const fora = !mexeu.current && on.some(v => { const p = m.project([v.lng!, v.lat!]), c = m.getContainer(); return p.x < 40 || p.y < 60 || p.x > c.clientWidth - 40 || p.y > c.clientHeight - 30; });
+    const fora = !mexeu.current && !girando(m) && on.some(v => { const p = m.project([v.lng!, v.lat!]), c = m.getContainer(); return p.x < 40 || p.y < 60 || p.x > c.clientWidth - 40 || p.y > c.clientHeight - 30; });
     if (key !== fitted.current) mexeu.current = false;
     if (on.length && (fora || key !== fitted.current)) {
       const novo = key !== fitted.current;
       fitted.current = key;
       const bounds = new ml.LngLatBounds(); on.forEach(v => bounds.extend([v.lng!, v.lat!]));
-      m.fitBounds(bounds, { padding: 90, maxZoom: 15, duration: novo ? 0 : 900 });
+      m.fitBounds(bounds, { padding: 90, maxZoom: 15, bearing: novo ? 0 : m.getBearing(), duration: novo ? 0 : 900 });
     }
   };
 
@@ -59,11 +61,13 @@ function Inner({ vans, selected, onSelect }: Props) {
       m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
       m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
       m.on('click', () => state.current.onSelect(null));
-      map.current = m; m.on('dragstart', () => { mexeu.current = true; }); draw();
+      map.current = m; m.once('load', () => ligaRelevo(m, { escuro: isDark(), graus: 46 }));
+      ligaGiro(m, 'frota', { vans: () => [...marks.current.values()].map(x => x.marker), aoGirar: () => { mexeu.current = true; } });
+      m.on('dragstart', () => { mexeu.current = true; }); draw();
     })().catch(() => undefined);
     return () => { dead = true; for (const x of marks.current.values()) paraVan(x.marker); marks.current.clear(); map.current?.remove(); map.current = null; };
   }, []);
   useEffect(draw, [vans, selected]);
   useEffect(() => { const v = vans.find(x => x.id === selected); if (v?.live && v.lat !== null && v.lng !== null) map.current?.easeTo({ center: [v.lng, v.lat], zoom: Math.max(map.current.getZoom(), 14.5) }); }, [selected]);
-  return <div ref={box} className="fl-map" data-testid="fleet-map" />;
+  return <div className="fl-map" data-testid="fleet-map"><div ref={box} className="fl-in" /><BotoesMapa mapa="frota" /></div>;
 }

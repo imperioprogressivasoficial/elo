@@ -44,7 +44,7 @@ export function naRua(p: [number, number], rota: [number, number][]): [number, n
 type Marca = { getLngLat: () => { lng: number; lat: number }; setLngLat: (p: [number, number]) => unknown; getElement: () => HTMLElement };
 const andando = new WeakMap<object, { raf: number; graus: number }>();
 /** Leva a van até o ponto novo sem pular. `noMapa` desconta o giro do próprio mapa. */
-export function desliza(marca: Marca, para: [number, number], graus: number, ms = ritmo(marca), noMapa: () => number = () => 0) {
+export function desliza(marca: Marca, para: [number, number], graus: number, ms = ritmo(marca), noMapa: () => number = () => (marca as unknown as { _map?: { getBearing: () => number } })._map?.getBearing() ?? 0) {
   const antes = andando.get(marca), de = marca.getLngLat();
   // Celular sem bússola não manda o rumo: vale a direção em que a van andou.
   if (!Number.isFinite(graus)) graus = Math.hypot((para[0] - de.lng) * Math.cos((para[1] * Math.PI) / 180), para[1] - de.lat) * 111_320 > 3 ? rumo([de.lng, de.lat], para) : antes?.graus ?? 90;

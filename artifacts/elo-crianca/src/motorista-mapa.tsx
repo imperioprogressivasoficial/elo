@@ -4,6 +4,7 @@ import { desliza, lugarNoMapa, paraVan, van3d } from '@/mapa3d';
 import { fatia, mins, type Plan } from '@/rota-dados';
 import { useDark } from '@/tema';
 import { ligaCamadas } from '@/camadas';
+import { ligaGiro } from '@/giro';
 import { ligaRelevo } from '@/relevo';
 
 type Ponto = { lat: number; lng: number; heading?: number | null };
@@ -64,7 +65,8 @@ function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props
       if (morto || !box.current) return;
       ml.setWorkerUrl(worker.default); lib.current = ml; const v = agora.current.van;
       const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: v ? [v.lng, v.lat] : [-38.5014, -12.9714], zoom: v ? 14.5 : 11.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false });
-      m.touchZoomRotate.disableRotation(); const mexe = (e: { originalEvent?: unknown }) => { if (e.originalEvent) { solto.current = true; agora.current.onMexeu(); } }; m.on('dragstart', mexe); m.on('zoomstart', mexe); m.on('click', () => agora.current.onMexeu());
+      ligaGiro(m, 'motorista', { fundo: () => agora.current.fundo, vans: () => (car.current ? [car.current] : []), aoGirar: () => { solto.current = true; } });
+      const mexe = (e: { originalEvent?: unknown }) => { if (e.originalEvent) { solto.current = true; agora.current.onMexeu(); } }; m.on('dragstart', mexe); m.on('zoomstart', mexe); m.on('click', () => agora.current.onMexeu());
       m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-left'); map.current = m;
       m.once('load', () => {
         m.addSource('rota', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as never });
@@ -89,6 +91,6 @@ function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props
     const id = setTimeout(() => { const h = m.getContainer().clientHeight; m.easeTo({ center: [s.lng, s.lat], zoom: 15.8, offset: [0, (90 + h - agora.current.fundo) / 2 - h / 2 + 20], duration: 700 }); }, 60);
     return () => clearTimeout(id);
   }, [foco]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (centro) { pins.current.forEach(x => x.getElement().classList.remove('on')); solto.current = false; base.current = -1; pinta(); } }, [centro]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (centro) { pins.current.forEach(x => x.getElement().classList.remove('on')); solto.current = false; base.current = -1; map.current?.setBearing(0); pinta(); } }, [centro]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={box} className="dv-mapa-m" />;
 }
