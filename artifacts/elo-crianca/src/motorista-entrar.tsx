@@ -15,7 +15,7 @@ const MOLDE = { selo: 'Motorista', foto: '/inicio/foto-na-van.webp', frase: 'Sua
 const botao = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 
 export function MotoristaEntrar() {
-  const [, go] = useLocation(), [tela, setTela] = useState<'entrar' | 'criar' | 'senha'>('entrar');
+  const [, go] = useLocation(), [tela, setTela] = useState<'entrar' | 'criar' | 'senha'>(() => (new URLSearchParams(window.location.search).has('criar') ? 'criar' : 'entrar'));
   const [f, setF] = useState({ email: '', password: '', name: '', phone: '', plate: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { const antes = document.title; document.title = 'ELO Motorista'; const c = aberto(); if (c) go(`/motorista/${c}`, { replace: true }); return () => { document.title = antes; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const troca = (t: typeof tela) => { setErro(''); setTela(t); window.scrollTo(0, 0); };

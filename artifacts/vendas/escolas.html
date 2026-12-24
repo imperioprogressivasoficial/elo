@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ELO para escolas: cada aluno, do embarque à chegada</title>
+<title>ELO para escolas: a hora da saída sem correria</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Painel para escolas acompanharem o transporte dos alunos: quem embarcou, quem chegou, quem falta hoje e onde cada van está. No computador e no celular.">
+<meta name="description" content="A hora da saída sem correria: qual van chegou, quem já embarcou e quem não veio hoje, na tela da portaria e da secretaria. Sem mensalidade para a escola.">
 <meta name="theme-color" content="#81d8d0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -348,6 +348,53 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 @media(max-width:900px){.mot ul{grid-template-columns:1fr 1fr}}@media(max-width:520px){.mot ul{gap:.7rem;margin-top:2.2rem}.mot a{min-height:206px;padding:1.2rem 1.1rem;border-radius:24px}.mot b{font-size:1.2rem}.mot span{font-size:.95rem}}
 #confere{padding-bottom:6rem}
 .wal{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%)}
+
+/* ===== Páginas por público: a dor primeiro, a resposta logo depois ===== */
+.sou{display:flex;gap:2px;padding:4px;border-radius:999px;background:rgba(11,31,30,.09)}
+.sou a{padding:.5rem 1rem;border-radius:999px;font-size:.9rem;font-weight:600;line-height:1.2;text-decoration:none;color:var(--ink);transition:background .25s}
+@media(max-width:380px){nav .logo{zoom:.84}nav .btn{padding:.5rem .85rem;font-size:.82rem}h2{font-size:clamp(1.6rem,8.6vw,2.2rem)}}
+.sou a:hover{background:rgba(255,255,255,.4)}.sou a[aria-current]{background:#fff;box-shadow:0 4px 12px -6px rgba(8,70,65,.55)}
+@media(max-width:820px){nav .wrap{flex-wrap:wrap;height:auto;padding:12px 0}nav .sou{order:3;flex:0 0 100%;margin-top:.7rem;max-height:52px;overflow:hidden;transition:max-height .3s,opacity .25s,margin .3s,padding .3s}nav .sou a{flex:1;text-align:center;padding:.62rem .3rem}nav.solid .sou{max-height:0;margin-top:0;padding-block:0;opacity:0;pointer-events:none}}
+.dor{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%);overflow:hidden}
+.dor .grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:clamp(2.5rem,6vw,6rem);align-items:center}
+.dor .sub{max-width:27ch}
+.fila-msg{list-style:none;display:grid;gap:.75rem;max-width:480px;width:100%;margin-inline:auto}
+.fila-msg li{display:grid;grid-template-columns:46px 1fr auto;gap:0 .9rem;align-items:center;padding:.95rem 1.15rem .95rem .95rem;border-radius:24px;background:#fff;box-shadow:0 22px 44px -30px rgba(8,70,65,.6),0 0 0 1px rgba(11,31,30,.05);opacity:0;transform:translateY(26px) scale(.97);transition:opacity .5s,transform .6s cubic-bezier(.2,.9,.25,1.15);transition-delay:calc(var(--i)*.32s)}
+.fila-msg.in li{opacity:1;transform:none}
+.fila-msg li:nth-child(odd):not(.ok){margin-right:8%}.fila-msg li:nth-child(even):not(.ok){margin-left:8%}
+.fila-msg i{grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-style:normal;font-weight:700;color:#fff;background:linear-gradient(140deg,#7f9c99,#4d6b68)}
+.fila-msg svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fila-msg small{color:var(--mut);font-size:.84rem;font-weight:600}.fila-msg time{color:var(--mut);font-size:.8rem;font-variant-numeric:tabular-nums}
+.fila-msg p{grid-column:2/4;font-size:1.06rem;font-weight:600;letter-spacing:-.01em;line-height:1.35}
+.fila-msg .perdida i{background:linear-gradient(140deg,#ff7a9c,#fa3c6e)}.fila-msg .perdida p{color:#c41c4b}
+.fila-msg .ok{margin-top:.9rem;background:linear-gradient(140deg,#0b1f1e,#12574f 65%,#17a08f);color:#fff;transition-delay:calc(var(--i)*.32s + .5s)}.fila-msg .ok i{background:#fff;color:#0f8f80}.fila-msg .ok i svg{width:30px;height:auto;stroke:none;fill:currentColor}.fila-msg .ok small,.fila-msg .ok time{color:rgba(255,255,255,.8)}
+.dor .note{text-align:center;margin-top:1.4rem}
+.driver.claro{background:#fff;color:var(--ink)}.driver.claro.tom{background:var(--tf-l)}
+.driver.claro h2{color:var(--ink)}.driver.claro .sub{color:var(--mut)}.driver.claro .pts li{color:var(--ink)}
+.driver .eyebrow{color:#7fe3d6}.driver.claro .eyebrow,.dor .eyebrow,.kit .eyebrow,.pnl .eyebrow,.ctrl .eyebrow,.steps .eyebrow{color:#0b7568}
+.driver .pts svg{flex:none;width:34px;height:34px;padding:8px;border-radius:50%;background:linear-gradient(160deg,#17b8a4,#0a8073);fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.driver .foto{position:relative;max-width:430px;margin:0 auto;width:100%}.driver .foto .ph{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 80px -44px rgba(8,70,65,.6)}.driver .foto img{display:block;width:100%;height:100%;object-fit:cover}
+.selo-h{position:absolute;display:flex;align-items:center;gap:.7rem;padding:.75rem 1.05rem .75rem .8rem;border-radius:20px;background:rgba(255,255,255,.92);color:var(--ink);box-shadow:0 20px 40px -16px rgba(8,70,65,.5);font-size:.95rem;font-weight:700;text-align:left}.selo-h small{display:block;font-size:.8rem;font-weight:500;color:var(--mut)}.selo-h::before{content:"";width:.65rem;height:.65rem;margin:0 .15rem;border-radius:50%;background:#1fbfa9;box-shadow:0 0 0 4px rgba(31,191,169,.22)}
+.selo-h.a{left:-18px;top:30px}.selo-h.b{right:-18px;bottom:34px}
+.kit .junto{position:relative;overflow:visible;box-shadow:none;border-radius:0;aspect-ratio:auto}.kit .junto>.pic{margin-right:12%}.kit .junto>.mini{position:absolute;right:0;bottom:-34px;width:39%;height:auto;object-fit:contain;filter:drop-shadow(0 26px 30px rgba(8,70,65,.42));transform:rotate(4deg)}
+.perg{background:#fff}.perg .wrap{max-width:820px}.perg h2{text-align:center;margin-bottom:3rem}
+.perg details{border-top:1px solid #dfe8e6}.perg details:last-child{border-bottom:1px solid #dfe8e6}
+.perg summary{display:flex;justify-content:space-between;align-items:center;gap:1.4rem;padding:1.45rem 0;cursor:pointer;list-style:none;font-size:1.2rem;font-weight:700;letter-spacing:-.02em}.perg summary::-webkit-details-marker{display:none}
+.perg summary::after{content:"";flex:none;width:11px;height:11px;margin:-6px 6px 0 0;border:solid #0f8f80;border-width:0 2.4px 2.4px 0;transform:rotate(45deg);transition:transform .3s}.perg details[open] summary::after{transform:rotate(225deg);margin-top:6px}
+.perg p{padding:0 2.5rem 1.6rem 0;color:var(--mut);font-size:1.08rem;max-width:62ch;text-wrap:pretty}
+.zero{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem;margin-top:3.4rem;text-align:left}.zero li{padding:1.7rem 1.6rem;border-radius:28px;background:var(--tf-l)}.zero b{display:block;font-size:1.35rem;letter-spacing:-.025em}.zero span{display:block;margin-top:.45rem;color:var(--mut);line-height:1.45}
+.zero li:first-child{background:linear-gradient(150deg,#0b1f1e,#12574f 70%,#17a08f);color:#fff}.zero li:first-child span{color:rgba(255,255,255,.86)}
+.hero.sch.ft{display:grid;min-height:100vh;padding:120px 0 90px}.hero.sch.ft .wrap{display:grid;text-align:left}.hero.sch.ft .cta{justify-content:flex-start}.hero.sch.ft .sub{margin-inline:0;max-width:29ch}
+@media(max-width:900px){.dor .grid{grid-template-columns:1fr;gap:3rem}.dor .grid>div:first-child{text-align:center}.dor .sub{margin-inline:auto}.zero{grid-template-columns:1fr}.hero.sch.ft{min-height:0;padding:150px 0 80px}.hero.sch.ft .wrap{text-align:center}.hero.sch.ft .cta{justify-content:center}.hero.sch.ft .sub{margin-inline:auto}}
+@media(max-width:820px){.hero{padding-top:160px}}
+@media(max-width:860px){.driver .foto{max-width:340px}.selo-h.a{left:-8px}.selo-h.b{right:-8px}.driver .pts li{text-align:left}.kit .junto{max-width:400px;margin:0 auto 34px}}
+h1{font-size:clamp(1.95rem,4.5vw,4rem);white-space:nowrap}.dor h2{font-size:clamp(1.9rem,4.1vw,3.3rem);white-space:nowrap}.kit h2{font-size:clamp(2rem,4vw,3.3rem);white-space:nowrap}
+.ctrl h2{font-size:clamp(1.75rem,2.7vw,2.35rem);white-space:nowrap}.ctrl .grid{gap:3rem}#direcao h2{font-size:clamp(1.65rem,2.9vw,2.6rem)}
+@media(max-width:820px){h1{font-size:clamp(1.95rem,9.3vw,3.6rem)}.driver h2,#direcao h2,.ctrl h2{font-size:clamp(1.2rem,6.7vw,2.8rem)}#direcao h2{font-size:clamp(1.15rem,6.3vw,2.6rem)}.duo .win{display:none}.duo .phone{margin-top:0}}
+@media(max-width:900px){.ctrl{text-align:center}.ctrl .sub{margin-inline:auto}}
+.zero li,.zero li:first-child{display:block;border-top:0;padding:1.7rem 1.6rem}.hero .wrap{gap:3rem}
+.driver .grid>*{min-width:0}.driver .pts{max-width:100%}@media(max-width:860px){.driver .grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:340px){nav .logo{zoom:.76}nav .btn{padding:.5rem .7rem;font-size:.76rem}#direcao h2{font-size:1.02rem}}#rota+.driver.claro{background:#fff}#direcao,.ctrl{overflow:hidden}
+@media(prefers-reduced-motion:reduce){.fila-msg li{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -355,35 +402,54 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 
 <nav id="nav"><div class="wrap">
   <a class="logo" href="#top" aria-label="ELO para escolas"><svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span> <small>Escolas</small></a>
-  <div class="navr"><a class="navl" href="./">Pais</a><a class="navl" href="empresas">Transporte</a><a class="navl" href="blog/">Blog</a><a class="navl" href="/painel">Entrar</a><a class="btn btn-ink" href="/painel?criar=escola">Criar conta</a></div>
+  <div class="sou" role="navigation" aria-label="Para quem é"><a href="./">Pais</a><a href="empresas">Motorista</a><a href="escolas" aria-current=page>Escola</a></div>
+  <div class="navr"><a class="navl" href="/painel">Entrar</a><a class="btn btn-ink" href="/painel?criar=escola">Criar conta</a></div>
 </div></nav>
 
-<header class="hero sch" id="top"><div class="wrap">
-  <h1 class="reveal">Cada aluno,<br>na sua tela.</h1>
-  <p class="sub reveal d1">Sua escola vê quem está na van, quem já chegou e quem não vai hoje. No computador e no celular.</p>
-  <div class="cta reveal d2"><a class="btn btn-ink" href="/painel?criar=escola">Criar conta da escola</a><a class="btn btn-link" href="/painel">Já tenho conta</a></div>
-  <div class="win reveal d2"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola.webp?v=1" width="1800" height="1125" alt="Painel da escola: três veículos em rota no mapa e a lista de alunos com a situação de cada um"></div>
+<header class="hero sch ft" id="top"><div class="wrap">
+  <div>
+    <p class="eyebrow reveal">Para escolas</p>
+    <h1 class="reveal d1">A hora da saída,<br>sem correria.</h1>
+    <p class="sub reveal d2">Qual van chegou, quem já embarcou e quem não veio hoje. Na tela da portaria e da secretaria.</p>
+    <div class="cta reveal d2"><a class="btn btn-ink" href="/painel?criar=escola">Criar conta da escola</a><a class="btn btn-link" href="/painel">Já tenho conta</a></div>
+    <p class="free-note reveal d3"><b></b><span>A escola não paga nada</span></p>
+  </div>
+  <div class="shot reveal d1"><div class="ph"><img src="img/motorista2.jpg?v=5" alt="Monitora organiza a fila de alunos entrando na van escolar na porta da escola" width="1100" height="1375" style="object-position:62% 50%"></div>
+    <div class="chipf c1" aria-hidden="true"><span class="av">C</span><div>A van do Carlos chegou<small>11:32 · marcado pelo GPS</small></div></div>
+    <div class="chipf c2" aria-hidden="true"><span class="dot"></span>Júlia embarcou<span class="t">11:34</span></div></div>
 </div></header>
 
-<section class="see"><div class="wrap">
-  <div class="center"><h2 class="reveal">A portaria<br>já sabe.</h2><p class="sub reveal d1">Sem ligar para o motorista e sem esperar resposta no grupo.</p></div>
-  <div class="list">
-    <div class="row reveal"><h3>Quem está chegando.</h3><p>Cada veículo no mapa, com o número de alunos a bordo.</p></div>
-    <div class="row reveal"><h3>O transporte chegou.</h3><p>O GPS do motorista marca a chegada sozinho. A escola não aperta nada.</p></div>
-    <div class="row reveal"><h3>Quem já desceu.</h3><p>Cada aluno entra na lista com o horário, assim que a pulseira é lida na porta.</p></div>
-    <div class="row reveal"><h3>Quem não vai hoje.</h3><p>Os pais avisam a falta no app e a escola vê na mesma hora, com o motivo.</p></div>
-    <div class="row reveal"><h3>O que aconteceu.</h3><p>Embarques, faltas e ocorrências ficam guardados por dia. Você baixa em planilha quando precisar.</p></div>
-  </div>
+<section class="dor" id="dor"><div class="wrap grid">
+  <div><p class="eyebrow reveal">Onze e meia</p><h2 class="reveal d1">Deu o sinal.<br>O telefone toca.</h2><p class="sub reveal d2">A mãe quer saber do filho. A portaria não sabe qual van chegou. E a resposta depende sempre de ligar para alguém.</p></div>
+  <div><ul class="fila-msg reveal"><li style="--i:0" class=perdida><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.600 3.500h3l1.500 4-2 1.600a12 12 0 0 0 5.800 5.800l1.600-2 4 1.500v3a2 2 0 0 1-2.200 2A17 17 0 0 1 4.600 5.700a2 2 0 0 1 2-2.200z"/></svg></i><small>Mãe da Júlia, na secretaria</small><time>11:31</time><p>“Minha filha já saiu da escola?”</p></li><li style="--i:1"><i>P</i><small>Portaria</small><time>11:33</time><p>“Qual van é essa que chegou?”</p></li><li style="--i:2"><i>R</i><small>Professora do 2º ano</small><time>11:36</time><p>“O Davi faltou ou a van atrasou?”</p></li><li style="--i:3"><i>D</i><small>Pai do Pedro, no portão</small><time>11:40</time><p>“Quem foi que levou meu filho?”</p></li><li class="ok" style="--i:4"><i><svg viewBox="0 0 305.900 140.900" aria-hidden="true"><use href="#elo-sym"/></svg></i><small>ELO, na tela da escola</small><time>11:40</time><p>Pedro embarcou às 11:34 com o Carlos. A família já foi avisada.</p></li></ul><p class="note">Conversa de exemplo.</p></div>
 </div></section>
-
+<section class="driver claro" id="secretaria"><div class="wrap grid">
+  <div class="txt"><p class="eyebrow reveal">Na secretaria</p><h2 class="reveal d1">“Meu filho já saiu?”<br>A família já sabe.</h2><p class="sub reveal d1">A escola registra a saída, o motorista registra o embarque, e cada aviso chega no celular dos pais com o horário.</p>
+    <ul class="pts reveal d2"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>Menos telefone na hora mais cheia</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>Aviso na saída e aviso no embarque</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>O pai acompanha a van até em casa</li></ul></div>
+  <figure class="reveal d1"><div class="foto"><div class="ph"><img src="img/foto-chegada.jpg" alt="Pai abraça o filho na porta de casa, com a van escolar ao fundo" loading="lazy" style="object-position:50% 40%"></div><span class="selo-h a"><span>Pedro embarcou<small>11:34 · com o Carlos</small></span></span><span class="selo-h b"><span>Chegou em casa<small>12:02</small></span></span></div></figure>
+</div></section>
+<section class="driver claro tom help" id="portaria"><div class="wrap grid">
+  <div class="txt"><p class="eyebrow reveal">Na portaria</p><h2 class="reveal d1">Qual van chegou?<br>Está na tela.</h2><p class="sub reveal d1">O mapa mostra cada van a caminho e quem é o motorista. Dá para chamar os alunos antes de ela encostar.</p>
+    <ul class="pts reveal d2"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>Cada van com o nome do motorista</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>A chegada aparece sozinha, pelo GPS</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>No celular do porteiro ou no computador</li></ul></div>
+  <figure class="reveal d1"><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-painel-celular.webp?v=1" alt="Painel da escola no celular: vans em rota no mapa e o total de alunos na van, na escola e em casa" width="780" height="1688" loading="lazy"></div></div></figure>
+</div></section>
+<section class="ctrl" id="sala" style="background:#fff"><div class="wrap grid">
+  <div><p class="eyebrow reveal">Na sala de aula</p><h2 class="reveal d1">Faltou ou atrasou?<br>Você sabe cedo.</h2><p class="sub reveal d1">Os pais avisam a falta no app e a escola vê na mesma hora, com o motivo. Se a van está a caminho, o mapa mostra.</p></div>
+  <div class="reveal d1"><div class="win"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola.webp?v=1" width="1800" height="1125" loading="lazy" alt="Painel da escola: vans em rota no mapa e a lista de alunos com a situação de cada um"></div></div>
+</div></section>
+<section class="driver" id="direcao"><div class="wrap grid">
+  <div class="txt"><p class="eyebrow reveal">Na direção</p><h2 class="reveal d1">A van é de terceiros.<br>A pergunta é para você.</h2><p class="sub reveal d1">Quando a família quiser saber quem levou e a que horas, a resposta está guardada.</p>
+    <ul class="pts reveal d2"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>Nome do motorista e hora de cada embarque</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>Atrasos e ocorrências, dia por dia</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.600 4.500L19 7.500"/></svg>Baixe em planilha quando precisar</li></ul></div>
+  <figure class="reveal d1"><div class="win"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola-resumo-2.webp?v=1" width="1800" height="1125" loading="lazy" alt="Resumo da escola no computador: embarques, faltas, ocorrências e horário médio de chegada"></div></figure>
+</div></section>
 <section class="ctrl"><div class="wrap grid">
-  <div><h2 class="reveal">Alergia e<br>telefone à mão.</h2><p class="sub reveal d1">Abra o nome do aluno e veja o que a família liberou para a escola. Um botão liga para o responsável.</p><p class="sub reveal d2" style="font-size:1.05rem">Só aparecem os alunos que os pais conectaram. Eles escolhem o que mostrar e podem desconectar quando quiserem.</p></div>
+  <div><p class="eyebrow reveal">Na enfermaria</p><h2 class="reveal d1">Alergia e telefone,<br>sem procurar ficha.</h2><p class="sub reveal d1">Abra o nome do aluno e veja o que a família liberou para a escola. Um botão liga para o responsável.</p><p class="sub reveal d2" style="font-size:1.05rem">Só aparecem os alunos que os pais conectaram. Eles escolhem o que mostrar e podem desconectar quando quiserem.</p></div>
   <div class="win reveal d1"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola-ficha.webp?v=1" width="1800" height="1125" loading="lazy" alt="Ficha de uma aluna no painel da escola, com botão para ligar, alergia a amendoim e carteirinha do plano"></div>
 </div></section>
-
 <section class="steps" id="como" style="background:#fff"><div class="wrap">
-  <div class="center"><h2 class="reveal">Como começa.</h2><p class="sub reveal d1">A escola não precisa instalar nada.</p></div>
-  <div class="grid">
+  <div class="center"><h2 class="reveal">Mais organização,<br>sem mais trabalho.</h2></div>
+  <ul class="zero reveal d1"><li><b>Sem mensalidade</b><span>Quem paga são as famílias e os motoristas que usam. A escola, não.</span></li><li><b>Sem instalar nada</b><span>Abre no navegador do computador ou do celular que a escola já tem.</span></li><li><b>Sem trocar de motorista</b><span>Os de hoje continuam. Cada um entra pelo link da escola.</span></li></ul>
+<div class="grid">
     <div class="pic reveal"><img src="img/foto-escola.jpg" alt="Aluna com a pulseira ELO desce da van e cumprimenta a professora na porta da escola" width="1080" height="1920" loading="lazy" style="object-position:50% 45%"></div>
     <ol>
       <li class="reveal"><span class="num">01</span><div><h3>Crie a conta.</h3><p>Marque o endereço da escola. O código sai na hora.</p></div></li>
@@ -392,18 +458,9 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
     </ol>
   </div>
 </div></section>
-
-<section class="pnl wal" id="numeros"><div class="wrap center">
-  <h2 class="reveal">O mês da escola,<br>em números.</h2>
-  <p class="sub reveal d1">Quem mais falta, que horas cada transporte chega e quanto a escola tem a receber.</p>
-  <div class="duo reveal d1"><div class="win"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><img src="img/painel-escola-resumo-2.webp?v=1" width="1800" height="1125" loading="lazy" alt="Resumo da escola no computador: embarques, faltas, ocorrências, chegada média e gráficos por dia"></div><div class="phone"><i class="key k1"></i><i class="key k2"></i><i class="key k3"></i><i class="key k4"></i><i class="key k5"></i><div class="scr"><img src="img/app-escola-carteira-2.webp?v=1" alt="Carteira da escola no celular com o valor a receber e a chave Pix" loading="lazy" width="780" height="1688"></div></div></div>
-  <ul class="can reveal d2"><li><b>Faltas</b><span>Por dia e por aluno, com o que os pais avisaram.</span></li><li><b>Pontualidade</b><span>Chegada média de cada motorista, pelo GPS.</span></li><li><b>Ocorrências</b><span>Atraso, objeto esquecido e o que mais foi registrado.</span></li><li><b>Carteira</b><span>Saldo, extrato e Pix da escola.</span></li></ul>
-  <p class="note">Painel ELO com dados de exemplo.</p>
-</div></section>
-
 <section class="price" id="ganhe"><div class="wrap center">
   <h2 class="reveal">A escola<br><span class="grad">também ganha.</span></h2>
-  <p class="sub reveal d1">Trouxe o motorista? A escola recebe enquanto ele estiver ativo no ELO.</p>
+  <p class="sub reveal d1">Uma renda a mais para a escola, sem mexer na mensalidade dos alunos.</p>
   <div class="plans">
     <div class="plan hl reveal"><p class="who">Por motorista</p><p class="val grad"><i data-pct="escolaMotorista" style="font-style:normal">20%</i><span>da mensalidade</span></p><p id="escMotTx">Uma parte da mensalidade de cada motorista que a escola trouxer, em cada mês que ele pagar.</p></div>
     <div class="plan reveal d1"><p class="who">Por família</p><p class="val"><i data-pct="escola" style="font-style:normal">20%</i><span>da mensalidade</span></p><p>Quando a família assina direto pelo código da escola, enquanto ela estiver ativa.</p></div>
@@ -411,9 +468,9 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
   <p class="pnote reveal d2">Pagamento por Pix. A escola não paga mensalidade. Cada família rende para um código só: o da escola ou o do motorista.</p>
   <div class="cta reveal d2"><a class="btn btn-tf" href="/painel?criar=escola">Quero o código da escola</a></div>
 </div></section>
-
+<section class="perg" id="perguntas"><div class="wrap"><h2 class="reveal">Antes de<br>você perguntar.</h2><details><summary>A escola paga alguma coisa?</summary><p>Não. Não há mensalidade nem taxa de entrada para a escola.</p></details><details><summary>E os motoristas que não quiserem usar?</summary><p>O painel funciona com os que entrarem. Eles têm um motivo para entrar: recebem uma parte da mensalidade das famílias que indicam.</p></details><details><summary>Quais dados dos alunos a escola vê?</summary><p>Só os dos alunos que a família conectou, e só o que ela liberou. Os pais podem desconectar quando quiserem.</p></details><details><summary>Quem usa o painel na escola?</summary><p>Quem a escola escolher: secretaria, portaria ou coordenação. Basta um celular ou um computador com internet.</p></details></div></section>
 <section class="contact" id="contato"><div class="wrap center">
-  <h2 class="reveal">Vamos<br>conversar.</h2>
+  <h2 class="reveal">Vamos arrumar<br>a hora da saída.</h2>
   <p class="sub reveal d1">Deixe seus dados. A gente chama você no WhatsApp.</p>
   <div class="formcard reveal d1"><form id="lead" novalidate>
     <label>Seu nome<input name="nome" placeholder="Como podemos te chamar?" autocomplete="name"></label>
@@ -426,14 +483,14 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 <footer class="site"><div class="wrap">
   <div class="top">
     <div class="col1"><a class="brand" href="#top" aria-label="ELO Criança"><svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span></a>
-      <p class="about">Pulseira com NFC e rastreio ao vivo. Transporte escolar com segurança.</p><div class="stores"><a class="store" href="#contato" aria-label="Em breve na App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg><span><small>Em breve na</small>App Store</span><em>Em breve</em></a><a class="store" href="#contato" aria-label="Em breve no Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6 13.6 12l-9.4 9.4c-.4-.2-.7-.7-.7-1.3V3.9c0-.6.3-1.1.7-1.3z" fill="#2fd27a"/><path d="m16.7 8.9-3.1 3.1 3.1 3.1 3.6-2c1-.6 1-1.6 0-2.2z" fill="#ffc533"/><path d="M13.6 12 4.2 21.4c.4.2 1 .2 1.5-.1l11-6.2z" fill="#f2464c"/><path d="M13.6 12 16.7 8.9l-11-6.2c-.5-.3-1.1-.3-1.5-.1z" fill="#3aa6f5"/></svg><span><small>Em breve no</small>Google Play</span><em>Em breve</em></a></div></div>
-    <div><h4>Conheça</h4><ul><li><a href="./">Para pais</a></li><li><a href="empresas">Para transporte escolar</a></li><li><a href="escolas">Para escolas</a></li><li><a href="blog/">Blog de segurança</a></li></ul></div>
-    <div><h4>Acesso</h4><ul><li><a href="/login">App dos pais</a></li><li><a href="/painel">Painel do transporte</a></li><li><a href="/painel?criar=escola">Painel da escola</a></li><li><a href="pedido">Acompanhar pedido</a></li></ul></div>
-    <div><h4>ELO</h4><ul><li><a href="carrinho">Comprar</a></li><li><a href="#contato">Fale conosco</a></li><li><a href="/termos">Termos de uso</a></li><li><a href="/privacidade">Privacidade</a></li></ul></div>
+      <p class="about">A saída da escola organizada, do portão até em casa.</p><div class="stores"><a class="store" href="#contato" aria-label="Em breve na App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg><span><small>Em breve na</small>App Store</span><em>Em breve</em></a><a class="store" href="#contato" aria-label="Em breve no Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6 13.6 12l-9.4 9.4c-.4-.2-.7-.7-.7-1.3V3.9c0-.6.3-1.1.7-1.3z" fill="#2fd27a"/><path d="m16.7 8.9-3.1 3.1 3.1 3.1 3.6-2c1-.6 1-1.6 0-2.2z" fill="#ffc533"/><path d="M13.6 12 4.2 21.4c.4.2 1 .2 1.5-.1l11-6.2z" fill="#f2464c"/><path d="M13.6 12 16.7 8.9l-11-6.2c-.5-.3-1.1-.3-1.5-.1z" fill="#3aa6f5"/></svg><span><small>Em breve no</small>Google Play</span><em>Em breve</em></a></div></div>
+    <div><h4>Conheça</h4><ul><li><a href="./">Para pais</a></li><li><a href="empresas">Para motoristas</a></li><li><a href="escolas">Para escolas</a></li></ul></div>
+    <div><h4>Acesso</h4><ul><li><a href="/login">App dos pais</a></li><li><a href="/painel">Painel da escola</a></li><li><a href="pedido">Acompanhar pedido</a></li></ul></div>
+    <div><h4>ELO</h4><ul><li><a href="#contato">Fale conosco</a></li><li><a href="/termos">Termos de uso</a></li><li><a href="/privacidade">Privacidade</a></li></ul></div>
   </div>
   <div class="bottom"><span>© 2026 ELO Criança. Todos os direitos reservados.</span><span>Indicou, ganhou.</span></div>
 </div></footer>
-<div class="sticky" id="sticky"><span>ELO Criança<small>Para escolas</small></span><a class="btn btn-ink" href="/painel?criar=escola">Criar conta</a></div>
+<div class="sticky" id="sticky"><span>ELO Criança<small>A saída sem correria</small></span><a class="btn btn-ink" href="/painel?criar=escola">Criar conta</a></div>
 
 <script>
 const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');
