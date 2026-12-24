@@ -246,7 +246,7 @@ function NotificationsPage() {
   const markAll = useMarkAllNotificationsRead();
   const qc = useQueryClient();
   if (isLoading) return <AppShell><LoadingPage /></AppShell>;
-  if (isError) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
+  if (isError && !data) return <AppShell><ErrorState onRetry={() => refetch()} /></AppShell>;
   const unread = notifications?.filter(item => !item.read).length || 0;
   return <AppShell><div className="stagger"><PageHeader title="Notificações" description="Embarque, desembarque, chegada da van e o que o motorista registrou." action={<div className="flex items-center justify-between gap-3"><span className="text-[15px] font-semibold text-muted-foreground" data-testid="text-unread">{unread === 0 ? 'Tudo lido' : unread === 1 ? '1 não lida' : `${unread} não lidas`}</span>{unread > 0 && <Button variant="ghost" onClick={() => markAll.mutate(undefined, { onSuccess: () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() }) })} disabled={markAll.isPending} data-testid="button-mark-all-notifications">{markAll.isPending ? 'Atualizando...' : 'Marcar todas como lidas'}</Button>}</div>} />{notifications?.length ? <div className="group-ios">{notifications.map(item => { const alerta = item.type === 'incident' || item.type === 'found' || item.type === 'vanalert' || item.type === 'onboard' || item.type === 'missed'; const link = (item as { link?: string | null }).link; const lida = () => { if (!item.read) mark.mutate({ notificationId: item.id }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() }) }); }; return <div key={item.id} className="relative flex items-start gap-3.5 px-4 py-4" onClick={lida} data-testid={`notification-${item.id}`}><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${alerta ? 'bg-destructive/10 text-destructive' : 'bg-accent text-accent-foreground'}`}>{alerta ? <CircleAlert size={18} /> : <Bell size={18} />}</span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><p className={`text-[16px] leading-snug ${item.read ? 'font-medium' : 'font-bold'}`}>{item.title}</p>{!item.read && <button onClick={e => { e.stopPropagation(); lida(); }} className="-m-2.5 shrink-0 p-2.5" aria-label="Marcar como lida" data-testid={`button-read-notification-${item.id}`}><span className="block h-2.5 w-2.5 rounded-full bg-[var(--rosa)]" /></button>}</div><p className="mt-1 text-[15px] leading-relaxed text-foreground/75">{item.message}</p>{link && <Link href={link} className="mt-2.5 inline-flex min-h-[38px] items-center rounded-full bg-[#0f8f80] px-4 text-[14px] font-semibold text-white" data-testid={`link-notification-${item.id}`}>{link.startsWith('/plano') ? 'Ver o plano' : 'Ver o aviso'}</Link>}<p className="mt-1.5 text-[13px] text-muted-foreground">{formatDate(item.createdAt, true)}</p></div></div>; })}</div> : <EmptyState title="Tudo em silêncio" text="Quando houver algo importante para o seu círculo, aparecerá aqui." />}</div></AppShell>;
 }
@@ -293,7 +293,9 @@ const POR_CIMA = /^\/(rotina\/viagem|esquecido)\//;
 /** Uma moldura só para o app dos pais: topo, sininho, abas e avisos continuam de pé quando a tela troca. */
 function Moldura() {
   const [location, go] = useLocation(), qc = useQueryClient(), logout = useLogout();
-  const { data: user, isError: semSessao } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false, staleTime: 60_000 } });
+  const { data: user, error: falha } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false, staleTime: 60_000, refetchInterval: q => (q.state.status === 'error' ? 4000 : false) } });
+  // Só o servidor dizendo "sem sessão" leva ao login. Sinal fraco ou servidor reiniciando: continua aqui e tenta de novo.
+  const semSessao = (falha as { status?: number } | null)?.status === 401;
   const { data } = useListNotifications({ query: { queryKey: getListNotificationsQueryKey(), retry: false, refetchInterval: 12_000, enabled: !!user } });
   const avisos = useMemo(() => data?.filter(avisoVisivel) as Aviso[] | undefined, [data]);
   const aviso = useBrowserNotificationFeed(avisos);
@@ -305,7 +307,7 @@ function Moldura() {
   // Sem sessão, as telas internas levam para o login (e voltam para onde a pessoa estava).
   useEffect(() => { if (semSessao) go(`/login?volta=${encodeURIComponent(location + window.location.search)}`, { replace: true }); }, [semSessao]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (user) pronto(); }, [user]);
-  if (!user) return <Carregando />;
+  if (!user) return <Carregando aviso={falha && !semSessao ? 'Sem internet. Tentando de novo…' : undefined} />;
   const cuidador = user.role === 'caregiver';
   return <Casca nome={user.name || 'Responsável'} foto={objectUrl((user as { photoUrl?: string | null }).photoUrl)} cuidador={cuidador} avisos={avisos ?? []} semTopo={TELA_CHEIA.test(location)} semMenu={POR_CIMA.test(location)}
     lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); esquecerRecentes(); } })}>

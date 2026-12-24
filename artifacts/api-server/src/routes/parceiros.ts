@@ -91,14 +91,15 @@ export async function statement(p: Partner, now = new Date()) {
   const bands = orders.flatMap((o) => o.items.filter((i) => !i.onlyCard).map((i) => ({ order: o, item: i })));
   const codes = bands.map((b) => b.item.bandCode).filter(Boolean);
   const kids = codes.length ? await db.select().from(childrenTable).where(inArray(childrenTable.bandCode, codes)) : [];
-  const kidByCode = new Map(kids.map((k) => [k.bandCode!, k]));
+  const kidByCode = new Map(kids.map((k) => [k.bandCode!, k])), kidById = new Map(kids.map((k) => [k.id, k]));
 
   // Meses em que cada criança foi bipada pelo motorista (leitura da pulseira, não o botão manual).
   const bipped = new Set<string>();
   if (p.kind === "motorista" && kids.length) {
-    const rows = await db.select({ childId: routinesTable.childId, date: routinesTable.date }).from(routinesTable)
+    const rows = await db.select({ childId: routinesTable.childId, date: routinesTable.date, vanId: routinesTable.vanId }).from(routinesTable)
       .where(and(inArray(routinesTable.childId, kids.map((k) => k.id)), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), inArray(routinesTable.description, BAND_READS)));
-    for (const r of rows) bipped.add(`${r.childId}:${r.date.slice(0, 7)}`);
+    // Vale a van que leu naquele mês, mesmo que a criança tenha mudado de transporte depois.
+    for (const r of rows) if ((r.vanId ?? kidById.get(r.childId)?.vanId) === p.vanId) bipped.add(`${r.childId}:${r.date.slice(0, 7)}`);
   }
 
   // Renovação antes do vencimento conta a partir do fim do período anterior: nenhum mês é pago duas vezes.
@@ -116,9 +117,8 @@ export async function statement(p: Partner, now = new Date()) {
       const month = addMonths(start, n);
       if (month > current) break;
       const cents = base + (n < total - base * parts ? 1 : 0);
-      const onVan = !!kid && kid.vanId === p.vanId;
       const status: EntryStatus = month === current ? "andamento"
-        : p.kind === "motorista" && !(onVan && bipped.has(`${kid!.id}:${month}`)) ? "sem-bipe"
+        : p.kind === "motorista" && !(kid && bipped.has(`${kid.id}:${month}`)) ? "sem-bipe"
         : now.getTime() - paidAt.getTime() < HOLD_DAYS * 86_400_000 ? "aguardando"
         : "liberado";
       entries.push({ month, cents, status });
@@ -236,14 +236,8 @@ router.post("/parceiros", async (req, res): Promise<void> => {
   if (phone.replace(/\D/g, "").length < 10) { res.status(400).json({ error: "Informe o celular com DDD." }); return; }
   if (pixKey.length < 5) { res.status(400).json({ error: "Informe a chave Pix para receber." }); return; }
   if (kind === "escola" && company.length < 3) { res.status(400).json({ error: "Informe o nome da escola." }); return; }
-  let vanId: number | null = null;
-  if (kind === "motorista" && b.vanCode) {
-    const van = await vanByCode(b.vanCode);
-    if (!van) { res.status(400).json({ error: "Código da van não encontrado. Deixe em branco se ainda não tem." }); return; }
-    const [taken] = await db.select({ id: partnersTable.id }).from(partnersTable).where(eq(partnersTable.vanId, van.id));
-    if (taken) { res.status(409).json({ error: "Esta van já tem um parceiro cadastrado. Abra o Indique e Ganhe pelo app do motorista." }); return; }
-    vanId = van.id;
-  }
+  // O código da van todo pai tem. Ligar os ganhos à van, só pelo app do motorista (que confere a chave).
+  const vanId: number | null = null;
   signups.set(ip, [...recent, Date.now()]);
   const p = await createPartner({ kind, name, company: company || null, phone, pixKey, vanId, referredById: kind === "motorista" ? (await schoolPartner(b.escola))?.id : null });
   res.status(201).json({ code: p.code, ...links(req, p) });

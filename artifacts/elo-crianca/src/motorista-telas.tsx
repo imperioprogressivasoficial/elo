@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { BadgeCheck, Camera, Check, ChevronRight, Copy, FileText, IdCard, KeyRound, LogOut, Phone, Search, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
+import { BadgeCheck, Camera, Check, ChevronRight, Copy, FileText, Gift, IdCard, KeyRound, LogOut, Phone, Search, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
 import { EloSymbol } from '@/components/brand';
 import { Field } from '@/components/elo-ui';
 import type { DriverInfo, DriverKid } from '@/driver';
@@ -25,11 +25,13 @@ export function Peca({ nome, label, sub, href, onClick, test, conta }: { nome: O
 }
 
 /** Código que liga a criança a este transporte, com envio pronto para o WhatsApp. */
-export function CodigoDosPais({ code }: { code: string }) {
+/** Tela só do código: abre no presente, no alto do app. */
+export const ConvidarTela = ({ code }: { code: string }) => <div className="dv-col dv-convida" data-testid="convidar"><img src="/objetos/indique.webp" alt="" /><h1>Convide as famílias</h1><p>Mande este código. A criança aparece no seu app assim que a família conectar.</p><CodigoDosPais code={code} /></div>;
+
+function CodigoDosPais({ code }: { code: string }) {
   const [ok, setOk] = useState(false);
   return <div className="dv-codigo"><div className="flex items-end justify-between gap-3"><div className="min-w-0"><small>Código para os pais</small><p className="font-data">{code}</p></div>
     <button onClick={async () => { try { await navigator.clipboard.writeText(code); setOk(true); setTimeout(() => setOk(false), 1600); } catch { window.prompt('Código:', code); } }} className="pil shrink-0" data-testid="copiar-codigo">{ok ? <Check size={17} /> : <Copy size={17} />}{ok ? 'Copiado' : 'Copiar'}</button></div>
-    <p className="dv-nota mt-3">Os pais digitam no app da família e a criança aparece aqui.</p>
     <a className="fol-b mt-4" href={`https://wa.me/?text=${encodeURIComponent(`Olá! No app ELO Criança, conecte seu filho ao meu transporte com o código ${code}. Você recebe um aviso quando ele embarca e quando desce.`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a></div>;
 }
 
@@ -42,14 +44,14 @@ export function AlunosTela({ code, trajetos, atual, kids, out, onFicha, onManual
   const limpa = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ordem: Estado[] = ['aguardando', 'bordo', 'desceu', 'falta', 'outro'], vistos = kids.filter(k => (filtro === 'todos' || de(k) === filtro) && limpa(k.name).includes(limpa(busca))).sort((a, b) => ordem.indexOf(de(a)) - ordem.indexOf(de(b)));
   const outros = (k: DriverKid) => trajetos.filter(t => t.kids.includes(k.id) && t.id !== atual?.id).map(t => t.hora), vai = (k: DriverKid) => { const h = outros(k); return h.length ? `Vai ${h.length === 1 ? 'no trajeto' : 'nos trajetos'} das ${h.join(' e ')}` : 'Ainda sem trajeto'; };
-  if (!kids.length) return <div className="dv-col"><Titulo t="Alunos" /><div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Sua turma começa aqui</h2><p>Mande o código para as famílias. Cada criança conectada entra nesta lista com foto, ficha e telefone.</p></div><CodigoDosPais code={code} /></div>;
+  if (!kids.length) return <div className="dv-col"><Titulo t="Alunos" /><div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Sua turma começa aqui</h2><p>Cada criança conectada entra nesta lista com foto, ficha e telefone.</p><Link href={`/motorista/${code}/convidar`} className="fol-b"><Gift size={18} />Convidar famílias</Link></div></div>;
   const opcoes: [Estado, string][] = [['todos', 'Todos'], ['aguardando', 'Aguardando'], ['bordo', 'A bordo'], ['desceu', 'Desceram'], ['falta', 'Não vão'], ['outro', 'Outro trajeto']];
   return <div className="dv-col larga" data-testid="alunos"><Titulo t="Alunos" s={`${kids.length} ${kids.length === 1 ? 'criança' : 'crianças'} no seu transporte`} />
     <section className="dv-turma"><Anel parte={bordo} de={vao} /><div className="min-w-0"><b>{bordo === 0 ? 'Ninguém a bordo' : bordo === vao ? 'Todos a bordo' : `${bordo} de ${vao} a bordo`}</b><p>{out.length ? `${out.length} ${out.length === 1 ? 'não vai' : 'não vão'} neste trajeto` : n('aguardando') ? `${n('aguardando')} aguardando embarque` : 'Nenhuma falta avisada'}</p></div></section>
     <div className="dv-filtros" role="group" aria-label="Mostrar">{opcoes.filter(([id]) => id === 'todos' || n(id)).map(([id, l]) => <button key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)} data-testid={`filtro-${id}`}>{l}<span>{id === 'todos' ? kids.length : n(id)}</span></button>)}</div>
     {kids.length > 6 && <label className="dv-busca"><Search size={19} /><input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Procurar pelo nome" aria-label="Procurar pelo nome" data-testid="busca-aluno" /></label>}
     <div className="dv-lista">{vistos.map(k => { const e = de(k), falta = e === 'falta'; return <article key={k.id} className={`dv-aluno ${e} ${falta ? 'falta-row' : ''}`} data-testid={`row-driver-kid-${k.id}`}>
-      <button type="button" className="dv-aluno-t" onClick={() => onFicha(k)} aria-label={`Ficha de ${k.name}`} data-testid={`button-ficha-${k.id}`}><span className="dv-face"><Face kid={k} size={58} /></span><span className="min-w-0 flex-1"><b>{k.name}</b>
+      <button type="button" className="dv-aluno-t" onClick={() => onFicha(k)} aria-label={`Ficha de ${k.name}`} data-testid={`button-ficha-${k.id}`}><span className="dv-face"><Face kid={k} size={44} /></span><span className="min-w-0 flex-1"><b>{k.name}</b>
         {falta ? <small className="falta-tag" data-testid={`falta-kid-${k.id}`}>{absentText(k.absent!)}{k.absent?.note ? ` · ${k.absent.note}` : ''}</small> : <small className={`sit ${e}`}>{e === 'bordo' ? `A bordo desde ${k.last?.time}` : e === 'desceu' ? `Desceu às ${k.last?.time}` : e === 'outro' ? vai(k) : 'Aguardando embarque'}</small>}
         {k.ficha?.allergies && <small className="alergia" data-testid={`allergy-${k.id}`}><TriangleAlert size={14} />Alergia: {k.ficha.allergies}</small>}
         {!falta && k.absent?.period === 'volta' && e !== 'bordo' && <small className="falta-next">Na volta não vai</small>}{k.absentTomorrow && <small className="falta-next">Amanhã não vai{k.absentTomorrow === 'ida' ? ' na ida' : k.absentTomorrow === 'volta' ? ' na volta' : ''}</small>}</span><ChevronRight size={20} className="shrink-0 opacity-45" /></button>
@@ -58,10 +60,10 @@ export function AlunosTela({ code, trajetos, atual, kids, out, onFicha, onManual
         {!!k.documents?.length && <button onClick={() => onFicha(k)} aria-label={`Documentos de ${k.name}`} data-testid={`button-docs-${k.id}`}><FileText size={18} />Documentos</button>}</div></article>; })}</div>
     {!vistos.length && <p className="dv-nota py-8 text-center">Ninguém por aqui agora.</p>}
     <p className="dv-nota">Embarcou e Desceu servem para quando a pulseira não está à mão. Os pais recebem o aviso do mesmo jeito.</p>
-    <CodigoDosPais code={code} /></div>;
+    </div>;
 }
 /** Anel com quantos já estão a bordo. */
-export function Anel({ parte, de, size = 78 }: { parte: number; de: number; size?: number }) {
+export function Anel({ parte, de, size = 58 }: { parte: number; de: number; size?: number }) {
   const r = 32, c = 2 * Math.PI * r, f = de ? Math.min(1, parte / de) : 0;
   return <span className="dv-anel" style={{ width: size, height: size }}><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r={r} /><circle className="f" cx="38" cy="38" r={r} strokeDasharray={`${c * f} ${c}`} opacity={f ? 1 : 0} /></svg><b>{parte}<small>/{de}</small></b></span>;
 }
@@ -99,7 +101,6 @@ export function ContaTela({ code, info, equipe, onChanged, onSair }: { code: str
       <button className="lin" onClick={() => setFolha('acesso')} data-testid="conta-acesso"><KeyRound /><span className="min-w-0">E-mail e senha<small className="truncate">{info.loginEmail ?? 'Crie para entrar em qualquer celular'}</small></span><ChevronRight size={20} className="ir" /></button>
       {info.badge && <Link href={`/cracha/${info.badge}`} className="lin"><IdCard /><span>Crachá<small>Para imprimir ou mostrar na escola</small></span><ChevronRight size={20} className="ir" /></Link>}
       <Link href="/privacidade" className="lin"><ShieldCheck /><span>Privacidade<small>Como os dados das crianças são usados</small></span><ChevronRight size={20} className="ir" /></Link></div>
-    <CodigoDosPais code={v.code} />
     <div className="flex flex-wrap items-center justify-between gap-3"><ThemeSwitch texto /><button className="pil" onClick={() => (info.loginEmail ? onSair() : setFolha('acesso'))} data-testid="motorista-sair"><LogOut size={18} />Sair da conta</button></div>
     {folha === 'aux' && <Helpers code={code} items={equipe.helpers} onChange={equipe.load} onClose={() => setFolha(null)} />}
     {folha === 'kit' && equipe.kit && <KitSheet code={code} kit={equipe.kit} demo={demo} onChange={equipe.load} onClose={() => setFolha(null)} />}

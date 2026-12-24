@@ -8,6 +8,15 @@ import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage"
 const router: IRouter = Router();
 const objectStorage = new ObjectStorageService();
 
+/** Só PDF e foto abrem na tela. O resto (uma página HTML, por exemplo) sai como arquivo para baixar, sem rodar nada no endereço do app. */
+export function tipoSeguro(res: Response, contentType: string): boolean {
+  const tipo = contentType.split(";")[0].trim().toLowerCase(), foto = /^image\/(jpe?g|png|webp|gif|heic|heif)$/.test(tipo), abre = foto || tipo === "application/pdf";
+  res.setHeader("Content-Type", abre ? tipo : "application/octet-stream");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (foto) res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+  return abre;
+}
+
 function publicOrigin(req: Request): string {
   const configured = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "");
   if (configured) return configured;
@@ -61,7 +70,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response): Promis
   const wildcardPath = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
   const objectPath = `/objects/${wildcardPath}`;
   // Pai, mãe e avós da mesma família veem as fotos e os documentos das crianças.
-  const [me] = await db.select({ root: usersTable.familyOwnerId }).from(usersTable).where(eq(usersTable.id, userId));
+  const [me] = await db.select({ root: usersTable.familyOwnerId, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId));
   const familyId = me?.root ?? userId;
   const [profilePhoto, childPhoto, document] = await Promise.all([
     db.select({ id: usersTable.id }).from(usersTable).where(and(eq(usersTable.id, userId), eq(usersTable.photoUrl, objectPath))).limit(1),
@@ -72,13 +81,13 @@ router.get("/storage/objects/*path", async (req: Request, res: Response): Promis
       .where(and(eq(childrenTable.familyId, familyId), eq(childDocumentsTable.objectPath, objectPath)))
       .limit(1),
   ]);
-  if (!profilePhoto.length && !childPhoto.length && !document.length) {
+  if (!profilePhoto.length && !childPhoto.length && !(document.length && me?.role !== "caregiver")) {
     res.status(404).json({ error: "Arquivo não encontrado" });
     return;
   }
   try {
     const object = await objectStorage.openObjectEntity(objectPath);
-    res.setHeader("Content-Type", object.contentType);
+    if (!tipoSeguro(res, object.contentType)) res.setHeader("Content-Disposition", "attachment");
     res.setHeader("Content-Length", object.size);
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Content-Type-Options", "nosniff");

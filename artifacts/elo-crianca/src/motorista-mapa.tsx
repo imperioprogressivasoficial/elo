@@ -4,6 +4,7 @@ import { desliza, lugarNoMapa, paraVan, van3d } from '@/mapa3d';
 import { fatia, mins, type Plan } from '@/rota-dados';
 import { useDark } from '@/tema';
 import { ligaCamadas } from '@/camadas';
+import { ligaRelevo } from '@/relevo';
 
 type Ponto = { lat: number; lng: number; heading?: number | null };
 type Props = { plan: Plan | null; van: Ponto | null; rostos: string; foco: { key: string; n: number } | null; /** Quanto do mapa o painel cobre embaixo. */ fundo: number; /** Muda a cada toque em centralizar. */ centro: number; onMexeu: () => void };
@@ -19,7 +20,7 @@ function trechos(c: [number, number][], prox?: { lat: number; lng: number }) {
 }
 
 function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props & { dark: boolean }) {
-  const camadas = useRef<ReturnType<typeof ligaCamadas> | null>(null), box = useRef<HTMLDivElement>(null), map = useRef<MlMap | null>(null), lib = useRef<typeof import('maplibre-gl') | null>(null);
+  const camadas = useRef<ReturnType<typeof ligaCamadas> | null>(null), relevo = useRef<(() => void) | null>(null), box = useRef<HTMLDivElement>(null), map = useRef<MlMap | null>(null), lib = useRef<typeof import('maplibre-gl') | null>(null);
   const car = useRef<Marker | null>(null), pins = useRef<Marker[]>([]), pronto = useRef(false), vista = useRef(''), solto = useRef(false), base = useRef(-1);
   const agora = useRef({ plan, van, rostos, fundo, onMexeu }); agora.current = { plan, van, rostos, fundo, onMexeu };
 
@@ -72,11 +73,12 @@ function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props
         m.addLayer({ id: 'rota', type: 'line', source: 'rota', layout, paint: { 'line-color': ['case', ['==', ['get', 'agora'], 1], '#0f9f8f', dark ? '#2b6f68' : '#8fd3ca'], 'line-width': ['case', ['==', ['get', 'agora'], 1], 6, 5] } });
         m.addSource('lento', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never });
         m.addLayer({ id: 'lento', type: 'line', source: 'lento', layout, paint: { 'line-color': ['case', ['==', ['get', 'forte'], 1], '#d6144f', '#ff4f86'], 'line-width': 6.5 } });
+        relevo.current = ligaRelevo(m, { antes: 'rota-c', escuro: dark, graus: 46 });
         pronto.current = true; m.resize(); pinta(); camadas.current = ligaCamadas(m, () => (agora.current.plan?.route?.coords ?? []).map(([y, x]) => [x, y]));
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });
     })().catch(() => undefined);
-    return () => { morto = true; camadas.current?.desliga(); pronto.current = false; if (car.current) paraVan(car.current); car.current = null; pins.current = []; vista.current = ''; map.current?.remove(); map.current = null; };
+    return () => { morto = true; camadas.current?.desliga(); relevo.current?.(); pronto.current = false; if (car.current) paraVan(car.current); car.current = null; pins.current = []; vista.current = ''; map.current?.remove(); map.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(pinta, [plan, van?.lat, van?.lng, rostos, fundo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { camadas.current?.refaz(); }, [plan?.route?.coords.length]);

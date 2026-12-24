@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import infraRouter from "./infra";
 import eloRouter from "./elo";
 import storageRouter from "./storage";
 import casaRouter, { caregiverGuard } from "./casa";
@@ -32,6 +33,7 @@ import trajetosRouter from "./trajetos";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(infraRouter);
 router.use(caregiverGuard);
 router.use(eloRouter);
 router.use(casaRouter);

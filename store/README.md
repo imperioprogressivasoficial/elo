@@ -1,20 +1,27 @@
-# ELO Criança nas lojas (Google Play e App Store)
+# ELO nas lojas (Google Play e App Store)
 
 O app web já é um PWA instalável (manifesto, ícones e service worker em `artifacts/elo-crianca/public/`).
 Para a Google Play ele vira uma **Trusted Web Activity (TWA)**: um app Android que abre o site em tela cheia,
 sem barra do navegador, desde que o domínio prove que o app é dele pelo `/.well-known/assetlinks.json`.
 
-| Item | Valor |
-| --- | --- |
-| Pacote Android | `br.com.imperioprogressivas.elo` |
-| Domínio | `https://elo.imperioacademyoficial.com` |
-| Manifesto web | `https://elo.imperioacademyoficial.com/manifest.webmanifest` |
-| Configuração da TWA | `store/android/twa-manifest.json` |
-| Ícone da Play Store (512×512) | `store/android/play-icon-512.png` |
-| Ícone da App Store (1024×1024, sem transparência) | `store/ios/app-icon-1024.png` |
-| Textos da ficha | `store/ficha-play-store.md` |
+São **3 apps**, todos no mesmo domínio `https://elo.imperioacademyoficial.com`. O desenho do logo é o mesmo; muda a cor:
 
-Os ícones usam a logo oficial vetorizada (`artifacts/elo-crianca/public/brand/elo-simbolo.svg`): símbolo branco sobre o degradê azul Tiffany. A versão anterior dos ícones e do gerador está em `store/anterior/`.
+| | Pais | Motorista | Escola |
+| --- | --- | --- | --- |
+| Nome | ELO Criança | ELO Motorista | ELO Escola |
+| Cor do ícone | Azul Tiffany, símbolo branco | Preto, símbolo Tiffany | Rosa, símbolo branco |
+| Abre em | `/` | `/motorista` | `/painel` |
+| Pacote | `br.com.imperioprogressivas.elo` | `br.com.imperioprogressivas.elo.motorista` | `br.com.imperioprogressivas.elo.escola` |
+| Manifesto web | `/manifest.webmanifest` | `/motorista.webmanifest` | `/escola.webmanifest` |
+| Configuração Android | `store/android/` | `store/android/motorista/` | `store/android/escola/` |
+| Ícone App Store (1024) | `store/ios/` | `store/ios/motorista/` | `store/ios/escola/` |
+| Textos da ficha | `ficha-play-store.md` | `ficha-motorista.md` | `ficha-escola.md` |
+| SHA-256 no servidor | `TWA_SHA256` | `TWA_SHA256_MOTORISTA` | `TWA_SHA256_ESCOLA` |
+
+Cada pasta Android tem o `twa-manifest.json` e o `play-icon-512.png` daquele app. Os passos abaixo valem para os três: entre na pasta do app e repita.
+A empresa de transporte também usa o ELO Escola: é o mesmo painel, e depois do login ela vê as cores do Motorista.
+
+Os ícones saem de `node store/tools/gerar-icones.cjs`, sempre a partir da logo oficial (`artifacts/elo-crianca/public/brand/elo-simbolo.svg`). As versões antigas estão em `store/anterior/`.
 
 ## Antes de gerar o app
 
@@ -65,8 +72,9 @@ npx @bubblewrap/cli build                         # compila e assina: gera app-r
 3. No servidor, definir a variável de ambiente e reiniciar a API:
 
    ```bash
-   TWA_SHA256="AA:BB:...:FF"                 # várias separadas por vírgula
-   TWA_PACKAGE="br.com.imperioprogressivas.elo"   # opcional, este já é o padrão
+   TWA_SHA256="AA:BB:...:FF"             # Pais (várias separadas por vírgula)
+   TWA_SHA256_MOTORISTA="AA:BB:...:FF"   # Motorista
+   TWA_SHA256_ESCOLA="AA:BB:...:FF"      # Escola
    ```
 
 4. Conferir `https://elo.imperioacademyoficial.com/.well-known/assetlinks.json` e testar em
@@ -84,7 +92,7 @@ A Apple não aceita TWA. O caminho é:
    - localização nativa no app do motorista (incluindo em segundo plano, com a justificativa de uso);
    - leitura do QR Code pela câmera nativa;
    - login com Apple, se houver login com outras contas sociais.
-4. Ícone: `store/ios/app-icon-1024.png` (já sem transparência, como a Apple exige).
+4. Ícones: `store/ios/` (Pais), `store/ios/motorista/` e `store/ios/escola/` (já sem transparência, como a Apple exige).
 5. Capturas de tela nos tamanhos de iPhone exigidos pela App Store Connect, feitas a partir das telas novas.
 
 O Capacitor **não** foi instalado neste repositório ainda.

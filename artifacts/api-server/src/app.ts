@@ -60,14 +60,11 @@ function twaFingerprints(raw: string | undefined): string[] {
 }
 
 app.get("/.well-known/assetlinks.json", (_req, res) => {
-  const fingerprints = twaFingerprints(process.env.TWA_SHA256);
-  const packageName = process.env.TWA_PACKAGE?.trim() || "br.com.imperioprogressivas.elo";
-  const body = fingerprints.length
-    ? [{
-        relation: ["delegate_permission/common.handle_all_urls"],
-        target: { namespace: "android_app", package_name: packageName, sha256_cert_fingerprints: fingerprints },
-      }]
-    : [];
+  // Três apps na loja, cada um com a própria chave: Pais, Motorista e Escola.
+  const pais = process.env.TWA_PACKAGE?.trim() || "br.com.imperioprogressivas.elo";
+  const body = ([[pais, process.env.TWA_SHA256], [`${pais}.motorista`, process.env.TWA_SHA256_MOTORISTA], [`${pais}.escola`, process.env.TWA_SHA256_ESCOLA]] as const)
+    .map(([package_name, raw]) => ({ package_name, sha256_cert_fingerprints: twaFingerprints(raw) })).filter((app) => app.sha256_cert_fingerprints.length)
+    .map((app) => ({ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", ...app } }));
   res.setHeader("Cache-Control", "public, max-age=300");
   res.type("application/json").send(JSON.stringify(body));
 });

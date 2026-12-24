@@ -1,5 +1,5 @@
 import webpush from "web-push";
-import { eq } from "drizzle-orm";
+import { eq, type SQL } from "drizzle-orm";
 import { db, pushSubscriptionsTable, settingsTable } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -28,8 +28,12 @@ export async function vapidPublicKey() {
 export const avisoDaViagem = (title: string) => !/não /i.test(title) && /^A van (de .+ (saiu|chegou na escola)|está chegando|chegou)| (des)?embarcou | está chegando (em casa|na escola)/i.test(title);
 
 /** Manda o aviso para todos os celulares da pessoa. Celular que saiu (404/410) é removido. */
-export async function sendPush(userId: number, payload: { title: string; body: string; url?: string; tag?: string; viagem?: boolean; foto?: string }) {
-  const subs = await db.select().from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, userId));
+type Aviso = { title: string; body: string; url?: string; tag?: string; viagem?: boolean; foto?: string };
+export const sendPush = (userId: number, payload: Aviso) => envia(eq(pushSubscriptionsTable.userId, userId), payload);
+/** O mesmo, para o celular do motorista. */
+export const sendPushVan = (vanId: number, payload: Aviso) => envia(eq(pushSubscriptionsTable.vanId, vanId), payload);
+async function envia(quem: SQL, payload: Aviso) {
+  const subs = await db.select().from(pushSubscriptionsTable).where(quem);
   if (!subs.length) return;
   const keys = await vapidKeys();
   const subject = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "") || "https://elo.imperioacademyoficial.com";

@@ -2,7 +2,7 @@ import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, like, lt } from "drizzle-orm";
-import { absencesTable, childDocumentsTable, childrenTable, db, orgsTable, partnersTable, routinesTable, usersTable, vanArrivalsTable, vanLogTable, vansTable } from "@workspace/db";
+import { absencesTable, childDocumentsTable, childrenTable, db, orgsTable, partnersTable, routinesTable, usersTable, vanArrivalsTable, vanHelpersTable, vanLogTable, vansTable } from "@workspace/db";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { absencesOn } from "../lib/faltas";
 import { createOrgSession, dayBoard, destroyOrgSession, orgScope, sessionOrg, type Org } from "../lib/painel";
@@ -245,7 +245,12 @@ router.post("/painel/vans/:id/acesso", async (req, res): Promise<void> => {
   const van = await ownVan(org, req.params.id);
   if (!van) { res.status(404).json({ error: "Veículo não encontrado" }); return; }
   let key = van.driverKey;
-  if (!key || (req.body?.nova === true && !org.isDemo)) { key = newDriverKey(); await db.update(vansTable).set({ driverKey: key }).where(eq(vansTable.id, van.id)); }
+  if (!key || (req.body?.nova === true && !org.isDemo)) { 
+    // Motorista que saiu: além da chave, caem o e-mail e a senha dele e os auxiliares. Quem ficar com a van cria o próprio acesso.
+    const troca = !!key; key = newDriverKey();
+    await db.update(vansTable).set({ driverKey: key, ...(troca && { loginEmail: null, passwordHash: null }) }).where(eq(vansTable.id, van.id));
+    if (troca) await db.update(vanHelpersTable).set({ active: false }).where(eq(vanHelpersTable.vanId, van.id));
+  }
   let badge = van.badgeCode;
   if (!badge) { badge = newBandCode(); await db.update(vansTable).set({ badgeCode: badge }).where(eq(vansTable.id, van.id)); }
   res.json({ code: van.code, badgeUrl: `${siteOrigin(req)}/cracha/${badge}`, url: `${siteOrigin(req)}/motorista/${van.code}?k=${encodeURIComponent(key)}` });

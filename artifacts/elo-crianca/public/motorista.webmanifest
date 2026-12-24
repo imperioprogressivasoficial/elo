@@ -1,0 +1,50 @@
+{
+  "id": "/motorista",
+  "name": "ELO Motorista",
+  "short_name": "ELO Motorista",
+  "description": "Para quem dirige o transporte escolar: escolha o trajeto, leia a pulseira no embarque e no desembarque e siga a rota pelo mapa.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/motorista",
+  "scope": "/motorista",
+  "display": "standalone",
+  "display_override": [
+    "standalone"
+  ],
+  "orientation": "portrait",
+  "theme_color": "#F6F7F8",
+  "background_color": "#0A0A0A",
+  "categories": [
+    "education",
+    "lifestyle",
+    "navigation",
+    "utilities"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/apps/motorista/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/motorista/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/motorista/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/apps/motorista/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -19,6 +19,19 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="application-name" content="ELO" />
     <meta name="theme-color" content="#F6F7F8" />
+    <meta name="apple-mobile-web-app-title" content="ELO" />
+    <script>
+      // Três apps, um símbolo, uma cor em cada: Pais (azul Tiffany), Motorista (azul-marinho) e Escola (rosa). Ícone e manifesto de cada um.
+      (function () {
+        var app = /^\/motorista(\/|$)/.test(location.pathname) ? 'motorista' : /^\/painel(\/|$)/.test(location.pathname) ? 'escola' : 'pais';
+        document.documentElement.setAttribute('data-app', app); if (app === 'pais') return;
+        var nome = app === 'escola' ? 'ELO Escola' : 'ELO Motorista', d = '/apps/' + app + '/';
+        function troca(q, a, v) { var e = document.querySelector(q); if (e) e.setAttribute(a, v); }
+        troca('link[rel="manifest"]', 'href', '/' + app + '.webmanifest'); troca('link[rel="apple-touch-icon"]', 'href', d + 'apple-touch-icon.png');
+        troca('link[sizes="192x192"]', 'href', d + 'icon-192.png'); troca('link[type="image/svg+xml"]', 'href', d + 'icon.svg'); troca('link[sizes="48x48"]', 'href', d + 'icon-192.png');
+        troca('meta[name="application-name"]', 'content', nome); troca('meta[name="apple-mobile-web-app-title"]', 'content', nome); document.title = nome;
+      })();
+    </script>
     <script>
       // Aparência: a escolha da pessoa vale; sem escolha, segue o aparelho.
       (function () {
@@ -40,17 +53,18 @@
       document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
       document.addEventListener('dblclick', function (e) { if (!(e.target && e.target.closest && e.target.closest('.maplibregl-canvas'))) e.preventDefault(); }, { passive: false });
     </script>
-    <link rel="preload" as="image" href="/brand/elo-simbolo.svg" />
-    <link rel="preload" as="image" href="/brand/elo-nome.svg" />
+    <link rel="preload" as="image" href="/brand/elo-simbolo.svg" crossorigin />
+    <link rel="preload" as="image" href="/brand/elo-nome.svg" crossorigin />
     <style>
+      :root { --marca: #04C6BF; --nome: var(--marca); } [data-app=motorista] { --nome: #0A0A0A; } [data-app=motorista].dark { --nome: #fff; } [data-app=escola] { --marca: #EE3A6B; --nome: var(--marca); } [data-app=escola].dark { --marca: #FF6B93; }
       #abre { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #F6F7F8; transition: opacity .34s ease; } .dark #abre { background: #0A0A0A; } #abre.vai { opacity: 0; pointer-events: none; } #abre.sai { animation: cobre .3s ease both; } #abre.sai .l { animation: pousa .5s cubic-bezier(.2, .8, .2, 1) both; } #abre.sai.vai { animation: none; } #abre.sai.vai .l { transform: scale(1.06); transition: transform .34s ease; animation: none; } @keyframes cobre { from { opacity: 0; } } @keyframes pousa { from { opacity: 0; transform: scale(.88); } }
-      #abre > div { display: grid; justify-items: center; gap: 34px; } #abre .l { display: flex; align-items: center; gap: 13px; } #abre img { display: block; width: auto; max-width: none; } #abre img:first-child { height: 38px; } #abre img:last-child { height: 28px; }
+      [data-app=motorista] #abre { --nome: #fff; background: #0A0A0A; }
+      #abre > div { display: grid; justify-items: center; gap: 34px; } #abre .l { display: flex; align-items: center; gap: 13px; } #abre b { display: block; background: var(--marca); } #abre b:first-child { width: 82.5px; height: 38px; -webkit-mask: url(/brand/elo-simbolo.svg) center / contain no-repeat; mask: url(/brand/elo-simbolo.svg) center / contain no-repeat; } #abre b:last-child { background: var(--nome); width: 76.0px; height: 28px; -webkit-mask: url(/brand/elo-nome.svg) center / contain no-repeat; mask: url(/brand/elo-nome.svg) center / contain no-repeat; }
       #abre i { position: relative; display: block; width: 132px; height: 4px; overflow: hidden; border-radius: 9px; background: rgba(125, 140, 140, .24); } #abre i::after { content: ''; position: absolute; inset: 0; width: 42%; border-radius: 9px; background: #FA3C6E; animation: abre 1.15s cubic-bezier(.5, .1, .4, .9) infinite; } @keyframes abre { from { transform: translateX(-110%); } to { transform: translateX(250%); } }
     </style>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="ELO" />
     <meta name="format-detection" content="telephone=no" />
     <script>
       // Service worker só em produção (build) e fora de localhost/preview do Replit.
@@ -65,13 +79,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Tsukimi+Rounded:wght@500;600;700&display=swap" rel="stylesheet">
   </head>
   <body>
-    <div id="abre" aria-hidden="true"><div><span class="l"><img src="/brand/elo-simbolo.svg" alt="" height="38"><img src="/brand/elo-nome.svg" alt="" height="28"></span><i></i></div></div>
+    <div id="abre" aria-hidden="true"><div><span class="l"><b></b><b></b></span><i></i></div></div>
     <script>
-      // Abertura: só a logo e o sinal de carregando. Fica o bastante para ser vista e sai quando o app avisa (window.__eloPronto).
+      // Abertura de 3 segundos em todos os apps (família, transporte, painel). Páginas de socorro e de leitura abrem na hora. Sai quando o app avisa (window.__eloPronto).
       (function () {
         var el = document.getElementById('abre');
-        if (/^\/(p|d|portaria|access|chamada|cracha|motorista|painel|admin|sons)(\/|$)/.test(location.pathname)) { el.remove(); return; }
-        var ini = performance.now(), saiu = false, min = 1800;
+        if (/^\/(p|d|portaria|access|chamada|cracha|sons)(\/|$)/.test(location.pathname)) { el.remove(); return; }
+        var ini = performance.now(), saiu = false, min = 3000;
         try { if (sessionStorage.getItem('elo.abriu')) min = 500; sessionStorage.setItem('elo.abriu', '1'); } catch (e) {}
         function sai() { if (saiu) return; saiu = true; el.classList.add('vai'); setTimeout(function () { el.remove(); }, 380); }
         window.__eloPronto = function () { setTimeout(sai, Math.max(0, min - (performance.now() - ini))); };

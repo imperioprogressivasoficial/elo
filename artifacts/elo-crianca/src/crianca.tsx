@@ -1,3 +1,4 @@
+import { guarda } from '@/cofre';
 import { useEffect, useState } from 'react';
 import { Link, Redirect, useLocation, useParams, useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,16 +59,16 @@ const ABAS = [['perfil', 'Perfil'], ['documentos', 'Documentos'], ['pulseira', '
 export function CriancaPage() {
   const { id } = useParams<{ id: string }>(), childId = Number(id), [, go] = useLocation(), busca = useSearch(), qc = useQueryClient();
   const aba = ABAS.find(a => a[0] === new URLSearchParams(busca).get('aba'))?.[0] ?? 'perfil';
-  const { data: child, isLoading, isError, refetch } = useGetChild(childId, { query: { enabled: !!childId, queryKey: getGetChildQueryKey(childId) } });
+  const { data: child, isLoading, refetch } = useGetChild(childId, { query: { enabled: !!childId, queryKey: getGetChildQueryKey(childId) } });
   const { data: lista } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
   const kids = (lista ?? []) as Kid[], update = useUpdateChild(), del = useDeleteChild();
   const [editando, setEditando] = useState(false), [p, setP] = useState({ name: '', preferredName: '', birthDate: '' }), [msg, setMsg] = useState(''), [lugares, setLugares] = useState<Places | null>(null);
   const verLugares = () => { api<{ places?: Places }>(`/children/${childId}/van`).then(v => setLugares(v.places ?? { home: null, school: null })).catch(() => undefined); };
-  useEffect(() => { setEditando(false); setLugares(null); verLugares(); if (childId) sessionStorage.setItem('elo.kid', String(childId)); }, [childId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setEditando(false); setLugares(null); verLugares(); if (childId) guarda('elo.kid', String(childId), 'sessao'); }, [childId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!msg) return; const t = window.setTimeout(() => setMsg(''), 2600); return () => clearTimeout(t); }, [msg]);
   const refaz = () => { void qc.invalidateQueries({ queryKey: getGetChildQueryKey(childId) }); void qc.invalidateQueries({ queryKey: getListChildrenQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); };
   if (isLoading) return <LoadingPage />;
-  if (isError || !child) return <ErrorState onRetry={() => refetch()} />;
+  if (!child) return <ErrorState onRetry={() => refetch()} />;
   const kid = { id: child.id, name: child.name, preferredName: child.preferredName, photoUrl: child.photoUrl } as Kid, nome = kidName(kid);
   const salvar = () => update.mutate({ childId, data: p }, { onSuccess: () => { refaz(); setEditando(false); setMsg('Perfil salvo'); tocar('sucesso'); }, onError: () => setMsg('Não deu para salvar agora') });
   return <div className="max-w-2xl">

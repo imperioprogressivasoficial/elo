@@ -1,0 +1,50 @@
+{
+  "packageId": "br.com.imperioprogressivas.elo.motorista",
+  "host": "elo.imperioacademyoficial.com",
+  "name": "ELO Motorista",
+  "launcherName": "ELO Motorista",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#F3F8FC",
+  "themeColorDark": "#F3F8FC",
+  "navigationColor": "#F3F8FC",
+  "navigationColorDark": "#F3F8FC",
+  "navigationDividerColor": "#00000000",
+  "navigationDividerColorDark": "#00000000",
+  "backgroundColor": "#0A0A0A",
+  "enableNotifications": true,
+  "startUrl": "/motorista",
+  "fullScopeUrl": "https://elo.imperioacademyoficial.com/",
+  "webManifestUrl": "https://elo.imperioacademyoficial.com/motorista.webmanifest",
+  "iconUrl": "https://elo.imperioacademyoficial.com/apps/motorista/icon-512.png",
+  "maskableIconUrl": "https://elo.imperioacademyoficial.com/apps/motorista/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "minSdkVersion": 24,
+  "targetSdkVersion": 36,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "appVersion": "1.0.0"
+}

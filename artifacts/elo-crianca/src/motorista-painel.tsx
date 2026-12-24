@@ -30,9 +30,9 @@ export function Painel({ mapa, botao, topo, resumo, verMapa, children }: { /** M
     const mede = () => {
       const f = folha.current, r = rola.current, p = palco.current; if (!f || !r || !p) return;
       if (matchMedia(LARGO).matches) { f.style.transform = f.style.transition = ''; f.style.setProperty('--p', '0'); agora.current = 'meio'; setPos('meio'); setFundo(0); return; }
-      const h = f.offsetHeight, barra = parseFloat(getComputedStyle(r).paddingBottom) || 0, botoes = r.querySelector<HTMLElement>('.dv-acoes') ?? r.querySelector<HTMLElement>('.dv-vazio');
-      const ate = botoes ? botoes.getBoundingClientRect().bottom - r.getBoundingClientRect().top + r.scrollTop + r.offsetTop + 22 : h * .5;
-      const mini = (f.querySelector<HTMLElement>('.dv-min')?.offsetHeight ?? 74) + 30;
+      const h = f.offsetHeight, barra = parseFloat(getComputedStyle(r).paddingBottom) || 0, botoes = r.querySelector<HTMLElement>('.dv-acoes') ?? r.querySelector<HTMLElement>('.tj-esc') ?? r.querySelector<HTMLElement>('.dv-vazio');
+      const ate = botoes ? botoes.getBoundingClientRect().bottom - r.getBoundingClientRect().top + r.scrollTop + r.offsetTop + 18 : h * .5;
+      const mini = (f.querySelector<HTMLElement>('.dv-min')?.offsetHeight ?? 60) + 26;
       par.current = { alto: 0, meio: Math.max(0, h - Math.min(ate + barra, p.clientHeight * .7)), baixo: Math.max(0, h - mini - barra + 14) };
       if (!dedo.current) vai(agora.current, false);
     };
@@ -91,7 +91,7 @@ export function Painel({ mapa, botao, topo, resumo, verMapa, children }: { /** M
     <div className="dv-mapa" style={{ '--fundo': `${fundo}px` } as React.CSSProperties}>{mapa({ fundo, centro, onMexeu: mexeu })}{topo}</div>
     <div className="dv-folha" ref={folha} data-pos={pos} data-testid="dv-folha">
       {botao}
-      <button type="button" className="dv-mira" onClick={() => setCentro(n => n + 1)} aria-label="Centralizar o mapa" data-testid="dv-mira"><LocateFixed size={22} /></button>
+      <button type="button" className="dv-mira" onClick={() => setCentro(n => n + 1)} aria-label="Centralizar o mapa" data-testid="dv-mira"><LocateFixed size={20} /></button>
       <button type="button" className="dv-puxa" onClick={() => vai(pos === 'baixo' ? 'meio' : pos === 'meio' ? 'baixo' : 'meio')} aria-label={pos === 'baixo' ? 'Abrir o painel' : 'Ver o mapa'} data-testid="dv-puxa"><span className="dv-alca" /></button>
       <div className="dv-min" inert={pos !== 'baixo'} onClick={e => { if (!(e.target as Element).closest('button')) vai('meio'); }}>{resumo}</div>
       <div className="dv-rola" ref={rola} inert={pos === 'baixo'}><div className="dv-cont">{children}</div></div>

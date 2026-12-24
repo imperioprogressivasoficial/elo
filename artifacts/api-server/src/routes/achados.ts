@@ -35,6 +35,9 @@ export function allowed(key: string, max: number, ms: number) {
   return true;
 }
 
+/** Já passou do limite? Só olha, sem contar. */
+export const cheio = (key: string, max: number, ms: number) => (windows.get(key) ?? []).filter((at) => Date.now() - at < ms).length >= max;
+
 /** Guarda o aviso de quem encontrou (localização, nome, telefone e recado são opcionais). */
 export async function createFoundReport(child: typeof childrenTable.$inferSelect, body: Record<string, unknown>) {
   const lat = coord(body.lat, 90), lng = coord(body.lng, 180);

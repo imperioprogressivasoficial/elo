@@ -122,4 +122,4 @@ export function Casca({ nome, foto, cuidador, avisos, lerTudo, ler, onSair, semT
 }
 
 /** Só a logo e o sinal de que está carregando. A mesma tela do index.html, para quando a conta demora a responder. */
-export const Carregando = () => <div className="grid min-h-[100dvh] place-items-center bg-background" data-testid="shell-loading"><div className="grid justify-items-center gap-7"><Logo semLink /><span className="carga" /></div></div>;
+export const Carregando = ({ aviso }: { aviso?: string }) => <div className="grid min-h-[100dvh] place-items-center bg-background" data-testid="shell-loading"><div className="grid justify-items-center gap-7"><Logo semLink /><span className="carga" />{aviso && <p className="text-[15px] font-semibold text-foreground/70" role="status">{aviso}</p>}</div></div>;

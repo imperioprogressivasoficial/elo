@@ -53,11 +53,13 @@ async function notifyUser(userId: number, title: string, message: string) {
 
 /** Quem cuida em casa não abre compartilhamentos, documentos nem apaga perfis. */
 export async function caregiverGuard(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const blocked = /^\/(shares|access-admin)(\/|$)/.test(req.path)
-    || /^\/children\/\d+\/documents/.test(req.path)
-    || (req.method === "DELETE" && /^\/children\/\d+$/.test(req.path))
-    || (req.method !== "GET" && /^\/family\/members/.test(req.path))
-    || (req.method !== "GET" && /^\/children\/\d+\/(band|van|places|faltas|ficha|escola|embarque|portaria)/.test(req.path));
+  // As rotas aceitam maiúsculas e barra no fim; a conferência também.
+  const path = req.path.toLowerCase().replace(/\/+$/, "");
+  const blocked = /^\/(shares|access-admin)(\/|$)/.test(path)
+    || /^\/children\/\d+\/documents/.test(path)
+    || ((req.method === "DELETE" || req.method === "PATCH") && /^\/children\/\d+$/.test(path))
+    || (req.method !== "GET" && /^\/family\/members/.test(path))
+    || (req.method !== "GET" && /^\/children\/\d+\/(band|van|places|faltas|ficha|escola|embarque|portaria|perdido)/.test(path));
   if (!blocked) { next(); return; }
   const userId = await getSessionUserId(req);
   const user = userId ? await getUser(userId) : null;

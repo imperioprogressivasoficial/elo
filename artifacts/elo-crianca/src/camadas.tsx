@@ -3,6 +3,7 @@ import { Check, Layers } from 'lucide-react';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import { Folha } from '@/folha';
 import { tocar } from '@/som';
+import { trocaRelevo, useRelevo } from '@/relevo';
 import '@/camadas.css';
 
 /** O que o motorista pode ligar e desligar no mapa. A escolha fica guardada no celular e vale no Início e na navegação. */
@@ -18,6 +19,7 @@ const DESENHO: Record<Camada, string> = {
   posto: svg('<rect x="5" y="5" width="38" height="38" rx="11" fill="#1769d2" stroke="#fff" stroke-width="2.6"/><path d="M15 34.500V16.500a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v18M13 34.500h17" fill="none" stroke="#fff" stroke-width="2.900" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.600 18h5.800v4.800h-5.800z" fill="#fff"/><path d="M28 24.500h1.800a2 2 0 0 1 2 2v3.300a1.800 1.800 0 0 0 3.600 0V20.200l-3.800-3.800" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>'),
   transito: svg('<rect x="5" y="5" width="38" height="38" rx="11" fill="#fff"/><path d="M14 37c0-9 20-10 20-26" fill="none" stroke="#8fd3ca" stroke-width="7.500" stroke-linecap="round"/><path d="M20 26.500c4.500-3 9-5 11.500-8.500" fill="none" stroke="#fa3c6e" stroke-width="7.500" stroke-linecap="round"/>'),
 };
+const TRES = svg('<path d="M5 33.500l19 9.500 19-9.500-19-9.500z" fill="#8fd3ca"/><path d="M11 17l10 5v18l-10-5z" fill="#0f8577"/><path d="M31 12l-10 5v23l10-5z" fill="#14b8a6"/><path d="M11 17l10-5 10 0-10 5v5z" fill="#c9f0ea"/><path d="M31 23l7 3.500v9l-7-3.500z" fill="#16324f"/><path d="M42 23.500l-4 3v9l4-2z" fill="#2c5c86"/>');
 const CHAVE = 'elo.mapa.ver', PADRAO: Camada[] = ['semaforo', 'radar', 'transito'];
 const le = (): Camada[] => { try { const v = JSON.parse(localStorage.getItem(CHAVE) ?? 'null'); if (Array.isArray(v)) return v.filter((x): x is Camada => x in NOME); } catch { /* modo privado */ } return PADRAO; };
 let atual = le();
@@ -27,9 +29,9 @@ function useCamadas() { const [v, setV] = useState(atual); useEffect(() => { con
 
 /** Botão do mapa e a folha com o que mostrar. */
 export function BotaoCamadas({ className, transito, test }: { className?: string; /** Só aparece quando o serviço de trânsito está ligado. */ transito: boolean; test?: string }) {
-  const [aberto, setAberto] = useState(false), v = useCamadas(), opcoes = [...(transito ? ['transito' as const] : []), ...PONTOS];
-  return <><button type="button" className={className} onClick={() => setAberto(true)} aria-label="O que mostrar no mapa" data-testid={test ?? 'mapa-camadas'}><Layers size={21} /></button>
-    {aberto && <Folha titulo="Mostrar no mapa" onClose={() => setAberto(false)} test="folha-camadas"><div className="cm-g">{opcoes.map(c => { const on = v.includes(c); return <button key={c} type="button" role="switch" aria-checked={on} onClick={() => { tocar('toque'); guarda(on ? v.filter(x => x !== c) : [...v, c]); }} data-testid={`camada-${c}`}><img src={`data:image/svg+xml,${encodeURIComponent(DESENHO[c])}`} alt="" /><b>{NOME[c]}</b><i>{on && <Check size={15} strokeWidth={3.4} />}</i></button>; })}</div>
+  const [aberto, setAberto] = useState(false), v = useCamadas(), tres = useRelevo(), opcoes = [...(transito ? ['transito' as const] : []), ...PONTOS];
+  return <><button type="button" className={className} onClick={() => setAberto(true)} aria-label="O que mostrar no mapa" data-testid={test ?? 'mapa-camadas'}><Layers size={19} /></button>
+    {aberto && <Folha titulo="Mostrar no mapa" onClose={() => setAberto(false)} test="folha-camadas"><div className="cm-g"><button type="button" role="switch" aria-checked={tres} onClick={() => { tocar('toque'); trocaRelevo(); }} data-testid="camada-3d"><img src={`data:image/svg+xml,${encodeURIComponent(TRES)}`} alt="" /><b>Mapa 3D</b><i>{tres && <Check size={13} strokeWidth={3.4} />}</i></button>{opcoes.map(c => { const on = v.includes(c); return <button key={c} type="button" role="switch" aria-checked={on} onClick={() => { tocar('toque'); guarda(on ? v.filter(x => x !== c) : [...v, c]); }} data-testid={`camada-${c}`}><img src={`data:image/svg+xml,${encodeURIComponent(DESENHO[c])}`} alt="" /><b>{NOME[c]}</b><i>{on && <Check size={13} strokeWidth={3.4} />}</i></button>; })}</div>
       <p className="cm-n">Semáforos, radares, lombadas e postos vêm do mapa aberto OpenStreetMap e podem faltar em algumas ruas. Siga sempre a sinalização.</p></Folha>}</>;
 }
 

@@ -13,6 +13,7 @@ export const emiteMudanca = (userId: number) => canal.emit("pessoa", userId);
 /** Conexão aberta com o app: o servidor empurra a posição, sem o app ficar perguntando. */
 export async function abreVivo(req: Request, res: Response, quais: () => Promise<number[]>, userId?: number) {
   let vans = new Set(await quais());
+  if (req.destroyed || res.destroyed) return; // o app saiu enquanto a lista era montada
   res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   const manda = (nome: string, dado: unknown) => { if (!res.writableEnded && res.writableLength < 65_536) res.write(`event: ${nome}\ndata: ${JSON.stringify(dado)}\n\n`); };
   res.write("retry: 2000\n\n"); manda("pronto", {});

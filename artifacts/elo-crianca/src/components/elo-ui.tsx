@@ -6,8 +6,8 @@ import { EloSymbol, EloWordmark } from '@/components/brand';
 
 export function Logo({ light = false, label = 'Criança', href = '/', alfa = false, pequeno = false, semLink = false }: { light?: boolean; label?: string; href?: string; alfa?: boolean; pequeno?: boolean; semLink?: boolean }) {
   const dentro = <>
-    <EloSymbol className={`${pequeno ? 'h-[21px]' : 'h-[26px]'} w-auto text-[#04C6BF]`} />
-    <EloWordmark className={`${pequeno ? 'h-[15.5px]' : 'h-[19px]'} w-auto ${light ? 'text-white' : 'text-[#04C6BF]'}`} />
+    <EloSymbol className={`${pequeno ? 'h-[21px]' : 'h-[26px]'} w-auto text-[var(--marca)]`} />
+    <EloWordmark className={`${pequeno ? 'h-[15.5px]' : 'h-[19px]'} w-auto ${light ? 'text-white' : 'text-[var(--nome)]'}`} />
     <span className="relative leading-none"><span className={`brand-font block ${pequeno ? 'text-[13px]' : 'text-[15px]'} font-bold leading-none ${light ? 'text-white/80' : 'text-foreground/70'}`}>{label}</span>{alfa && <Alfa light={light} />}</span>
   </>;
   const cls = `flex items-center ${pequeno ? 'gap-2' : 'gap-2.5'}`;

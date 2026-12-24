@@ -46,11 +46,11 @@ export function OnboardingFlow() {
   const marcarVinculo = (v: string) => { setVinculo(v); api('/auth/profile', { method: 'PATCH', body: JSON.stringify({ relationship: v }) }).catch(e => setError((e as Error).message)); };
   useEffect(() => { if (kids) pronto(); }, [kids]);
   const [caregiver, setCaregiver] = useState<string | null>(null);
-  const [cgOpen, setCgOpen] = useState(false);
+  const [cgOpen, setCgOpen] = useState(false), [re, setRe] = useState(0);
 
   useEffect(() => {
-    api<Kid[]>('/children').then(setKids).catch((e: { status?: number }) => { if (e.status === 401) setLocation('/login'); else setKids([]); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    api<Kid[]>('/children').then(setKids).catch((e: { status?: number }) => { if (e.status === 401) setLocation('/login'); else { setError('Sem internet. Tentando de novo…'); window.setTimeout(() => setRe(n => n + 1), 4000); } });
+  }, [re]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (kids?.length) void loadInfo(kids); }, [kids]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo(0, 0); setError(''); }, [step]);

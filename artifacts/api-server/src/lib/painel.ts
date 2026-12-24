@@ -3,7 +3,8 @@ import type { Request, Response } from "express";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { childrenTable, db, orgSessionsTable, orgsTable, vanArrivalsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent, type Absence } from "./faltas";
-import { brTime, demoLive, driverPhotoUrl, lastBandEvents, meters, withSchool } from "../routes/elo";
+import { brTime, demoLive, driverPhotoUrl, lastBandEvents, meters, sentidoDe, withSchool } from "../routes/elo";
+import { comTrajeto } from "./trajetos";
 
 export type Org = typeof orgsTable.$inferSelect;
 type Kid = typeof childrenTable.$inferSelect;
@@ -44,9 +45,9 @@ export async function orgScope(org: Org): Promise<{ kids: Kid[]; vans: VanRow[] 
 
 export type DayStatus = "van" | "escola" | "casa" | "falta" | "aguardando";
 /** Onde a criança está agora, pelas leituras de hoje. De manhã desembarcar é chegar à escola; à tarde, chegar em casa. */
-export function dayStatus(last: { type: "board" | "alight"; time: string; lat?: number | null; lng?: number | null } | undefined, absence: Absence | undefined, hour: number, kid?: Kid): DayStatus {
+export function dayStatus(last: { type: "board" | "alight"; time: string; lat?: number | null; lng?: number | null } | undefined, absence: Absence | undefined, hour: number, kid?: Kid, periodo?: "manha" | "tarde"): DayStatus {
   if (last?.type === "board") return "van";
-  if (isAbsent(absence, hour < 12 ? "manha" : "tarde")) return "falta";
+  if (isAbsent(absence, periodo ?? (hour < 12 ? "manha" : "tarde"))) return "falta";
   if (!last) return "aguardando";
   // Com o lugar da leitura, vale o mais perto; sem ele, a hora.
   if (kid && last.lat != null && last.lng != null && kid.homeLat != null && kid.homeLng != null && kid.schoolLat != null && kid.schoolLng != null) {
@@ -69,7 +70,9 @@ export async function dayBoard(kids: Kid[], vans: VanRow[], schoolId?: number) {
   const hour = Number(time.slice(0, 2));
   const ids = kids.map((k) => k.id);
   const [last, absent, arrivals] = await Promise.all([lastBandEvents(ids), absencesOn(ids, date), vans.length ? db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), ...(schoolId ? [eq(vanArrivalsTable.schoolId, schoolId)] : []))) : Promise.resolve([] as (typeof vanArrivalsTable.$inferSelect)[])]);
-  const status = new Map((await withSchool(kids)).map((k) => [k.id, dayStatus(last.get(k.id), absent.get(k.id), hour, k)]));
+  // "Só a ida" vale enquanto a van faz a ida, seja de manhã ou de tarde.
+  const periodos = new Map((await Promise.all(vans.map(async (v) => [v.id, sentidoDe(await comTrajeto(v)).periodo] as const))));
+  const status = new Map((await withSchool(kids)).map((k) => [k.id, dayStatus(last.get(k.id), absent.get(k.id), hour, k, k.vanId ? periodos.get(k.vanId) : undefined)]));
   return {
     date, time, last, absent, status,
     vans: vans.map((van) => {

@@ -124,9 +124,11 @@ export function FinderCall({ code, childName, onClose }: { code: string; childNa
       media.getTracks().forEach(track => peer.addTrack(track, media));
       peer.ontrack = ev => setRemote(ev.streams[0] ?? new MediaStream([ev.track]));
       peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed') stop({ kind: 'error', message: 'A conexão caiu. A família já tem sua localização.' }); };
-      await peer.setLocalDescription(await peer.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true }));
-      await gathered(peer);
-      await api(`/chamada/${created.id}/oferta`, { method: 'PUT', body: JSON.stringify({ t: created.token, sdp: peer.localDescription?.sdp }) });
+      try {
+        await peer.setLocalDescription(await peer.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true }));
+        await gathered(peer);
+        await api(`/chamada/${created.id}/oferta`, { method: 'PUT', body: JSON.stringify({ t: created.token, sdp: peer.localDescription?.sdp }) });
+      } catch { if (!closed.current) stop({ kind: 'error', message: 'A chamada não completou. Tente de novo.' }); return; }
       let answered = false;
       const started = Date.now();
       const poll = async () => {

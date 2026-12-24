@@ -1,0 +1,50 @@
+{
+  "id": "/painel",
+  "name": "ELO Escola",
+  "short_name": "ELO Escola",
+  "description": "Para a escola acompanhar o transporte: quem está chegando, quem já chegou e a hora de cada embarque e desembarque.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/painel",
+  "scope": "/painel",
+  "display": "standalone",
+  "display_override": [
+    "standalone"
+  ],
+  "orientation": "any",
+  "theme_color": "#F6F7F8",
+  "background_color": "#F6F7F8",
+  "categories": [
+    "education",
+    "lifestyle",
+    "navigation",
+    "utilities"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/apps/escola/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/escola/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/escola/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/apps/escola/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

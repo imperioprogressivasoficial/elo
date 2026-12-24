@@ -40,6 +40,9 @@ export async function comTrajeto<T extends VanRow>(van: T): Promise<T & VanViva>
 /** A criança está no trajeto de agora? Quem já embarcou sempre está. */
 export const vaiAgora = (van: VanViva, kidId: number, aBordo: boolean) => !van.trajeto || aBordo || van.trajeto.kids.includes(kidId);
 
+/** Trajetos que rodam hoje e ainda não foram encerrados. */
+export function deHoje(lista: Trajeto[]) { const { dia, min } = relogio(); return { dia, min, lista: lista.filter((t) => t.dias.includes(semana(dia)) && t.feitoEm !== dia) }; }
+
 /** O que a tela recebe de cada trajeto. */
 export function mostra(lista: Trajeto[], kids: { id: number }[]) {
   const { dia } = relogio(), tem = new Set(kids.map((k) => k.id));

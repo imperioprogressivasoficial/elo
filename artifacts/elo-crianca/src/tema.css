@@ -33,7 +33,7 @@
 @media (min-width: 1024px) and (min-height: 500px) {
   .map-stage .sheet { inset: 84px auto auto 24px; width: 392px; max-height: calc(100dvh - 116px); overflow-y: auto; border-radius: 26px; padding: 20px; scrollbar-width: thin; }
   .map-stage .sheet > button:first-child { display: none; }
-  .map-stage .recenter { right: 24px; bottom: 32px !important; }
+  .map-stage .recenter { right: 24px; bottom: 32px !important; }  .map-stage .recenter.tres { bottom: 88px !important; }
 }
 
 /* Mapa da família: todas as crianças juntas. */

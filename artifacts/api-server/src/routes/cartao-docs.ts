@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { Router, type IRouter, type Request } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { childDocumentsTable, childrenTable, db, usersTable } from "@workspace/db";
 import { addNotification, brTime, newBandCode, ownedChild, ownerId, sendDocument } from "./elo";
 
@@ -110,19 +110,23 @@ router.post("/d/:code/abrir", async (req, res): Promise<void> => {
   const code = parseCode(req.params.code);
   const child = code ? await childByCard(code) : undefined;
   if (!code || !child || !child.docPinHash) { res.status(404).json({ error: "Cartão sem documentos liberados." }); return; }
+  // O bloqueio acabou: a contagem recomeça.
+  if (child.cardLockedUntil && child.cardLockedUntil <= new Date()) await db.update(childrenTable).set({ cardFails: 0, cardLockedUntil: null }).where(eq(childrenTable.id, child.id));
   if (child.cardLockedUntil && child.cardLockedUntil > new Date()) {
     res.status(423).json({ error: `Cartão bloqueado por tentativas erradas. Tente de novo às ${brTime(child.cardLockedUntil).time}.` }); return;
   }
   const pin = String(req.body?.pin ?? "");
-  if (!/^\d{6}$/.test(pin) || !(await pinOk(pin, child.docPinHash))) {
-    const fails = child.cardFails + 1;
+  // A tentativa conta antes de conferir o PIN: pedidos ao mesmo tempo não passam do limite.
+  const [conta] = await db.update(childrenTable).set({ cardFails: sql`${childrenTable.cardFails} + 1` }).where(eq(childrenTable.id, child.id)).returning({ fails: childrenTable.cardFails });
+  const fails = conta?.fails ?? 1;
+  if (fails > MAX_FAILS || !/^\d{6}$/.test(pin) || !(await pinOk(pin, child.docPinHash))) {
     const lock = fails >= MAX_FAILS;
-    await db.update(childrenTable).set({ cardFails: lock ? 0 : fails, cardLockedUntil: lock ? new Date(Date.now() + LOCK_MS) : child.cardLockedUntil }).where(eq(childrenTable.id, child.id));
-    if (lock) await addNotification(child.familyId, "Cartão de documentos bloqueado", `Alguém errou o PIN do cartão de ${child.preferredName || child.name} ${MAX_FAILS} vezes. Ele fica bloqueado por 15 minutos.`, "security");
+    if (lock) await db.update(childrenTable).set({ cardLockedUntil: new Date(Date.now() + LOCK_MS) }).where(eq(childrenTable.id, child.id));
+    if (fails === MAX_FAILS) await addNotification(child.familyId, "Cartão de documentos bloqueado", `Alguém errou o PIN do cartão de ${child.preferredName || child.name} ${MAX_FAILS} vezes. Ele fica bloqueado por 15 minutos.`, "security");
     res.status(lock ? 423 : 401).json({ error: lock ? "PIN errado 5 vezes. O cartão ficou bloqueado por 15 minutos e os pais foram avisados." : `PIN errado. Restam ${MAX_FAILS - fails} tentativas.` });
     return;
   }
-  if (child.cardFails) await db.update(childrenTable).set({ cardFails: 0 }).where(eq(childrenTable.id, child.id));
+  await db.update(childrenTable).set({ cardFails: 0 }).where(eq(childrenTable.id, child.id));
   const exp = Date.now() + TOKEN_MS;
   const token = signToken(code, exp);
   const docs = await db.select().from(childDocumentsTable).where(and(eq(childDocumentsTable.childId, child.id), eq(childDocumentsTable.onCard, true))).orderBy(desc(childDocumentsTable.createdAt));

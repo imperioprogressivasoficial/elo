@@ -27,8 +27,11 @@ function Change({ now, before, lessIsGood }: { now: number; before: number; less
 
 export function Desempenho({ load, who }: { load: (dias: string) => Promise<unknown>; who: Who }) {
   const [days, setDays] = useState('30');
-  const { data: a, offline, reload } = useLive(() => load(days) as Promise<Data>, 60_000);
-  useEffect(() => { reload(); }, [days]);
+  // Cada período tem a própria consulta: resposta atrasada de um não aparece no outro.
+  return <Numeros key={days} days={days} setDays={setDays} load={load} who={who} />;
+}
+function Numeros({ days, setDays, load, who }: { days: string; setDays: (d: string) => void; load: (dias: string) => Promise<unknown>; who: Who }) {
+  const { data: a, offline } = useLive(() => load(days) as Promise<Data>, 60_000);
   const kidWord: [string, string] = who === 'motorista' ? ['criança', 'crianças'] : ['aluno', 'alunos'];
   const top = <Head title={who === 'motorista' ? 'Meus números' : 'Resumo'} text={who === 'motorista' ? 'O que aconteceu no seu transporte.' : who === 'escola' ? 'O que aconteceu no transporte dos seus alunos.' : 'O que aconteceu na sua frota.'}><div className="pn-opts" role="group" aria-label="Período">{PERIODS.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} aria-pressed={days === v} onClick={() => setDays(v)} data-testid={`period-${v}`}>{l}</button>)}</div></Head>;
   if (!a) return <>{top}{offline ? <p className="pn-note">Sem conexão. Assim que voltar, os números aparecem aqui.</p> : <div className="skeleton h-[50dvh] rounded-[22px]" />}</>;

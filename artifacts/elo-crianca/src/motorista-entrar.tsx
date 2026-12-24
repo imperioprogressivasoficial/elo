@@ -11,13 +11,13 @@ type Acesso = { code: string; key: string };
 export const guardaAcesso = ({ code, key }: Acesso) => { try { localStorage.setItem(`elo.chave.${code}`, key); localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } };
 export const esqueceAcesso = (code: string) => { try { localStorage.removeItem(`elo.chave.${code}`); localStorage.removeItem('elo.motorista'); } catch { /* modo privado */ } };
 const aberto = () => { try { const c = localStorage.getItem('elo.motorista')?.toUpperCase(); return c && driverKey(c) ? c : null; } catch { return null; } };
-const MOLDE = { selo: 'Transporte', foto: '/inicio/foto-na-van.webp', frase: 'Sua van, organizada.' };
+const MOLDE = { selo: 'Motorista', foto: '/inicio/foto-na-van.webp', frase: 'Sua van, organizada.' };
 const botao = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 
 export function MotoristaEntrar() {
   const [, go] = useLocation(), [tela, setTela] = useState<'entrar' | 'criar' | 'senha'>('entrar');
   const [f, setF] = useState({ email: '', password: '', name: '', phone: '', plate: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { const antes = document.title; document.title = 'ELO Transporte'; const c = aberto(); if (c) go(`/motorista/${c}`, { replace: true }); return () => { document.title = antes; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const antes = document.title; document.title = 'ELO Motorista'; const c = aberto(); if (c) go(`/motorista/${c}`, { replace: true }); return () => { document.title = antes; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const troca = (t: typeof tela) => { setErro(''); setTela(t); window.scrollTo(0, 0); };
   const envia = async (e: React.FormEvent) => {
     e.preventDefault(); setErro(''); setBusy(true);

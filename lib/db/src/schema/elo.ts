@@ -9,8 +9,7 @@ import {
   serial,
   text,
   timestamp,
-  uniqueIndex,
-} from "drizzle-orm/pg-core";
+  uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -34,7 +33,9 @@ export const usersTable = pgTable("elo_users", {
 /** Celulares que aceitaram receber avisos (Web Push). */
 export const pushSubscriptionsTable = pgTable("elo_push_subscriptions", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  /** O mesmo celular pode ser de um pai, de um motorista ou dos dois. */
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
+  vanId: integer("van_id").references((): AnyPgColumn => vansTable.id, { onDelete: "cascade" }),
   endpoint: text("endpoint").notNull().unique(),
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
@@ -474,7 +475,7 @@ export const notificationsTable = pgTable("elo_notifications", {
   link: text("link"),
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("elo_notifications_user_at").on(t.userId, t.createdAt)]);
 
 export const childDocumentsTable = pgTable("elo_child_documents", {
   id: serial("id").primaryKey(),

@@ -13,6 +13,7 @@ import { Desempenho } from '@/desempenho';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { bahiaToday, Face } from '@/trajeto';
 import { call, CopyButton, Drawer, Empty, Head, HttpError, money, PanelFrame, STATUS, useLive, type Tab } from '@/painel-ui';
+import { Carregando } from '@/casca';
 
 /** Painel da escola e da empresa de transporte. O mesmo endereço funciona no computador e no celular. */
 type Org = { id: number; kind: 'escola' | 'empresa'; code: string; name: string; contactName: string; email: string; phone: string; city: string; pixKey: string | null; isDemo: boolean; place?: Place | null };
@@ -29,8 +30,10 @@ export default function PainelPage() {
   const { tab = 'agora' } = useParams<{ tab?: string }>();
   const [org, setOrg] = useState<Org | null | undefined>(undefined);
   const [, go] = useLocation();
-  useEffect(() => { call<{ org: Org }>('/painel/eu').then(r => setOrg(r.org)).catch(() => setOrg(null)); }, []);
-  if (org === undefined) return <div className="pn" />;
+  const [semRede, setSemRede] = useState(0);
+  // Só "sem sessão" mostra o login. Sinal fraco ou servidor reiniciando: tenta de novo.
+  useEffect(() => { let t = 0; call<{ org: Org }>('/painel/eu').then(r => setOrg(r.org)).catch((e: { status?: number }) => { if (e.status === 401) setOrg(null); else t = window.setTimeout(() => setSemRede(n => n + 1), 4000); }); return () => window.clearTimeout(t); }, [semRede]);
+  if (org === undefined) return <Carregando aviso={semRede ? 'Sem internet. Tentando de novo…' : undefined} />;
   if (!org) return <Gate onIn={o => { setOrg(o); go('/painel'); }} />;
   const out = () => { call('/painel/sair', { method: 'POST' }).catch(() => undefined).finally(() => { setOrg(null); go('/painel'); }); };
   return <Panel org={org} setOrg={setOrg} tab={tab} onLogout={out} />;
@@ -53,7 +56,7 @@ function Gate({ onIn }: { onIn: (o: Org) => void }) {
   const input = (k: 'name' | 'contactName' | 'email' | 'phone' | 'city' | 'password' | 'escola', label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" value={f[k]} onChange={set(k)} data-testid={`gate-${k}`} {...props} /></label>;
   return <div className="pn pn-gate">
     <div className="pic"><img src="/vendas/img/motorista2.jpg" alt="" /><p>Quem embarcou, quem chegou e onde cada van está.</p></div>
-    <div className="form"><Logo label="Painel" href="/painel" />
+    <div className="form"><Logo label="Escola" href="/painel" />
       <h1 className="mt-8 text-[30px] font-bold leading-tight tracking-[-.03em]">{forgot ? 'Esqueci minha senha' : mode === 'entrar' ? 'Entrar no painel' : 'Criar conta'}</h1>
       {forgot ? <Forgot kind="painel" email={f.email} onBack={() => setForgot(false)} /> : <>
       <form onSubmit={send}>
@@ -75,11 +78,13 @@ function Gate({ onIn }: { onIn: (o: Org) => void }) {
 
 function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | null) => void; tab: string; onLogout: () => void }) {
   const school = org.kind === 'escola';
+  // A empresa de transporte usa a cor do app do motorista; a escola, a dela.
+  useEffect(() => { document.documentElement.dataset.app = school ? 'escola' : 'motorista'; }, [school]);
   const { data, offline, reload } = useLive(() => call<Board>('/painel/resumo'), 6000, () => setOrg(null), (d, p) => ({ ...d, vans: d.vans.map(v => v.id === p.id ? { ...v, live: true, lat: p.lat, lng: p.lng, heading: p.heading } : v) }));
   const [kid, setKid] = useState<number | null>(null);
   const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'resumo', label: 'Resumo', icon: BarChart3 }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, ...(school ? [] : [{ id: 'trajetos', label: 'Trajetos', icon: RotaIcone }]), { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'carteira', label: 'Carteira', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
   const open = data?.children.find(k => k.id === kid);
-  return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} onLogout={onLogout}>
+  return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} marca={school ? 'Escola' : 'Empresa'} onLogout={onLogout}>
     {offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}
     {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'trajetos' && !school ? <Frota data={data} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} setOrg={setOrg} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
     {open && data && <Drawer label={open.name} onClose={() => setKid(null)}>
@@ -154,9 +159,10 @@ function Vehicles({ data, reload }: { data: Board; reload: () => void }) {
   const [form, setForm] = useState<{ id?: number; driverName: string; driverPhone: string; plate: string; model: string; link?: string } | null>(null);
   const [access, setAccess] = useState<VanRow | null>(null);
   const [error, setError] = useState('');
+  const [salvando, setSalvando] = useState(false);
   const save = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!form) return; setError('');
-    try { await call(form.id ? `/painel/vans/${form.id}` : '/painel/vans', { method: form.id ? 'PATCH' : 'POST', body: JSON.stringify(form) }); setForm(null); reload(); } catch (err) { setError((err as Error).message); }
+    e.preventDefault(); if (!form || salvando) return; setError(''); setSalvando(true);
+    try { await call(form.id ? `/painel/vans/${form.id}` : '/painel/vans', { method: form.id ? 'PATCH' : 'POST', body: JSON.stringify(form) }); setForm(null); reload(); } catch (err) { setError((err as Error).message); } finally { setSalvando(false); }
   };
   const blank = { driverName: '', driverPhone: '', plate: '', model: '' };
   return <><Head title="Veículos" text={mine ? 'Cada motorista entra no celular dele pelo QR Code.' : 'Os transportes que levam os seus alunos.'}>{mine && <button className="pn-btn" onClick={() => { setError(''); setForm(blank); }} data-testid="button-new-van">Cadastrar veículo</button>}</Head>
@@ -166,7 +172,7 @@ function Vehicles({ data, reload }: { data: Board; reload: () => void }) {
     {form && <Drawer label="Veículo" onClose={() => setForm(null)}><h2 className="mb-4 text-[22px] font-bold">{form.id ? 'Editar veículo' : 'Cadastrar veículo'}</h2><form className="grid gap-3" onSubmit={save}>
       {([['driverName', 'Nome do motorista', true], ['driverPhone', 'Celular do motorista', false], ['plate', 'Placa', false], ['model', 'Modelo', false]] as const).map(([k, label, req]) => <label key={k}><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" required={req && !form.link} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} data-testid={`van-${k}`} /></label>)}
       {!form.id && <details className="text-[14.5px]"><summary className="cursor-pointer font-semibold">O veículo já usa o ELO</summary><label className="mt-3 block"><span className="mb-1.5 block text-[13.5px] text-muted-foreground">Cole o link do motorista. As crianças continuam conectadas.</span><input className="pn-in w-full" value={form.link ?? ''} onChange={e => setForm({ ...form, link: e.target.value })} data-testid="van-link" /></label></details>}
-      {error && <p className="pn-err" role="alert">{error}</p>}<div className="mt-2 flex gap-2"><button className="pn-btn flex-1" data-testid="van-save">Salvar</button><button type="button" className="pn-btn alt" onClick={() => setForm(null)}>Cancelar</button></div></form></Drawer>}
+      {error && <p className="pn-err" role="alert">{error}</p>}<div className="mt-2 flex gap-2"><button className="pn-btn flex-1" disabled={salvando} data-testid="van-save">{salvando ? 'Salvando…' : 'Salvar'}</button><button type="button" className="pn-btn alt" onClick={() => setForm(null)}>Cancelar</button></div></form></Drawer>}
     {access && <Access van={access} onClose={() => setAccess(null)} />}</>;
 }
 
@@ -177,9 +183,9 @@ function Access({ van, onClose }: { van: VanRow; onClose: () => void }) {
   return <Drawer label="Acesso do motorista" onClose={onClose}><h2 className="text-[22px] font-bold">Acesso de {van.driverName}</h2><p className="mt-1.5 text-[15px] text-muted-foreground">Aponte a câmera do celular do motorista. Ele entra direto, sem senha.</p>
     {img ? <img src={img} alt={`QR Code do motorista ${van.driverName}`} className="mx-auto my-5 w-full max-w-[280px] rounded-2xl bg-white p-3" data-testid="driver-qr" data-url={url} /> : <div className="skeleton mx-auto my-5 aspect-square w-full max-w-[280px] rounded-2xl" />}
     {error && <p className="pn-err">{error}</p>}
-    <div className="grid gap-2"><a className="pn-btn" href={`https://wa.me/${van.driverPhone ? `55${van.driverPhone.replace(/^55(?=\d{10,11}$)/, '')}` : ''}?text=${encodeURIComponent(`Seu acesso ao ELO Transporte. Não repasse este link: ${url}`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a><CopyButton text={url} label="Copiar link do motorista" />{badge && <a className="pn-btn alt" href={badge} target="_blank" rel="noreferrer" data-testid="link-badge">Abrir e imprimir o crachá</a>}</div>
+    <div className="grid gap-2"><a className="pn-btn" href={`https://wa.me/${van.driverPhone ? `55${van.driverPhone.replace(/^55(?=\d{10,11}$)/, '')}` : ''}?text=${encodeURIComponent(`Seu acesso ao ELO Motorista. Não repasse este link: ${url}`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a><CopyButton text={url} label="Copiar link do motorista" />{badge && <a className="pn-btn alt" href={badge} target="_blank" rel="noreferrer" data-testid="link-badge">Abrir e imprimir o crachá</a>}</div>
     <div className="mt-6 rounded-2xl bg-muted p-4"><p className="text-[14px] text-muted-foreground">Código para os pais conectarem as crianças</p><p className="pn-code">{van.code}</p></div>
-    <button className="mt-5 text-[14.5px] font-semibold text-muted-foreground underline" onClick={() => { if (confirm('O acesso atual à ficha das crianças deixa de funcionar. Gerar outro?')) load(true); }}>Trocar o acesso (celular perdido ou outro motorista)</button>
+    <button className="mt-5 text-[14.5px] font-semibold text-muted-foreground underline" onClick={() => { if (confirm('O acesso de quem dirige hoje, a senha dele e os auxiliares param de funcionar. Gerar outro acesso?')) load(true); }}>Trocar o acesso (celular perdido ou outro motorista)</button>
   </Drawer>;
 }
 

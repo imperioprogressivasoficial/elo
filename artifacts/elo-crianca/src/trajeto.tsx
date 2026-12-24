@@ -1,3 +1,4 @@
+import { ligaRelevo, trocaRelevo, useRelevo } from '@/relevo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ArrowLeft, ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
@@ -11,6 +12,7 @@ import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
 import { vivoFamilia } from '@/vivo';
 import { giraAos, lugarNoMapa, naRua, ritmo, rostos3d, rumo, rumoFinal, van3d, viraVan } from '@/mapa3d';
+import { guarda, lembra } from '@/cofre';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
@@ -36,12 +38,15 @@ const SALVADOR: [number, number] = [-38.5014, -12.9714];
 /** Chave do celular do motorista (veio no link ou no QR Code do painel). Fica só neste aparelho. */
 export const driverKey = (code: string) => { try { return localStorage.getItem(`elo.chave.${code.toUpperCase()}`); } catch { return null; } };
 
+/** Sem internet ou com o servidor reiniciando: vale guardar e enviar depois. */
+export const semResposta = (e: unknown) => { const { status = 0, message } = e as { status?: number; message?: string }; return e instanceof TypeError || !navigator.onLine || status >= 500 || status === 408 || status === 429 || (status === 404 && message === SEM_TEXTO); };
+const SEM_TEXTO = 'Não foi possível concluir';
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const van = path.match(/^\/driver\/([A-Za-z0-9]{6})/)?.[1];
   const key = van ? driverKey(van) : null;
-  const response = await fetch(`/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json', ...(key ? { 'x-driver-key': key } : {}) }, ...init });
+  const response = await fetch(`/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json', ...(key ? { 'x-driver-key': key } : {}) }, ...init }).catch(() => { throw new TypeError('Sem internet. Tente de novo.'); });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((data as { error?: string }).error || 'Não foi possível concluir');
+  if (!response.ok) throw Object.assign(new Error((data as { error?: string }).error || SEM_TEXTO), { status: response.status });
   return data as T;
 }
 
@@ -264,6 +269,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addSource('trail', { type: 'geojson', data: empty as never });
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
+  const semRelevo = ligaRelevo(map, { antes: 'plan-casing', escuro: isDark(), graus: 46 });
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
   const pins = { home: new ml.Marker({ element: pinNodes.home }), school: new ml.Marker({ element: pinNodes.school }) };
   const pinOn = { home: false, school: false };
@@ -366,7 +372,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     },
     recenter() { follow = true; view(900); },
     resize() { map.resize(); if (follow) view(600); },
-    destroy() { cancelAnimationFrame(raf); map.remove(); },
+    destroy() { cancelAnimationFrame(raf); semRelevo(); map.remove(); },
   };
 }
 type LiveMapProps = { centro?: [number, number]; van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[]; inset?: number; interactive?: boolean; onAway?: (away: boolean) => void; controls?: React.MutableRefObject<{ recenter: () => void } | null> };
@@ -467,8 +473,8 @@ function Timeline({ events }: { events: Routine[] }) {
 /** Mapa: com mais de uma criança, abre em "Todos" e mostra a família inteira no mesmo mapa. */
 export function TrajetoView() {
   const { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
-  const [view, setView] = useState<string>(() => sessionStorage.getItem('elo.trajeto') ?? 'todos');
-  const pick = (v: string) => { sessionStorage.setItem('elo.trajeto', v); if (v !== 'todos') sessionStorage.setItem('elo.kid', v); setView(v); };
+  const [view, setView] = useState<string>(() => lembra('elo.trajeto', 'sessao') ?? 'todos');
+  const pick = (v: string) => { guarda('elo.trajeto', v, 'sessao'); if (v !== 'todos') guarda('elo.kid', v, 'sessao'); setView(v); };
   if ((data?.length ?? 0) > 1 && view === 'todos') return <FamilyView kids={data as Kid[]} onKid={id => pick(String(id))} />;
   return <TrajetoKid key={view} onAll={(data?.length ?? 0) > 1 ? () => pick('todos') : undefined} />;
 }
@@ -523,9 +529,10 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
     setError('');
     try { await api(`/children/${childId}/van`, { method: 'PUT', body: JSON.stringify({ code }) }); setCode(''); reload(); } catch (e) { setError((e as Error).message); }
   };
+  const criando = useRef(false);
   const createVan = async () => {
-    setError('');
-    try { setCreated(await api<Van & { driverKey: string }>('/vans', { method: 'POST', body: JSON.stringify({ driverName: driver }) })); } catch (e) { setError((e as Error).message); }
+    if (criando.current) return; criando.current = true; setError('');
+    try { setCreated(await api<Van & { driverKey: string }>('/vans', { method: 'POST', body: JSON.stringify({ driverName: driver }) })); } catch (e) { setError((e as Error).message); } finally { criando.current = false; }
   };
 
   const kid = kids?.find(item => item.id === childId) as Kid | undefined;
@@ -539,14 +546,15 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const rota = useRota(childId, !!van && !absent);
   const desenho = useMemo(() => rotaNoMapa(rota), [rota]);
   const controls = useRef<{ recenter: () => void } | null>(null);
-  const recenter = () => { controls.current?.recenter(); setAway(false); };
+  const recenter = () => { controls.current?.recenter(); setAway(false); }, tres = useRelevo();
 
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
     <LiveMap van={van ?? null} kid={kid} places={places} route={absent ? null : desenho ?? route} stops={absent ? undefined : rota?.stops} inset={inset} onAway={setAway} controls={controls} />
 
     <KidBar kids={kids as Kid[] | undefined} active={childId} onKid={id => { sessionStorage.setItem('elo.trajeto', String(id)); setChildId(id); }} onAll={onAll} />
 
-    {away && (van || places.home || places.school) && <button onClick={recenter} className="recenter glass absolute right-4 z-20 grid h-12 w-12 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
+    {away && (van || places.home || places.school) && <button onClick={recenter} className="recenter glass absolute right-4 z-20 grid h-11 w-11 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
+    <button onClick={trocaRelevo} aria-pressed={tres} className={`recenter tres glass absolute right-4 z-20 grid h-11 w-11 place-items-center rounded-full text-[13.5px] font-bold ${tres ? 'on' : ''}`} style={{ bottom: inset + (away ? 70 : 14) }} aria-label={tres ? 'Ver o mapa plano' : 'Ver o mapa em 3D'} data-testid="button-3d">3D</button>
 
     <div ref={sheet} className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]" data-testid="sheet-van">
       <button onClick={() => setOpen(v => !v)} className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-foreground/20" aria-label={open ? 'Recolher' : 'Expandir'} />

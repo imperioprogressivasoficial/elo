@@ -1,3 +1,4 @@
+import { guarda, lembra } from '@/cofre';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { BellRing, Check, ChevronDown, ChevronRight, MapPin, Plus, X } from 'lucide-react';
@@ -17,12 +18,12 @@ import { tocar } from '@/som';
 function ConviteAvisos() {
   // Quem aceitou este convite antes só deu a permissão; aqui o aparelho passa a receber de verdade.
   useEffect(() => { try { if (localStorage.getItem('elo.promo.avisos') !== '1') return; if ('Notification' in window && Notification.permission === 'granted') ligarAvisos().then(() => localStorage.setItem('elo.promo.avisos', '2')).catch(() => {}); } catch { /* modo privado */ } }, []);
-  const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !localStorage.getItem('elo.promo.avisos'));
+  const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !lembra('elo.promo.avisos'));
   if (!show) return null;
-  const close = () => { localStorage.setItem('elo.promo.avisos', '1'); setShow(false); };
+  const close = () => { guarda('elo.promo.avisos', '1'); setShow(false); };
   return <div className="flex items-center gap-3 rounded-[20px] bg-[#dff6f2] py-2.5 pl-4 pr-2 text-[#0b3a35] dark:bg-[#0f302c] dark:text-[#d5f7f1]" data-testid="promo-avisos">
     <BellRing size={22} strokeWidth={1.8} className="shrink-0" />
-    <button className="min-w-0 flex-1 py-1 text-left" onClick={() => { ligarAvisos().then(() => { close(); localStorage.setItem('elo.promo.avisos', '2'); }, close); }} data-testid="button-promo-avisos"><b className="block text-[15px]">Ligar as notificações</b><small className="block text-[13.5px] opacity-85">Saiba na hora do embarque</small></button>
+    <button className="min-w-0 flex-1 py-1 text-left" onClick={() => { ligarAvisos().then(() => { close(); guarda('elo.promo.avisos', '2'); }, close); }} data-testid="button-promo-avisos"><b className="block text-[15px]">Ligar as notificações</b><small className="block text-[13.5px] opacity-85">Saiba na hora do embarque</small></button>
     <button onClick={close} aria-label="Dispensar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full"><X size={18} /></button>
   </div>;
 }
@@ -47,10 +48,10 @@ function AoChegarPerto({ children }: { children: React.ReactNode }) {
 
 export function HomePage() {
   const { data: me } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  const { data, isLoading, isError, refetch } = useGetDashboard({ query: { queryKey: getGetDashboardQueryKey(), retry: false } });
+  const { data, isLoading, refetch } = useGetDashboard({ query: { queryKey: getGetDashboardQueryKey(), retry: false } });
   const [, go] = useLocation();
   const kids = (data?.children ?? []) as Kid[];
-  const [selected, setSelected] = useState<number | null>(() => Number(sessionStorage.getItem('elo.kid')) || null);
+  const [selected, setSelected] = useState<number | null>(() => Number(lembra('elo.kid', 'sessao')) || null);
   const activeId = (selected && kids.some(k => k.id === selected) ? selected : null) ?? kids[0]?.id ?? null;
   const { van, events, places, route: direta } = useChildVan(activeId);
   const rota = useRota(activeId, !!van);
@@ -58,9 +59,9 @@ export function HomePage() {
   const family = useFamilyLive(kids, kids.length > 1);
   const now = useNow(5000);
   const faltas = useFaltas(activeId);
-  useEffect(() => { if (activeId) sessionStorage.setItem('elo.kid', String(activeId)); }, [activeId]);
+  useEffect(() => { if (activeId) guarda('elo.kid', String(activeId), 'sessao'); }, [activeId]);
   if (isLoading) return <LoadingPage />;
-  if (isError || !data) return <ErrorState onRetry={() => refetch()} />;
+  if (!data) return <ErrorState onRetry={() => refetch()} />;
   const kid = kids.find(k => k.id === activeId);
   if (!kid) return <div className="space-y-6"><h1 className="text-[27px] font-bold tracking-[-.035em]">Olá{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</h1><Card><p className="text-[21px] font-bold tracking-[-.025em]">Comece pelo seu filho</p><p className="mt-1.5 text-[16px] leading-relaxed text-muted-foreground">Crie o perfil da criança para acompanhar o embarque, o trajeto e a chegada.</p><Link href="/criancas?nova=1" className="mt-5 inline-flex rounded-full bg-foreground px-6 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Adicionar criança</Link></Card></div>;
 

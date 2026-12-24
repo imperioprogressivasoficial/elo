@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { childrenTable, db, trajetosTable, vansTable } from "@workspace/db";
 import { orgScope, sessionOrg } from "../lib/painel";
 import { escolaDe, leTrajeto, listaTrajetos, mostra, tiraDosTrajetos, trajetoDeAgora, type VanViva } from "../lib/trajetos";
-import { addNotification, brTime, lastBandEvents, vanByCode, withSchool } from "./elo";
+import { aBordoAgora, addNotification, brTime, lastBandEvents, vanByCode, withSchool } from "./elo";
 
 /** Montar e escolher trajetos: o motorista no app dele e a empresa no painel, para qualquer veículo da frota. */
 const router: IRouter = Router();
@@ -30,7 +30,7 @@ router.post("/driver/:code/trajeto", async (req, res): Promise<void> => {
   if (!novo) { res.status(404).json({ error: "Este trajeto não existe mais." }); return; }
   const antes = lista.find((t) => t.id === van.trajetoId), { date } = brTime();
   if (van.trajeto?.id !== novo.id) {
-    const kids = await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)), last = await lastBandEvents(kids.map((k) => k.id)), bordo = kids.filter((k) => last.get(k.id)?.type === "board");
+    const kids = await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)), last = await lastBandEvents(kids.map((k) => k.id)), bordo = kids.filter((k) => aBordoAgora(last.get(k.id)));
     if (bordo.length) { res.status(409).json({ error: `${bordo.map((k) => k.preferredName || k.name).slice(0, 2).join(" e ")} ainda ${bordo.length === 1 ? "está" : "estão"} na van. Encerre este trajeto primeiro.` }); return; }
     // Trocou no meio do dia com a van rodando: o anterior acabou.
     const vivo = !!van.locationAt && Date.now() - van.locationAt.getTime() < 10 * 60_000;
@@ -70,7 +70,7 @@ router.post("/painel/criancas/:id/van", async (req, res): Promise<void> => {
   const kid = e.kids.find((k) => k.id === Number(req.params.id)), van = veiculo(e, req.body?.vanId, res); if (!van) return;
   if (!kid) { res.status(404).json({ error: "Aluno não encontrado" }); return; }
   if (kid.vanId === van.id) { res.json({ ok: true }); return; }
-  if ((await lastBandEvents([kid.id])).get(kid.id)?.type === "board") { res.status(409).json({ error: "O aluno está na van agora. Troque depois que ele descer." }); return; }
+  if (aBordoAgora((await lastBandEvents([kid.id])).get(kid.id))) { res.status(409).json({ error: "O aluno está na van agora. Troque depois que ele descer." }); return; }
   const antes = kid.vanId!, nome = kid.preferredName || kid.name, novo = e.vans.find((v) => v.id === van.id)!;
   await db.update(childrenTable).set({ vanId: van.id }).where(eq(childrenTable.id, kid.id)); await tiraDosTrajetos(antes, kid.id);
   await addNotification(kid.familyId, `${nome} mudou de van`, `${[`Agora quem leva é ${novo.driverName}`, novo.plate && `placa ${novo.plate}`].filter(Boolean).join(", ")}. A empresa é a mesma: ${e.org.name}.`, "access", `mudou-van:${kid.id}:${van.id}:${Date.now()}`);

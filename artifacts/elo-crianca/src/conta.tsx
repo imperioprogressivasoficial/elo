@@ -53,7 +53,7 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
   </div>;
 }
 
-const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await api('/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined); go('/login'); qc.clear(); esquecerRecentes(); });
+const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await api('/auth/logout', { method: 'POST', body: '{}' }); go('/login'); qc.clear(); esquecerRecentes(); }).catch(() => window.alert('Sem internet: a conta continua aberta neste aparelho. Tente sair de novo.'));
 
 type Passo = { t: string; ok: boolean; href: string };
 function usePronto() {

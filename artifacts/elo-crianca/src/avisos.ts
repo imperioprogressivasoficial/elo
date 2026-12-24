@@ -45,3 +45,21 @@ export async function desligarAvisos(): Promise<EstadoAvisos> {
   if (sub) { await call('/push/unsubscribe', 'POST', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
   guardar(false); return 'off';
 }
+
+/** Celular do motorista: hora de sair e localização parada. Chamar no toque de iniciar, junto com o pedido da localização. */
+export async function avisosDoMotorista(code: string, chave: string | null) {
+  if (!temPush() || Notification.permission === 'denied') return;
+  if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return;
+  const h = { 'Content-Type': 'application/json', ...(chave ? { 'x-driver-key': chave } : {}) }, url = `/api/driver/${code}/avisos`;
+  const { pushKey } = await (await fetch(url, { headers: h })).json() as { pushKey: string | null };
+  if (!pushKey) return;
+  const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register('/sw.js'));
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushKey) }));
+  await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(sub.toJSON()) });
+}
+export async function semAvisosDoMotorista(code: string, chave: string | null) {
+  if (!temPush()) return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (sub) await fetch(`/api/driver/${code}/avisos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', ...(chave ? { 'x-driver-key': chave } : {}) }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+}

@@ -58,7 +58,7 @@ export function ChildDocs({ childId, documents, onChanged }: { childId: number; 
   };
   const remove = async (doc: Doc) => {
     if (!confirm(`Remover ${doc.name}?`)) return;
-    try { await fetch(`/api/children/${childId}/documents/${doc.id}`, { method: 'DELETE', credentials: 'include' }); onChanged(); }
+    try { await api(`/children/${childId}/documents/${doc.id}`, { method: 'DELETE' }); onChanged(); }
     catch (e) { setError((e as Error).message); }
   };
 
@@ -80,7 +80,7 @@ export function ChildDocs({ childId, documents, onChanged }: { childId: number; 
         <a href={doc.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1"><strong className="block truncate text-[15px]">{doc.name}</strong><span className="text-xs text-muted-foreground">{kind(doc.contentType)}</span></a>
         <button onClick={() => remove(doc)} className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label={`Remover ${doc.name}`}><Trash2 size={16} /></button>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2"><Toggle on={!!doc.forTransport} label="Transporte vê" icon={Bus} onClick={() => flip(doc, 'forTransport')} testId={`toggle-transport-${doc.id}`} />{!SO_TRANSPORTE && <Toggle on={!!doc.forSchool} label="Escola vê" icon={School} onClick={() => flip(doc, 'forSchool')} testId={`toggle-school-${doc.id}`} />}</div>
+      <div className="mt-3 flex flex-wrap gap-2"><Toggle on={!!doc.forTransport} label="Transporte vê" icon={Bus} onClick={() => flip(doc, 'forTransport')} testId={`toggle-transport-${doc.id}`} />{<Toggle on={!!doc.forSchool} label="Escola vê" icon={School} onClick={() => flip(doc, 'forSchool')} testId={`toggle-school-${doc.id}`} />}</div>
     </div>)}</div> : !file && <p className="text-sm text-muted-foreground">Nenhum documento ainda.</p>}
   </Card>;
 }

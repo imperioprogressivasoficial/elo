@@ -7,6 +7,7 @@ import { telHref } from '@/ficha';
 import { BotaoCamadas, ligaCamadas } from '@/camadas';
 import { api, isDark, photoSrc } from '@/trajeto';
 import { fatia, km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
+import { inclinacao, ligaRelevo } from '@/relevo';
 import './rota.css';
 
 export { km, loadPlan, mins, type Plan };
@@ -68,7 +69,7 @@ let pulados: { code: string; way: string; t: number; ids: number[] } = { code: '
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
 export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose }: { code: string; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''), [falhas, setFalhas] = useState(0);
   const [busy, setBusy] = useState(false);
   const [list, setList] = useState(false);
   // Ler uma pulseira fecha e abre esta tela: quem não apareceu continua fora da rota enquanto o trajeto for o mesmo.
@@ -88,14 +89,14 @@ export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix,
       const next = await loadPlan(code, { lat: s.fix?.lat, lng: s.fix?.lng, sentido: s.way, primeiro: s.first, pular: s.skipped.join(',') });
       if (id !== seq.current) return;
       s.along = 0; s.off = 0; setAlong(0); said.current = ''; setPlan(next); setError('');
-    } catch (e) { if (id === seq.current) setError(e instanceof TypeError ? 'Sem internet. A rota volta quando a conexão voltar.' : (e as Error).message); }
+    } catch (e) { if (id === seq.current) { setFalhas(n => n + 1); setError(e instanceof TypeError ? 'Sem internet. A rota volta quando a conexão voltar.' : (e as Error).message); } }
     if (id === seq.current) setBusy(false);
   }, [code]);
   // Recalcula quando alguém embarca ou desce, muda o sentido, pula ou escolhe outra parada.
   const sig = kids.map(k => `${k.id}${k.last?.type ?? '-'}`).join();
   const choice = `${way}|${skipped.join()}|${first}|${sig}|${fix ? 1 : 0}`;
   useEffect(() => { load(); }, [choice, load]);
-  useEffect(() => { if (!error) return; const t = window.setTimeout(load, 8000); return () => window.clearTimeout(t); }, [error, load]);
+  useEffect(() => { if (!error) return; const t = window.setTimeout(load, 8000); window.addEventListener('online', load); return () => { window.clearTimeout(t); window.removeEventListener('online', load); }; }, [error, falhas, load]);
 
   const stops = plan?.stops ?? [];
   const target = stops[0];
@@ -128,7 +129,7 @@ export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix,
     desliza(car.current, [point[1], point[0]], heading, ms, () => m.getBearing());
     if (live.current.free) return;
     const h = m.getContainer().clientHeight;
-    m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: 52, zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
+    m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: inclinacao(56), zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
   }, []);
   useEffect(() => {
     let dead = false, desliga: (() => void) | undefined;
@@ -151,7 +152,7 @@ export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix,
         m.addLayer({ id: 'ahead', type: 'line', source: 'ahead', layout, paint: { 'line-color': '#12b5a2', 'line-width': 9 } });
         m.addSource('lento', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never });
         m.addLayer({ id: 'lento', type: 'line', source: 'lento', layout, paint: { 'line-color': '#ff3f7a', 'line-width': 9 } });
-        ready.current = true; m.resize(); draw(); desliga = ligaCamadas(m, () => live.current.line.coords.map(([y, x]) => [x, y])).desliga; window.dispatchEvent(new Event('elo-rota-mapa'));
+        ready.current = true; m.resize(); draw(); const cam = ligaCamadas(m, () => live.current.line.coords.map(([y, x]) => [x, y])).desliga, rel = ligaRelevo(m, { antes: 'done', escuro: dark, graus: 56 }); desliga = () => { cam(); rel(); }; window.dispatchEvent(new Event('elo-rota-mapa'));
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });
     })().catch(() => undefined);

@@ -11,8 +11,8 @@ export type Absent = { period: Period; note: string | null; byName: string };
 export type Falta = Absent & { date: string; seenAt: { date: string; time: string } | null };
 
 const bahiaHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bahia', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-/** Vale para o trajeto de agora: de manhã é a ida, à tarde é a volta. */
-export const absentNow = (a?: { period: Period } | null) => !!a && (a.period === 'dia' || a.period === (bahiaHour() < 12 ? 'ida' : 'volta'));
+/** Vale para o trajeto de agora: o sentido da van, quando se sabe; sem ele, de manhã é a ida e à tarde é a volta. */
+export const absentNow = (a?: { period: Period } | null, sentido?: 'ida' | 'volta' | null) => !!a && (a.period === 'dia' || a.period === (sentido ?? (bahiaHour() < 12 ? 'ida' : 'volta')));
 export const absentText = (a: { period: Period }) => (a.period === 'dia' ? 'Hoje não vai' : a.period === 'ida' ? 'Não vai na ida' : 'Não vai na volta');
 
 const addDays = (day: string, n: number) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -36,8 +36,8 @@ type Faltas = ReturnType<typeof useFaltas>;
 
 const PERIODS: { id: Period; label: string; hint: string }[] = [
   { id: 'dia', label: 'Dia todo', hint: 'ida e volta' },
-  { id: 'ida', label: 'Só a ida', hint: 'manhã' },
-  { id: 'volta', label: 'Só a volta', hint: 'tarde' },
+  { id: 'ida', label: 'Só a ida', hint: 'para a escola' },
+  { id: 'volta', label: 'Só a volta', hint: 'para casa' },
 ];
 const NOTES = ['Está doente', 'Vou levar', 'Vou buscar', 'Não tem aula'];
 

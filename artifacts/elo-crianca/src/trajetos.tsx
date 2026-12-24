@@ -20,11 +20,15 @@ const alunos = (n: number) => `${n} ${n === 1 ? 'aluno' : 'alunos'}`;
 export const escolasDo = (t: Pick<Trajeto, 'kids' | 'horas'>, kids: KidTrajeto[]) => { const m = new Map<string, string>(); kids.forEach(k => { if (t.kids.includes(k.id) && k.escola) m.set(k.escola.key, k.escola.label); }); return [...m].map(([key, label]) => ({ key, label, hora: t.horas[key] ?? '' })).sort((a, b) => a.hora.localeCompare(b.hora)); };
 export const resumoEscolas = (t: Trajeto, kids: KidTrajeto[]) => { const e = escolasDo(t, kids); return e.length === 1 ? e[0].label : `${e.length} escolas`; };
 
-/** Os trajetos do dia em ordem. Um toque escolhe qual vai rodar. */
-export function TrajetosDoDia({ lista, atual, kids, onEscolhe, onEditar }: { lista: Trajeto[]; atual: number | null; kids: KidTrajeto[]; onEscolhe: (t: Trajeto) => void; onEditar?: () => void }) {
-  return <div className="tj-fila" role="group" aria-label="Trajetos do dia" data-testid="trajetos-dia">{lista.map(t => <button key={t.id} type="button" className={t.feito ? 'feito' : ''} aria-pressed={t.id === atual} onClick={() => onEscolhe(t)} data-testid={`trajeto-${t.id}`}>
-    <b>{t.hora}{t.feito ? <Check size={17} strokeWidth={3} aria-label="Feito" /> : t.sentido === 'ida' ? <GraduationCap size={18} /> : <House size={17} />}</b><span>{t.sentido === 'ida' ? 'Ida' : 'Volta'} · {alunos(t.kids.length)}</span><small>{resumoEscolas(t, kids)}</small></button>)}
-    {onEditar && <button type="button" className="tj-ed" onClick={onEditar} aria-label="Editar trajetos" data-testid="trajetos-editar"><RotaIcone size={20} /><span>Editar</span></button>}</div>;
+/** O app abre sem trajeto. Uma linha por horário do dia (ou ida e volta, para quem não montou trajetos); o toque escolhe qual vai rodar. */
+export function EscolheTrajeto({ lista, dia = '', kids, montados, solto = false, onEscolhe, onSentido, onEditar }: { lista: Trajeto[]; /** "Amanhã" quando os de hoje já passaram. */ dia?: string; kids: KidTrajeto[]; montados: boolean; /** Dentro de uma folha, sem o cartão. */ solto?: boolean; onEscolhe: (t: Trajeto) => void; onSentido?: (s: 'ida' | 'volta') => void; onEditar?: () => void }) {
+  const [indo, setIndo] = useState<number | null>(null), Icone = ({ s }: { s: 'ida' | 'volta' }) => (s === 'ida' ? <GraduationCap size={17} /> : <House size={16} />);
+  return <section className={solto ? 'tj-esc solto' : 'tj-esc'} data-testid="escolhe-trajeto">
+    {!solto && <header><h2>Escolha o trajeto</h2>{dia && <em>{dia}</em>}{montados && onEditar && <button type="button" onClick={onEditar} data-testid="trajetos-editar">Editar</button>}</header>}
+    {montados ? lista.map(t => <button key={t.id} type="button" className={t.feito ? 'tj-lin feito' : 'tj-lin'} disabled={indo !== null} onClick={() => { setIndo(t.id); Promise.resolve(onEscolhe(t)).finally(() => setTimeout(() => setIndo(null), 1500)); }} data-testid={`trajeto-${t.id}`}>
+        <b>{t.hora}</b><i><Icone s={t.sentido} /></i><span><strong>{t.sentido === 'ida' ? 'Ida' : 'Volta'}</strong><small>{alunos(t.kids.length)} · {resumoEscolas(t, kids)}</small></span>{t.feito ? <em><Check size={14} strokeWidth={3} />Feito</em> : <ChevronRight size={18} />}</button>)
+      : (['ida', 'volta'] as const).map(s => <button key={s} type="button" className="tj-lin" onClick={() => onSentido?.(s)} data-testid={`sentido-${s}`}><i><Icone s={s} /></i><span><strong>{s === 'ida' ? 'Ida à escola' : 'Volta para casa'}</strong><small>{alunos(kids.length)}</small></span><ChevronRight size={18} /></button>)}
+  </section>;
 }
 
 /** Entrada para montar o primeiro trajeto. Só aparece quando faz falta: mais de uma criança e nenhum trajeto montado. */
