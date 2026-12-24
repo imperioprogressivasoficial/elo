@@ -14,22 +14,26 @@
 .alfa { position: absolute; top: calc(100% + 3px); left: 1px; font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: .02em; white-space: nowrap; color: hsl(var(--foreground) / .66); }
 .alfa-light { color: rgba(255, 255, 255, .8); }
 
-/* App do pai no computador: menu na lateral, conteúdo usando a largura. */
+/* No computador e no tablet: menu na lateral. No celular: barra embaixo. */
+:root { --lado: 272px; }
+@media (max-width: 1023.98px) { :root { --lado: 216px; } }
 .app-side { display: none; }
-@media (min-width: 1024px) {
-  .app-side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: 272px; flex-direction: column; overflow-y: auto; border-right: 1px solid hsl(var(--foreground) / .08); background: hsl(var(--card)); padding: 24px 14px 16px; }
+@media (min-width: 744px) and (min-height: 500px) {
+  .app-side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: var(--lado); flex-direction: column; overflow-y: auto; border-right: 1px solid hsl(var(--foreground) / .08); background: hsl(var(--card)); padding: calc(env(safe-area-inset-top) + 24px) 14px calc(env(safe-area-inset-bottom) + 16px); }
   .app-side nav { display: grid; gap: 2px; }
   .app-link { display: flex; align-items: center; gap: 12px; border-radius: 13px; padding: 10px 12px; font-size: 15px; font-weight: 600; color: hsl(var(--foreground) / .74); transition: background .16s, color .16s; }
   .app-link:hover { background: hsl(var(--foreground) / .05); color: hsl(var(--foreground)); }
   .app-link.on { background: linear-gradient(120deg, #0f8f80, #17b3a0); color: #fff; box-shadow: 0 10px 22px -14px rgba(15, 143, 128, .9); }
   .app-link .n { margin-left: auto; min-width: 22px; border-radius: 999px; background: #ff3b30; padding: 3px 7px; text-align: center; font-size: 11.5px; line-height: 1.2; color: #fff; }
-  .app-body { padding-left: 272px; }
+  .app-body { padding-left: var(--lado); }
   .tb.app-tabs { display: none; }
-  .map-stage { left: 272px !important; }
+  .map-stage { left: var(--lado) !important; }
+  .promo-pill { left: calc(50% + var(--lado) / 2) !important; bottom: 24px !important; }
+}
+@media (min-width: 1024px) and (min-height: 500px) {
   .map-stage .sheet { inset: 84px auto auto 24px; width: 392px; max-height: calc(100dvh - 116px); overflow-y: auto; border-radius: 26px; padding: 20px; scrollbar-width: thin; }
   .map-stage .sheet > button:first-child { display: none; }
   .map-stage .recenter { right: 24px; bottom: 32px !important; }
-  .promo-pill { left: calc(50% + 136px) !important; bottom: 24px !important; }
 }
 
 /* Mapa da família: todas as crianças juntas. */
@@ -66,8 +70,16 @@
 .aviso-tela b, .aviso-tela small { display: block; } .aviso-tela b { font-size: 15.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.015em; }
 .aviso-tela small { display: -webkit-box; margin-top: 2px; overflow: hidden; font-size: 14px; line-height: 1.35; color: hsl(var(--foreground) / .72); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @keyframes aviso-desce { from { transform: translate(-50%, -130%); } }
-@media (min-width: 1024px) { .aviso-tela { left: auto; right: 24px; top: 20px; transform: none; animation-name: aviso-desce-pc; } @keyframes aviso-desce-pc { from { transform: translateY(-130%); } } }
+@media (min-width: 744px) and (min-height: 500px) { .aviso-tela { left: auto; right: 24px; top: 20px; transform: none; animation-name: aviso-desce-pc; } @keyframes aviso-desce-pc { from { transform: translateY(-130%); } } }
 @media (prefers-reduced-motion: reduce) { .aviso-tela { animation: none; } }
+
+/* Andamento da viagem no aviso */
+.aviso-tela:has(.anda) { flex-wrap: wrap; padding-bottom: 14px; }
+.anda { position: relative; display: flex; width: 100%; gap: 5px; margin-top: 16px; }
+.anda u { height: 6px; flex: 1; border-radius: 9px; background: hsl(var(--foreground) / .13); } .anda u.on { background: linear-gradient(90deg, #14b8a6, #0d8073); }
+.anda i { position: absolute; top: -29px; left: calc(var(--p) * 100% - 50px); width: 58px; height: 58px; background: url(/mapa/van.webp) 60% 20% / 600% 600% no-repeat; animation: anda-van 1.1s .25s cubic-bezier(.25, .9, .35, 1) both; }
+@keyframes anda-van { from { transform: translateX(-52px); } }
+@media (prefers-reduced-motion: reduce) { .anda i { animation: none; } }
 
 /* Sinal de carregando da abertura */
 .carga { position: relative; display: block; width: 132px; height: 4px; overflow: hidden; border-radius: 9px; background: hsl(var(--foreground) / .1); }

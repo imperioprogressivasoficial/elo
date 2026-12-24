@@ -1,0 +1,17 @@
+.m3-van { display: block; width: 100px; height: 100px; background: url(/mapa/van.webp) 0 0 / 600% 600% no-repeat; pointer-events: none; }
+.m3-lugar { position: relative; display: block; width: 56px; height: 56px; pointer-events: none; }
+.m3-lugar img { display: block; width: 100%; height: 100%; max-width: none; }
+.m3-lugar b { position: absolute; top: 0; left: 50%; display: grid; min-width: 22px; height: 22px; place-items: center; transform: translate(-50%, -15px); border: 2.5px solid #fff; border-radius: 99px; background: #0f8f80; padding: 0 5px; font: 700 12px/1 Inter, sans-serif; color: #fff; box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .5); }
+/* A van que anda, com o rosto de quem está a bordo em cima. */
+.m3-carro { z-index: 3; width: 128px; height: 128px; pointer-events: none; }
+.m3-carro .m3-van { width: 128px; height: 128px; }
+.m3-carro .m3-rosto { position: absolute; left: 50%; bottom: calc(50% + 34px); transform: translateX(-50%); }
+.m3-rosto { display: flex; align-items: center; border: 3px solid #fff; border-radius: 99px; background: #fff; box-shadow: 0 8px 18px -5px rgba(8, 28, 30, .55); }
+.m3-rosto::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.m3-rosto .face-avatar { position: relative; display: grid; width: 40px; height: 40px; font-size: 16px; box-shadow: none; }
+.m3-rosto .face-avatar + .face-avatar { margin-left: -12px; border: 2px solid #fff; }
+.m3-rosto em { font-style: normal; } .m3-rosto img { position: absolute; inset: 0; }
+.m3-rosto > b { padding: 0 9px 0 6px; font: 700 14px/1 Inter, sans-serif; color: #0b1f1e; }
+.fam-van .m3-van, .fl-van .m3-van { margin: -14px 0 -50px; }
+.fl-van { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.vi-m .m3-lugar { width: 52px; height: 52px; }

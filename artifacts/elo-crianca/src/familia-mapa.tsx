@@ -1,3 +1,4 @@
+import { lugar3d, rumoFinal, van3d, viraVan } from '@/mapa3d';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { useDark } from '@/tema';
@@ -36,23 +37,24 @@ function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { 
   const live = useRef({ list, pad, onKid, soVan }); live.current = { list, pad, onKid, soVan };
   const draw = () => {
     const ml = lib.current, m = map.current; if (!ml || !m) return;
-    const want = new Map<string, { at: [number, number]; html: string; cls: string; kid: number; label: string }>();
+    const want = new Map<string, { at: [number, number]; html: string; cls: string; kid: number; label: string; gira?: number }>();
     // Sem nenhum transporte na rua, o mapa fica limpo: nada de alfinetes soltos.
     const rodando = (v: Van | null) => !!v?.locationAt && Date.now() - new Date(v.locationAt).getTime() < 60_000, limpo = live.current.soVan && !live.current.list.some(x => rodando(x.van));
     for (const { kid, van, places } of limpo ? [] : live.current.list) {
       if (van?.lat != null && van.lng != null) {
         const id = `v${van.code}`; const on = !!van.locationAt && Date.now() - new Date(van.locationAt).getTime() < 60_000;
         const same = live.current.list.filter(x => x.van?.code === van.code);
-        if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>` });
+        if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>${van3d}`, gira: rumoFinal((van.trail ?? []).map(([a, b]) => [b, a] as [number, number])) ?? van.heading ?? 90 });
       }
-      for (const kind of ['home', 'school'] as const) { const p = places[kind]; if (p) want.set(`${kind}${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, { at: [p.lng, p.lat], cls: '', kid: kid.id, label: p.label, html: `<div class="pin"><span>${kind === 'home' ? HOME : SCHOOL}</span><em>${kind === 'home' ? 'Casa' : 'Escola'}</em></div>` }); }
+      for (const kind of ['home', 'school'] as const) { const p = places[kind]; if (p) want.set(`${kind}${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, { at: [p.lng, p.lat], cls: '', kid: kid.id, label: p.label, html: lugar3d(kind) }); }
     }
     for (const [id, x] of marks.current) if (!want.has(id)) { x.m.remove(); marks.current.delete(id); }
     for (const [id, w] of want) {
       let x = marks.current.get(id);
-      if (!x) { const el = document.createElement(w.cls ? 'button' : 'div'); el.addEventListener('click', () => live.current.onKid?.(w.kid)); x = { el, m: new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat(w.at).addTo(m) }; marks.current.set(id, x); if (w.cls) el.style.zIndex = '3'; }
+      if (!x) { const el = document.createElement(w.cls ? 'button' : 'div'); el.addEventListener('click', () => live.current.onKid?.(w.kid)); x = { el, m: new ml.Marker(w.cls ? { element: el, anchor: 'bottom' } : { element: el, offset: [0, -20] }).setLngLat(w.at).addTo(m) }; marks.current.set(id, x); if (w.cls) el.style.zIndex = '3'; }
       x.m.setLngLat(w.at); w.cls.split(' ').filter(Boolean).forEach(c => x!.el.classList.add(c)); if (!w.cls.includes('live')) x.el.classList.remove('live');
       x.el.setAttribute('aria-label', w.label); if (x.el.dataset.h !== w.html) { x.el.innerHTML = w.html; x.el.dataset.h = w.html; }
+      if (w.gira !== undefined) viraVan(x.el, w.gira);
     }
     const key = [...want.keys()].join('|');
     if (want.size && key !== fitted.current) { fitted.current = key; const b = new ml.LngLatBounds(); for (const w of want.values()) b.extend(w.at); m.fitBounds(b, { padding: live.current.pad ?? 80, maxZoom: 15, duration: 0 }); }
@@ -73,8 +75,6 @@ function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { 
   useEffect(draw, [list, pad?.bottom, pad?.left]);
   return <div className="map-bg absolute inset-0" data-testid="map-family"><div ref={box} className="h-full w-full" /></div>;
 }
-const icon = (d: string) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const HOME = icon('<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5h4v5"/>'), SCHOOL = icon('<path d="M2 9.5 12 4l10 5.5-10 5.5z"/><path d="M6 12v5c3 2.2 9 2.2 12 0v-5"/>');
 
 export function FamilyRows({ list, onKid }: { list: KidLive[]; onKid: (id: number) => void }) {
   const now = useNow(5000);

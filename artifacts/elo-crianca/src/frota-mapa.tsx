@@ -1,9 +1,10 @@
+import { van3d, viraVan } from '@/mapa3d';
 import { useEffect, useRef } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { isDark } from '@/trajeto';
 import { useDark } from '@/tema';
 
-export type FleetVan = { id: number; driverName: string; plate: string | null; live: boolean; lat: number | null; lng: number | null; onboard: number };
+export type FleetVan = { id: number; driverName: string; plate: string | null; live: boolean; lat: number | null; lng: number | null; heading?: number | null; onboard: number };
 const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 
 /** Todos os veículos em rota no mesmo mapa. O marcador mostra quantas crianças estão a bordo. */
@@ -14,7 +15,7 @@ function Inner({ vans, selected, onSelect }: Props) {
   const map = useRef<MlMap | null>(null);
   const lib = useRef<typeof import('maplibre-gl') | null>(null);
   const marks = useRef(new Map<number, { marker: Marker; el: HTMLButtonElement }>());
-  const fitted = useRef('');
+  const fitted = useRef(''), mexeu = useRef(false);
   const state = useRef({ vans, selected, onSelect });
   state.current = { vans, selected, onSelect };
 
@@ -31,16 +32,19 @@ function Inner({ vans, selected, onSelect }: Props) {
         marks.current.set(v.id, x);
       }
       x.marker.setLngLat([v.lng!, v.lat!]);
-      x.el.classList.add('fl-pin'); x.el.classList.toggle('on', state.current.selected === v.id);
+      x.el.classList.add('fl-van');
       x.el.setAttribute('aria-label', `${v.driverName}, ${v.onboard} a bordo`);
-      x.el.innerHTML = `<b>${v.onboard}</b><span>${esc(v.driverName)}</span>`;
+      x.el.innerHTML = `<span class="fl-pin ${state.current.selected === v.id ? 'on' : ''}"><b>${v.onboard}</b><span>${esc(v.driverName)}</span></span>${van3d}`; viraVan(x.el, v.heading ?? 90);
     }
     // Enquadra quando muda o conjunto de veículos em rota; depois respeita o que a pessoa moveu.
     const key = on.map(v => v.id).join(',');
-    if (on.length && key !== fitted.current) {
+    const fora = !mexeu.current && on.some(v => { const p = m.project([v.lng!, v.lat!]), c = m.getContainer(); return p.x < 40 || p.y < 60 || p.x > c.clientWidth - 40 || p.y > c.clientHeight - 30; });
+    if (key !== fitted.current) mexeu.current = false;
+    if (on.length && (fora || key !== fitted.current)) {
+      const novo = key !== fitted.current;
       fitted.current = key;
       const bounds = new ml.LngLatBounds(); on.forEach(v => bounds.extend([v.lng!, v.lat!]));
-      m.fitBounds(bounds, { padding: 90, maxZoom: 15, duration: 0 });
+      m.fitBounds(bounds, { padding: 90, maxZoom: 15, duration: novo ? 0 : 900 });
     }
   };
 
@@ -54,7 +58,7 @@ function Inner({ vans, selected, onSelect }: Props) {
       m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
       m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
       m.on('click', () => state.current.onSelect(null));
-      map.current = m; draw();
+      map.current = m; m.on('dragstart', () => { mexeu.current = true; }); draw();
     })().catch(() => undefined);
     return () => { dead = true; marks.current.clear(); map.current?.remove(); map.current = null; };
   }, []);

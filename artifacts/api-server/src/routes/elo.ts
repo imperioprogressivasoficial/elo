@@ -108,7 +108,7 @@ import {
   verifyPassword,
 } from "../lib/auth";
 import { objectStorage } from "./storage";
-import { sendPush, vapidPublicKey } from "../lib/push";
+import { passoDaViagem, sendPush, vapidPublicKey } from "../lib/push";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
@@ -232,6 +232,14 @@ export async function addNotification(userId: number, title: string, message: st
   const people = await db.select({ id: usersTable.id, prefs: usersTable.notifyPrefs }).from(usersTable).where(inArray(usersTable.id, family));
   const prefsOf = new Map(people.map((person) => [person.id, person.prefs ?? {}]));
   const recipients = family.filter((id) => !group || prefsOf.get(id)?.[group] !== false);
+  // Avisos da mesma viagem ocupam um cartão só no celular, com a foto da criança e a van andando na barra.
+  const passo = passoDaViagem(title);
+  let viagem: { tag?: string; passo?: number; foto?: string } = {};
+  if (passo) {
+    const kids = await db.select({ id: childrenTable.id, name: childrenTable.name, nick: childrenTable.preferredName, photo: childrenTable.photoUrl }).from(childrenTable).where(inArray(childrenTable.familyId, family));
+    const kid = kids.sort((a, b) => (b.nick || b.name).length - (a.nick || a.name).length).find((k) => `${title} ${message}`.includes(k.nick || k.name));
+    viagem = { passo, ...(kid && { tag: `viagem:${kid.id}` }), ...(kid?.photo && { foto: kid.photo.startsWith("/objects/") ? `/api/storage${kid.photo}` : kid.photo }) };
+  }
   await Promise.all(recipients.map(async (recipientId) => {
     const duplicate = await db.select({ id: notificationsTable.id })
       .from(notificationsTable)
@@ -250,7 +258,7 @@ export async function addNotification(userId: number, title: string, message: st
     await db.insert(notificationsTable).values({ userId: recipientId, eventKey: eventKey ?? null, title, message, type, link: link ?? null });
     if (prefsOf.get(recipientId)?.push !== false) {
       const url = link ?? (type === "van" || type === "trip" || type === "missed" || type === "onboard" ? "/trajeto" : "/notificacoes");
-      sendPush(recipientId, { title, body: message, url, tag: eventKey ?? type }).catch(() => {});
+      sendPush(recipientId, { title, body: message, url, tag: eventKey ?? type, ...viagem }).catch(() => {});
     }
   }));
 }
@@ -2025,7 +2033,10 @@ async function tripAlerts(van: typeof vansTable.$inferSelect, pos: Point, speed:
     // A van passou pelo ponto e a pulseira não foi lida: avisa a família.
     const key = `${kid.id}:${date}:${period}`;
     if (!pickup) { nearStop.delete(key); continue; }
-    if (d <= 150) nearStop.set(key, Date.now());
+    if (d <= 150) {
+      if (!nearStop.has(key)) await addNotification(kid.familyId, dest === "home" ? `A van chegou para buscar ${label}` : `A van chegou para buscar ${label} na escola`, `${van.driverName} está ${dest === "home" ? "na porta" : "na porta da escola"} desde ${time}.`, "van", `naporta:${key}`);
+      nearStop.set(key, Date.now());
+    }
     else if (nearStop.has(key) && d >= 500) {
       nearStop.delete(key);
       await addNotification(kid.familyId, `A van passou e ${label} não embarcou`, `${van.driverName} passou pelo ponto${dest === "school" ? " na escola" : ""} às ${time} sem leitura da pulseira.`, "missed", `naoembarcou:${key}`);

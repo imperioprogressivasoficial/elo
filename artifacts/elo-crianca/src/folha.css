@@ -50,5 +50,5 @@
 .novo { display: flex; min-height: 56px; width: 100%; align-items: center; justify-content: center; gap: 9px; margin-top: 14px; border: 2px dashed rgba(20, 163, 147, .55); border-radius: 20px; font-size: 16px; font-weight: 700; color: #0a7568; transition: transform .16s; } .novo:active { transform: scale(.98); } .dark .novo { color: #6fe0d1; }
 .end-h > em { flex: none; font-size: 14px; font-style: normal; color: hsl(var(--foreground) / .7); }
 @media (min-width: 768px) { .fol-c { border-radius: 26px; padding-bottom: 0; } }
-@media (min-width: 1024px) { .avs { bottom: 36px; } }
+@media (min-width: 744px) and (min-height: 500px) { .avs { bottom: 36px; } }
 @media (prefers-reduced-motion: reduce) { .fol, .fol-c, .cal, .vi-g, .avs { animation: none; } }

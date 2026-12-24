@@ -296,10 +296,13 @@ export function DriverPage() {
   const full = !!info && info.trusted !== false && !helper;
   const tab = full && TABS.some(([id]) => id === aba) ? aba : '';
   useEffect(() => { if (tab) { camera.stop(); nfc.stop(); } window.scrollTo({ top: 0 }); }, [tab]);
-  const menu = <nav className="dr-top" aria-label="Transporte">{TABS.map(([id, label, Icon]) => <Link key={id} href={`/motorista/${code}${id ? `/${id}` : ''}`} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} data-testid={`top-${id || 'inicio'}`}><Icon size={18} />{label}</Link>)}</nav>;
+  const menu = <aside className="app-side"><div className="mb-6 px-2.5"><Logo label="Transporte" href={`/motorista/${code}`} alfa /></div>
+    <nav aria-label="Transporte">{TABS.map(([id, label, Icon]) => <Link key={id} href={`/motorista/${code}${id ? `/${id}` : ''}`} className={`app-link ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} data-testid={`top-${id || 'inicio'}`}><Icon size={20} />{label}</Link>)}</nav>
+    <div className="mt-auto pt-6"><ThemeSwitch texto /></div></aside>;
 
   return <div className={`dr min-h-[100dvh] bg-background px-5 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground ${full ? 'dr-full' : 'pb-10'}`}>
-    <header className={`mx-auto mb-5 flex items-center justify-between gap-3 ${full ? 'dr-wide' : 'max-w-md'}`}><span className="flex items-center gap-2"><Logo label="Transporte" href={`/motorista/${code}`} alfa /></span>{full && menu}{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</header>
+    <header className={`mx-auto mb-5 flex items-center justify-between gap-3 ${full ? 'dr-wide' : 'max-w-md'}`}><span className="logo-dr flex items-center gap-2"><Logo label="Transporte" href={`/motorista/${code}`} alfa /></span>{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</header>
+    {full && menu}
     {full && <TabBar className="dr-tabs" label="Transporte" active={TABS.findIndex(([id]) => id === tab)} items={TABS.map(([id, label, Icon]) => ({ href: `/motorista/${code}${id ? `/${id}` : ''}`, label, test: `drv-${id || 'inicio'}`, icon: () => <Icon size={24} /> }))} />}
     {tab && sharing && <Link href={`/motorista/${code}`} className="dr-wide dr-on"><span className="live-dot h-2.5 w-2.5 rounded-full bg-[#30d158]" />Trajeto em andamento<ChevronRight size={17} className="ml-auto" /></Link>}
     {(tab === 'resumo' || tab === 'carteira') && info && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}>{tab === 'resumo' ? <DriverSummary code={code} /> : <DriverWallet code={code} driverName={info.van.driverName} />}</Suspense></div>}

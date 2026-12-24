@@ -10,6 +10,7 @@ import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Sh
 import { esquecerRecentes } from '@/endereco';
 import { ViagemPage } from '@/viagem';
 import { bahiaToday, esquecerViagens, Face, TrajetoView, type Kid } from '@/trajeto';
+import { passoDaViagem } from '@/mapa3d';
 import { BandTapPage, DriverPage } from '@/driver';
 import { CrachaPage } from '@/equipe';
 import { EmbarquePage, PortariaPage } from '@/embarque';
@@ -104,12 +105,19 @@ function useBrowserNotificationFeed(notifications?: Aviso[]) {
   }, [notifications]);
   return { fresh, dismiss: () => setFresh(null) };
 }
+/** A van andando na barra da viagem: saiu, chegando, a bordo, perto e chegou. */
+function Andamento({ passo }: { passo: number }) { return <span className="anda" style={{ '--p': passo / 5 } as React.CSSProperties} aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <u key={i} className={i <= passo ? 'on' : ''} />)}<i /></span>; }
 /** Faixa que desce quando um aviso chega com o app aberto, junto com o som. */
 function AvisoNaTela({ item, onClose }: { item: Aviso | null; onClose: () => void }) {
-  const [, go] = useLocation();
+  const [, go] = useLocation(), { data: criancas } = useListChildren({ query: { queryKey: getListChildrenQueryKey(), enabled: !!item } });
   if (!item) return null;
   const to = item.link || (/van|embarcou/i.test(item.title) ? '/trajeto' : '/notificacoes');
-  return <button key={item.id} className="aviso-tela" onClick={() => { onClose(); go(to); }} data-testid="aviso-tela"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-gradient-to-br from-[#0AD3CB] to-[#03A8A2] text-white"><EloSymbol className="h-[13px] w-auto" /></span><span className="min-w-0 flex-1"><b>{item.title}</b><small>{item.message}</small></span></button>;
+  const passo = passoDaViagem(item.title), kid = passo ? criancas?.find(c => `${item.title} ${item.message}`.includes(c.preferredName || c.name)) : undefined;
+  return <button key={item.id} className="aviso-tela" onClick={() => { onClose(); go(to); }} data-testid="aviso-tela">
+    {kid ? <Face kid={kid} size={46} /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-gradient-to-br from-[#0AD3CB] to-[#03A8A2] text-white"><EloSymbol className="h-[13px] w-auto" /></span>}
+    <span className="min-w-0 flex-1"><b>{item.title}</b><small>{item.message}</small></span>
+    {passo && <Andamento passo={passo} />}
+  </button>;
 }
 
 /** As telas de dentro já nascem na moldura (Moldura, lá embaixo). Fica para quem recebe AppShell por fora. */

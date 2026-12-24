@@ -1,14 +1,12 @@
-/* App do motorista: menu embaixo no celular, em cima no computador. */
+/* App do motorista: menu embaixo no celular, na lateral no tablet e no computador. */
 .dr-wide { width: 100%; max-width: 1080px; margin-inline: auto; }
 .dr-full { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
-.dr-top { display: none; }
 .dr-on { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; border-radius: 16px; background: #0b1f1e; padding: 12px 16px; font-size: 14.5px; font-weight: 600; color: #fff; }
-@media (min-width: 900px) {
+@media (min-width: 744px) and (min-height: 500px) {
   .tb.dr-tabs { display: none; }
-  .dr-full { padding-bottom: 48px; }
-  .dr-top { display: flex; gap: 4px; border-radius: 15px; background: hsl(var(--foreground) / .06); padding: 4px; }
-  .dr-top a { display: flex; align-items: center; gap: 8px; border-radius: 11px; padding: 9px 16px; font-size: 14.5px; font-weight: 600; color: hsl(var(--foreground) / .74); }
-  .dr-top .on { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 3px rgba(11, 31, 30, .16); }
+  .dr-full { padding: calc(env(safe-area-inset-top) + 24px) 28px 48px calc(var(--lado) + 28px); }
+  .dr-full > header { justify-content: flex-end; }
+  .dr-full > header .logo-dr { display: none; }
 }
 
 /* Como ler a pulseira: QR Code ou NFC, com a pastilha deslizando */

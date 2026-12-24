@@ -68,7 +68,7 @@
 
 .olho { position: absolute; right: 4px; top: 50%; display: grid; width: 44px; height: 44px; place-items: center; transform: translateY(-50%); color: hsl(var(--foreground) / .66); }
 .soc { position: relative; display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; background: hsl(var(--card)); box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .16); font-size: 16px; font-weight: 600; } .soc:active { transform: scale(.985); } .soc.falta { opacity: .62; } .soc em { flex: none; border-radius: 99px; background: hsl(var(--foreground) / .1); padding: 4px 8px; font-size: 12px; font-style: normal; }
-@media (min-width: 1024px) {
+@media (min-width: 744px) and (min-height: 500px) {
   .topo-in { height: 66px; padding-left: 32px; padding-right: 32px; } .topo .logo-topo { display: none; }
   .sino { left: auto; right: 32px; top: 70px; width: 420px; }
   .pg { animation-duration: .18s; } .pgs { --dx: 0 !important; }

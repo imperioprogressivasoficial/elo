@@ -1,13 +1,14 @@
+import { lugar3d, rostos3d, van3d, viraVan } from '@/mapa3d';
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, QrCode, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { telHref } from '@/ficha';
-import { api, isDark } from '@/trajeto';
+import { api, isDark, photoSrc } from '@/trajeto';
 import './rota.css';
 
 export type Fix = { lat: number; lng: number; heading: number | null; speed: number | null };
-export type RouteKid = { id: number; name: string; last: { type: 'board' | 'alight'; time: string } | null; ficha?: { phone?: string | null; allergies?: string | null } | null };
+export type RouteKid = { id: number; name: string; photoUrl?: string | null; last: { type: 'board' | 'alight'; time: string } | null; ficha?: { phone?: string | null; allergies?: string | null } | null };
 type LL = [number, number];
 type Stop = { key: string; kind: 'home' | 'school'; lat: number; lng: number; label: string; kids: { id: number; name: string; action: 'board' | 'alight'; unit?: string | null }[]; spot?: string | null; gate?: { name: string; status: string; byName: string | null; time: string | null } | null; seconds: number | null; meters: number | null };
 type Step = { leg: number; text: string; type: string; modifier: string | null; street: string; at: LL };
@@ -109,7 +110,10 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
   const lib = useRef<typeof import('maplibre-gl') | null>(null);
   const car = useRef<Marker | null>(null);
   const pins = useRef<Marker[]>([]);
-  const ready = useRef(false);
+  const ready = useRef(false), rumoVan = useRef(0), aBordo = useRef('');
+  // Rosto de quem está a bordo, em cima da van.
+  const rostos = rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })));
+  useEffect(() => { aBordo.current = rostos; const el = car.current?.getElement(); if (!el) return; el.querySelector('.m3-rosto')?.remove(); el.insertAdjacentHTML('beforeend', rostos); }, [rostos]);
   const draw = useCallback(() => {
     const m = map.current, ml = lib.current; if (!m || !ml || !ready.current) return;
     const { line: l, along: at } = live.current;
@@ -121,8 +125,8 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
   }, []);
   const place = useCallback((point: LL, heading: number, ms: number) => {
     const m = map.current, ml = lib.current; if (!m || !ml) return;
-    if (!car.current) { const el = document.createElement('div'); el.className = 'rt-car'; el.innerHTML = '<svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="18.5" fill="#0f9d8d"/><path d="M24 11.5 34 34l-10-5-10 5z" fill="#fff"/></svg>'; car.current = new ml.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([point[1], point[0]]).addTo(m); }
-    car.current.setLngLat([point[1], point[0]]).setRotation(heading);
+    if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; el.innerHTML = van3d + aBordo.current; car.current = new ml.Marker({ element: el }).setLngLat([point[1], point[0]]).addTo(m); }
+    car.current.setLngLat([point[1], point[0]]); rumoVan.current = heading; viraVan(car.current.getElement(), heading - m.getBearing());
     if (live.current.free) return;
     const h = m.getContainer().clientHeight;
     m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: 52, zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
@@ -137,6 +141,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
       const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: s ? [s.lng, s.lat] : [-38.5014, -12.9714], zoom: 15.5, attributionControl: false });
       m.addControl(new ml.AttributionControl({ compact: true }), 'top-left');
       map.current = m;
+      m.on('rotate', () => { if (car.current) viraVan(car.current.getElement(), rumoVan.current - m.getBearing()); });
       m.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) setFree(true); });
       m.once('load', () => {
         const none = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as never;
@@ -156,7 +161,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
     const paint = () => {
       const m = map.current, ml = lib.current; if (!m || !ml || !ready.current) return;
       pins.current.forEach(p => p.remove());
-      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = `rt-pin ${s.kind}${i ? '' : ' next'}`; el.textContent = String(i + 1); return new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat([s.lng, s.lat]).addTo(m); });
+      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = 'rt-lugar'; el.innerHTML = lugar3d(s.kind === 'school' ? 'school' : 'home', `<b>${i + 1}</b>`); return new ml.Marker({ element: el, offset: [54, -14] }).setLngLat([s.lng, s.lat]).addTo(m); });
       draw();
       const p = plan?.start; if (p && line.coords.length > 1) place(line.coords[0], pointAt(line, 0).heading, 600);
     };

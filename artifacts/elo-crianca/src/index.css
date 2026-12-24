@@ -4,6 +4,8 @@
 
 
 @custom-variant dark (&:is(.dark *));
+/* Tablet e computador: menu na lateral. Celular, em pé ou deitado: barra embaixo. */
+@custom-variant lado (@media (min-width: 744px) and (min-height: 500px));
 
 @theme inline {
   --color-background: hsl(var(--background));

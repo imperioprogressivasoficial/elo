@@ -72,7 +72,7 @@ export function Paginas({ telas, inteiras, children }: { telas: Record<string, R
     if (!mesma) window.scrollTo(0, volta || aba ? rolagem.current.get(path) ?? 0 : 0);
   }, [path, aba]);
   const inteira = inteiras.test(path);
-  return <div className={`pgs ${inteira ? '' : 'mx-auto max-w-[1180px] px-5 pb-36 pt-3 md:px-8 md:pt-6 lg:pb-16'}`} data-dir={dir.current}>
+  return <div className={`pgs ${inteira ? '' : 'mx-auto max-w-[1180px] px-5 pb-36 pt-3 md:px-8 md:pt-6 lado:pb-16'}`} data-dir={dir.current}>
     {nomes.filter(n => montadas.current.has(n)).map(n => <Aba key={n} Tela={telas[n]} on={n === aba} />)}
     {!aba && <div key={`${path.split('/')[1]}:${fundo(path)}`} className={inteira ? 'pg-mapa' : 'pg'}>{children}</div>}
   </div>;

@@ -9,6 +9,7 @@ import { useVoltar } from '@/casca';
 import { LinhaRota, NotaParadas, rotaNoMapa, useRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
+import { lugar3d, rostos3d, rumo, rumoFinal, van3d, viraVan } from '@/mapa3d';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
@@ -118,9 +119,9 @@ type MapApi = { update: (state: MapState) => void; recenter: () => void; resize:
 
 const HOME_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5h4v5"/></svg>';
 const SCHOOL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5 12 4l10 5.5-10 5.5z"/><path d="M6 12v5c3 2.2 9 2.2 12 0v-5"/></svg>';
-/** Alfinete de casa ou escola, no estilo dos pontos de partida e chegada dos apps de mobilidade. */
-function pinHtml(kind: 'home' | 'school', active: boolean) {
-  return `<div class="pin ${active ? 'pin-on' : ''}"><span>${kind === 'home' ? HOME_SVG : SCHOOL_SVG}</span><em>${kind === 'home' ? 'Casa' : 'Escola'}</em></div>`;
+/** Casa ou escola em 3D. */
+function pinHtml(kind: 'home' | 'school') {
+  return lugar3d(kind);
 }
 type Opts = { onDrag: () => void; inset: () => number; interactive: boolean; centro?: [number, number] };
 
@@ -178,7 +179,7 @@ function googleMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       update({ van, kid, places, route }) {
         for (const kind of ['home', 'school'] as const) {
           const place = places?.[kind];
-          pins[kind].el.innerHTML = place ? pinHtml(kind, route?.to === kind) : '';
+          pins[kind].el.innerHTML = place ? pinHtml(kind) : '';
           pins[kind].pos = place ? new g.maps.LatLng(place.lat, place.lng) : null; pins[kind].draw();
         }
         const plan = (route?.coords ?? []).map(([lat, lng]) => ({ lat, lng }));
@@ -257,11 +258,11 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
-  const pins = { home: new ml.Marker({ element: pinNodes.home, anchor: 'bottom' }), school: new ml.Marker({ element: pinNodes.school, anchor: 'bottom' }) };
+  const pins = { home: new ml.Marker({ element: pinNodes.home, offset: [0, -20] }), school: new ml.Marker({ element: pinNodes.school, offset: [0, -20] }) };
   const pinOn = { home: false, school: false };
   let stopMarks: { remove: () => void }[] = []; let stopKey = '';
   const node = document.createElement('div');
-  node.className = 'face-ml';
+  node.className = 'm3-carro';
   const marker = new ml.Marker({ element: node, anchor: 'center' });
   let added = false; let follow = true; let html = '';
   let cur: LL | null = null; let raf = 0;
@@ -289,6 +290,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       while (i < path.length - 1 && lengths[i] < goal) i++;
       const seg = lengths[i] - lengths[i - 1];
       const f = seg > 0 ? Math.min(1, Math.max(0, (goal - lengths[i - 1]) / seg)) : 1;
+      if (seg > 1) viraVan(node, rumo(path[i - 1], path[i]));
       cur = [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * f, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f];
       marker.setLngLat(cur);
       draw([...coords.slice(0, base + 1), ...path.slice(1, i), cur]);
@@ -326,7 +328,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       for (const kind of ['home', 'school'] as const) {
         const place = places?.[kind];
         if (place) {
-          pinNodes[kind].innerHTML = pinHtml(kind, next?.to === kind && next.kind === 'live');
+          pinNodes[kind].innerHTML = pinHtml(kind);
           pins[kind].setLngLat([place.lng, place.lat]);
           if (!pinOn[kind]) { pins[kind].addTo(map); pinOn[kind] = true; }
         } else if (pinOn[kind]) { pins[kind].remove(); pinOn[kind] = false; }
@@ -338,8 +340,8 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       if (!coords.length && van?.lat != null && van.lng != null) coords.push([van.lng, van.lat]);
       if (!coords.length) { if (first) { view(0); first = false; } else if (follow) view(1200); return; }
       const end = coords[coords.length - 1];
-      const face = faceHtml(kid);
-      if (face !== html) { node.innerHTML = face; html = face; }
+      const face = `${van3d}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
+      if (face !== html) { node.innerHTML = face; html = face; viraVan(node, rumoFinal(coords) ?? van?.heading ?? 90); }
       if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
       if (cur && meters(cur, end) > 0.5) glide(coords); else draw(coords);
       if (follow) {
@@ -458,18 +460,18 @@ export function TrajetoView() {
 
 function FamilyView({ kids, onKid }: { kids: Kid[]; onKid: (id: number) => void }) {
   const list = useFamilyLive(kids);
-  const wide = window.matchMedia('(min-width: 1024px)').matches;
+  const wide = window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden" data-testid="view-todos">
     <FamilyMap list={list ?? []} onKid={onKid} soVan pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
     <KidBar kids={kids} active={null} onKid={onKid} onAll={() => {}} />
-    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos no mapa</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
+    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos no mapa</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
   </div>;
 }
 function KidBar({ kids, active, onKid, onAll }: { kids: Kid[] | undefined; active: number | null; onKid: (id: number) => void; onAll?: () => void }) {
   const voltar = useVoltar();
   const chip = (on: boolean) => `glass flex h-11 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-[15px] font-semibold transition ${on ? '!bg-foreground text-background' : 'text-foreground'}`;
-  return <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-6 lg:pt-6"><div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-    <button onClick={voltar} className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Voltar" data-testid="button-mapa-voltar"><ArrowLeft size={21} /></button>
+  return <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-[max(14px,env(safe-area-inset-top))] lado:px-6 lado:pt-6"><div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+    <button onClick={voltar} className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full lado:hidden" aria-label="Voltar" data-testid="button-mapa-voltar"><ArrowLeft size={21} /></button>
     {onAll && <button onClick={onAll} aria-pressed={active === null} className={`${chip(active === null)} !pl-4`} data-testid="button-child-todos">Todos</button>}
     {kids?.map(item => <button key={item.id} onClick={() => onKid(item.id)} aria-pressed={item.id === active} className={chip(item.id === active)} data-testid={`button-child-${item.id}`}><Face kid={item} size={32} />{kidName(item)}</button>)}
   </div></div>;
@@ -486,13 +488,13 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   useEffect(() => { if (childId) sessionStorage.setItem('elo.kid', String(childId)); }, [childId]);
   const { van, events, places, route, reload } = useChildVan(childId);
   const now = useNow();
-  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches);
   const [away, setAway] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   const [inset, setInset] = useState(320);
   useEffect(() => {
     if (!sheet.current) return;
-    const wide = window.matchMedia('(min-width: 1024px)');
+    const wide = window.matchMedia('(min-width: 1024px) and (min-height: 500px)');
     const ro = new ResizeObserver(() => setInset(wide.matches ? 40 : (sheet.current?.offsetHeight ?? 320) + 8));
     ro.observe(sheet.current);
     return () => ro.disconnect();
@@ -531,7 +533,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
 
     {away && (van || places.home || places.school) && <button onClick={recenter} className="recenter glass absolute right-4 z-20 grid h-12 w-12 place-items-center rounded-full" style={{ bottom: inset + 14 }} aria-label="Centralizar no transporte" data-testid="button-recenter"><LocateFixed size={20} /></button>}
 
-    <div ref={sheet} className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+104px)]" data-testid="sheet-van">
+    <div ref={sheet} className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]" data-testid="sheet-van">
       <button onClick={() => setOpen(v => !v)} className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-foreground/20" aria-label={open ? 'Recolher' : 'Expandir'} />
 
       {van === undefined && childId !== null && <div className="space-y-3 py-2"><div className="skeleton h-6 w-2/3 rounded-lg" /><div className="skeleton h-4 w-1/2 rounded-lg" /></div>}

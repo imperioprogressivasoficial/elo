@@ -24,8 +24,20 @@ export async function vapidPublicKey() {
   return (await vapidKeys()).publicKey;
 }
 
+/** Em que ponto da viagem o aviso está: 1 saiu, 2 chegando para buscar, 3 a bordo, 4 perto do destino, 5 chegou. */
+export function passoDaViagem(title: string): number | null {
+  if (/não /i.test(title)) return null;
+  if (/^A van de .+ saiu/i.test(title)) return 1;
+  if (/^A van (está chegando|chegou)/i.test(title)) return 2;
+  if (/^A van de .+ chegou na escola/i.test(title)) return 4;
+  if (/ desembarcou /i.test(title)) return 5;
+  if (/ embarcou /i.test(title)) return 3;
+  if (/ está chegando (em casa|na escola)/i.test(title)) return 4;
+  return null;
+}
+
 /** Manda o aviso para todos os celulares da pessoa. Celular que saiu (404/410) é removido. */
-export async function sendPush(userId: number, payload: { title: string; body: string; url?: string; tag?: string }) {
+export async function sendPush(userId: number, payload: { title: string; body: string; url?: string; tag?: string; passo?: number; foto?: string }) {
   const subs = await db.select().from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, userId));
   if (!subs.length) return;
   const keys = await vapidKeys();

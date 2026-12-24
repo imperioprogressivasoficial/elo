@@ -1,3 +1,4 @@
+import { lugar3d } from '@/mapa3d';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,8 +24,6 @@ type Ponto = { lat: number; lng: number };
 export const nomeViagem = (s: 'ida' | 'volta') => (s === 'ida' ? 'Ida para a escola' : 'Volta para casa');
 export const Estrelas = ({ n }: { n: number }) => <span className="est-m" role="img" aria-label={`${n} de 5 estrelas`}>{[1, 2, 3, 4, 5].map(i => <Star key={i} className={i <= n ? 'on' : ''} />)}</span>;
 
-const svg = (d: string) => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const CASA = svg('<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/>'), ESCOLA = svg('<path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11.500V17c3 2.500 9 2.500 12 0v-5.500"/>');
 /** O caminho que a van fez com a criança. Sem o caminho gravado, ficam só os pontos que existem. */
 function Mapa({ de, ate, ida, path, solto = false }: { de: Ponto | null; ate: Ponto | null; ida: boolean; path: [number, number][] | null; solto?: boolean }) {
   const box = useRef<HTMLDivElement>(null), dark = useDark();
@@ -43,7 +42,7 @@ function Mapa({ de, ate, ida, path, solto = false }: { de: Ponto | null; ate: Po
         m.addSource('cam', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: path.map(([a, o]) => [o, a]) } } });
         for (const [id, w, c] of [['cam-b', 9, dark ? '#0b1f1e' : '#ffffff'], ['cam-l', 5, '#12a392']] as const) m.addLayer({ id, type: 'line', source: 'cam', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c, 'line-width': w } });
       });
-      for (const [p, casa] of [[de, ida], [ate, !ida]] as const) if (p) { const el = document.createElement('div'); el.className = `vi-p ${casa ? 'casa' : 'escola'}`; el.innerHTML = casa ? CASA : ESCOLA; new ml.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m); }
+      for (const [p, casa] of [[de, ida], [ate, !ida]] as const) if (p) { const el = document.createElement('div'); el.className = 'vi-m'; el.innerHTML = lugar3d(casa ? 'home' : 'school'); new ml.Marker({ element: el, offset: [0, -10] }).setLngLat([p.lng, p.lat]).addTo(m); }
     })().catch(() => undefined);
     return () => { dead = true; map?.remove(); };
   }, [dark, solto, de?.lat, de?.lng, ate?.lat, ate?.lng, path]); // eslint-disable-line react-hooks/exhaustive-deps

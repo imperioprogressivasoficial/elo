@@ -35,9 +35,6 @@
 .rt-note { display: flex; gap: 8px; border-radius: 16px; padding: 12px 14px; font-size: 14px; background: #fff4dc; color: #7a4b00; }
 .rt-note:not(:has(svg)) { display: block; }
 .dark .rt-note { background: #3a2a08; color: #ffd58a; }
-.rt-pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: #fff; font-size: 14px; font-weight: 800; background: #0f9d8d; border: 3px solid #fff; box-shadow: 0 6px 14px -4px rgba(0, 0, 0, .5); }
-.rt-pin.school { background: #14343a; }
-.rt-car { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
 @media (max-height: 640px) { .rt-side { bottom: calc(env(safe-area-inset-bottom) + 200px); } .rt-turn .ic { width: 48px; height: 48px; } .rt-turn b { font-size: 23px; } }
 .rt .maplibregl-ctrl-top-left { top: auto; bottom: calc(env(safe-area-inset-bottom) + 220px); z-index: 1; }
 .rt .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: 0 0 0 12px; }

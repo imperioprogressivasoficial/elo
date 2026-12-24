@@ -75,24 +75,34 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-/* Avisos no celular (Web Push): o servidor manda { title, body, url, tag }. */
+/* A foto exige a sessão da família, então vai junto como dado. Demorou ou falhou: usa o ícone do ELO. */
+function foto(url) {
+  if (!url || !String(url).startsWith('/')) return Promise.resolve('');
+  const pega = fetch(url, { credentials: 'include' }).then((r) => (r.ok && r.headers.get('content-type').startsWith('image/') ? r.blob() : null)).then((b) => (b && b.size < 1500000 ? new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }) : '')).catch(() => '');
+  return Promise.race([pega, new Promise((ok) => setTimeout(() => ok(''), 2500))]);
+}
+
+/* Avisos no celular (Web Push): o servidor manda { title, body, url, tag, passo, foto }. */
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
   const title = data.title || 'ELO Criança';
   // App aberto na tela: ele busca o aviso na hora e toca o som próprio do ELO.
   const tell = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: 'elo-aviso', tag: data.tag })));
-  event.waitUntil(Promise.all([tell, self.registration.showNotification(title, {
+  // Aviso da viagem: foto da criança, barra com a van no ponto certo e botão para o mapa.
+  event.waitUntil(Promise.all([tell, foto(data.foto).then((icon) => self.registration.showNotification(title, {
     body: data.body || '',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: icon || '/icon-192.png',
+    badge: '/avisos/selo.png',
+    image: data.passo ? `/avisos/${data.passo}.png` : undefined,
+    actions: data.passo && data.passo < 5 ? [{ action: 'mapa', title: 'Ver no mapa' }] : undefined,
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
     // Chamada de vídeo: fica na tela até a pessoa tocar e vibra como ligação.
     requireInteraction: String(data.url || '').startsWith('/chamada/'),
     vibrate: String(data.url || '').startsWith('/chamada/') ? [600, 250, 600, 250, 600, 250, 600] : undefined,
     data: { url: data.url || '/notificacoes' },
-  })]));
+  }))]));
 });
 
 self.addEventListener('notificationclick', (event) => {
