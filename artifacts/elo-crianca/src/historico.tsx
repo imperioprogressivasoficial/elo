@@ -35,7 +35,7 @@ function Cartao({ v, nota }: { v: Viagem; nota?: number }) {
     <div className="his-d"><small>{MES.format(data(v.dia)).replace('.', '')}.</small><b>{data(v.dia).getUTCDate()}</b></div>
     <Link href={`/rotina/viagem/${id}`} className="his-c" onPointerDown={() => void qc.prefetchQuery({ queryKey: ['viagem', id], queryFn: () => api(`/viagens/${id}`), staleTime: 10_000 })}>
       <span className="flex gap-4"><span className="his-f"><img src="/objetos/van.webp" alt="" loading="lazy" /><Face kid={v.kid} size={32} /></span>
-        <span className="min-w-0 flex-1 self-center"><small className="block truncate text-[15px] tabular-nums text-foreground/75">{kidName(v.kid)} • {hora(v)}</small><b className="block text-[18.5px] leading-tight tracking-[-.025em]">{nomeViagem(v.sentido)}</b><small className="mt-1 flex items-center gap-2 text-[15px] text-foreground/75"><i className={`ponto ${s.c}`} /><span className="truncate">{s.t}</span></small></span></span>
+        <span className="hist-t min-w-0 flex-1 self-center"><small className="block truncate text-[15px] tabular-nums text-foreground/75">{kidName(v.kid)} • {hora(v)}</small><b className="block text-[18.5px] leading-tight tracking-[-.025em]">{nomeViagem(v.sentido)}</b><small className="mt-1 flex items-center gap-2 text-[15px] text-foreground/75"><i className={`ponto ${s.c}`} /><span className="truncate">{s.t}</span></small></span></span>
       <span className="mt-3.5 flex items-center gap-3"><span className="pil">Abrir<ArrowRight size={17} /></span>{nota && <Estrelas n={nota} />}</span>
     </Link></div>;
 }

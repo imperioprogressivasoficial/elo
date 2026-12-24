@@ -16,3 +16,10 @@
 .leitura button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-size: 15.5px; font-weight: 600; transition: color .2s; }
 .leitura button[aria-pressed=true] { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .leitura::before { transition: none; } }
+
+/* Celulares estreitos: topo e seletores cabem em uma linha, sem cortar. */
+@media (max-width: 374px) {
+  .logo-dr { zoom: .86; }
+  .leitura button { font-size: 13.5px; gap: 5px; padding-inline: 6px; white-space: nowrap; }
+  .leitura button svg { width: 16px; height: 16px; flex: none; }
+}
