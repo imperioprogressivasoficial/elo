@@ -73,7 +73,7 @@ export function HomePage() {
   const falta = lista.get(kid.id)?.tom === 'falta';
   const casa = places.home ?? family?.find(f => f.places.home)?.places.home ?? null;
   return <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-9">
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <Quem kids={kids} ativo={kid} lista={lista} onPick={setSelected} />
       <div>
         <button onClick={() => abrirMapa(kid.id)} className="where flex w-full items-center gap-3 rounded-full py-2 pl-5 pr-2 text-left" data-testid="link-where"><MapPin size={20} strokeWidth={2.3} className="shrink-0" /><span className="min-w-0 flex-1 truncate text-[17.5px] font-bold tracking-[-.02em]">Onde está {name}?</span><span className="where-btn flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[14px] font-semibold">{trip.live && <span className="ponto van !h-2 !w-2" />}Ver mapa</span></button>

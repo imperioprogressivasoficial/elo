@@ -26,6 +26,7 @@ import analiseRouter from "./analise";
 import desempenhoRouter from "./desempenho";
 import vivoRouter from "./vivo";
 import motoristaRouter from "./motorista";
+import identidadeRouter from "./identidade";
 
 const router: IRouter = Router();
 
@@ -56,6 +57,7 @@ router.use(analiseRouter);
 router.use(desempenhoRouter);
 router.use(vivoRouter);
 router.use(motoristaRouter);
+router.use(identidadeRouter);
 router.use(storageRouter);
 
 export default router;

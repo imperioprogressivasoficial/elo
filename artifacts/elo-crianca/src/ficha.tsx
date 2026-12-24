@@ -1,3 +1,4 @@
+import { Selo } from '@/selo';
 import { useEffect, useState } from 'react';
 import { Bus, Check, FileText, HeartPulse, Phone, School, TriangleAlert, X } from 'lucide-react';
 import { Button, Card, Field, SectionTitle } from '@/components/elo-ui';
@@ -80,10 +81,11 @@ export function FichaBody({ ficha, docs, onLight = false }: { ficha: Ficha | nul
 }
 
 /** Motorista: ficha da criança com ligação em um toque. */
-export function KidSheet({ kid, onClose }: { kid: { id: number; name: string; photoUrl?: string | null; ficha?: Ficha | null; documents?: { id: number; name: string; url?: string }[] }; onClose: () => void }) {
+export function KidSheet({ kid, onClose }: { kid: { id: number; name: string; photoUrl?: string | null; verified?: boolean; ficha?: Ficha | null; documents?: { id: number; name: string; url?: string }[] }; onClose: () => void }) {
   return <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 sm:items-center" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Ficha de ${kid.name}`} data-testid="kid-sheet">
     <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
       <div className="mb-4 flex items-center gap-3"><Face kid={kid} size={52} /><h3 className="min-w-0 flex-1 truncate text-[22px] font-bold">{kid.name}</h3><button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Fechar"><X size={18} /></button></div>
+      {kid.verified && <p className="-mt-1 mb-4"><Selo texto="Responsável com identidade verificada" /></p>}
       <FichaBody ficha={kid.ficha ?? null} docs={kid.documents ?? []} />
     </div>
   </div>;

@@ -68,7 +68,7 @@ export function KitSheet({ code, kit, demo, onChange, onClose }: { code: string;
 /** Página pública do crachá. É o que abre quando alguém aponta a câmera para o crachá do motorista. */
 export function CrachaPage() {
   const { badge = '' } = useParams<{ badge: string }>();
-  type B = { badge: string; driverName: string; photoUrl: string | null; plate: string | null; model: string | null; company: string | null; active: boolean; demo: boolean; url: string };
+  type B = { badge: string; driverName: string; photoUrl: string | null; plate: string | null; model: string | null; company: string | null; verified?: boolean; active: boolean; demo: boolean; url: string };
   const [b, setB] = useState<B | null>(null); const [error, setError] = useState(''); const [qr, setQr] = useState('');
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => { document.title = 'Crachá ELO'; api<B>(`/cracha/${badge}`).then(r => { setB(r); QRCode.toDataURL(r.url, { margin: 0, width: 480, color: { dark: '#0b1f1e', light: '#ffffff' } }).then(setQr); }).catch(e => setError((e as Error).message)); }, [badge]);
@@ -82,7 +82,7 @@ export function CrachaPage() {
       <dl>{b.plate && <div><dt>Placa</dt><dd>{b.plate}</dd></div>}{b.model && <div><dt>Veículo</dt><dd>{b.model}</dd></div>}</dl>
       <div className="cr-qr">{qr && <img src={qr} alt="QR Code do crachá" />}<p>Aponte a câmera para conferir</p></div>
     </div>
-    <p className={`cr-ok ${b.active ? '' : 'off'}`}>{b.active ? <><BadgeCheck size={19} />{b.demo ? 'Crachá de demonstração' : 'Motorista cadastrado no ELO'}</> : 'Cadastro pausado'}</p>
+    <p className={`cr-ok ${b.active ? '' : 'off'}`}>{b.active ? <><BadgeCheck size={19} />{b.demo ? 'Crachá de demonstração' : b.verified ? 'Identidade verificada pelo ELO' : 'Motorista cadastrado no ELO'}</> : 'Cadastro pausado'}</p>
     <div className="cr-act"><button onClick={() => window.print()}><Printer size={18} />Imprimir</button>{'share' in navigator && <button onClick={() => navigator.share({ title: 'Crachá ELO', url: b.url }).catch(() => undefined)}><Share2 size={18} />Enviar</button>}</div></>}
   </div>;
 }

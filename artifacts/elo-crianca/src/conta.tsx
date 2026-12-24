@@ -2,7 +2,7 @@ import { saida } from '@/abertura';
 import { useEffect, useState } from 'react';
 import { Link, Redirect, useLocation, useParams, useSearch } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bus, CalendarClock, Check, ChevronDown, ChevronRight, CircleAlert, FileText, House, LogOut, Monitor, ScanLine, ShieldCheck, Smartphone, Tablet, UserRound, UsersRound } from 'lucide-react';
+import { BadgeCheck, Bus, CalendarClock, Check, ChevronDown, ChevronRight, CircleAlert, FileText, House, LogOut, Monitor, ScanLine, ShieldCheck, Smartphone, Tablet, UserRound, UsersRound } from 'lucide-react';
 import { getGetCurrentUserQueryKey, getListChildrenQueryKey, useGetCurrentUser, useListChildren } from '@workspace/api-client-react';
 import { useAtiva } from '@/ativa';
 import { desligarAvisos, estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
@@ -12,6 +12,7 @@ import { FotoGrande } from '@/crianca';
 import { SO_TRANSPORTE } from '@/foco';
 import { EloSymbol } from '@/components/brand';
 import { Folha } from '@/folha';
+import { Identidade } from '@/identidade';
 import { esquecerRecentes } from '@/endereco';
 import { MarcaApple, MarcaGoogle } from '@/marcas';
 import { tocar } from '@/som';
@@ -91,7 +92,7 @@ export function ContaPage() {
     <Carteirinha me={me} cuidador={cuidador} />
     <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Bloco nome="ajuda" href="/ajuda" label="Ajuda" />{!cuidador && <Bloco nome="plano" href="/plano" label="Plano" />}<Bloco nome="avisos" href="/configuracoes/notificacoes" label="Notificações" /><Bloco nome="seguranca" href="/configuracoes/seguranca" label="Segurança" /></div>
     {!cuidador && <div className="mt-4 space-y-4"><TudoPronto /><Banners quais={['indique', 'pessoas']} /></div>}
-    <div className="mt-6"><Linha icon={UserRound} href="/configuracoes/dados" t="Meus dados" s="Nome, celular e e-mail" />{!cuidador && <><Linha icon={UsersRound} href="/pessoas" t="Pessoas" s="Quem mais acompanha" /><Linha icon={House} href="/enderecos" t="Lugares" s="Casa, escola e outros endereços" /></>}<Linha icon={ShieldCheck} href="/configuracoes/privacidade" t="Privacidade" s="Quem vê os dados da criança" />
+    <div className="mt-6"><Linha icon={UserRound} href="/configuracoes/dados" t="Meus dados" s="Nome, celular e e-mail" />{!cuidador && <><Linha icon={BadgeCheck} href="/configuracoes/identidade" t="Verificar identidade" s="Documento com foto e selfie" /><Linha icon={UsersRound} href="/pessoas" t="Pessoas" s="Quem mais acompanha" /><Linha icon={House} href="/enderecos" t="Lugares" s="Casa, escola e outros endereços" /></>}<Linha icon={ShieldCheck} href="/configuracoes/privacidade" t="Privacidade" s="Quem vê os dados da criança" />
       <button className="lin" onClick={() => void sair(qc, go)} data-testid="button-account-logout"><LogOut />Sair da conta</button></div>
   </div>;
 }
@@ -104,7 +105,7 @@ export function ContaParte() {
   const { parte } = useParams<{ parte: string }>(), { data } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } }), me = data as User | undefined;
   useEffect(() => { window.scrollTo(0, 0); }, [parte]);
   if (parte === 'inicio') return <Redirect to="/configuracoes" replace />;
-  return <div className="max-w-xl" key={parte}>{parte === 'excluir' ? <Excluir /> : parte === 'notificacoes' ? <Notificacoes /> : !me ? null : parte === 'seguranca' ? <Seguranca me={me} /> : parte === 'privacidade' ? <Privacidade cuidador={me.role === 'caregiver'} /> : <Dados me={me} />}</div>;
+  return <div className="max-w-xl" key={parte}>{parte === 'excluir' ? <Excluir /> : parte === 'notificacoes' ? <Notificacoes /> : !me ? null : parte === 'identidade' && me.role !== 'caregiver' ? <Identidade base="" motorista={false} onMudou={() => undefined} /> : parte === 'seguranca' ? <Seguranca me={me} /> : parte === 'privacidade' ? <Privacidade cuidador={me.role === 'caregiver'} /> : <Dados me={me} />}</div>;
 }
 const useMinhaFoto = () => { const qc = useQueryClient(); return async (objectPath: string) => { await api('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); }; };
 

@@ -7,6 +7,7 @@ import { brTime, demoLive, destaViagem, driverPhotoUrl, guardaSentido, lastBandE
 import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
+import { trafego, type Trafego } from "../lib/trafego";
 import { gateStatus } from "./portaria";
 
 /** App do transporte: rota com as paradas em ordem, auxiliares e crachá. O acesso (motorista ou auxiliar) é conferido em elo.ts. */
@@ -69,7 +70,15 @@ function bestOrder(cost: number[][], groupA: number[], groupB: number[], first?:
 type Van = typeof vansTable.$inferSelect;
 type Plan = Awaited<ReturnType<typeof buildPlan>>;
 /** Último trajeto calculado de cada veículo: os pais acompanham a mesma ordem que o motorista está seguindo. */
-const plans = new Map<number, { at: number; plan: Plan }>();
+const plans = new Map<number, { at: number; plan: Plan; agora: Trafego | null }>();
+const linha = (plan: Plan) => (plan.route?.geometry.coordinates ?? []).map(([x, y]) => [y, x] as Point);
+const transito = (van: Van, plan: Plan) => (van.isDemo ? Promise.resolve(null) : trafego(`van${van.id}`, linha(plan)));
+/** Segundos até cada ponto da rota com o trânsito de agora: o ritmo do dia no caminho todo e, em cada trecho parado, o atraso dele. */
+function comTransito(route: OsrmRoute["routes"] extends (infer R)[] | undefined ? R | undefined : never, agora: Trafego | null) {
+  const parados = agora?.trechos ?? [], somado = parados.reduce((s, t) => s + t.atraso, 0);
+  const ritmo = agora && route ? Math.min(2.5, Math.max(0.7, (agora.total - somado) / Math.max(1, route.duration))) : 1;
+  return (rua: number, m: number) => { const f = m / Math.max(1, route?.distance ?? 1); return rua * ritmo + parados.reduce((s, t) => s + t.atraso * Math.min(1, Math.max(0, (f - t.de) / (t.ate - t.de))), 0); };
+}
 
 /** Paradas em ordem e caminho pelas ruas, a partir de onde o veículo está. */
 async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: number | null; skip: Set<number>; first?: string }) {
@@ -133,15 +142,20 @@ router.get("/driver/:code/rota", async (req, res): Promise<void> => {
     // Quem não apareceu no ponto: o motorista pula e a rota segue. Se já embarcou, continua na rota.
     skip: new Set(String(req.query.pular ?? "").split(",").map(Number).filter(Number.isInteger).slice(0, 60)),
   });
-  plans.set(van.id, { at: Date.now(), plan });
+  const agora = await transito(van, plan);
+  plans.set(van.id, { at: Date.now(), plan, agora });
   const { sorted, route, ...base } = plan;
+  const coords = linha(plan), tempo = comTransito(route, agora);
   let clock = 0, gone = 0;
+  const turno = brTime().time < "10:30" ? "manha" : "tarde", chave = `${ida ? "ida" : "volta"}-${turno}`;
   res.json({
     ...base,
-    stops: sorted.map((s, i) => { const leg = route?.legs[i]; clock += leg?.duration ?? 0; gone += leg?.distance ?? 0; return { ...s, seconds: route ? Math.round(clock) : null, meters: route ? Math.round(gone) : null }; }),
+    trafego: agora && route ? { atraso: agora.atraso, trechos: agora.trechos.map(({ de, ate, forte }) => ({ de, ate, forte })) } : null,
+    prazo: { chave, hora: van.horarios[chave] ?? null },
+    stops: sorted.map((s, i) => { const leg = route?.legs[i]; clock += leg?.duration ?? 0; gone += leg?.distance ?? 0; return { ...s, seconds: route ? Math.round(tempo(clock, gone) + i * STOP_SECONDS) : null, meters: route ? Math.round(gone) : null }; }),
     route: route ? {
-      distance: Math.round(route.distance), duration: Math.round(route.duration),
-      coords: route.geometry.coordinates.map(([x, y]) => [y, x]),
+      distance: Math.round(route.distance), duration: agora ? agora.total : Math.round(route.duration),
+      coords,
       steps: route.legs.flatMap((leg, i) => leg.steps.flatMap((s): { leg: number; text: string; type: string; modifier: string | null; street: string; at: Point }[] => {
         const at: Point = [s.maneuver.location[1], s.maneuver.location[0]];
         if (s.maneuver.type === "arrive") return [{ leg: i, text: sorted[i].kind === "school" ? "Chegada na escola" : `Parada: ${sorted[i].kids.map((k) => k.name).join(", ")}`, type: "arrive", modifier: null, street: sorted[i].label, at }];
@@ -190,7 +204,7 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const child = await ownedChild(Number(req.params.childId), userId);
   if (!child) { res.status(404).json({ error: "Criança não encontrada" }); return; }
-  const empty = (reason: string) => res.json({ live: false, reason, sentido: null, onboard: false, before: 0, target: null, seconds: null, meters: null, stops: [], coords: [] });
+  const empty = (reason: string) => res.json({ live: false, lento: [], reason, sentido: null, onboard: false, before: 0, target: null, seconds: null, meters: null, stops: [], coords: [] });
   const [row] = child.vanId ? await db.select().from(vansTable).where(eq(vansTable.id, child.vanId)) : [];
   if (!row) { empty("sem-van"); return; }
   const van = row.isDemo ? { ...row, ...demoLive(row).van } : row;
@@ -200,6 +214,7 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   let { ida } = sentidoDe(van);
 
   const hit = plans.get(van.id);
+  let agora = hit?.agora ?? null;
   let plan = hit && Date.now() - hit.at < 5 * 60_000 && hit.plan.start && (van.isDemo || (hit.plan.sentido === "ida") === ida) ? hit.plan : null;
   const at: Point | null = live ? [van.lat!, van.lng!] : null;
   const measure = (p: Plan) => { const line = (p.route?.geometry.coordinates ?? []).map(([x, y]) => [y, x] as Point); const acc = [0]; for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + meters(line[i - 1], line[i])); return { line, acc }; };
@@ -209,15 +224,17 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   if (live && (!plan || !pos || (pos.off > 220 && Date.now() - hit!.at > 20_000) || Date.now() - hit!.at > 90_000)) {
     if (plan) ida = plan.sentido === "ida";
     plan = await buildPlan(van, { ida, lat: van.lat, lng: van.lng, skip: new Set() });
-    plans.set(van.id, { at: Date.now(), plan }); if (plans.size > 2000) plans.delete(plans.keys().next().value!);
+    agora = await transito(van, plan);
+    plans.set(van.id, { at: Date.now(), plan, agora }); if (plans.size > 2000) plans.delete(plans.keys().next().value!);
     shape = measure(plan); pos = shape.line.length > 1 ? along(shape.line, shape.acc, at!) : null;
   }
   // Antes de a van sair: a ordem prevista, partindo de onde ela costuma começar o trajeto.
   if (!live) {
+    agora = null;
     const start: Point | null = van.lat != null && van.lng != null ? [van.lat, van.lng] : placed.schoolLat != null && placed.schoolLng != null ? [placed.schoolLat, placed.schoolLng] : null;
     const key = -van.id, old = plans.get(key);
     if (old && Date.now() - old.at < 10 * 60_000 && (old.plan.sentido === "ida") === ida) plan = old.plan;
-    else { plan = await buildPlan(van, { ida, lat: start?.[0] ?? null, lng: start?.[1] ?? null, skip: new Set() }); plans.set(key, { at: Date.now(), plan }); }
+    else { plan = await buildPlan(van, { ida, lat: start?.[0] ?? null, lng: start?.[1] ?? null, skip: new Set() }); plans.set(key, { at: Date.now(), plan, agora: null }); }
     shape = measure(plan); pos = null;
   }
   const { sorted, route } = plan!; const { line, acc } = shape!;
@@ -227,10 +244,11 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   const onboard = own.length === 1;
   // Metros e segundos de cada parada desde o começo da rota, já com o tempo de parar em cada uma.
   const factor = route && acc.length > 1 ? acc.at(-1)! / Math.max(1, route.legs.reduce((s, l) => s + l.distance, 0)) : 1;
+  const tempo = comTransito(route, agora);
   let gone = 0, clock = 0;
-  const marks = sorted.map((s, i) => { gone += (route?.legs[i]?.distance ?? 0) * factor; clock += route?.legs[i]?.duration ?? 0; return { s, i, m: gone, t: clock }; });
+  const marks = sorted.map((s, i) => { gone += (route?.legs[i]?.distance ?? 0) * factor; clock += route?.legs[i]?.duration ?? 0; return { s, i, m: gone, t: tempo(clock, gone / factor) }; });
   const here = live ? pos?.m ?? 0 : onboard ? 0 : marks[own[0]].m;
-  const hereT = route ? (() => { const n = marks.find((x) => x.m > here); if (!n) return clock; const p = marks[n.i - 1] ?? { m: 0, t: 0 }; return p.t + (n.t - p.t) * ((here - p.m) / Math.max(1, n.m - p.m)); })() : 0;
+  const hereT = route ? (() => { const n = marks.find((x) => x.m > here); if (!n) return marks.at(-1)?.t ?? 0; const p = marks[n.i - 1] ?? { m: 0, t: 0 }; return p.t + (n.t - p.t) * ((here - p.m) / Math.max(1, n.m - p.m)); })() : 0;
   const last = own.at(-1)!;
   const ahead = marks.filter((x) => x.i <= last && (mine(x.s) || x.m > here + 25));
   const end = marks[last].m;
@@ -245,7 +263,9 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   });
   const goal = stops.findIndex((s) => s.mine);
   const coords = line.length > 1 ? [...(live && pos && pos.off < 220 ? [pointAt(line, acc, here)] : live ? [at!] : [pointAt(line, acc, here)]), ...line.filter((_, i) => acc[i] > here && acc[i] < end && !hidden(acc[i])), pointAt(line, acc, end)] : [];
-  res.json({ live, reason: null, sentido: plan!.sentido, onboard, before: live || onboard ? goal : own[0], target: stops[goal].kind, meters: stops[goal].meters, seconds: live ? stops[goal].seconds : null, stops, coords });
+  // Trechos engarrafados que ainda estão pela frente.
+  const lento = live && agora && line.length > 1 ? agora.trechos.map((t) => [Math.max(here, t.de * acc.at(-1)!), Math.min(end, t.ate * acc.at(-1)!)]).filter(([a, b]) => b - a > 20).map(([a, b]) => [pointAt(line, acc, a), ...line.filter((_, i) => acc[i] > a && acc[i] < b && !hidden(acc[i])), pointAt(line, acc, b)]) : [];
+  res.json({ live, lento, reason: null, sentido: plan!.sentido, onboard, before: live || onboard ? goal : own[0], target: stops[goal].kind, meters: stops[goal].meters, seconds: live ? stops[goal].seconds : null, stops, coords });
 });
 
 /* ---------- Auxiliares ---------- */
@@ -291,11 +311,20 @@ router.get("/cracha/:badge", async (req, res): Promise<void> => {
   const van = await byBadge(req.params.badge);
   if (!van) { res.status(404).json({ error: "Crachá não encontrado" }); return; }
   const [org] = van.orgId ? await db.select().from(orgsTable).where(eq(orgsTable.id, van.orgId)) : [];
-  res.json({ badge: van.badgeCode, driverName: van.driverName, photoUrl: driverPhotoUrl(van), plate: van.plate, model: van.model, company: org?.name ?? null, since: van.createdAt, active: org ? org.active : true, demo: van.isDemo, url: `${siteOrigin(req)}/cracha/${van.badgeCode}` });
+  res.json({ badge: van.badgeCode, verified: !!van.verifiedAt, driverName: van.driverName, photoUrl: driverPhotoUrl(van), plate: van.plate, model: van.model, company: org?.name ?? null, since: van.createdAt, active: org ? org.active : true, demo: van.isDemo, url: `${siteOrigin(req)}/cracha/${van.badgeCode}` });
 });
 router.get("/cracha/:badge/foto", async (req, res): Promise<void> => {
   const van = await byBadge(req.params.badge);
   await sendPhoto(res, van?.driverPhotoUrl?.startsWith("/objects/") ? van.driverPhotoUrl : null);
+});
+
+/** Horário da escola neste turno: entrada na ida, saída na volta. Serve para dizer até que horas sair. */
+router.put("/driver/:code/horario", async (req, res): Promise<void> => {
+  const van = (await vanByCode(req.params.code))!, chave = String(req.body?.chave ?? ""), hora = req.body?.hora;
+  if (!/^(ida|volta)-(manha|tarde)$/.test(chave) || (hora !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(hora)))) { res.status(400).json({ error: "Escolha um horário." }); return; }
+  const { [chave]: _antes, ...outros } = van.horarios;
+  await db.update(vansTable).set({ horarios: hora === null ? outros : { ...outros, [chave]: String(hora) } }).where(eq(vansTable.id, van.id));
+  res.json({ ok: true });
 });
 
 router.post("/driver/:code/foto-url", async (req, res): Promise<void> => {
@@ -304,6 +333,9 @@ router.post("/driver/:code/foto-url", async (req, res): Promise<void> => {
   if (!allowed(`driverphoto:${van.id}`, 12, 60 * 60_000)) { res.status(429).json({ error: "Muitas fotos seguidas. Aguarde alguns minutos." }); return; }
   res.json(await issueUpload(req, van.id));
 });
+/** O selo vale para o nome e a foto que foram conferidos: trocou um deles, precisa conferir de novo. */
+const muda = (van: Van, set: Partial<typeof vansTable.$inferInsert>) => !!van.verifiedAt && ((set.driverName !== undefined && set.driverName !== van.driverName) || set.driverPhotoUrl !== undefined);
+
 router.put("/driver/:code/dados", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
   if (van.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
@@ -315,6 +347,7 @@ router.put("/driver/:code/dados", async (req, res): Promise<void> => {
     if (req.body?.plate !== undefined) set.plate = clean(req.body.plate, 10).toUpperCase() || null;
     if (req.body?.model !== undefined) set.model = clean(req.body.model, 60) || null;
   }
+  if (muda(van, set)) set.verifiedAt = null;
   if (Object.keys(set).length) await db.update(vansTable).set(set).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
 });

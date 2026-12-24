@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
-import { Briefcase, Building2, Gift, GraduationCap, LayoutDashboard, Map as MapIcon, Settings, Users, Wallet } from 'lucide-react';
+import { BadgeCheck, Briefcase, Building2, Gift, GraduationCap, LayoutDashboard, Map as MapIcon, Settings, Users, Wallet } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { fmtPhone } from '@/ficha';
 import { AjustesTab } from '@/ajustes';
+import { IdentidadeTab } from '@/identidade-admin';
 import { CenariosTab } from '@/cenarios';
 import { CustosTab, KitsTab } from '@/custos';
 import { NegocioTab } from '@/negocio';
@@ -37,7 +38,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   const [q, setQ] = useState('');
   useEffect(() => setQ(''), [tab]);
   const [, go] = useLocation();
-  const tabs: Tab[] = [{ id: 'resumo', label: 'Resumo', icon: LayoutDashboard }, { id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'cenarios', label: 'Dinheiro', icon: Wallet }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'negocio', label: 'Negócio', icon: Briefcase }, { id: 'ajustes', label: 'Ajustes', icon: Settings }];
+  const tabs: Tab[] = [{ id: 'resumo', label: 'Resumo', icon: LayoutDashboard }, { id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'identidade', label: 'Identidade', icon: BadgeCheck }, { id: 'cenarios', label: 'Dinheiro', icon: Wallet }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'negocio', label: 'Negócio', icon: Briefcase }, { id: 'ajustes', label: 'Ajustes', icon: Settings }];
   const MONEY: [string, string][] = [['cenarios', 'Cenários'], ['custos', 'Custos'], ['comissao', 'Comissão']];
   const has = (...v: (string | null)[]) => !q || v.some(x => x && norm(x).includes(norm(q)));
   const search = <div className="pn-bar"><input className="pn-in flex-1" placeholder="Buscar" aria-label="Buscar" value={q} onChange={e => setQ(e.target.value)} data-testid="admin-search" /></div>;
@@ -46,6 +47,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
     if (MONEY.some(([id]) => id === tab)) return <><div className="pn-opts mb-5" role="group" aria-label="Dinheiro">{MONEY.map(([id, l]) => <button key={id} className={tab === id ? 'on' : ''} aria-pressed={tab === id} onClick={() => go(`/admin/${id}`)} data-testid={`money-${id}`}>{l}</button>)}</div>{tab === 'comissao' ? <Rules headers={headers} /> : tab === 'custos' ? <CustosTab headers={headers} /> : <><Head title="Cenários" text="Troque o custo, o preço ou a comissão e veja o que muda." /><CenariosTab headers={headers} goTo={t => go(`/admin/${t}`)} /></>}</>;
     if (tab === 'brindes') return <KitsTab headers={headers} />;
     if (tab === 'negocio') return <NegocioTab headers={headers} />;
+    if (tab === 'identidade') return <IdentidadeTab headers={headers} />;
     if (tab === 'ajustes') return <AjustesTab headers={headers} />;
     if (!data) return <div className="skeleton h-[60dvh] rounded-[22px]" />;
     if (tab === 'criancas') { const list = data.children.filter(c => has(c.name, c.family, c.school, c.van)); return <><Head title="Crianças" text={`${data.children.length} cadastradas · ${data.children.filter(c => c.active).length} com plano pago`} />{search}<div className="pn-list">{list.map(c => <div key={c.id} className="pn-row"><span className="tx"><b>{c.name}</b><small>{[c.family, c.school, c.van].filter(Boolean).join(' · ')}</small></span>{(c.plan === 'vencendo' || c.plan === 'vencido') && c.phone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" target="_blank" rel="noreferrer" href={`https://wa.me/55${c.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Oi! O plano de ${c.name.split(' ')[0]} no ELO ${c.plan === 'vencido' ? 'venceu' : 'vence'} em ${day(c.paidUntil!)}. Você renova pelo app, em Plano.`)}`}>Avisar</a>}<span className={`pn-st max-sm:hidden ${c.plan === 'vencendo' || c.plan === 'vencido' ? 'falta' : ''}`}>{c.paidUntil ? `${c.active ? 'Pago até' : 'Venceu em'} ${day(c.paidUntil)}` : 'Sem plano'}</span><span className={`pn-st ${c.status}`}>{STATUS[c.status]}</span></div>)}{!list.length && <Empty title="Nenhuma criança" text="As crianças aparecem quando as famílias cadastram." />}</div></>; }

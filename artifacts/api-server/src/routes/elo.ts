@@ -112,6 +112,7 @@ import { avisoDaViagem, sendPush, vapidPublicKey } from "../lib/push";
 import { emiteMudanca, emitePosicao } from "../lib/vivo";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
+import { apagaIdentidade } from "./identidade";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
 
 const router: IRouter = Router();
@@ -1409,6 +1410,7 @@ function publicVan(van: typeof vansTable.$inferSelect) {
     code: van.code,
     driverName: van.driverName,
     driverPhotoUrl: driverPhotoUrl(van),
+    verified: !!van.verifiedAt,
     lat: van.lat,
     lng: van.lng,
     heading: van.heading,
@@ -1721,6 +1723,8 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
   const tomorrow = await absencesOn(kids.map((kid) => kid.id), brTime(new Date(Date.now() + 86_400_000)).date);
   await markAbsencesSeen([...absent.values(), ...tomorrow.values()]);
   const trusted = true;
+  // Selo do responsável: a família em que o titular teve a identidade conferida.
+  const familias = new Set(kids.length ? (await db.select({ id: usersTable.id }).from(usersTable).where(and(inArray(usersTable.id, [...new Set(kids.map((kid) => kid.familyId))]), isNotNull(usersTable.verifiedAt)))).map((u) => u.id) : []);
   const given = String(req.get("x-driver-key") ?? req.query.k ?? "");
   const k = given ? `?k=${encodeURIComponent(given)}` : "";
   const docs = kids.length
@@ -1735,6 +1739,7 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     children: kids.map((kid) => ({
       ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,
       id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(req, kid),
+      verified: familias.has(kid.familyId),
       last: last.get(kid.id) ? { type: last.get(kid.id)!.type, time: last.get(kid.id)!.time } : null,
       absent: absent.has(kid.id) ? { period: absent.get(kid.id)!.period, note: absent.get(kid.id)!.note, byName: absent.get(kid.id)!.byName } : null,
       absentTomorrow: tomorrow.get(kid.id)?.period ?? null,
@@ -2069,7 +2074,7 @@ router.patch("/auth/profile", async (req, res): Promise<void> => {
   const phone = text(req.body?.phone, 30);
   const email = text(req.body?.email, 160)?.toLowerCase();
   const set: Partial<typeof usersTable.$inferInsert> = {};
-  if (name !== undefined) { if (name.length < 2) { res.status(400).json({ error: "Informe seu nome" }); return; } set.name = name; }
+  if (name !== undefined) { if (name.length < 2) { res.status(400).json({ error: "Informe seu nome" }); return; } set.name = name; if (name !== (await getUser(userId))?.name) set.verifiedAt = null; }
   if (phone !== undefined) { if (phone.replace(/\D/g, "").length < 10) { res.status(400).json({ error: "Telefone inválido" }); return; } set.phone = phone; }
   if (email !== undefined) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { res.status(400).json({ error: "E-mail inválido" }); return; }
@@ -2141,6 +2146,8 @@ router.delete("/auth/account", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const user = await getUser(userId);
   if (!user || (temSenha(user) ? !verifyPassword(String(req.body?.password ?? ""), user.passwordHash) : String(req.body?.password ?? "").trim().toUpperCase() !== "EXCLUIR")) { res.status(400).json({ error: user && !temSenha(user) ? "Digite EXCLUIR para confirmar" : "Senha incorreta" }); return; }
+  const membros = user.familyOwnerId ? [] : await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.familyOwnerId, userId));
+  for (const { id } of [{ id: userId }, ...membros]) await apagaIdentidade({ userId: id });
   if (!user.familyOwnerId) {
     const docs = await db.select({ objectPath: childDocumentsTable.objectPath }).from(childDocumentsTable)
       .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id)).where(eq(childrenTable.familyId, userId));

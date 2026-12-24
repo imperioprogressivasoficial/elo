@@ -25,6 +25,8 @@ export const usersTable = pgTable("elo_users", {
   photoUrl: text("photo_url"),
   /** O que a pessoa quer receber: van, band, missed, access, routine, push. Ausente = ligado. */
   notifyPrefs: jsonb("notify_prefs").$type<Record<string, boolean>>().notNull().default({}),
+  /** Identidade do responsável conferida por uma pessoa do ELO. */
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -123,6 +125,10 @@ export const vansTable = pgTable("elo_vans", {
   /** Sentido do trajeto ("ida" para a escola, "volta" para casa) e desde quando vale. Sem isso, vale a hora do dia. */
   sentido: text("sentido").$type<"ida" | "volta">(),
   sentidoAt: timestamp("sentido_at", { withTimezone: true }),
+  /** Horário da escola por sentido e turno: "ida-manha" é a entrada, "volta-manha" é a saída. */
+  horarios: jsonb("horarios").$type<Record<string, string>>().notNull().default({}),
+  /** Identidade do motorista conferida por uma pessoa do ELO. Some se o nome ou a foto mudarem. */
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode), uniqueIndex("elo_vans_login_email").on(t.loginEmail)]);
@@ -588,3 +594,22 @@ export type Share = typeof sharesTable.$inferSelect;
 export type AccessLog = typeof accessLogsTable.$inferSelect;
 export type Notification = typeof notificationsTable.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+/**
+ * Pedido de verificação de identidade, do motorista (vanId) ou do responsável (userId). Uma pessoa do ELO compara o documento
+ * com a selfie. As fotos são apagadas assim que sai a decisão; ficam só o resultado e a data.
+ */
+export const identitiesTable = pgTable("elo_identities", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "cascade" }),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
+  fullName: text("full_name").notNull(),
+  docKind: text("doc_kind").notNull(),
+  front: text("front"),
+  back: text("back"),
+  selfie: text("selfie"),
+  /** analise, aprovado ou recusado. */
+  status: text("status").notNull().default("analise"),
+  reason: text("reason"),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("elo_identities_van").on(t.vanId), uniqueIndex("elo_identities_user").on(t.userId)]);

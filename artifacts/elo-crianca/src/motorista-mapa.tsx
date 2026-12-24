@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { desliza, lugarNoMapa, paraVan, van3d } from '@/mapa3d';
-import { mins, type Plan } from '@/rota-dados';
+import { fatia, mins, type Plan } from '@/rota-dados';
 import { useDark } from '@/tema';
 
 type Ponto = { lat: number; lng: number; heading?: number | null };
@@ -26,6 +26,7 @@ function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props
     const m = map.current, ml = lib.current; if (!m || !ml || !pronto.current) return;
     const { plan: pl, van: v, rostos: r, fundo: f } = agora.current, stops = pl?.stops ?? [], coords = (pl?.route?.coords ?? []).map(([y, x]) => [x, y] as [number, number]);
     (m.getSource('rota') as unknown as { setData: (d: unknown) => void })?.setData(trechos(coords, stops[0]));
+    (m.getSource('lento') as unknown as { setData: (d: unknown) => void })?.setData({ type: 'FeatureCollection', features: (pl?.trafego?.trechos ?? []).map(t => ({ type: 'Feature', properties: { forte: t.forte ? 1 : 0 }, geometry: { type: 'LineString', coordinates: fatia(pl?.route?.coords ?? [], t.de, t.ate).map(([y, x]) => [x, y]) } })).filter(f => f.geometry.coordinates.length > 1) });
     const chave = `${stops.map(s => `${s.key}${s.lat}${s.lng}`).join()}|${coords.length}|${stops[0]?.seconds ?? ''}`, onde = v ?? pl?.start ?? null;
     if (chave !== vista.current) {
       pins.current.forEach(x => x.remove());
@@ -43,12 +44,14 @@ function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props
       const primeira = !vista.current; vista.current = chave; base.current = f; if (solto.current && !primeira) return;
       // Com pouco mapa à vista, mostra a van e a próxima parada. Com o painel embaixo, a rota inteira.
       const perto = c.clientHeight - f - 128 < 210 && !!onde && stops.length > 0;
-      const todos: [number, number][] = [...(perto ? stops.slice(0, 1) : stops).map(s => [s.lng, s.lat] as [number, number]), ...(perto ? [] : coords), ...(onde ? [[onde.lng, onde.lat] as [number, number]] : [])];
+      // Já parado na primeira: o que interessa é o caminho até a próxima.
+      const alvo = perto && stops.length > 1 && (stops[0].meters ?? 999) < 120 ? 1 : 0;
+      const todos: [number, number][] = [...(perto ? stops.slice(alvo, alvo + 1) : stops).map(s => [s.lng, s.lat] as [number, number]), ...(perto ? [] : coords), ...(onde ? [[onde.lng, onde.lat] as [number, number]] : [])];
       // Janela pequena demais para enquadrar: centra entre a van e a parada, sem afastar até virar o mundo.
       if (perto && onde) {
-        const [a, z] = [m.project([onde.lng, onde.lat]), m.project([stops[0].lng, stops[0].lat])], topo = 96, vista = Math.max(60, c.clientHeight - f - topo), escala = 2 ** m.getZoom();
+        const [a, z] = [m.project([onde.lng, onde.lat]), m.project([stops[alvo].lng, stops[alvo].lat])], topo = 96, vista = Math.max(60, c.clientHeight - f - topo), escala = 2 ** m.getZoom();
         const zoom = Math.min(15.2, Math.max(12.6, m.getZoom() + Math.log2(Math.min((c.clientWidth - 130) / Math.max(1, Math.abs(a.x - z.x)), Math.max(30, vista - 96) / Math.max(1, Math.abs(a.y - z.y))))));
-        if (escala) m.easeTo({ center: [(onde.lng + stops[0].lng) / 2, (onde.lat + stops[0].lat) / 2], zoom, offset: [0, topo + vista / 2 + 14 - c.clientHeight / 2], duration: primeira ? 0 : 620 });
+        if (escala) m.easeTo({ center: [(onde.lng + stops[alvo].lng) / 2, (onde.lat + stops[alvo].lat) / 2], zoom, offset: [0, topo + vista / 2 + 14 - c.clientHeight / 2], duration: primeira ? 0 : 620 });
       } else if (todos.length) { const b = new ml.LngLatBounds(); todos.forEach(x => b.extend(x)); m.fitBounds(b, { padding: { top: Math.min(perto ? 142 : 150, c.clientHeight * .24), bottom: Math.min(f + (perto ? 24 : 40), c.clientHeight * .74), left: 52, right: 52 }, maxZoom: 15.4, duration: primeira ? 0 : 620 }); }
     }
   };
@@ -66,6 +69,8 @@ function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props
         const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
         m.addLayer({ id: 'rota-c', type: 'line', source: 'rota', layout, paint: { 'line-color': dark ? '#06302b' : '#ffffff', 'line-width': 9 } });
         m.addLayer({ id: 'rota', type: 'line', source: 'rota', layout, paint: { 'line-color': ['case', ['==', ['get', 'agora'], 1], '#0f9f8f', dark ? '#2b6f68' : '#8fd3ca'], 'line-width': ['case', ['==', ['get', 'agora'], 1], 6, 5] } });
+        m.addSource('lento', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never });
+        m.addLayer({ id: 'lento', type: 'line', source: 'lento', layout, paint: { 'line-color': ['case', ['==', ['get', 'forte'], 1], '#d6144f', '#ff4f86'], 'line-width': 6.5 } });
         pronto.current = true; m.resize(); pinta();
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });

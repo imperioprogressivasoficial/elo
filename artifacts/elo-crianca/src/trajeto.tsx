@@ -15,12 +15,14 @@ import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 
-export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
+import { Selo } from '@/selo';
+
+export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; verified?: boolean; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
 export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string };
 export type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
 export type Place = { lat: number; lng: number; label: string };
 export type Places = { home: Place | null; school: Place | null };
-export type TripRoute = { kind: 'plan' | 'live'; to: 'home' | 'school'; pickup?: boolean; coords: [number, number][]; distance: number };
+export type TripRoute = { kind: 'plan' | 'live'; to: 'home' | 'school'; pickup?: boolean; coords: [number, number][]; distance: number; /** Trechos engarrafados, em rosa. */ lento?: [number, number][][] };
 type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[] };
 
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) || '';
@@ -257,6 +259,8 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addSource('plan', { type: 'geojson', data: empty as never });
   map.addLayer({ id: 'plan-casing', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'plan-line', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.plan, 'line-width': 5 } });
+  map.addSource('lento', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never });
+  map.addLayer({ id: 'lento', type: 'line', source: 'lento', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff3f7a', 'line-width': 5.5 } });
   map.addSource('trail', { type: 'geojson', data: empty as never });
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
@@ -339,6 +343,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
         } else if (pinOn[kind]) { pins[kind].remove(); pinOn[kind] = false; }
       }
       (map.getSource('plan') as { setData: (d: unknown) => void } | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (next?.coords ?? []).map(([lat, lng]) => [lng, lat]) } });
+      (map.getSource('lento') as { setData: (d: unknown) => void } | undefined)?.setData({ type: 'FeatureCollection', features: (next?.lento ?? []).map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c.map(([lat, lng]) => [lng, lat]) } })) });
       map.setPaintProperty('plan-line', 'line-opacity', next?.kind === 'plan' ? 0.35 : 1);
       map.setPaintProperty('plan-casing', 'line-opacity', next?.kind === 'plan' ? 0.6 : 1);
       const coords: LL[] = (van?.trail ?? []).map(([lat, lng]) => [lng, lat]);
@@ -578,7 +583,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
         {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto lg:max-h-none">
         <div className="flex items-center gap-3 rounded-[18px] bg-foreground/[.045] p-2.5 pr-3.5" data-testid="card-driver">
           {van.driverPhotoUrl ? <img src={photoSrc(van.driverPhotoUrl)} alt="" className="driver-ph" /> : <span className="driver-ph grid place-items-center bg-foreground text-[17px] font-bold text-background">{van.driverName.slice(0, 1).toUpperCase()}</span>}
-          <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold leading-tight">{van.driverName}</p><p className="truncate text-[13px] text-muted-foreground">Código {van.code}</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold leading-tight">{van.driverName}</p>{van.verified ? <Selo /> : <p className="truncate text-[13px] text-muted-foreground">Código {van.code}</p>}</div>
           <span className="flex items-center gap-1.5 shrink-0 rounded-full bg-card px-2.5 py-1.5 text-[12px] font-semibold text-foreground/75 shadow-[0_1px_2px_rgba(11,31,30,.08)]"><IconBand size={15} strokeWidth={2} />Pulseira ativa</span>
         </div>
           <NotaParadas rota={rota} />{where && <div className="grid grid-cols-2 gap-2">

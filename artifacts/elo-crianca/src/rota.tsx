@@ -5,7 +5,7 @@ import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, QrCode, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { telHref } from '@/ficha';
 import { api, isDark, photoSrc } from '@/trajeto';
-import { km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
+import { fatia, km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
 import './rota.css';
 
 export { km, loadPlan, mins, type Plan };
@@ -118,6 +118,8 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
     const here = pointAt(l, at);
     (m.getSource('ahead') as unknown as { setData: (d: unknown) => void })?.setData(feature([here.point, ...l.coords.slice(here.i)]));
     (m.getSource('done') as unknown as { setData: (d: unknown) => void })?.setData(feature([...l.coords.slice(0, here.i), here.point]));
+    const total = live.current.plan?.route?.distance ?? 0, ja = total ? at / Math.max(1, l.total) : 0;
+    (m.getSource('lento') as unknown as { setData: (d: unknown) => void })?.setData({ type: 'FeatureCollection', features: (live.current.plan?.trafego?.trechos ?? []).map(t => feature(fatia(l.coords, Math.max(t.de, ja), t.ate))).filter(f => f.geometry.coordinates.length > 1) });
   }, []);
   const place = useCallback((point: LL, heading: number, ms: number) => {
     const m = map.current, ml = lib.current; if (!m || !ml) return;
@@ -146,6 +148,8 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
         m.addLayer({ id: 'done', type: 'line', source: 'done', layout, paint: { 'line-color': dark ? '#3b4a49' : '#b9c7c6', 'line-width': 8 } });
         m.addLayer({ id: 'ahead-c', type: 'line', source: 'ahead', layout, paint: { 'line-color': dark ? '#06302b' : '#ffffff', 'line-width': 15 } });
         m.addLayer({ id: 'ahead', type: 'line', source: 'ahead', layout, paint: { 'line-color': '#12b5a2', 'line-width': 9 } });
+        m.addSource('lento', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never });
+        m.addLayer({ id: 'lento', type: 'line', source: 'lento', layout, paint: { 'line-color': '#ff3f7a', 'line-width': 9 } });
         ready.current = true; m.resize(); draw(); window.dispatchEvent(new Event('elo-rota-mapa'));
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });

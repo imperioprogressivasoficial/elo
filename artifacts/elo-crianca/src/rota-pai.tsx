@@ -5,7 +5,7 @@ import { useAtiva } from '@/ativa';
 import '@/rota-pai.css';
 
 export type Parada = { mine: boolean; kind: 'casa' | 'ponto' | 'escola' | 'parada'; label: string | null; lat: number | null; lng: number | null; meters: number | null; seconds: number | null };
-export type Rota = { live: boolean; reason: string | null; sentido: 'ida' | 'volta' | null; onboard: boolean; before: number; target: Parada['kind'] | null; seconds: number | null; meters: number | null; stops: Parada[]; coords: [number, number][] };
+export type Rota = { live: boolean; reason: string | null; sentido: 'ida' | 'volta' | null; onboard: boolean; before: number; target: Parada['kind'] | null; seconds: number | null; meters: number | null; stops: Parada[]; coords: [number, number][]; lento?: [number, number][][] };
 
 /** O caminho da van até a criança, com as paradas antes dela. Ao vivo atualiza a cada 5 s. */
 export function useRota(childId: number | null, on: boolean) {
@@ -20,7 +20,7 @@ export function useRota(childId: number | null, on: boolean) {
   return rota;
 }
 /** Mesmo formato do mapa: a linha até a última parada da criança. */
-export const rotaNoMapa = (r: Rota | null): TripRoute | null => (r && r.coords.length > 1 && r.target ? { kind: r.live ? 'live' : 'plan', to: r.target === 'escola' ? 'school' : 'home', pickup: !r.onboard, coords: r.coords, distance: r.meters ?? 0 } : null);
+export const rotaNoMapa = (r: Rota | null): TripRoute | null => (r && r.coords.length > 1 && r.target ? { kind: r.live ? 'live' : 'plan', to: r.target === 'escola' ? 'school' : 'home', pickup: !r.onboard, coords: r.coords, lento: r.lento, distance: r.meters ?? 0 } : null);
 export const minutos = (s: number | null) => (s == null ? '' : s < 60 ? '1 min' : `${Math.round(s / 60)} min`);
 const paradas = (n: number) => `${n} ${n === 1 ? 'parada' : 'paradas'}`;
 
