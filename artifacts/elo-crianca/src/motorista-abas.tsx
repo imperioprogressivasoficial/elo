@@ -19,7 +19,7 @@ type Wallet = { s: (Extrato & Statement) | null; sem: Sem | null; company: strin
 
 export function DriverSummary({ code }: { code: string }) { return <Desempenho who="motorista" load={d => api(`/driver/${code}/analise?dias=${d}`)} />; }
 
-export function DriverWallet({ code, driverName, oculto, onOculto, equipe, onAtivou }: { code: string; driverName: string; oculto: boolean; onOculto: () => void; equipe: Equipe; onAtivou: () => void }) {
+export function DriverWallet({ code, driverName, oculto, onOculto, equipe }: { code: string; driverName: string; oculto: boolean; onOculto: () => void; equipe: Equipe }) {
   const [w, setW] = useState<Wallet | null>(null), [err, setErr] = useState(''), [ativar, setAtivar] = useState(false), [todas, setTodas] = useState(false);
   const load = useCallback(() => Promise.all([api<(Extrato & Statement) | Sem>(`/driver/${code}/parceiro`), api<{ company: string | null; pixKey: string | null }>(`/driver/${code}/recebimento`), api<Due>(`/driver/${code}/mensalidade`)])
     .then(([s, r, due]) => { setW({ s: s.partner ? s as Extrato & Statement : null, sem: s.partner ? null : s as Sem, ...r, due }); setErr(''); }).catch(e => setErr((e as Error).message)), [code]);
@@ -46,7 +46,7 @@ export function DriverWallet({ code, driverName, oculto, onOculto, equipe, onAti
     {s && <section><h2 className="dv-h">Extrato</h2><div className="dv-seg">{extrato.map(m => { const bruto = m.earnedCents + m.waitingCents + m.runningCents, liq = bruto - m.feeCents; return <div key={m.month} className="dv-seg-i"><span className="min-w-0 flex-1"><b className="capitalize">{monthLabel(m.month)}</b><small>{estado(m)}{m.feeCents ? ` · app ${money(m.feeCents)}` : ''}</small></span><strong className={liq < 0 ? '!text-destructive' : ''}>{oculto ? ver(0) : liq < 0 ? `− ${money(-liq)}` : money(liq)}</strong></div>; })}</div></section>}
     {(s || w.company) && <section className="dv-codigo">{w.company ? <><h2 className="dv-h !mb-1 !mt-0">Quem recebe</h2><p className="dv-nota">Os ganhos deste veículo vão para {w.company}.</p></> : <Pix value={w.pixKey} onSave={async pixKey => { const r = await api<{ pixKey: string }>(`/driver/${code}/recebimento`, { method: 'PUT', body: JSON.stringify({ pixKey }) }); setW(x => x && { ...x, pixKey: r.pixKey }); }} />}</section>}
     <section><h2 className="dv-h">{w.company ? 'Como funciona' : 'Como você recebe'}</h2><ol className="dv-passos"><li><b>A família assina pelo seu link</b><small>Ela paga a mensalidade direto para o ELO.</small></li><li><b>A criança embarca com a pulseira</b><small>Uma leitura no mês já conta.</small></li><li><b>{w.company ? `O mês fecha e vai para ${w.company}` : 'O mês fecha e cai no Pix'}</b><small>A primeira mensalidade espera 30 dias, caso a família desista.</small></li></ol></section>
-    {ativar && <Ativar code={code} nome={driverName} fee={fee} onClose={() => setAtivar(false)} onFeito={() => { void load(); equipe.load(); onAtivou(); }} />}
+    {ativar && <Ativar code={code} nome={driverName} fee={fee} onClose={() => setAtivar(false)} onFeito={() => { void load(); equipe.load(); }} />}
   </div>;
 }
 function Meta({ obj, t, s, parte, de, passos }: { obj: 'plano' | 'chegou'; t: string; s: string; parte: number; de: number; passos?: boolean }) {

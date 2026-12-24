@@ -1,27 +1,35 @@
 import { useEffect, useRef } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { desliza, lugarNoMapa, paraVan, van3d } from '@/mapa3d';
-import type { Plan } from '@/rota';
+import { mins, type Plan } from '@/rota-dados';
 import { useDark } from '@/tema';
 
 type Ponto = { lat: number; lng: number; heading?: number | null };
-type Props = { plan: Plan | null; van: Ponto | null; rostos: string };
-/** Mapa do Início do motorista: as paradas de hoje em ordem e a van. Tocar nele abre a rota. */
+type Props = { plan: Plan | null; van: Ponto | null; rostos: string; foco: { key: string; n: number } | null; /** Quanto do mapa o painel cobre embaixo. */ fundo: number; /** Muda a cada toque em centralizar. */ centro: number; onMexeu: () => void };
+/** Mapa do Início do motorista: as paradas de hoje em ordem, o tempo até a próxima e a van. Mexer nele abaixa o painel. */
 export default function MapaMotorista(p: Props) { const dark = useDark(); return <Dentro key={dark ? 'e' : 'c'} dark={dark} {...p} />; }
 
-function Dentro({ plan, van, rostos, dark }: Props & { dark: boolean }) {
+/** O caminho até a próxima parada em destaque e o resto da rota mais claro. */
+function trechos(c: [number, number][], prox?: { lat: number; lng: number }) {
+  let k = c.length - 1;
+  if (prox) { let menor = Infinity; c.forEach(([x, y], i) => { const d = (x - prox.lng) ** 2 + (y - prox.lat) ** 2; if (d < menor) { menor = d; k = i; } }); }
+  const f = (coordinates: [number, number][], agora: number) => ({ type: 'Feature', properties: { agora }, geometry: { type: 'LineString', coordinates } });
+  return { type: 'FeatureCollection', features: [c.slice(k), c.slice(0, k + 1)].map((x, i) => f(x, i)).filter(x => x.geometry.coordinates.length > 1) };
+}
+
+function Dentro({ plan, van, rostos, dark, foco, fundo, centro, onMexeu }: Props & { dark: boolean }) {
   const box = useRef<HTMLDivElement>(null), map = useRef<MlMap | null>(null), lib = useRef<typeof import('maplibre-gl') | null>(null);
-  const car = useRef<Marker | null>(null), pins = useRef<Marker[]>([]), pronto = useRef(false), vista = useRef('');
-  const agora = useRef({ plan, van, rostos }); agora.current = { plan, van, rostos };
+  const car = useRef<Marker | null>(null), pins = useRef<Marker[]>([]), pronto = useRef(false), vista = useRef(''), solto = useRef(false), base = useRef(-1);
+  const agora = useRef({ plan, van, rostos, fundo, onMexeu }); agora.current = { plan, van, rostos, fundo, onMexeu };
 
   const pinta = () => {
     const m = map.current, ml = lib.current; if (!m || !ml || !pronto.current) return;
-    const { plan: pl, van: v, rostos: r } = agora.current, stops = pl?.stops ?? [], coords = (pl?.route?.coords ?? []).map(([y, x]) => [x, y] as [number, number]);
-    (m.getSource('rota') as unknown as { setData: (d: unknown) => void })?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } });
-    const chave = `${stops.map(s => `${s.key}${s.lat}${s.lng}`).join()}|${coords.length}`, onde = v ?? pl?.start ?? null;
+    const { plan: pl, van: v, rostos: r, fundo: f } = agora.current, stops = pl?.stops ?? [], coords = (pl?.route?.coords ?? []).map(([y, x]) => [x, y] as [number, number]);
+    (m.getSource('rota') as unknown as { setData: (d: unknown) => void })?.setData(trechos(coords, stops[0]));
+    const chave = `${stops.map(s => `${s.key}${s.lat}${s.lng}`).join()}|${coords.length}|${stops[0]?.seconds ?? ''}`, onde = v ?? pl?.start ?? null;
     if (chave !== vista.current) {
       pins.current.forEach(x => x.remove());
-      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.innerHTML = lugarNoMapa(s.kind, stops.length > 1 ? `<b>${i + 1}</b>` : ''); return new ml.Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(m); });
+      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.innerHTML = lugarNoMapa(s.kind, stops.length > 1 ? `<b>${i + 1}</b>` : '') + ((i === 0 || i === stops.length - 1) && s.seconds ? `<span class="dv-tempo">${mins(s.seconds)}</span>` : ''); el.classList.add('dv-pino'); if (i && i === stops.length - 1) el.classList.add('fim'); el.dataset.key = s.key; return new ml.Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(m); });
     }
     if (onde) {
       if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; car.current = new ml.Marker({ element: el }).setLngLat([onde.lng, onde.lat]).addTo(m); }
@@ -29,11 +37,19 @@ function Dentro({ plan, van, rostos, dark }: Props & { dark: boolean }) {
       desliza(car.current, [onde.lng, onde.lat], v?.heading ?? NaN);
     }
     // Enquadra as paradas e a van. Reenquadra quando a rota muda ou a van sai da parte visível.
-    const q = onde && m.project([onde.lng, onde.lat]), c = m.getContainer(), fora = !!q && (q.x < 30 || q.y < 70 || q.x > c.clientWidth - 30 || q.y > c.clientHeight - 60);
-    if (chave !== vista.current || fora) {
-      const primeira = !vista.current; vista.current = chave;
-      const todos: [number, number][] = [...stops.map(s => [s.lng, s.lat] as [number, number]), ...coords, ...(onde ? [[onde.lng, onde.lat] as [number, number]] : [])];
-      if (todos.length) { const b = new ml.LngLatBounds(); todos.forEach(x => b.extend(x)); m.fitBounds(b, { padding: { top: Math.min(104, c.clientHeight * .3), bottom: Math.min(74, c.clientHeight * .2), left: 48, right: 48 }, maxZoom: 15.4, duration: primeira ? 0 : 900 }); }
+    const q = onde && m.project([onde.lng, onde.lat]), c = m.getContainer(), fora = !!q && (q.x < 30 || q.y < 70 || q.x > c.clientWidth - 30 || q.y > c.clientHeight - f - 24);
+    // Depois que o motorista mexe no mapa, ele fica como está até tocar em centralizar.
+    if (chave !== vista.current || ((fora || f !== base.current) && !solto.current)) {
+      const primeira = !vista.current; vista.current = chave; base.current = f; if (solto.current && !primeira) return;
+      // Com pouco mapa à vista, mostra a van e a próxima parada. Com o painel embaixo, a rota inteira.
+      const perto = c.clientHeight - f - 128 < 210 && !!onde && stops.length > 0;
+      const todos: [number, number][] = [...(perto ? stops.slice(0, 1) : stops).map(s => [s.lng, s.lat] as [number, number]), ...(perto ? [] : coords), ...(onde ? [[onde.lng, onde.lat] as [number, number]] : [])];
+      // Janela pequena demais para enquadrar: centra entre a van e a parada, sem afastar até virar o mundo.
+      if (perto && onde) {
+        const [a, z] = [m.project([onde.lng, onde.lat]), m.project([stops[0].lng, stops[0].lat])], topo = 96, vista = Math.max(60, c.clientHeight - f - topo), escala = 2 ** m.getZoom();
+        const zoom = Math.min(15.2, Math.max(12.6, m.getZoom() + Math.log2(Math.min((c.clientWidth - 130) / Math.max(1, Math.abs(a.x - z.x)), Math.max(30, vista - 96) / Math.max(1, Math.abs(a.y - z.y))))));
+        if (escala) m.easeTo({ center: [(onde.lng + stops[0].lng) / 2, (onde.lat + stops[0].lat) / 2], zoom, offset: [0, topo + vista / 2 + 14 - c.clientHeight / 2], duration: primeira ? 0 : 620 });
+      } else if (todos.length) { const b = new ml.LngLatBounds(); todos.forEach(x => b.extend(x)); m.fitBounds(b, { padding: { top: Math.min(perto ? 142 : 150, c.clientHeight * .24), bottom: Math.min(f + (perto ? 24 : 40), c.clientHeight * .74), left: 52, right: 52 }, maxZoom: 15.4, duration: primeira ? 0 : 620 }); }
     }
   };
   useEffect(() => {
@@ -42,19 +58,28 @@ function Dentro({ plan, van, rostos, dark }: Props & { dark: boolean }) {
       const [ml, worker] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), import('maplibre-gl/dist/maplibre-gl.css')]);
       if (morto || !box.current) return;
       ml.setWorkerUrl(worker.default); lib.current = ml; const v = agora.current.van;
-      const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: v ? [v.lng, v.lat] : [-38.5014, -12.9714], zoom: v ? 14.5 : 11.5, attributionControl: false, interactive: false });
-      m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right'); map.current = m;
+      const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: v ? [v.lng, v.lat] : [-38.5014, -12.9714], zoom: v ? 14.5 : 11.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false });
+      m.touchZoomRotate.disableRotation(); const mexe = (e: { originalEvent?: unknown }) => { if (e.originalEvent) { solto.current = true; agora.current.onMexeu(); } }; m.on('dragstart', mexe); m.on('zoomstart', mexe); m.on('click', () => agora.current.onMexeu());
+      m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-left'); map.current = m;
       m.once('load', () => {
         m.addSource('rota', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as never });
         const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
         m.addLayer({ id: 'rota-c', type: 'line', source: 'rota', layout, paint: { 'line-color': dark ? '#06302b' : '#ffffff', 'line-width': 9 } });
-        m.addLayer({ id: 'rota', type: 'line', source: 'rota', layout, paint: { 'line-color': '#12b5a2', 'line-width': 5 } });
+        m.addLayer({ id: 'rota', type: 'line', source: 'rota', layout, paint: { 'line-color': ['case', ['==', ['get', 'agora'], 1], '#0f9f8f', dark ? '#2b6f68' : '#8fd3ca'], 'line-width': ['case', ['==', ['get', 'agora'], 1], 6, 5] } });
         pronto.current = true; m.resize(); pinta();
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });
     })().catch(() => undefined);
     return () => { morto = true; pronto.current = false; if (car.current) paraVan(car.current); car.current = null; pins.current = []; vista.current = ''; map.current?.remove(); map.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(pinta, [plan, van?.lat, van?.lng, rostos]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(pinta, [plan, van?.lat, van?.lng, rostos, fundo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Parada escolhida na lista: o mapa vai até ela e fica lá até centralizar.
+  useEffect(() => {
+    const s = foco && plan?.stops.find(x => x.key === foco.key), m = map.current; if (!s || !m || !pronto.current) return;
+    solto.current = true; pins.current.forEach(x => x.getElement().classList.toggle('on', x.getElement().dataset.key === s.key));
+    const id = setTimeout(() => { const h = m.getContainer().clientHeight; m.easeTo({ center: [s.lng, s.lat], zoom: 15.8, offset: [0, (90 + h - agora.current.fundo) / 2 - h / 2 + 20], duration: 700 }); }, 60);
+    return () => clearTimeout(id);
+  }, [foco]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (centro) { pins.current.forEach(x => x.getElement().classList.remove('on')); solto.current = false; base.current = -1; pinta(); } }, [centro]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={box} className="dv-mapa-m" />;
 }
