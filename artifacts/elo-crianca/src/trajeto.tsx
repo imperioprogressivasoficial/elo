@@ -9,7 +9,8 @@ import { useVoltar } from '@/casca';
 import { LinhaRota, NotaParadas, rotaNoMapa, useRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
-import { lugar3d, rostos3d, rumo, rumoFinal, van3d, viraVan } from '@/mapa3d';
+import { vivoFamilia } from '@/vivo';
+import { giraAos, lugar3d, naRua, ritmo, rostos3d, rumo, rumoFinal, van3d, viraVan } from '@/mapa3d';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
@@ -79,7 +80,7 @@ const VAZIA: Viagem = { van: undefined, events: [], places: { home: null, school
 const ultima = new Map<number, Viagem>();
 export const esquecerViagens = () => ultima.clear();
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** Van e embarques de hoje de uma criança, atualizados a cada 4 s enquanto a tela está aberta. */
+/** Van e embarques de hoje de uma criança, com a posição em tempo real enquanto a tela está aberta. */
 export function useChildVan(childId: number | null) {
   const ativa = useAtiva();
   const [estado, setEstado] = useState<{ id: number | null; v: Viagem }>(() => ({ id: childId, v: (childId && ultima.get(childId)) || VAZIA }));
@@ -94,7 +95,9 @@ export function useChildVan(childId: number | null) {
       ultima.set(childId, next); setEstado({ id: childId, v: next });
     } catch { /* mantém o último estado */ }
   }, [childId]);
-  useEffect(() => { if (!ativa) return; void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 4000); return () => clearInterval(t); }, [load, ativa]);
+  useEffect(() => { if (!ativa) return; void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 4000);
+    const solta = vivoFamilia.ouve({ muda: () => void load(), van: p => { if (!childId) return; const had = ultima.get(childId); if (had?.van?.code !== p.code) return; const next = { ...had, van: { ...had.van, lat: p.lat, lng: p.lng, heading: p.heading, speed: p.speed, locationAt: p.locationAt } }; ultima.set(childId, next); setEstado({ id: childId, v: next }); } });
+    return () => { clearInterval(t); solta(); }; }, [load, ativa, childId]);
   return { ...atual, reload: load };
 }
 
@@ -258,58 +261,60 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
-  const pins = { home: new ml.Marker({ element: pinNodes.home, offset: [0, -20] }), school: new ml.Marker({ element: pinNodes.school, offset: [0, -20] }) };
+  const pins = { home: new ml.Marker({ element: pinNodes.home, offset: [0, -40] }), school: new ml.Marker({ element: pinNodes.school, offset: [0, -40] }) };
   const pinOn = { home: false, school: false };
   let stopMarks: { remove: () => void }[] = []; let stopKey = '';
   const node = document.createElement('div');
   node.className = 'm3-carro';
   const marker = new ml.Marker({ element: node, anchor: 'center' });
   let added = false; let follow = true; let html = '';
-  let cur: LL | null = null; let raf = 0;
+  let cur: LL | null = null; let raf = 0; let graus = NaN, tracado = 0, camera = 0;
   map.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) { follow = false; o.onDrag(); } });
-  const focus = (target: LL, duration = 1400) => {
+  const focus = (target: LL, duration = 1400, easing?: (t: number) => number) => {
     const ch = map.getContainer().clientHeight;
     if (ch < 80 || !Number.isFinite(target[0]) || !Number.isFinite(target[1])) return;
-    map.easeTo({ center: target, padding: { top: Math.min(90, ch * 0.2), bottom: Math.min(o.inset(), Math.max(0, ch * 0.8 - 90)), left: 0, right: 0 }, duration, zoom: Math.max(map.getZoom(), 15.6) });
+    map.easeTo({ center: target, padding: { top: Math.min(90, ch * 0.2), bottom: Math.min(o.inset(), Math.max(0, ch * 0.8 - 90)), left: 0, right: 0 }, duration, ...(easing && { easing }), zoom: Math.max(map.getZoom(), 15.6) });
   };
   const draw = (coords: LL[]) => (map.getSource('trail') as { setData: (d: unknown) => void } | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } });
   // O rostinho anda pela própria rota (pelas ruas) e a linha cresce junto, sem atalhos em linha reta.
   const glide = (coords: LL[]) => {
     cancelAnimationFrame(raf);
     const target = coords[coords.length - 1];
-    const ahead = cur ? pathAhead(coords, cur) : null;
+    const ahead = cur ? pathAhead(coords, cur) ?? (meters(cur, target) < 1500 ? { base: coords.length - 2, path: [cur, target] } : null) : null;
     if (!ahead) { cur = target; marker.setLngLat(target); draw(coords); return; }
     const { base, path } = ahead;
     const lengths = [0];
     for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + meters(path[i - 1], path[i]));
     const total = lengths[lengths.length - 1];
-    const start = performance.now(); const span = 3800;
+    const start = performance.now(), span = ritmo(marker); let quadro = start;
     const step = (t: number) => {
       const goal = total * Math.min(1, (t - start) / span);
       let i = 1;
       while (i < path.length - 1 && lengths[i] < goal) i++;
       const seg = lengths[i] - lengths[i - 1];
       const f = seg > 0 ? Math.min(1, Math.max(0, (goal - lengths[i - 1]) / seg)) : 1;
-      if (seg > 1) viraVan(node, rumo(path[i - 1], path[i]));
+      if (seg > 1) { const r = rumo(path[i - 1], path[i]); graus = Number.isFinite(graus) ? giraAos(graus, r, 1 - Math.exp((quadro - t) / 160)) : r; viraVan(node, graus); }
       cur = [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * f, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f];
       marker.setLngLat(cur);
-      draw([...coords.slice(0, base + 1), ...path.slice(1, i), cur]);
+      // O traçado cresce 12 vezes por segundo: é o que o olho percebe, e o celular não esquenta.
+      if (t - tracado > 83) { tracado = t; draw([...coords.slice(0, base + 1), ...path.slice(1, i), cur]); }
+      quadro = t;
       if (goal < total) raf = requestAnimationFrame(step); else draw(coords);
     };
     raf = requestAnimationFrame(step);
   };
   let route: TripRoute | null | undefined = null;
   let first = true;
-  const frame = (pts: LL[], duration: number) => {
-    if (pts.length < 2) { if (pts[0]) focus(pts[0], duration); return; }
+  const frame = (pts: LL[], duration: number, easing?: (t: number) => number) => {
+    if (pts.length < 2) { if (pts[0]) focus(pts[0], duration, easing); return; }
     let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
     for (const [x, y] of pts) { w = Math.min(w, x); e = Math.max(e, x); so = Math.min(so, y); n = Math.max(n, y); }
     const { clientWidth: cw, clientHeight: ch } = map.getContainer();
     if (cw < 80 || ch < 80) return;
     // Margens que cabem no mapa: em telas pequenas o painel não pode “esmagar” o enquadramento.
     const top = Math.min(100, ch * 0.2); const bottom = Math.min(o.inset() + 30, Math.max(0, ch - top - 60)); const side = Math.min(72, cw * 0.16);
-    if (ch - top - bottom < 160) { focus(pts[0], duration); return; }
-    try { map.fitBounds([[w, so], [e, n]], { padding: { top, bottom, left: side, right: side }, maxZoom: 16.4, duration }); } catch { focus([(w + e) / 2, (so + n) / 2], duration); }
+    if (ch - top - bottom < 160) { focus(pts[0], duration, easing); return; }
+    try { map.fitBounds([[w, so], [e, n]], { padding: { top, bottom, left: side, right: side }, maxZoom: 16.4, duration, ...(easing && { easing }) }); } catch { focus([(w + e) / 2, (so + n) / 2], duration); }
   };
   const view = (duration: number) => {
     const ahead: LL[] = (route?.kind === 'live' ? route.coords : []).map(([lat, lng]) => [lng, lat]);
@@ -328,7 +333,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       for (const kind of ['home', 'school'] as const) {
         const place = places?.[kind];
         if (place) {
-          pinNodes[kind].innerHTML = pinHtml(kind);
+          if (!pinNodes[kind].firstChild) pinNodes[kind].innerHTML = pinHtml(kind);
           pins[kind].setLngLat([place.lng, place.lat]);
           if (!pinOn[kind]) { pins[kind].addTo(map); pinOn[kind] = true; }
         } else if (pinOn[kind]) { pins[kind].remove(); pinOn[kind] = false; }
@@ -337,16 +342,20 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       map.setPaintProperty('plan-line', 'line-opacity', next?.kind === 'plan' ? 0.35 : 1);
       map.setPaintProperty('plan-casing', 'line-opacity', next?.kind === 'plan' ? 0.6 : 1);
       const coords: LL[] = (van?.trail ?? []).map(([lat, lng]) => [lng, lat]);
-      if (!coords.length && van?.lat != null && van.lng != null) coords.push([van.lng, van.lat]);
+      // O traçado chega a cada 4 s; a posição, a cada segundo. A van fica sempre na posição mais nova.
+      const agora: LL | null = van?.lat != null && van.lng != null ? naRua([van.lng, van.lat], (next?.kind === 'live' ? next.coords : []).map(([lat, lng]) => [lng, lat] as LL)) : null;
+      if (agora && (!coords.length || meters(coords[coords.length - 1], agora) > 4)) coords.push(agora);
       if (!coords.length) { if (first) { view(0); first = false; } else if (follow) view(1200); return; }
       const end = coords[coords.length - 1];
       const face = `${van3d}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
-      if (face !== html) { node.innerHTML = face; html = face; viraVan(node, rumoFinal(coords) ?? van?.heading ?? 90); }
+      if (face !== html) { node.innerHTML = face; html = face; if (!Number.isFinite(graus)) graus = rumoFinal(coords) ?? van?.heading ?? 90; viraVan(node, graus); }
       if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
       if (cur && meters(cur, end) > 0.5) glide(coords); else draw(coords);
-      if (follow) {
+      // A câmera acompanha em movimentos longos; quem anda a cada segundo é a van.
+      if (follow && performance.now() - camera > 3500) {
+        camera = performance.now();
         const ahead: LL[] = (next?.kind === 'live' ? next.coords : []).map(([lat, lng]) => [lng, lat]);
-        if (ahead.length) frame([end, ...ahead], 3600); else focus(end, 3600);
+        if (ahead.length) frame([end, ...ahead], 3800, t => t); else focus(end, 3800, t => t);
       }
     },
     recenter() { follow = true; view(900); },

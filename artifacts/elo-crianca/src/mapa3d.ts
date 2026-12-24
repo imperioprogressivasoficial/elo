@@ -10,21 +10,58 @@ export type Rosto = { name: string; src: string };
 /** Bolinha com o rosto de quem está a bordo, em cima da van. Com mais de três, mostra o número. */
 export const rostos3d = (l: Rosto[]) => (l.length ? `<span class="m3-rosto">${l.slice(0, l.length > 3 ? 2 : 3).map(rosto).join('')}${l.length > 3 ? `<b>+${l.length - 2}</b>` : ''}</span>` : '');
 
-/** Vira a van para o rumo (0 = topo da tela, 90 = direita). */
+/** Vira a van para o rumo (0 = topo da tela, 90 = direita). Entre um desenho e outro ela gira o que falta, sem degrau. */
 export function viraVan(el: HTMLElement, graus: number) {
   const van = el.querySelector<HTMLElement>('.m3-van'); if (!van || !Number.isFinite(graus)) return;
-  const n = ((Math.round(graus / 10) % 36) + 36) % 36; if (van.dataset.n === String(n)) return;
-  van.dataset.n = String(n); van.style.backgroundPosition = `${(n % 6) * 20}% ${Math.floor(n / 6) * 20}%`;
+  const passo = Math.round(graus / 10), n = ((passo % 36) + 36) % 36;
+  if (van.dataset.n !== String(n)) { van.dataset.n = String(n); van.style.backgroundPosition = `${(n % 6) * 20}% ${Math.floor(n / 6) * 20}%`; }
+  van.style.transform = `rotate(${((graus - passo * 10) * 0.8).toFixed(1)}deg)`;
 }
-/** Ponto da viagem em que o aviso está, de 1 (saiu) a 5 (chegou). A mesma regra está em api-server/src/lib/push.ts. */
-export function passoDaViagem(t: string): number | null {
-  if (/não /i.test(t)) return null;
-  if (/^A van de .+ saiu/i.test(t)) return 1;
-  if (/^A van (está chegando|chegou)/i.test(t)) return 2;
-  if (/^A van de .+ chegou na escola/i.test(t) || / está chegando (em casa|na escola)/i.test(t)) return 4;
-  if (/ desembarcou /i.test(t)) return 5;
-  return / embarcou /i.test(t) ? 3 : null;
+/** Diferença pelo lado mais curto, de -180 a 180. */
+const giro = (de: number, para: number) => ((((para - de) % 360) + 540) % 360) - 180;
+/** Gira aos poucos em direção ao rumo novo. */
+export const giraAos = (de: number, para: number, parte: number) => de + giro(de, para) * parte;
+
+/** Quanto tempo o próximo trecho deve levar: o intervalo real entre as posições, para a van não parar entre uma e outra. */
+const visto = new WeakMap<object, number>();
+export function ritmo(quem: object) { const agora = performance.now(), antes = visto.get(quem); visto.set(quem, agora); return antes ? Math.min(5200, Math.max(700, (agora - antes) * 1.08)) : 1000; }
+/** Encaixa a posição do GPS na rua da rota quando está a menos de 25 m dela. Pontos em [lng, lat]. */
+export function naRua(p: [number, number], rota: [number, number][]): [number, number] {
+  const k = Math.cos((p[1] * Math.PI) / 180); let melhor = 25, saida = p;
+  for (let i = 1; i < rota.length; i++) {
+    const a = rota[i - 1], b = rota[i], vx = (b[0] - a[0]) * k, vy = b[1] - a[1], q = vx * vx + vy * vy || 1e-14;
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * k * vx + (p[1] - a[1]) * vy) / q)), c: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const d = Math.hypot((c[0] - p[0]) * k, c[1] - p[1]) * 111_320; if (d < melhor) { melhor = d; saida = c; }
+  }
+  return saida;
 }
+
+type Marca = { getLngLat: () => { lng: number; lat: number }; setLngLat: (p: [number, number]) => unknown; getElement: () => HTMLElement };
+const andando = new WeakMap<object, { raf: number; graus: number }>();
+/** Leva a van até o ponto novo sem pular. `noMapa` desconta o giro do próprio mapa. */
+export function desliza(marca: Marca, para: [number, number], graus: number, ms = ritmo(marca), noMapa: () => number = () => 0) {
+  const antes = andando.get(marca), de = marca.getLngLat();
+  // Celular sem bússola não manda o rumo: vale a direção em que a van andou.
+  if (!Number.isFinite(graus)) graus = Math.hypot((para[0] - de.lng) * Math.cos((para[1] * Math.PI) / 180), para[1] - de.lat) * 111_320 > 3 ? rumo([de.lng, de.lat], para) : antes?.graus ?? 90;
+  const g0 = antes?.graus ?? graus, t0 = performance.now();
+  if (antes) cancelAnimationFrame(antes.raf);
+  const estado = { raf: 0, graus: g0 }; andando.set(marca, estado);
+  const longe = Math.hypot((para[0] - de.lng) * Math.cos((para[1] * Math.PI) / 180), para[1] - de.lat) * 111_320 > 1500;
+  if (!antes || longe || ms <= 0 || document.hidden) { estado.graus = graus; marca.setLngLat(para); viraVan(marca.getElement(), graus - noMapa()); return; }
+  const passo = (t: number) => {
+    const f = Math.min(1, Math.max(0, (t - t0) / ms));
+    marca.setLngLat([de.lng + (para[0] - de.lng) * f, de.lat + (para[1] - de.lat) * f]);
+    estado.graus = giraAos(g0, graus, Math.min(1, f * 1.6)); viraVan(marca.getElement(), estado.graus - noMapa());
+    if (f < 1) estado.raf = requestAnimationFrame(passo);
+  };
+  estado.raf = requestAnimationFrame(passo);
+}
+/** Interrompe o movimento (a pessoa saiu da tela). */
+export const paraVan = (marca: object) => { const e = andando.get(marca); if (e) cancelAnimationFrame(e.raf); andando.delete(marca); };
+export const rumoDaVan = (marca: object) => andando.get(marca)?.graus ?? 0;
+
+/** Aviso de uma viagem em andamento. A mesma regra está em api-server/src/lib/push.ts. */
+export const avisoDaViagem = (t: string) => !/não /i.test(t) && /^A van (de .+ (saiu|chegou na escola)|está chegando|chegou)| (des)?embarcou | está chegando (em casa|na escola)/i.test(t);
 /** Rumo entre dois pontos [lng, lat]. */
 export const rumo = (a: [number, number], b: [number, number]) => (Math.atan2((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 180) / Math.PI;
 /** Rumo no fim de um caminho [lng, lat], sem se confundir com o tremor do GPS parado. */

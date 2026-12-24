@@ -1,4 +1,4 @@
-import { van3d, viraVan } from '@/mapa3d';
+import { desliza, paraVan, van3d } from '@/mapa3d';
 import { useEffect, useRef } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { isDark } from '@/trajeto';
@@ -22,7 +22,7 @@ function Inner({ vans, selected, onSelect }: Props) {
   const draw = () => {
     const ml = lib.current, m = map.current; if (!ml || !m) return;
     const on = state.current.vans.filter(v => v.live && v.lat !== null && v.lng !== null);
-    for (const [id, x] of marks.current) if (!on.some(v => v.id === id)) { x.marker.remove(); marks.current.delete(id); }
+    for (const [id, x] of marks.current) if (!on.some(v => v.id === id)) { paraVan(x.marker); x.marker.remove(); marks.current.delete(id); }
     for (const v of on) {
       let x = marks.current.get(v.id);
       if (!x) {
@@ -31,10 +31,11 @@ function Inner({ vans, selected, onSelect }: Props) {
         x = { el, marker: new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat([v.lng!, v.lat!]).addTo(m) };
         marks.current.set(v.id, x);
       }
-      x.marker.setLngLat([v.lng!, v.lat!]);
       x.el.classList.add('fl-van');
       x.el.setAttribute('aria-label', `${v.driverName}, ${v.onboard} a bordo`);
-      x.el.innerHTML = `<span class="fl-pin ${state.current.selected === v.id ? 'on' : ''}"><b>${v.onboard}</b><span>${esc(v.driverName)}</span></span>${van3d}`; viraVan(x.el, v.heading ?? 90);
+      const html = `<span class="fl-pin ${state.current.selected === v.id ? 'on' : ''}"><b>${v.onboard}</b><span>${esc(v.driverName)}</span></span>${van3d}`;
+      if (x.el.dataset.h !== html) { x.el.dataset.h = html; x.el.innerHTML = html; }
+      const onde = `${v.lng},${v.lat}`; if (x.el.dataset.p !== onde) { x.el.dataset.p = onde; desliza(x.marker, [v.lng!, v.lat!], v.heading ?? NaN); }
     }
     // Enquadra quando muda o conjunto de veículos em rota; depois respeita o que a pessoa moveu.
     const key = on.map(v => v.id).join(',');
@@ -60,7 +61,7 @@ function Inner({ vans, selected, onSelect }: Props) {
       m.on('click', () => state.current.onSelect(null));
       map.current = m; m.on('dragstart', () => { mexeu.current = true; }); draw();
     })().catch(() => undefined);
-    return () => { dead = true; marks.current.clear(); map.current?.remove(); map.current = null; };
+    return () => { dead = true; for (const x of marks.current.values()) paraVan(x.marker); marks.current.clear(); map.current?.remove(); map.current = null; };
   }, []);
   useEffect(draw, [vans, selected]);
   useEffect(() => { const v = vans.find(x => x.id === selected); if (v?.live && v.lat !== null && v.lng !== null) map.current?.easeTo({ center: [v.lng, v.lat], zoom: Math.max(map.current.getZoom(), 14.5) }); }, [selected]);

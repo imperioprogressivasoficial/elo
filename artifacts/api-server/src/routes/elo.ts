@@ -108,7 +108,8 @@ import {
   verifyPassword,
 } from "../lib/auth";
 import { objectStorage } from "./storage";
-import { passoDaViagem, sendPush, vapidPublicKey } from "../lib/push";
+import { avisoDaViagem, sendPush, vapidPublicKey } from "../lib/push";
+import { emiteMudanca, emitePosicao } from "../lib/vivo";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
@@ -232,13 +233,12 @@ export async function addNotification(userId: number, title: string, message: st
   const people = await db.select({ id: usersTable.id, prefs: usersTable.notifyPrefs }).from(usersTable).where(inArray(usersTable.id, family));
   const prefsOf = new Map(people.map((person) => [person.id, person.prefs ?? {}]));
   const recipients = family.filter((id) => !group || prefsOf.get(id)?.[group] !== false);
-  // Avisos da mesma viagem ocupam um cartão só no celular, com a foto da criança e a van andando na barra.
-  const passo = passoDaViagem(title);
-  let viagem: { tag?: string; passo?: number; foto?: string } = {};
-  if (passo) {
+  // Avisos da mesma viagem ocupam um cartão só no celular, com a foto da criança.
+  let viagem: { tag?: string; viagem?: boolean; foto?: string } = {};
+  if (avisoDaViagem(title)) {
     const kids = await db.select({ id: childrenTable.id, name: childrenTable.name, nick: childrenTable.preferredName, photo: childrenTable.photoUrl }).from(childrenTable).where(inArray(childrenTable.familyId, family));
     const kid = kids.sort((a, b) => (b.nick || b.name).length - (a.nick || a.name).length).find((k) => `${title} ${message}`.includes(k.nick || k.name));
-    viagem = { passo, ...(kid && { tag: `viagem:${kid.id}` }), ...(kid?.photo && { foto: kid.photo.startsWith("/objects/") ? `/api/storage${kid.photo}` : kid.photo }) };
+    viagem = { viagem: true, ...(kid && { tag: `viagem:${kid.id}` }), ...(kid?.photo && { foto: kid.photo.startsWith("/objects/") ? `/api/storage${kid.photo}` : kid.photo }) };
   }
   await Promise.all(recipients.map(async (recipientId) => {
     const duplicate = await db.select({ id: notificationsTable.id })
@@ -256,6 +256,7 @@ export async function addNotification(userId: number, title: string, message: st
       .limit(1);
     if (duplicate.length) return;
     await db.insert(notificationsTable).values({ userId: recipientId, eventKey: eventKey ?? null, title, message, type, link: link ?? null });
+    emiteMudanca(recipientId);
     if (prefsOf.get(recipientId)?.push !== false) {
       const url = link ?? (type === "van" || type === "trip" || type === "missed" || type === "onboard" ? "/trajeto" : "/notificacoes");
       sendPush(recipientId, { title, body: message, url, tag: eventKey ?? type, ...viagem }).catch(() => {});
@@ -1846,6 +1847,9 @@ async function roadSegment(from: Point | null, to: Point): Promise<Point[]> {
   return out.length ? out : [to];
 }
 
+/** Quando cada van teve o traçado e os avisos refeitos pela última vez. */
+const pesado = new Map<number, number>();
+
 router.post("/driver/:code/location", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) {
@@ -1862,12 +1866,21 @@ router.post("/driver/:code/location", async (req, res): Promise<void> => {
   // Rota percorrida: reinicia quando a van ficou mais de 30 min sem enviar posição (novo trajeto).
   // Cada trecho novo é encaixado nas ruas (OSRM) para a linha seguir a rota real, sem cortar quarteirões.
   const stale = !van.locationAt || Date.now() - van.locationAt.getTime() > 30 * 60 * 1000;
-  const previous = stale || !Array.isArray(van.trail) ? [] : van.trail;
-  const trail = [...previous, ...(await roadSegment(previous.at(-1) ?? null, [lat, lng]))].slice(-TRAIL_MAX);
-  await db.update(vansTable).set({ lat, lng, heading: num(req.body?.heading), speed: num(req.body?.speed), locationAt: new Date(), trail }).where(eq(vansTable.id, van.id));
+  const heading = num(req.body?.heading), speed = num(req.body?.speed), locationAt = new Date();
+  emitePosicao({ vanId: van.id, code: van.code, lat, lng, heading, speed, locationAt: locationAt.toISOString() });
+  await db.update(vansTable).set({ lat, lng, heading, speed, locationAt, ...(stale && { trail: [] }) }).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
+  // A posição chega a cada segundo. O traçado nas ruas e os avisos, que consultam mais coisas, andam a cada 4 s.
+  const antes = pesado.get(van.id) ?? 0;
+  if (!stale && Date.now() - antes < 4000) return;
+  pesado.set(van.id, Date.now());
+  try {
+    const previous = stale || !Array.isArray(van.trail) ? [] : van.trail;
+    const trecho = await roadSegment(previous.at(-1) ?? null, [lat, lng]);
+    if (trecho.length) await db.update(vansTable).set({ trail: [...previous, ...trecho].slice(-TRAIL_MAX) }).where(eq(vansTable.id, van.id));
+  } catch (error) { req.log.warn({ err: error }, "Traçado da van falhou"); }
   gateNear(van, [lat, lng]).catch((error) => req.log.warn({ err: error }, "Aviso da portaria falhou"));
-  tripAlerts(van, [lat, lng], num(req.body?.speed), stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
+  tripAlerts(van, [lat, lng], speed, stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
 });
 
 router.post("/leads", async (req, res): Promise<void> => {

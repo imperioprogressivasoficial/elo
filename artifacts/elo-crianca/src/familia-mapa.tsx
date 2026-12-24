@@ -1,10 +1,11 @@
-import { lugar3d, rumoFinal, van3d, viraVan } from '@/mapa3d';
+import { desliza, lugar3d, paraVan, rumoFinal, van3d } from '@/mapa3d';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { useDark } from '@/tema';
 import { useAtiva } from '@/ativa';
 import { api, bahiaToday, kidName, photoSrc, tripStatus, useNow, type Kid, type Places, type Routine, type Van } from '@/trajeto';
 import { doTransporte } from '@/foco';
+import { vivoFamilia } from '@/vivo';
 
 export type KidLive = { kid: Kid; van: Van | null; places: Places; events: Routine[] };
 
@@ -23,7 +24,7 @@ export function useFamilyLive(kids: Kid[] | undefined, on = true) {
       })));
     } catch { /* mantém o último estado */ }
   }, [ids, on]);
-  useEffect(() => { if (!ativa) return; load(); const t = setInterval(() => { if (!document.hidden) load(); }, 5000); return () => clearInterval(t); }, [load, ativa]);
+  useEffect(() => { if (!ativa) return; load(); const t = setInterval(() => { if (!document.hidden) load(); }, 5000); const solta = vivoFamilia.ouve({ muda: load, van: p => setList(l => l && l.map(x => x.van?.code === p.code ? { ...x, van: { ...x.van, lat: p.lat, lng: p.lng, heading: p.heading, speed: p.speed, locationAt: p.locationAt } } : x)) }); return () => { clearInterval(t); solta(); }; }, [load, ativa]);
   return list;
 }
 
@@ -44,17 +45,17 @@ function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { 
       if (van?.lat != null && van.lng != null) {
         const id = `v${van.code}`; const on = !!van.locationAt && Date.now() - new Date(van.locationAt).getTime() < 60_000;
         const same = live.current.list.filter(x => x.van?.code === van.code);
-        if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>${van3d}`, gira: rumoFinal((van.trail ?? []).map(([a, b]) => [b, a] as [number, number])) ?? van.heading ?? 90 });
+        if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>${van3d}`, gira: van.heading ?? rumoFinal((van.trail ?? []).map(([a, b]) => [b, a] as [number, number])) ?? 90 });
       }
       for (const kind of ['home', 'school'] as const) { const p = places[kind]; if (p) want.set(`${kind}${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, { at: [p.lng, p.lat], cls: '', kid: kid.id, label: p.label, html: lugar3d(kind) }); }
     }
-    for (const [id, x] of marks.current) if (!want.has(id)) { x.m.remove(); marks.current.delete(id); }
+    for (const [id, x] of marks.current) if (!want.has(id)) { paraVan(x.m); x.m.remove(); marks.current.delete(id); }
     for (const [id, w] of want) {
       let x = marks.current.get(id);
-      if (!x) { const el = document.createElement(w.cls ? 'button' : 'div'); el.addEventListener('click', () => live.current.onKid?.(w.kid)); x = { el, m: new ml.Marker(w.cls ? { element: el, anchor: 'bottom' } : { element: el, offset: [0, -20] }).setLngLat(w.at).addTo(m) }; marks.current.set(id, x); if (w.cls) el.style.zIndex = '3'; }
-      x.m.setLngLat(w.at); w.cls.split(' ').filter(Boolean).forEach(c => x!.el.classList.add(c)); if (!w.cls.includes('live')) x.el.classList.remove('live');
+      if (!x) { const el = document.createElement(w.cls ? 'button' : 'div'); el.addEventListener('click', () => live.current.onKid?.(w.kid)); x = { el, m: new ml.Marker(w.cls ? { element: el, anchor: 'bottom' } : { element: el, offset: [0, -40] }).setLngLat(w.at).addTo(m) }; marks.current.set(id, x); if (w.cls) el.style.zIndex = '3'; }
+      if (w.gira === undefined) x.m.setLngLat(w.at); w.cls.split(' ').filter(Boolean).forEach(c => x!.el.classList.add(c)); if (!w.cls.includes('live')) x.el.classList.remove('live');
       x.el.setAttribute('aria-label', w.label); if (x.el.dataset.h !== w.html) { x.el.innerHTML = w.html; x.el.dataset.h = w.html; }
-      if (w.gira !== undefined) viraVan(x.el, w.gira);
+      if (w.gira !== undefined) { if (x.el.dataset.p !== String(w.at)) { x.el.dataset.p = String(w.at); desliza(x.m, w.at, w.gira); } }
     }
     const key = [...want.keys()].join('|');
     if (want.size && key !== fitted.current) { fitted.current = key; const b = new ml.LngLatBounds(); for (const w of want.values()) b.extend(w.at); m.fitBounds(b, { padding: live.current.pad ?? 80, maxZoom: 15, duration: 0 }); }
@@ -70,7 +71,7 @@ function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { 
       m.once('load', () => m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
       map.current = m; draw();
     })().catch(() => undefined);
-    return () => { dead = true; marks.current.clear(); map.current?.remove(); map.current = null; };
+    return () => { dead = true; for (const x of marks.current.values()) paraVan(x.m); marks.current.clear(); map.current?.remove(); map.current = null; };
   }, []);
   useEffect(draw, [list, pad?.bottom, pad?.left]);
   return <div className="map-bg absolute inset-0" data-testid="map-family"><div ref={box} className="h-full w-full" /></div>;

@@ -1,3 +1,4 @@
+import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, like, lt } from "drizzle-orm";
@@ -101,6 +102,12 @@ router.get("/painel/endereco", async (req, res): Promise<void> => {
 });
 
 /* ---------- Ao vivo ---------- */
+
+/** Escola e empresa: as vans andando no mapa em tempo real. */
+router.get("/painel/vivo", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  await abreVivo(req, res, async () => (await orgScope(org)).vans.map((v) => v.id));
+});
 
 router.get("/painel/resumo", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;

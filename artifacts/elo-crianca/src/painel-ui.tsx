@@ -1,3 +1,4 @@
+import { vivoPainel, type Posicao } from '@/vivo';
 import { TabBar } from '@/components/tab-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -21,10 +22,11 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** Busca e repete. Pausa com a aba escondida e mostra quando ficou sem conexão. */
-export function useLive<T>(load: () => Promise<T>, every: number, onDenied?: () => void) {
+export function useLive<T>(load: () => Promise<T>, every: number, onDenied?: () => void, aoVivo?: (d: T, p: Posicao) => T) {
   const [data, setData] = useState<T | null>(null);
   const [offline, setOffline] = useState(false);
   const fn = useRef(load); fn.current = load;
+  const junta = useRef(aoVivo); junta.current = aoVivo;
   const denied = useRef(onDenied); denied.current = onDenied;
   const reload = useCallback(() => fn.current().then(d => { setData(d); setOffline(false); }).catch(e => { if (e instanceof HttpError && e.status === 401) denied.current?.(); else setOffline(true); }), []);
   useEffect(() => {
@@ -32,7 +34,8 @@ export function useLive<T>(load: () => Promise<T>, every: number, onDenied?: () 
     const t = window.setInterval(() => { if (!document.hidden) reload(); }, every);
     const back = () => { if (!document.hidden) reload(); };
     document.addEventListener('visibilitychange', back);
-    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', back); };
+    const solta = junta.current && vivoPainel.ouve({ van: p => setData(d => (d ? junta.current!(d, p) : d)) });
+    return () => { solta?.(); window.clearInterval(t); document.removeEventListener('visibilitychange', back); };
   }, [every, reload]);
   return { data, offline, reload };
 }

@@ -1,4 +1,4 @@
-import { lugar3d, rostos3d, van3d, viraVan } from '@/mapa3d';
+import { desliza, lugar3d, paraVan, ritmo, rostos3d, rumoDaVan, van3d, viraVan } from '@/mapa3d';
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
@@ -110,7 +110,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
   const lib = useRef<typeof import('maplibre-gl') | null>(null);
   const car = useRef<Marker | null>(null);
   const pins = useRef<Marker[]>([]);
-  const ready = useRef(false), rumoVan = useRef(0), aBordo = useRef('');
+  const ready = useRef(false), aBordo = useRef('');
   // Rosto de quem está a bordo, em cima da van.
   const rostos = rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })));
   useEffect(() => { aBordo.current = rostos; const el = car.current?.getElement(); if (!el) return; el.querySelector('.m3-rosto')?.remove(); el.insertAdjacentHTML('beforeend', rostos); }, [rostos]);
@@ -126,7 +126,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
   const place = useCallback((point: LL, heading: number, ms: number) => {
     const m = map.current, ml = lib.current; if (!m || !ml) return;
     if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; el.innerHTML = van3d + aBordo.current; car.current = new ml.Marker({ element: el }).setLngLat([point[1], point[0]]).addTo(m); }
-    car.current.setLngLat([point[1], point[0]]); rumoVan.current = heading; viraVan(car.current.getElement(), heading - m.getBearing());
+    desliza(car.current, [point[1], point[0]], heading, ms, () => m.getBearing());
     if (live.current.free) return;
     const h = m.getContainer().clientHeight;
     m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: 52, zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
@@ -141,7 +141,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
       const m = new ml.Map({ container: box.current, style: `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`, center: s ? [s.lng, s.lat] : [-38.5014, -12.9714], zoom: 15.5, attributionControl: false });
       m.addControl(new ml.AttributionControl({ compact: true }), 'top-left');
       map.current = m;
-      m.on('rotate', () => { if (car.current) viraVan(car.current.getElement(), rumoVan.current - m.getBearing()); });
+      m.on('rotate', () => { if (car.current) viraVan(car.current.getElement(), rumoDaVan(car.current) - m.getBearing()); });
       m.on('dragstart', (e: { originalEvent?: unknown }) => { if (e.originalEvent) setFree(true); });
       m.once('load', () => {
         const none = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as never;
@@ -154,14 +154,14 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });
     })().catch(() => undefined);
-    return () => { dead = true; ready.current = false; car.current = null; pins.current = []; map.current?.remove(); map.current = null; };
+    return () => { dead = true; ready.current = false; if (car.current) paraVan(car.current); car.current = null; pins.current = []; map.current?.remove(); map.current = null; };
   }, [draw]);
   // Números das paradas no mapa.
   useEffect(() => {
     const paint = () => {
       const m = map.current, ml = lib.current; if (!m || !ml || !ready.current) return;
       pins.current.forEach(p => p.remove());
-      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = 'rt-lugar'; el.innerHTML = lugar3d(s.kind === 'school' ? 'school' : 'home', `<b>${i + 1}</b>`); return new ml.Marker({ element: el, offset: [54, -14] }).setLngLat([s.lng, s.lat]).addTo(m); });
+      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = 'rt-lugar'; el.innerHTML = lugar3d(s.kind === 'school' ? 'school' : 'home', `<b>${i + 1}</b>`); return new ml.Marker({ element: el, offset: [70, -28] }).setLngLat([s.lng, s.lat]).addTo(m); });
       draw();
       const p = plan?.start; if (p && line.coords.length > 1) place(line.coords[0], pointAt(line, 0).heading, 600);
     };
@@ -172,9 +172,9 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
   const move = useCallback((at: number, ms: number) => { live.current.along = at; setAlong(at); const p = pointAt(live.current.line, at); place(p.point, p.heading, ms); draw(); }, [draw, place]);
   useEffect(() => {
     if (!fix || !line.coords.length || plan?.demo) return;
-    const s = live.current, hit = snap(line, [fix.lat, fix.lng], s.along);
-    if (hit.off <= 45) { s.off = 0; move(hit.along, 1100); return; }
-    place([fix.lat, fix.lng], fix.heading ?? hit.heading, 1100);
+    const ms = ritmo(live), s = live.current, hit = snap(line, [fix.lat, fix.lng], s.along);
+    if (hit.off <= 45) { s.off = 0; move(hit.along, ms); return; }
+    place([fix.lat, fix.lng], fix.heading ?? hit.heading, ms);
     // Saiu da rota em três leituras seguidas: calcula outra a partir daqui.
     if (++s.off >= 3 && Date.now() - s.last > 12_000) { say('Recalculando a rota.'); load(); }
   }, [fix]);

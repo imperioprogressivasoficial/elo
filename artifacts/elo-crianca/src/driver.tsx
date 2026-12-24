@@ -247,20 +247,22 @@ export function DriverPage() {
     void trocaSentido(sentido);
     await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
-    let visto = 0, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null;
+    let visto = 0, enviando = false, ultimo = { lat: 0, lng: 0 }, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null;
     const manda = async (p: NonNullable<typeof ponto>) => {
       const { lat, lng, heading, speed } = p;
-      if (watch.current === null || Date.now() - last.current < 4000) return;
-      last.current = Date.now();
+      // Andando, manda a cada segundo. Parado, a cada 5 s basta para os pais seguirem vendo ao vivo.
+      const andou = Math.hypot(lat - ultimo.lat, lng - ultimo.lng) * 111_320 > 3;
+      if (watch.current === null || enviando || Date.now() - last.current < (andou ? 900 : 5000)) return;
+      last.current = Date.now(); enviando = true; ultimo = { lat, lng };
       try {
-        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat, lng, heading, speed }) });
+        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat, lng, heading, speed }), signal: AbortSignal.timeout?.(7000) });
         setStatus(`Pais acompanhando · ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
-      } catch { setStatus('Sem conexão. Tentando de novo…'); }
+      } catch { setStatus('Sem conexão. Tentando de novo…'); } finally { enviando = false; }
     };
     const envia = ({ coords: c }: GeolocationPosition) => { visto = Date.now(); ponto = { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }; setFix(ponto); void manda(ponto); };
     // Só para quando o motorista nega a localização. Demora ou falta de sinal (garagem, túnel, van parada) não encerra o trajeto.
     const falha = (e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) { stopGps(); setStatus('Permita o acesso à localização para iniciar'); } else if (ponto && Date.now() - visto < 120_000) void manda({ ...ponto, speed: 0 }); else setStatus('Procurando sinal de GPS…'); };
-    const gps = { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 };
+    const gps = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
     watch.current = navigator.geolocation.watchPosition(envia, falha, gps);
     // Parado, o celular pode ficar sem mandar posição nova: pede uma leitura a cada 10 s para os pais seguirem vendo ao vivo.
     pulso.current = window.setInterval(() => { if (Date.now() - last.current > 9_000) navigator.geolocation.getCurrentPosition(envia, falha, { ...gps, timeout: 8000 }); }, 10_000);

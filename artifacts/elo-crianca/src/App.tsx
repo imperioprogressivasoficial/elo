@@ -10,7 +10,8 @@ import type { AccessPayload, Child, ChildDetail, ChildDocument, FamilyMember, Sh
 import { esquecerRecentes } from '@/endereco';
 import { ViagemPage } from '@/viagem';
 import { bahiaToday, esquecerViagens, Face, TrajetoView, type Kid } from '@/trajeto';
-import { passoDaViagem } from '@/mapa3d';
+import { avisoDaViagem } from '@/mapa3d';
+import { vivoFamilia } from '@/vivo';
 import { BandTapPage, DriverPage } from '@/driver';
 import { CrachaPage } from '@/equipe';
 import { EmbarquePage, PortariaPage } from '@/embarque';
@@ -88,8 +89,8 @@ function Notice({ message }: { message: string }) {
 type Aviso = { id: number; title: string; message: string; type?: string; link?: string | null; read?: boolean; createdAt?: string | Date | null };
 function useBrowserNotificationFeed(notifications?: Aviso[]) {
   const seenIds = useRef<Set<number> | null>(null);
-  const [fresh, setFresh] = useState<Aviso | null>(null);
-  useEffect(() => { if (!fresh) return; const t = window.setTimeout(() => setFresh(null), 6500); return () => clearTimeout(t); }, [fresh]);
+  const [fresh, setFresh] = useState<Aviso | null>(null), [saindo, setSaindo] = useState(false);
+  useEffect(() => { setSaindo(false); if (!fresh) return; const s = window.setTimeout(() => setSaindo(true), 6500), t = window.setTimeout(() => setFresh(null), 6800); return () => { clearTimeout(s); clearTimeout(t); }; }, [fresh]);
   useEffect(() => {
     if (!notifications) return;
     const currentIds = new Set(notifications.map(item => item.id));
@@ -103,20 +104,17 @@ function useBrowserNotificationFeed(notifications?: Aviso[]) {
     if (document.visibilityState === 'visible') { const show = newItems.filter(item => (!avisosCalados() || urgente(item)) && !/^(Foto|Perfil atualizado|Criança adicionada|Senha|Documento|Pulseira vinculada)/.test(item.title)); if (show.length) { tocarAvisos(show); setFresh(show[0]); } return; }
     // App fora da tela: quem avisa é a notificação do celular.
   }, [notifications]);
-  return { fresh, dismiss: () => setFresh(null) };
+  return { fresh, saindo, dismiss: () => setFresh(null) };
 }
-/** A van andando na barra da viagem: saiu, chegando, a bordo, perto e chegou. */
-function Andamento({ passo }: { passo: number }) { return <span className="anda" style={{ '--p': passo / 5 } as React.CSSProperties} aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <u key={i} className={i <= passo ? 'on' : ''} />)}<i /></span>; }
 /** Faixa que desce quando um aviso chega com o app aberto, junto com o som. */
-function AvisoNaTela({ item, onClose }: { item: Aviso | null; onClose: () => void }) {
+function AvisoNaTela({ item, saindo, onClose }: { item: Aviso | null; saindo: boolean; onClose: () => void }) {
   const [, go] = useLocation(), { data: criancas } = useListChildren({ query: { queryKey: getListChildrenQueryKey(), enabled: !!item } });
   if (!item) return null;
   const to = item.link || (/van|embarcou/i.test(item.title) ? '/trajeto' : '/notificacoes');
-  const passo = passoDaViagem(item.title), kid = passo ? criancas?.find(c => `${item.title} ${item.message}`.includes(c.preferredName || c.name)) : undefined;
-  return <button key={item.id} className="aviso-tela" onClick={() => { onClose(); go(to); }} data-testid="aviso-tela">
+  const kid = avisoDaViagem(item.title) ? criancas?.find(c => `${item.title} ${item.message}`.includes(c.preferredName || c.name)) : undefined;
+  return <button key={item.id} className={`aviso-tela ${saindo ? 'sai' : ''}`} onClick={() => { onClose(); go(to); }} data-testid="aviso-tela">
     {kid ? <Face kid={kid} size={46} /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-gradient-to-br from-[#0AD3CB] to-[#03A8A2] text-white"><EloSymbol className="h-[13px] w-auto" /></span>}
     <span className="min-w-0 flex-1"><b>{item.title}</b><small>{item.message}</small></span>
-    {passo && <Andamento passo={passo} />}
   </button>;
 }
 
@@ -301,6 +299,7 @@ function Moldura() {
   const relista = () => void qc.invalidateQueries({ queryKey: getListNotificationsQueryKey() });
   // O push avisa o app aberto na hora, sem esperar a próxima consulta.
   useEffect(() => { const sw = navigator.serviceWorker; if (!sw) return; const on = (e: MessageEvent) => { if (e.data?.type === 'elo-aviso') relista(); }; sw.addEventListener('message', on); return () => sw.removeEventListener('message', on); }, [qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => vivoFamilia.ouve({ muda: relista }), [qc]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sem sessão, as telas internas levam para o login (e voltam para onde a pessoa estava).
   useEffect(() => { if (semSessao) go(`/login?volta=${encodeURIComponent(location + window.location.search)}`, { replace: true }); }, [semSessao]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (user) pronto(); }, [user]);
@@ -317,7 +316,7 @@ function Moldura() {
       <Route path="/pessoas" component={CirclePage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/rotina/viagem/:id" component={ViagemPage} /><Route path="/configuracoes/:parte" component={ContaParte} /><Route path="/perfil">{() => <Redirect to="/configuracoes" replace />}</Route>
       <Route path="/achado/:id">{() => <FoundReportPage AppShell={AppShell} />}</Route><Route path="/casa">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <CasaPage AppShell={AppShell} />}</Route><Route path="/acessos">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <PeoplePage />}</Route>
       <Route component={NotFound} />
-    </Switch></Paginas><AvisoNaTela item={aviso.fresh} onClose={aviso.dismiss} /><IncomingCallWatcher />
+    </Switch></Paginas><AvisoNaTela item={aviso.fresh} saindo={aviso.saindo} onClose={aviso.dismiss} /><IncomingCallWatcher />
   </Casca>;
 }
 

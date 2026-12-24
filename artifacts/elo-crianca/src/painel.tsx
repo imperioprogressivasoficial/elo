@@ -74,7 +74,7 @@ function Gate({ onIn }: { onIn: (o: Org) => void }) {
 
 function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | null) => void; tab: string; onLogout: () => void }) {
   const school = org.kind === 'escola';
-  const { data, offline, reload } = useLive(() => call<Board>('/painel/resumo'), 6000, () => setOrg(null));
+  const { data, offline, reload } = useLive(() => call<Board>('/painel/resumo'), 6000, () => setOrg(null), (d, p) => ({ ...d, vans: d.vans.map(v => v.id === p.id ? { ...v, live: true, lat: p.lat, lng: p.lng, heading: p.heading } : v) }));
   const [kid, setKid] = useState<number | null>(null);
   const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'resumo', label: 'Resumo', icon: BarChart3 }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'carteira', label: 'Carteira', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
   const open = data?.children.find(k => k.id === kid);
