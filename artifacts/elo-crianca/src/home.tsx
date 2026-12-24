@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
 import { BellRing, Check, ChevronDown, ChevronRight, MapPin, Plus, X } from 'lucide-react';
 import { getGetCurrentUserQueryKey, getGetDashboardQueryKey, useGetCurrentUser, useGetDashboard } from '@workspace/api-client-react';
@@ -7,12 +6,10 @@ import { Card, ErrorState, LoadingPage } from '@/components/elo-ui';
 import { ReadIcon, readSentence } from '@/components/icons';
 import { FaltaCard, useFaltas } from '@/faltas';
 import { FamilyMap, useFamilyLive } from '@/familia-mapa';
-import { api, Face, kidName, kmText, LiveMap, routeLabel, tripStatus, useChildVan, useNow, type Kid, type Places, type Routine } from '@/trajeto';
+import { Face, kidName, kmText, LiveMap, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
 import { rotaNoMapa, useRota } from '@/rota-pai';
 import { ligarAvisos } from '@/avisos';
 import { onde, vanNaRua, type Onde } from '@/onde';
-import { Elos, type Lado } from '@/elos';
-import type { Marcas } from '@/viagem';
 import { ObjLink } from '@/objetos';
 import { tocar } from '@/som';
 
@@ -78,11 +75,14 @@ export function HomePage() {
   return <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-9">
     <div className="space-y-5">
       <Quem kids={kids} ativo={kid} lista={lista} onPick={setSelected} />
-      <Agora kid={kid} events={events} onde={lista.get(kid.id)} places={places} faltam={!falta && route?.kind === 'live' ? { para: route.to === 'home' ? 'casa' : 'escola', texto: kmText(route.distance) } : null} onMapa={() => abrirMapa(kid.id)} />
+      <div>
+        <button onClick={() => abrirMapa(kid.id)} className="where flex w-full items-center gap-3 rounded-full py-2 pl-5 pr-2 text-left" data-testid="link-where"><MapPin size={20} strokeWidth={2.3} className="shrink-0" /><span className="min-w-0 flex-1 truncate text-[17.5px] font-bold tracking-[-.02em]">Onde está {name}?</span><span className="where-btn flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[14px] font-semibold">{trip.live && <span className="ponto van !h-2 !w-2" />}Ver mapa</span></button>
+        <div className="mt-2 divide-y divide-foreground/10">{([['home', 'Casa', places.home], ['school', 'Escola', places.school]] as const).map(([key, title, place]) => { const dest = !falta && route?.to === key ? route : null; return <Link key={key} href={place ? '/trajeto' : '/enderecos'} onClick={() => sessionStorage.setItem('elo.trajeto', String(kid.id))} className="flex items-center gap-3.5 py-3" data-testid={`row-place-${key}`}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-foreground/[.06]">{key === 'home' ? <Casinha /> : <Escolinha />}</span><span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">{title}</b><small className="block truncate text-[14px] text-muted-foreground">{place?.label ?? 'Colocar o endereço'}</small></span>{dest ? <span className="shrink-0 text-[14px] font-semibold text-muted-foreground">{dest.kind === 'live' ? `faltam ${kmText(dest.distance)}` : kmText(dest.distance)}</span> : <ChevronRight size={18} className="text-foreground/30" />}</Link>; })}</div>
+      </div>
       {van && <FaltaCard childId={kid.id} name={name} faltas={faltas} />}
       <ConviteAvisos />
-      <section><h2 className="mb-3 text-[19px] font-bold tracking-[-.025em]">Atalhos</h2>
-        <div className="objs"><ObjLink nome="mapa" href="/trajeto" label="Mapa" test="foryou-mapa" /><ObjLink nome="historico" href="/rotina" label="Histórico" test="foryou-historico" /><ObjLink nome="documentos" href={`/criancas/${kid.id}?aba=documentos`} label="Documentos" test="foryou-documentos" /><ObjLink nome="pulseira" href="/pulseira" label="Pulseira" test="foryou-pulseira" /></div>
+      <section><h2 className="mb-3 text-[19px] font-bold tracking-[-.025em]">Para você</h2>
+        <div className="objs"><ObjLink nome="mapa" href="/trajeto" label="Mapa" redondo test="foryou-mapa" /><ObjLink nome="historico" href="/rotina" label="Histórico" redondo test="foryou-historico" /><ObjLink nome="documentos" href={`/criancas/${kid.id}?aba=documentos`} label="Documentos" redondo test="foryou-documentos" /><ObjLink nome="pulseira" href="/pulseira" label="Pulseira" redondo test="foryou-pulseira" /></div>
       </section>
     </div>
     <div className="min-w-0 space-y-7">
@@ -97,16 +97,5 @@ export function HomePage() {
     </div>
   </div>;
 }
-
-/** Onde a criança está agora, nos anéis do ELO: só com o que a pulseira e a van contaram hoje. */
-function Agora({ kid, events, onde: o, places, faltam, onMapa }: { kid: Kid; events: Routine[]; onde?: Onde; places: Places; faltam: { para: string; texto: string } | null; onMapa: () => void }) {
-  const { data: marcas } = useQuery({ queryKey: ['viagens'], queryFn: () => api<Marcas>('/viagens') });
-  const ultimo = events[0], subida = events.find(e => e.title.startsWith('Embarcou')), sentido = subida && marcas?.sentidos[subida.id], nome = kidName(kid);
-  const lado: Lado | null = !o || o.tom === 'nada' || o.tom === 'falta' ? null : o.tom === 'van' ? 'van' : o.texto === 'em casa' ? 'casa' : o.texto === 'na escola' ? 'escola' : sentido === 'ida' ? 'escola' : sentido === 'volta' ? 'casa' : null;
-  const titulo = !o || o.tom === 'nada' ? `${nome} ainda não usou a van hoje` : o.tom === 'falta' ? `${nome} não vai hoje` : o.tom === 'van' ? `${nome} está na van` : lado === 'casa' && o.texto === 'em casa' ? `${nome} está em casa` : lado === 'escola' && o.texto === 'na escola' ? `${nome} está na escola` : `${nome} desceu da van`;
-  const lugar = (k: 'home' | 'school', t: string) => { const p = places[k]; return <Link href={p ? '/trajeto' : '/enderecos'} onClick={() => sessionStorage.setItem('elo.trajeto', String(kid.id))} data-testid={`row-place-${k}`}><b>{t}</b><small className="line-clamp-2">{p?.label ?? ''}</small>{!p ? <em>Adicionar</em> : faltam?.para === (k === 'home' ? 'casa' : 'escola') && <em>Faltam {faltam.texto}</em>}</Link>; };
-  return <section className="elo-c" data-testid="agora"><h1 className="text-[23px] font-bold leading-tight tracking-[-.04em]">{titulo}</h1>
-    <p className="mb-5 mt-0.5 text-[15.5px] text-foreground/75">{!ultimo || o?.tom === 'falta' ? 'O rosto anda pelos anéis quando a pulseira é lida.' : o?.tom === 'van' ? `Subiu às ${ultimo.time}` : `Última leitura às ${ultimo.time}`}</p>
-    <Elos kid={kid} onde={lado} feito={lado === 'van' ? (sentido === 'volta' ? 'escola' : 'casa') : lado ? 'tudo' : ''} casa={lugar('home', 'Casa')} escola={lugar('school', 'Escola')} />
-    <button className="verde mt-5" onClick={onMapa} data-testid="link-where"><MapPin size={19} />Ver {nome} no mapa</button></section>;
-}
+const Casinha = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 2.600 11a1 1 0 0 0 1.300 1.500l.6-.5V20a1 1 0 0 0 1 1h4.300v-5.600h4.400V21h4.300a1 1 0 0 0 1-1v-8l.6.5a1 1 0 0 0 1.300-1.500Z" /></svg>;
+const Escolinha = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1.500 8.500 12 14l8.500-4.450V16h2V8.500Zm-6.500 9.300V16c0 1.900 2.900 3.600 6.500 3.600s6.500-1.700 6.500-3.600v-3.700L12 15.700Z" /></svg>;
