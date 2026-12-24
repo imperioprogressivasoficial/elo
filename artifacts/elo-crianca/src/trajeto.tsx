@@ -24,7 +24,7 @@ type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) || '';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const MAP_STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark';
-/** O app segue a aparência do celular (claro ou escuro), como o Uber. */
+/** O app segue a aparência do celular (claro ou escuro). */
 export const isDark = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 const ink = () => (isDark() ? { casing: '#0d0e10', plan: '#f2f4f5', bg: '#16181b', water: '#0f2a33' } : { casing: '#ffffff', plan: '#0b1f1e', bg: '#eef1f3', water: '#cfe2ea' });
 const SALVADOR: [number, number] = [-38.5014, -12.9714];
@@ -413,7 +413,7 @@ export function PlacesEditor({ childId, places, onSaved, name }: { childId: numb
   </div>;
 }
 /**
- * Rota do motorista, como no Uber: de onde a criança embarcou, onde o transporte está agora e
+ * Rota do motorista: de onde a criança embarcou, onde o transporte está agora e
  * para onde vai, com a distância que falta pelas ruas. O mesmo caminho aparece desenhado no mapa.
  */
 function DriverRoute({ van, events, places, route, live, kmh, now }: { van: Van; events: Routine[]; places: Places; route: TripRoute | null; live: boolean; kmh: number; now: number }) {

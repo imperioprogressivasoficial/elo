@@ -113,7 +113,7 @@ export function PedidosObjetos({ code }: { code: string }) {
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
   const responder = async (id: number, achou: boolean) => { setErro(''); try { await api(`/driver/${code}/pedidos/${id}`, { method: 'POST', body: JSON.stringify({ achou }) }); setItems(l => l.filter(i => i.id !== id)); } catch (e) { setErro((e as Error).message); load(); } };
   if (!items.length) return null;
-  return <section data-testid="driver-pedidos"><h2 className="mb-2 font-display text-[20px] font-bold">Objetos perdidos</h2>{erro && <p className="mb-2 text-[14px] font-semibold text-destructive" role="alert">{erro}</p>}
+  return <section data-testid="driver-pedidos"><h2 className="mb-2 font-display text-[20px] font-bold">Esqueceram na van</h2>{erro && <p className="mb-2 text-[14px] font-semibold text-destructive" role="alert">{erro}</p>}
     <div className="group-ios">{items.map(i => <div key={i.id} className="px-4 py-3.5" data-testid={`pedido-${i.id}`}><p className="text-[16.5px] font-semibold">{i.note}</p><p className="mt-0.5 text-[14px] text-muted-foreground">{i.childName}, a pedido de {i.byName} • {dayLabel(i.date)} às {i.time}</p>
       <div className="mt-3 flex gap-2.5"><button className="flex-1 rounded-full bg-foreground py-3 text-[15px] font-semibold text-background" onClick={() => void responder(i.id, true)} data-testid="pedido-achei">Achei</button><button className="flex-1 rounded-full bg-foreground/[.07] py-3 text-[15px] font-semibold" onClick={() => void responder(i.id, false)} data-testid="pedido-nao">Não está na van</button></div></div>)}</div></section>;
 }

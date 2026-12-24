@@ -75,6 +75,13 @@ app.get("/.well-known/assetlinks.json", (_req, res) => {
 // Página de vendas (HTML estático) em /vendas.
 const vendasDir = process.env.VENDAS_DIR ? path.resolve(process.env.VENDAS_DIR) : null;
 if (vendasDir && existsSync(vendasDir)) {
+  // Versões antigas ficam guardadas no repositório, fora do ar: têm preço e texto que não valem mais.
+  app.use("/vendas", (req, res, next) => {
+    let p = "/anterior";
+    try { p = path.posix.normalize(decodeURIComponent(req.path)); } catch { /* endereço quebrado também volta para o começo */ }
+    if (/^\/+(anterior|previa-|versao-anterior)/i.test(p)) { res.redirect(302, "/vendas/"); return; }
+    next();
+  });
   // HTML sempre revalidado, para cada publicação aparecer na hora.
   app.use("/vendas", express.static(vendasDir, {
     extensions: ["html"],

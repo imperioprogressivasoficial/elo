@@ -8,7 +8,7 @@ import { clean, isAdmin } from "./loja";
 import { KINDS } from "./ocorrencias";
 
 /**
- * Informações da viagem. Uma viagem é o embarque e o desembarque que veio depois, no mesmo dia;
+ * Uma viagem é o embarque e o desembarque que veio depois, no mesmo dia;
  * o número dela é o da primeira leitura. Só a família da criança vê.
  */
 const router: IRouter = Router();

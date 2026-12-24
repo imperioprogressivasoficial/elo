@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams, useSearch } from 'wouter';
+import { Link, Redirect, useLocation, useParams, useSearch } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bus, CalendarClock, Check, ChevronDown, ChevronRight, CircleAlert, FileText, House, LockKeyhole, LogOut, Monitor, ScanLine, ScrollText, ShieldCheck, Smartphone, Tablet, UserRound, UsersRound } from 'lucide-react';
+import { Bus, CalendarClock, Check, ChevronDown, ChevronRight, CircleAlert, FileText, House, LogOut, Monitor, ScanLine, ShieldCheck, Smartphone, Tablet, UserRound, UsersRound } from 'lucide-react';
 import { getGetCurrentUserQueryKey, getListChildrenQueryKey, useGetCurrentUser, useListChildren } from '@workspace/api-client-react';
 import { useAtiva } from '@/ativa';
 import { desligarAvisos, estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
 import { Banners } from '@/banners';
 import { Button, Field, PageHeader } from '@/components/elo-ui';
 import { FotoGrande } from '@/crianca';
-import { useVoltar } from '@/casca';
 import { SO_TRANSPORTE } from '@/foco';
-import { Folha, TopoTela } from '@/folha';
+import { EloSymbol } from '@/components/brand';
+import { Folha } from '@/folha';
 import { esquecerRecentes } from '@/endereco';
 import { MarcaApple, MarcaGoogle } from '@/marcas';
 import { tocar } from '@/som';
 import { Obj, type Objeto } from '@/objetos';
-import { api, kidName, type Kid, type Places, type Van } from '@/trajeto';
+import { api, Face, kidName, type Kid, type Places, type Van } from '@/trajeto';
 
 type Prefs = { van: boolean; band: boolean; missed: boolean; access: boolean; routine: boolean; push: boolean };
 type User = { id: number; name: string; email: string; phone: string; role?: string; relationship?: string | null; photoUrl?: string | null; hasPassword?: boolean };
@@ -53,7 +53,7 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
 
 const sair = async (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => { await api('/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined); go('/login'); qc.clear(); esquecerRecentes(); };
 
-type Passo = { t: string; ok: boolean; href: string; porque: string };
+type Passo = { t: string; ok: boolean; href: string };
 function usePronto() {
   const ativa = useAtiva(), { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } });
   const [itens, setItens] = useState<Passo[] | null>(null);
@@ -64,8 +64,8 @@ function usePronto() {
       const todos = (f: (i: number) => boolean) => kids.length > 0 && kids.every((_, i) => f(i)), falta = (f: (i: number) => boolean) => kids[Math.max(0, kids.findIndex((_, i) => !f(i)))];
       const foto = (i: number) => !!kids[i].photoUrl, end = (i: number) => !!vans[i].places?.home && !!vans[i].places?.school, van = (i: number) => !!vans[i].van, pul = (i: number) => bands[i].active;
       if (!off) setItens([
-        { t: 'Foto da criança', ok: todos(foto), href: kids.length ? `/criancas/${falta(foto).id}` : '/criancas?nova=1', porque: 'O motorista reconhece seu filho na hora de subir na van.' }, { t: 'Casa e escola', ok: todos(end), href: '/enderecos', porque: 'O mapa mostra o caminho e quanto falta para chegar.' }, { t: 'Transporte conectado', ok: todos(van), href: '/trajeto', porque: 'Digite o código do motorista e veja a van no mapa.' },
-        { t: 'Pulseira ativada', ok: todos(pul), href: '/pulseira', porque: 'É ela que avisa quando seu filho sobe e desce da van.' }, { t: 'Notificações ligadas', ok: av === 'on', href: '/configuracoes/notificacoes', porque: 'Você sabe do embarque mesmo com o app fechado.' }]);
+        { t: 'Foto da criança', ok: todos(foto), href: kids.length ? `/criancas/${falta(foto).id}` : '/criancas?nova=1' }, { t: 'Casa e escola', ok: todos(end), href: '/enderecos' }, { t: 'Transporte conectado', ok: todos(van), href: '/trajeto' },
+        { t: 'Pulseira ativada', ok: todos(pul), href: '/pulseira' }, { t: 'Notificações ligadas', ok: av === 'on', href: '/configuracoes/notificacoes' }]);
     })().catch(() => undefined);
     return () => { off = true; };
   }, [data, ativa]);
@@ -87,10 +87,10 @@ export function ContaPage() {
   const { data } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } }), me = data as User | undefined, cuidador = me?.role === 'caregiver';
   if (!me) return null;
   return <div className="max-w-4xl" data-testid="conta">
-    <div className="flex items-center justify-between gap-5"><Link href="/configuracoes/inicio" className="min-w-0 active:opacity-60" data-testid="abrir-minha-conta"><h1 className="break-words text-[34px] font-bold leading-[1.04] tracking-[-.045em]">{me.name}</h1><p className="mt-2 truncate text-[15.5px] text-foreground/70">{me.email}</p><span className="pil mt-3">Minha conta<ChevronRight size={17} /></span></Link><FotoGrande src={me.photoUrl} nome={me.name} tamanho={98} rotulo="Trocar sua foto" test="input-account-photo" enviar={async objectPath => { await api('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); }} /></div>
-    <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4"><Bloco nome="ajuda" href="/ajuda" label="Ajuda" />{!cuidador && <Bloco nome="plano" href="/plano" label="Plano" />}<Bloco nome="avisos" href="/configuracoes/notificacoes" label="Notificações" /><Bloco nome="seguranca" href="/configuracoes/seguranca" label="Segurança" /></div>
+    <Carteirinha me={me} cuidador={cuidador} />
+    <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Bloco nome="ajuda" href="/ajuda" label="Ajuda" />{!cuidador && <Bloco nome="plano" href="/plano" label="Plano" />}<Bloco nome="avisos" href="/configuracoes/notificacoes" label="Notificações" /><Bloco nome="seguranca" href="/configuracoes/seguranca" label="Segurança" /></div>
     {!cuidador && <div className="mt-4 space-y-4"><TudoPronto /><Banners quais={['indique', 'pessoas']} /></div>}
-    <div className="mt-6"><Linha icon={UserRound} href="/configuracoes/inicio" t="Minha conta" s="Dados, segurança e privacidade" />{!cuidador && <><Linha icon={UsersRound} href="/pessoas" t="Pessoas" s="Quem mais acompanha" /><Linha icon={House} href="/enderecos" t="Locais salvos" s="Casa, escola e outros lugares" /></>}<Linha icon={ScrollText} href="/termos" t="Termos de uso" /><Linha icon={ShieldCheck} href="/privacidade" t="Privacidade" />
+    <div className="mt-6"><Linha icon={UserRound} href="/configuracoes/dados" t="Meus dados" s="Nome, celular e e-mail" />{!cuidador && <><Linha icon={UsersRound} href="/pessoas" t="Pessoas" s="Quem mais acompanha" /><Linha icon={House} href="/enderecos" t="Lugares" s="Casa, escola e outros endereços" /></>}<Linha icon={ShieldCheck} href="/configuracoes/privacidade" t="Privacidade" s="Quem vê os dados da criança" />
       <button className="lin" onClick={() => void sair(qc, go)} data-testid="button-account-logout"><LogOut />Sair da conta</button></div>
   </div>;
 }
@@ -98,28 +98,22 @@ export function ContaPage() {
 type Fim = { ok: boolean; text: string } | null;
 const Resultado = ({ v }: { v: Fim }) => v && <p className={`mt-4 text-[15.5px] font-semibold ${v.ok ? 'text-[#0a7568] dark:text-[#6fe0d1]' : 'text-destructive'}`} role={v.ok ? 'status' : 'alert'}>{v.text}</p>;
 
-const ABAS = [['inicio', 'Início'], ['dados', 'Dados pessoais'], ['seguranca', 'Segurança'], ['privacidade', 'Privacidade e dados']] as const;
-type Aba = (typeof ABAS)[number][0];
-/** Minha conta em quatro abas. Notificações e excluir abrem em tela própria. */
+/** Cada assunto da conta em uma tela só. */
 export function ContaParte() {
-  const { parte } = useParams<{ parte: string }>(), voltar = useVoltar(), [, go] = useLocation(), aba = ABAS.find(a => a[0] === parte)?.[0];
-  const { data } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } }), me = data as User | undefined;
+  const { parte } = useParams<{ parte: string }>(), { data } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } }), me = data as User | undefined;
   useEffect(() => { window.scrollTo(0, 0); }, [parte]);
-  if (!aba) return <div className="max-w-xl" key={parte}>{parte === 'excluir' ? <Excluir /> : <Notificacoes />}</div>;
-  const ir = (a: Aba) => { tocar('toque'); go(`/configuracoes/${a}`, { replace: true }); };
-  return <div className="max-w-2xl" data-testid="minha-conta"><TopoTela titulo="Minha conta" onFechar={voltar}><div className="tt-abas" role="tablist">{ABAS.map(([k, t]) => <button key={k} role="tab" aria-selected={aba === k} onClick={() => ir(k)} data-testid={`mc-${k}`}>{t}</button>)}</div></TopoTela>
-    {me && <div className="pg pt-6" key={aba} style={{ ['--dx' as string]: '0px' }}>{aba === 'inicio' ? <Inicio me={me} ir={ir} /> : aba === 'dados' ? <Dados me={me} /> : aba === 'seguranca' ? <Seguranca me={me} /> : <Privacidade cuidador={me.role === 'caregiver'} />}</div>}</div>;
+  if (parte === 'inicio') return <Redirect to="/configuracoes" replace />;
+  return <div className="max-w-xl" key={parte}>{parte === 'excluir' ? <Excluir /> : parte === 'notificacoes' ? <Notificacoes /> : !me ? null : parte === 'seguranca' ? <Seguranca me={me} /> : parte === 'privacidade' ? <Privacidade cuidador={me.role === 'caregiver'} /> : <Dados me={me} />}</div>;
 }
 const useMinhaFoto = () => { const qc = useQueryClient(); return async (objectPath: string) => { await api('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); }; };
 
-function Inicio({ me, ir }: { me: User; ir: (a: Aba) => void }) {
-  const enviar = useMinhaFoto(), passos = usePronto(), cuidador = me.role === 'caregiver', falta = cuidador ? undefined : passos?.find(p => !p.ok);
-  return <><div className="flex flex-col items-center text-center"><FotoGrande src={me.photoUrl} nome={me.name} tamanho={104} rotulo="Trocar sua foto" test="mc-foto" enviar={enviar} /><h1 className="mt-3.5 text-[28px] font-bold leading-tight tracking-[-.04em]">{me.name}</h1><p className="mt-0.5 break-all text-[16px] text-foreground/75">{me.email}</p>{(me.relationship || cuidador) && <span className="mt-2.5 rounded-[9px] bg-foreground/[.07] px-3 py-1.5 text-[14.5px] font-semibold">{cuidador ? 'Acompanha a criança' : me.relationship}</span>}</div>
-    <div className="mc-3 mt-8"><button onClick={() => ir('dados')}><UserRound />Dados pessoais</button><button onClick={() => ir('seguranca')}><ShieldCheck />Segurança</button><button onClick={() => ir('privacidade')}><LockKeyhole />Privacidade e dados</button></div>
-    {falta && <section className="mt-9" data-testid="mc-sugestao"><h2 className="mc-h mb-3.5 !text-[20px]">Sugestões</h2><div className="mc-c flex gap-4"><div className="min-w-0 flex-1"><p className="mc-h !text-[22px]">{SUGESTAO[falta.t] ?? falta.t}</p><p className="mt-2 text-[16px] leading-relaxed text-foreground/80">{falta.porque}</p><Link href={falta.href} className="pil mt-4">Fazer agora</Link></div><span className="h-[72px] w-[72px] shrink-0 [&_img]:h-full [&_img]:w-full [&_img]:object-contain"><Obj nome={OBJETO[falta.t] ?? 'avisos'} /></span></div></section>}</>;
+/** O cartão da família: a pessoa e as crianças ligadas a ela. */
+function Carteirinha({ me, cuidador }: { me: User; cuidador: boolean }) {
+  const enviar = useMinhaFoto(), { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey() } }), kids = (data ?? []) as Kid[];
+  return <section className="cart" data-testid="carteirinha"><EloSymbol className="cart-m" />
+    <div className="flex items-center gap-4"><FotoGrande src={me.photoUrl} nome={me.name} tamanho={78} rotulo="Trocar sua foto" test="input-account-photo" enviar={enviar} /><div className="min-w-0 flex-1"><h1 className="break-words text-[25px] font-bold leading-[1.08] tracking-[-.04em]">{me.name}</h1><p className="mt-1 truncate text-[15px] text-white/85">{cuidador ? 'Acompanha a criança' : me.relationship || me.email}</p></div></div>
+    <div className="mt-5 flex items-center justify-between gap-3"><Link href="/criancas" className="flex min-w-0 items-center" data-testid="cart-criancas" aria-label="Crianças">{kids.slice(0, 4).map(k => <span key={k.id} className="-mr-2 rounded-full ring-[3px] ring-[#0d5f57]"><Face kid={k} size={40} /></span>)}<span className="ml-4 truncate text-[15px] font-semibold">{kids.length === 1 ? kidName(kids[0]) : kids.length ? `${kids.length} crianças` : 'Adicionar criança'}</span></Link><Link href="/configuracoes/dados" className="cart-b" data-testid="abrir-minha-conta">Editar</Link></div></section>;
 }
-const SUGESTAO: Record<string, string> = { 'Foto da criança': 'Coloque a foto do seu filho', 'Casa e escola': 'Coloque a casa e a escola', 'Transporte conectado': 'Conecte a van', 'Pulseira ativada': 'Ative a pulseira', 'Notificações ligadas': 'Ligue as notificações' };
-const OBJETO: Record<string, Objeto> = { 'Foto da criança': 'criancas', 'Casa e escola': 'enderecos', 'Transporte conectado': 'embarque', 'Pulseira ativada': 'pulseira', 'Notificações ligadas': 'avisos' };
 
 type Campo = 'name' | 'relationship' | 'phone' | 'email';
 const CAMPOS: Record<Campo, string> = { name: 'Nome', relationship: 'Você é', phone: 'Celular', email: 'E-mail' };
@@ -127,8 +121,8 @@ const fone = (p: string) => { const d = p.replace(/\D/g, '').replace(/^55(?=\d{1
 function Dados({ me }: { me: User }) {
   const enviar = useMinhaFoto(), [campo, setCampo] = useState<Campo | null>(null);
   const valor: Record<Campo, string> = { name: me.name, relationship: me.relationship || 'Escolha o seu vínculo', phone: me.phone ? fone(me.phone) : 'Adicione o seu celular', email: me.email };
-  return <><h1 className="mc-h !text-[30px]">Dados pessoais</h1><div className="my-6"><FotoGrande src={me.photoUrl} nome={me.name} tamanho={104} rotulo="Trocar sua foto" test="dados-foto" enviar={enviar} /></div>
-    <div>{(Object.keys(CAMPOS) as Campo[]).filter(c => c !== 'relationship' || me.role !== 'caregiver').map(c => <button key={c} className="lin !py-[17px]" onClick={() => setCampo(c)} data-testid={`dado-${c}`}><span className="min-w-0"><b className="block text-[17px] font-semibold">{CAMPOS[c]}</b><small className="!text-[16px] break-words">{valor[c]}</small></span><ChevronRight size={20} className="ir" /></button>)}</div>
+  return <><PageHeader title="Meus dados" /><div className="elo-c !p-0"><div className="flex items-center gap-4 p-5"><FotoGrande src={me.photoUrl} nome={me.name} tamanho={74} rotulo="Trocar sua foto" test="dados-foto" enviar={enviar} /><p className="text-[15.5px] leading-snug text-foreground/75">Sua foto aparece para a família e para o motorista.</p></div>
+    {(Object.keys(CAMPOS) as Campo[]).filter(c => c !== 'relationship' || me.role !== 'caregiver').map(c => <button key={c} className="ficha" onClick={() => setCampo(c)} data-testid={`dado-${c}`}><span className="min-w-0 flex-1"><small>{CAMPOS[c]}</small><b className="break-words">{valor[c]}</b></span><em>Editar</em></button>)}</div>
     {campo && <EditaCampo campo={campo} atual={campo === 'phone' ? me.phone : campo === 'relationship' ? me.relationship ?? '' : me[campo]} onClose={() => setCampo(null)} />}</>;
 }
 function EditaCampo({ campo, atual, onClose }: { campo: Campo; atual: string; onClose: () => void }) {
@@ -154,9 +148,9 @@ function Seguranca({ me }: { me: User }) {
   const sair = async (id?: string) => { const r = await api<{ saiu: number }>('/auth/aparelhos/sair', { method: 'POST', body: JSON.stringify(id ? { id } : {}) }); await qc.invalidateQueries({ queryKey: ['aparelhos'] }); setFim({ ok: true, text: r.saiu === 1 ? '1 aparelho saiu da conta.' : `${r.saiu} aparelhos saíram da conta.` }); };
   const desligar = async (p: 'google' | 'apple') => { setFim(null); try { await api(`/auth/social/contas/${p}`, { method: 'DELETE' }); await qc.invalidateQueries({ queryKey: ['contas'] }); } catch (e) { setFim({ ok: false, text: (e as Error).message }); } };
   const social = (p: 'google' | 'apple', nome: string, marca: React.ReactNode) => { const c = contas?.[p]; return <div className="flex min-h-[72px] items-center gap-4 border-b border-foreground/10 py-3" data-testid={`conta-social-${p}`}>{marca}<b className="flex-1 text-[17px] font-semibold">{nome}</b>{!c ? null : c.ligado ? <button className="pil" onClick={() => void desligar(p)}>Desconectar</button> : c.ativo ? <a className="pil" href={`/api/auth/social/${p}/start?ligar=1`}>Conectar</a> : <span className="text-[15px] text-foreground/65">Em breve</span>}</div>; };
-  return <><h1 className="mc-h !text-[30px]">Segurança</h1><Resultado v={fim} />
-    <h2 className="mc-h mb-1 mt-6">Entrar no ELO</h2><button className="lin !py-[17px]" onClick={() => setFolha('senha')} data-testid="abrir-senha"><span><b className="block text-[17px] font-semibold">{tem ? 'Senha' : 'Criar uma senha'}</b><small className="!text-[15.5px]">{tem ? 'Trocar a senha da conta' : 'Hoje você entra pelo Google ou pela Apple. Com a senha, entra também pelo e-mail.'}</small></span><ChevronRight size={20} className="ir" /></button>
-    <h2 className="mc-h mb-1 mt-8">Contas conectadas</h2><p className="text-[15.5px] text-foreground/75">Entre com um toque, sem digitar a senha.</p>{social('apple', 'Apple', <MarcaApple />)}{social('google', 'Google', <MarcaGoogle />)}
+  return <><PageHeader title="Acesso e aparelhos" /><Resultado v={fim} />
+    <h2 className="mc-h mb-1">Entrar no ELO</h2><button className="lin !py-[17px]" onClick={() => setFolha('senha')} data-testid="abrir-senha"><span><b className="block text-[17px] font-semibold">{tem ? 'Senha' : 'Criar uma senha'}</b><small className="!text-[15.5px]">{tem ? 'Trocar a senha da conta' : 'Hoje você entra pelo Google ou pela Apple. Com a senha, entra também pelo e-mail.'}</small></span><ChevronRight size={20} className="ir" /></button>
+    <h2 className="mc-h mt-8">Entrar com um toque</h2>{social('apple', 'Apple', <MarcaApple />)}{social('google', 'Google', <MarcaGoogle />)}
     <h2 className="mc-h mt-9">Onde sua conta está aberta</h2><p className="mb-4 mt-1 text-[15.5px] leading-relaxed text-foreground/75">Se não reconhece algum aparelho, tire ele daqui e troque a senha.</p>
     {atual && <div className="mc-c flex items-start gap-4" data-testid="aparelho-atual"><IconeAp a={atual} /><span><b className="block text-[17px] font-semibold">{atual.nome}</b><span className="block text-[16px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]">Este aparelho</span>{atual.onde && <span className="block text-[15.5px] text-foreground/75">{atual.onde}</span>}</span></div>}
     {outros.slice(0, todos ? 99 : 4).map(a => <button key={a.id} className="lin !py-[17px] !px-[18px]" onClick={() => setFolha(a)} data-testid="aparelho-outro"><IconeAp a={a} /><span className="min-w-0"><b className="block text-[17px] font-semibold">{a.nome}</b><small className="!text-[15px]">{[a.onde, usado(a.visto)].filter(Boolean).join(' • ')}</small></span><ChevronRight size={20} className="ir" /></button>)}
@@ -181,7 +175,7 @@ function TrocaSenha({ tem, onFeito, onClose }: { tem: boolean; onFeito: () => vo
 
 function Privacidade({ cuidador }: { cuidador: boolean }) {
   const l = (href: string, t: string, s: string, test?: string) => <Link href={href} className="lin !py-[17px]" data-testid={test}><span><b className="block text-[17px] font-semibold">{t}</b><small className="!text-[15.5px]">{s}</small></span><ChevronRight size={20} className="ir" /></Link>;
-  return <><h1 className="mc-h !text-[30px]">Privacidade e dados</h1><h2 className="mc-h mb-1 mt-6">Privacidade</h2>{l('/privacidade', 'Como cuidamos dos seus dados', 'O que guardamos, para que serve e por quanto tempo.')}{l('/configuracoes/notificacoes', 'Notificações', 'Escolha quais avisos você recebe.')}{l('/termos', 'Termos de uso', 'As regras do ELO.')}
+  return <><PageHeader title="Privacidade" />{l('/privacidade', 'Como cuidamos dos seus dados', 'O que guardamos, para que serve e por quanto tempo.')}{l('/configuracoes/notificacoes', 'Notificações', 'Escolha quais avisos você recebe.')}{l('/termos', 'Termos de uso', 'As regras do ELO.')}
     {!cuidador && <><h2 className="mc-h mb-1 mt-8">Quem vê os dados do seu filho</h2>{l('/pessoas', 'Pessoas da família', 'Quem acompanha junto com você.')}{l('/documentos', 'Documentos', 'O que o motorista e a escola podem abrir.')}</>}
     <h2 className="mc-h mb-1 mt-8">Sua conta</h2><Link href="/configuracoes/excluir" className="lin !py-[17px] !text-[#c4243b] dark:!text-[#ff8b8b]" data-testid="button-open-delete"><span><b className="block text-[17px] font-semibold">Excluir conta</b><small className="!text-[15.5px]">Apaga seus dados. Não dá para desfazer.</small></span><ChevronRight size={20} className="ir" /></Link></>;
 }

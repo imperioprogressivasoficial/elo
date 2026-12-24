@@ -572,7 +572,7 @@ a:hover .trip-img img { transform: scale(1.04); }
 @keyframes promoIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
 .live-panel { background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: blur(24px) saturate(190%); backdrop-filter: blur(24px) saturate(190%); }
 
-/* ---------------- Aparência escura (segue o celular, como o Uber) ---------------- */
+/* ---------------- Aparência escura (segue o celular) ---------------- */
 .dark {
   --background: 0 0% 4%;
   --foreground: 0 0% 98%;

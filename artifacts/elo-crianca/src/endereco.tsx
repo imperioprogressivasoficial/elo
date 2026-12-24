@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
-import { ArrowLeft, Clock3, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, House, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { Button } from '@/components/elo-ui';
 import { tocar } from '@/som';
 import { meters } from '@/mapa';
@@ -76,8 +76,9 @@ export function BuscaEndereco({ titulo, dica, aqui = false, perto, onPick, onClo
     {!escolha ? <div className="end-l"><div className="end-in">
       {aqui && <button className="end-h" onClick={localizar} disabled={gps} data-testid="end-aqui"><i><LocateFixed size={19} /></i><span><b>{gps ? 'Localizando…' : 'Usar minha localização'}</b></span></button>}
       {erro && <p className="py-4 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
-      {q.trim().length < 3 && recentes.map(r => { const p = partir(r.label); return <button key={`${r.nome ?? ''}${r.label}`} className="end-h" onClick={() => escolher({ label: p.rua, sub: p.resto, full: r.label, lat: r.lat, lng: r.lng })} data-testid="end-recente"><i className="rec"><Clock3 size={21} />{km(origem, r)}</i><span className="min-w-0 flex-1"><b>{r.nome ?? p.rua}</b><small>{r.nome ? r.label : p.resto}</small></span></button>; })}
-      {(lista ?? []).map(a => <button key={`${a.lat},${a.lng},${a.label}`} className="end-h" onClick={() => escolher(a)} data-testid="button-place-hit"><i className="rec"><MapPin size={21} />{km(origem, a)}</i><span className="min-w-0 flex-1"><b>{a.label}</b><small>{a.sub}</small></span></button>)}
+      {q.trim().length < 3 && recentes.length > 0 && <p className="pb-1 pt-4 text-[14.5px] font-semibold text-foreground/70">Usados pela família</p>}
+      {q.trim().length < 3 && recentes.map(r => { const p = partir(r.label); return <button key={`${r.nome ?? ''}${r.label}`} className="end-h" onClick={() => escolher({ label: p.rua, sub: p.resto, full: r.label, lat: r.lat, lng: r.lng })} data-testid="end-recente"><i>{r.nome ? <House size={19} /> : <MapPin size={19} />}</i><span className="min-w-0 flex-1"><b>{r.nome ?? p.rua}</b><small>{r.nome ? r.label : p.resto}</small></span><em>{km(origem, r)}</em></button>; })}
+      {(lista ?? []).map(a => <button key={`${a.lat},${a.lng},${a.label}`} className="end-h" onClick={() => escolher(a)} data-testid="button-place-hit"><i><MapPin size={19} /></i><span className="min-w-0 flex-1"><b>{a.label}</b><small>{a.sub}</small></span><em>{km(origem, a)}</em></button>)}
       {busca && !lista && [0, 1, 2].map(i => <div key={i} className="end-h"><i className="skeleton" /><span className="flex-1"><span className="skeleton block h-4 w-2/3 rounded-md" /><span className="skeleton mt-2 block h-3 w-1/2 rounded-md" /></span></div>)}
       {lista && !lista.length && !busca && <p className="py-5 text-[15.5px] leading-relaxed text-muted-foreground" data-testid="end-nada">Não achei esse endereço. Tente só o nome da rua e o bairro, ou o CEP.</p>}
     </div></div>

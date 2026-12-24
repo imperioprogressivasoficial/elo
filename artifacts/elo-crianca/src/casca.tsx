@@ -98,7 +98,7 @@ function Sininho({ avisos, naoLidas, lerTudo, ler }: { avisos: Aviso[]; naoLidas
 }
 
 /* ---------- Moldura ---------- */
-const LADO: [string, string, React.ElementType, string][] = [['/', 'Início', IconHome, 'inicio'], ['/trajeto', 'Mapa', MapIcon, 'mapa'], ['/rotina', 'Histórico', ReceiptText, 'historico'], ['/criancas', 'Crianças', IconHeart, 'criancas'], ['/pulseira', 'Pulseira', IconBand, 'pulseira'], ['/enderecos', 'Locais salvos', House, 'enderecos'], ['/embarque', 'Embarque', MapPinned, 'embarque'], ['/pessoas', 'Pessoas', IconPeople, 'pessoas'], ['/plano', 'Plano', CreditCard, 'plano'], ['/indique', 'Indique e ganhe', HandCoins, 'indique'], ['/configuracoes', 'Conta', IconUser, 'conta']];
+const LADO: [string, string, React.ElementType, string][] = [['/', 'Início', IconHome, 'inicio'], ['/trajeto', 'Mapa', MapIcon, 'mapa'], ['/rotina', 'Histórico', ReceiptText, 'historico'], ['/criancas', 'Crianças', IconHeart, 'criancas'], ['/pulseira', 'Pulseira', IconBand, 'pulseira'], ['/enderecos', 'Lugares', House, 'enderecos'], ['/embarque', 'Embarque', MapPinned, 'embarque'], ['/pessoas', 'Pessoas', IconPeople, 'pessoas'], ['/plano', 'Plano', CreditCard, 'plano'], ['/indique', 'Indique e ganhe', HandCoins, 'indique'], ['/configuracoes', 'Conta', IconUser, 'conta']];
 const LADO_CUIDADOR = ['/trajeto', '/rotina', '/criancas', '/configuracoes'];
 
 export function Casca({ nome, foto, cuidador, avisos, lerTudo, ler, onSair, semTopo, semMenu = false, children }: { nome: string; foto: string; cuidador: boolean; avisos: Aviso[]; lerTudo: () => void; ler: (id: number) => void; onSair: () => void; semTopo: boolean; semMenu?: boolean; children: React.ReactNode }) {

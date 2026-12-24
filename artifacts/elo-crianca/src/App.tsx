@@ -280,7 +280,7 @@ const TELAS_CUIDADOR: Record<string, React.ComponentType> = { '/menu': TELAS['/m
 const DE_DENTRO = /^\/($|(trajeto|rastreio|embarque|rotina|ocorrencias|menu|criancas|pessoas|plano|indique|notificacoes|configuracoes|perfil|achado|pulseira|enderecos|documentos|ajuda|casa|acessos)(\/|$))/;
 const TELA_CHEIA = /^\/(trajeto|rastreio)/;
 /** Telas que abrem por cima, com o próprio X: sem a logo e sem a barra de baixo. */
-const POR_CIMA = /^\/(rotina\/viagem\/|configuracoes\/(inicio|dados|seguranca|privacidade)(\/|$))/;
+const POR_CIMA = /^\/rotina\/viagem\//;
 
 /** Uma moldura só para o app dos pais: topo, sininho, abas e avisos continuam de pé quando a tela troca. */
 function Moldura() {

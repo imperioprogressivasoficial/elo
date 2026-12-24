@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'wouter';
-import { ChevronRight, House, MapPin, Pencil, Plus, School } from 'lucide-react';
+import { ChevronRight, MapPin, Plus } from 'lucide-react';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { EmptyState, Skeleton } from '@/components/elo-ui';
 import { BuscaEndereco } from '@/endereco';
+import { Elos } from '@/elos';
 import { Folha } from '@/folha';
 import { tocar } from '@/som';
-import { api, Face, kidName, type Kid, type Place, type Places } from '@/trajeto';
+import { api, kidName, type Kid, type Place, type Places } from '@/trajeto';
 
 type Salvo = Place & { id: number; name: string };
 type Edita = { kid: Kid; kind: 'home' | 'school' };
@@ -24,15 +24,16 @@ export function EnderecosPage() {
   const modelo = kids.find(k => lugares[k.id]?.home && lugares[k.id]?.school);
   const por = (id: number, kind: 'home' | 'school', p: Place) => api(`/children/${id}/places`, { method: 'PUT', body: JSON.stringify({ kind, lat: p.lat, lng: p.lng, label: p.label }) });
   const copiar = async (id: number) => { if (!modelo) return; setErro(''); try { for (const kind of ['home', 'school'] as const) if (!lugares[id][kind]) await por(id, kind, lugares[modelo.id][kind]!); await load(); tocar('sucesso'); } catch (e) { setErro((e as Error).message); } };
-  const linha = (k: Kid, kind: 'home' | 'school') => { const p = lugares[k.id]?.[kind], casa = kind === 'home', Icon = casa ? House : School, n = casa ? 'Casa' : 'Escola'; return <button key={kind} type="button" className="loc" onClick={() => setEdita({ kid: k, kind })} aria-label={p ? `Trocar ${n.toLowerCase()} de ${kidName(k)}` : undefined} data-testid={`button-place-${kind}`}><i className={casa ? 'casa' : 'escola'}><Icon size={23} /></i><span><span><b>{p ? n : `Adicionar ${n.toLowerCase()}`}</b>{p && <small>{p.label}</small>}</span>{p ? <Pencil size={20} className="shrink-0" /> : <Plus size={21} className="shrink-0" />}</span></button>; };
-  const mais = <button type="button" className="loc-m" onClick={() => { tocar('toque'); setNovo('busca'); }} data-testid="loc-novo"><i><Plus size={22} /></i>Adicione um local</button>;
+  const lado = (k: Kid, kind: 'home' | 'school') => { const p = lugares[k.id]?.[kind], n = kind === 'home' ? 'Casa' : 'Escola'; return <button type="button" onClick={() => setEdita({ kid: k, kind })} data-testid={`button-place-${kind}`}><b>{n}</b><small className="line-clamp-2">{p?.label ?? 'Sem endereço'}</small><em>{p ? 'Trocar' : 'Adicionar'}</em></button>; };
   const atual = edita && lugares[edita.kid.id];
-  return <div className="max-w-2xl pb-20" data-testid="locais"><h1 className="mb-1 text-[30px] font-bold leading-none tracking-[-.04em]">Locais salvos</h1>
+  return <div className="max-w-2xl" data-testid="locais"><h1 className="mb-5 text-[30px] font-bold leading-none tracking-[-.04em]">Lugares</h1>
     {erro && <p className="mt-3 font-semibold text-destructive" role="alert">{erro}</p>}
-    {!data ? <Skeleton className="mt-5 h-40" /> : !kids.length ? <div className="mt-5"><EmptyState title="Cadastre seu filho" text="Depois é só colocar a casa e a escola." action={<Link href="/criancas?nova=1" className="inline-flex rounded-full bg-foreground px-5 py-3 font-semibold text-background">Adicionar criança</Link>} /></div>
-      : kids.map(k => { const l = lugares[k.id]; return <section key={k.id} className="mt-5">{kids.length > 1 && <h2 className="mb-1 flex items-center gap-3 text-[18px] font-bold tracking-[-.025em]"><Face kid={k} size={34} />{kidName(k)}</h2>}{l ? <>{linha(k, 'home')}{linha(k, 'school')}</> : <Skeleton className="my-3 h-32" />}{l && modelo && modelo.id !== k.id && (!l.home || !l.school) && <button className="py-3.5 text-[15.5px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" onClick={() => void copiar(k.id)}>Usar os mesmos de {kidName(modelo)}</button>}</section>; })}
-    {salvos.length > 0 && <section className="mt-8" data-testid="loc-outros"><h2 className="text-[18px] font-bold tracking-[-.025em]">Outros lugares</h2>{salvos.map(p => <button key={p.id} type="button" className="loc" onClick={() => setVer(p)} data-testid="loc-salvo"><i><MapPin size={22} /></i><span><span><b>{p.name}</b><small>{p.label}</small></span><ChevronRight size={20} className="shrink-0 text-foreground/35" /></span></button>)}</section>}
-    {kids.length > 0 && <><p className="mt-6 text-[14.5px] leading-relaxed text-foreground/70">O motorista da van conectada vê só a casa, para montar a rota. As outras famílias veem um ponto aproximado, sem o endereço.</p><div className="hidden lg:block">{mais}</div>{createPortal(<div className="lg:hidden">{mais}</div>, document.body)}</>}
+    {!data ? <Skeleton className="h-64 !rounded-[28px]" /> : !kids.length ? <div className="mt-5"><EmptyState title="Cadastre seu filho" text="Depois é só colocar a casa e a escola." action={<Link href="/criancas?nova=1" className="inline-flex rounded-full bg-foreground px-5 py-3 font-semibold text-background">Adicionar criança</Link>} /></div>
+      : <div className="space-y-4">{kids.map(k => { const l = lugares[k.id]; return <section key={k.id} className="elo-c"><h2 className="mb-4 text-[19px] font-bold tracking-[-.03em]">{kidName(k)}</h2>{l ? <Elos kid={k} onde="van" parado feito={l.home && l.school ? 'tudo' : l.home ? 'casa' : l.school ? 'escola' : ''} casa={lado(k, 'home')} escola={lado(k, 'school')} tamanho={48} /> : <Skeleton className="h-40" />}{l && modelo && modelo.id !== k.id && (!l.home || !l.school) && <button className="fol-b claro mt-5" onClick={() => void copiar(k.id)}>Usar os mesmos de {kidName(modelo)}</button>}</section>; })}</div>}
+    {kids.length > 0 && <section className="mt-8" data-testid="loc-outros"><h2 className="mb-3 text-[19px] font-bold tracking-[-.03em]">Outros endereços</h2>
+      {salvos.length > 0 ? <div className="elo-c !py-1">{salvos.map(p => <button key={p.id} type="button" className="lin" onClick={() => setVer(p)} data-testid="loc-salvo"><MapPin /><span className="min-w-0">{p.name}<small className="truncate">{p.label}</small></span><ChevronRight size={20} className="ir" /></button>)}</div> : <p className="text-[15.5px] leading-relaxed text-foreground/75">Guarde a casa da avó, por exemplo, para trocar a casa da criança com um toque.</p>}
+      <button type="button" className="novo" onClick={() => { tocar('toque'); setNovo('busca'); }} data-testid="loc-novo"><Plus size={20} />Guardar outro endereço</button>
+      <p className="mt-6 text-[14.5px] leading-relaxed text-foreground/70">O motorista da van conectada vê só a casa, para montar a rota. As outras famílias veem um ponto aproximado, sem o endereço.</p></section>}
     {edita && <BuscaEndereco titulo={edita.kind === 'home' ? `${atual?.home ? 'Trocar' : 'Adicionar'} casa` : `${atual?.school ? 'Trocar' : 'Adicionar'} escola`} dica={edita.kind === 'home' ? 'Rua e número' : 'Nome ou rua da escola'} aqui={edita.kind === 'home'} perto={atual?.[edita.kind] ?? atual?.[edita.kind === 'home' ? 'school' : 'home']} onClose={() => setEdita(null)} onPick={async p => { await por(edita.kid.id, edita.kind, p); setEdita(null); await load(); }} />}
     {novo === 'busca' && <BuscaEndereco titulo="Adicionar local" dica="Rua e número" aqui perto={kids.map(k => lugares[k.id]?.home).find(Boolean)} onClose={() => setNovo(null)} onPick={async p => { setNovo(p); }} />}
     {novo && novo !== 'busca' && <NomeLugar p={novo} onSalvo={load} onClose={() => setNovo(null)} />}
