@@ -180,6 +180,9 @@ export const vanLogTable = pgTable("elo_van_log", {
   photoPath: text("photo_path"),
   ackAt: timestamp("ack_at", { withTimezone: true }),
   ackBy: text("ack_by"),
+  /** Objeto esquecido: como a família quer receber ("leva" na próxima viagem ou "busca") e quando o motorista devolveu. */
+  returnWish: text("return_wish"),
+  returnedAt: timestamp("returned_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

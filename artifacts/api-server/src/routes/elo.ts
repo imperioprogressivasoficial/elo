@@ -1447,7 +1447,7 @@ export async function driverAccess(req: Request, van: typeof vansTable.$inferSel
   return { role: "helper", name: helper.name };
 }
 /** O que o auxiliar pode fazer. O resto (ganhos, kit, auxiliares, GPS, encerrar) é do motorista. */
-const HELPER_PATHS = /^\/(scan|events|rota|ocorrencias|pedidos|documents)(\/|$)/;
+const HELPER_PATHS = /^\/(scan|events|rota|ocorrencias|guardados|pedidos|documents)(\/|$)/;
 router.use("/driver/:code", async (req, res, next) => {
   if (req.path === "/") { next(); return; }
   const van = await vanByCode(req.params.code);

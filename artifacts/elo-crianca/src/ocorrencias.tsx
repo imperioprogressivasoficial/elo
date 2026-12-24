@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'wouter';
 import { Backpack, BookOpenText, Camera, Check, Clock3, HeartPulse, MapPin, MessageSquareWarning, PenLine, Users, Wrench, X } from 'lucide-react';
 import { Card, PageHeader } from '@/components/elo-ui';
 import { api, driverKey, Face } from '@/trajeto';
@@ -12,7 +13,7 @@ import { gmapsOpen } from '@/mapa';
 export type LogItem = {
   id: number; kind: string; label: string; alert: boolean; note: string; driverName: string;
   childId: number | null; childName: string | null; childPhotoUrl: string | null;
-  lat: number | null; lng: number | null; hasPhoto: boolean; ackAt: string | null; ackBy: string | null; createdAt: string; date: string; time: string;
+  lat: number | null; lng: number | null; hasPhoto: boolean; ackAt: string | null; ackBy: string | null; wish: string | null; returnedAt: string | null; createdAt: string; date: string; time: string;
 };
 type Kind = { id: string; label: string; van: boolean; alert: boolean };
 
@@ -21,7 +22,6 @@ const TONE: Record<string, string> = { atraso: 'log-amber', objeto: 'log-teal', 
 /** Frases prontas: o motorista está trabalhando, um toque já escreve. */
 const QUICK: Record<string, string[]> = {
   atraso: ['Trânsito intenso, uns 15 min de atraso', 'Acidente no caminho, vamos atrasar', 'Esperando um aluno que não desceu'],
-  objeto: ['Esqueceu a mochila', 'Esqueceu a garrafa', 'Esqueceu o casaco', 'Esqueceu a lancheira'],
   comportamento: ['Não quis usar o cinto', 'Discutiu com um colega', 'Ficou de pé com a van andando', 'Muito bem hoje'],
   saude: ['Vomitou na van', 'Caiu e machucou o joelho', 'Reclamou de dor de cabeça', 'Parece estar com febre'],
   veiculo: ['Pneu furado, vamos trocar de van', 'Van na oficina, outra vai buscar', 'Ar-condicionado parou'],
@@ -85,11 +85,12 @@ function Entry({ item, side, onAck, focus, photo }: { item: LogItem; side: 'driv
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
         {side === 'family' && <span>{item.driverName}, motorista</span>}
         {item.lat !== null && item.lng !== null && <a href={gmapsOpen(item.lat, item.lng)} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-semibold text-[#0f8f80] dark:text-[#4fe0c9]"><MapPin size={13} />Onde foi</a>}
-        {item.childId && (item.ackAt
+        {item.returnedAt ? <span className="flex items-center gap-1 font-semibold text-[#0f8f80] dark:text-[#4fe0c9]"><Check size={14} strokeWidth={3} />Devolvido</span> : item.childId && (item.ackAt
           ? <span className="flex items-center gap-1 font-semibold text-[#0f8f80] dark:text-[#4fe0c9]" data-testid={`log-ack-${item.id}`}><Check size={14} strokeWidth={3} />Ciente · {item.ackBy} {new Date(item.ackAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' })}</span>
           : side === 'driver' ? <span>Aguardando a família</span> : null)}
       </div>
-      {side === 'family' && item.childId && !item.ackAt && onAck && <button onClick={() => onAck(item.id)} className="log-ack" data-testid={`log-ack-btn-${item.id}`}><Check size={16} strokeWidth={3} />Ciente</button>}
+      {side === 'family' && item.kind === 'objeto' && !item.returnedAt && <Link href={`/esquecido/${item.id}`} className="log-ack" data-testid={`log-objeto-${item.id}`}><Backpack size={16} />{item.wish ? 'Ver a entrega' : 'Combinar a entrega'}</Link>}
+      {side === 'family' && item.kind !== 'objeto' && item.childId && !item.ackAt && onAck && <button onClick={() => onAck(item.id)} className="log-ack" data-testid={`log-ack-btn-${item.id}`}><Check size={16} strokeWidth={3} />Ciente</button>}
     </div>
   </div>;
 }
@@ -107,18 +108,18 @@ type DriverKidLite = { id: number; name: string; photoUrl: string | null };
 
 type Pedido = { id: number; note: string; childName: string; byName: string; date: string; time: string };
 /** Objetos que as famílias procuram. Some quando não há pedido aberto. */
-export function PedidosObjetos({ code }: { code: string }) {
+export function PedidosObjetos({ code, onAchou }: { code: string; onAchou: () => unknown }) {
   const [items, setItems] = useState<Pedido[]>([]), [erro, setErro] = useState('');
   const load = useCallback(() => api<{ items: Pedido[] }>(`/driver/${code}/pedidos`).then(d => setItems(d.items)).catch(() => {}), [code]);
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
-  const responder = async (id: number, achou: boolean) => { setErro(''); try { await api(`/driver/${code}/pedidos/${id}`, { method: 'POST', body: JSON.stringify({ achou }) }); setItems(l => l.filter(i => i.id !== id)); } catch (e) { setErro((e as Error).message); load(); } };
+  const responder = async (id: number, achou: boolean) => { setErro(''); try { await api(`/driver/${code}/pedidos/${id}`, { method: 'POST', body: JSON.stringify({ achou }) }); setItems(l => l.filter(i => i.id !== id)); if (achou) void onAchou(); } catch (e) { setErro((e as Error).message); load(); } };
   if (!items.length) return null;
-  return <section data-testid="driver-pedidos"><h2 className="mb-2 font-display text-[20px] font-bold">Esqueceram na van</h2>{erro && <p className="mb-2 text-[14px] font-semibold text-destructive" role="alert">{erro}</p>}
+  return <section data-testid="driver-pedidos"><h2 className="dv-h !mt-0">Os pais estão procurando</h2>{erro && <p className="mb-2 text-[14px] font-semibold text-destructive" role="alert">{erro}</p>}
     <div className="group-ios">{items.map(i => <div key={i.id} className="px-4 py-3.5" data-testid={`pedido-${i.id}`}><p className="text-[16.5px] font-semibold">{i.note}</p><p className="mt-0.5 text-[14px] text-muted-foreground">{i.childName}, a pedido de {i.byName} • {dayLabel(i.date)} às {i.time}</p>
       <div className="mt-3 flex gap-2.5"><button className="flex-1 rounded-full bg-foreground py-3 text-[15px] font-semibold text-background" onClick={() => void responder(i.id, true)} data-testid="pedido-achei">Achei</button><button className="flex-1 rounded-full bg-foreground/[.07] py-3 text-[15px] font-semibold" onClick={() => void responder(i.id, false)} data-testid="pedido-nao">Não está na van</button></div></div>)}</div></section>;
 }
 
-export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] }) {
+export function DriverLog({ code, kids, onObjeto }: { code: string; kids: DriverKidLite[]; onObjeto: () => void }) {
   const [kinds, setKinds] = useState<Kind[]>([]);
   const [items, setItems] = useState<LogItem[]>([]);
   const [open, setOpen] = useState(false);
@@ -168,7 +169,7 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
   return <section data-testid="driver-log">
     <div className="mb-2 flex items-baseline justify-between"><h2 className="font-display text-[20px] font-bold">Livro de ocorrências</h2><span className="text-[13.5px] text-muted-foreground">{today.length ? `${today.length} hoje` : 'Nada hoje'}</span></div>
     <button onClick={() => { setSent(null); setOpen(true); }} className="log-new" data-testid="log-new"><span className="log-new-icon"><BookOpenText size={22} /></span>
-      <span className="min-w-0 flex-1 text-left"><strong>Registrar ocorrência</strong><small>Atraso, objeto esquecido, criança que passou mal… os pais recebem na hora</small></span></button>
+      <span className="min-w-0 flex-1 text-left"><strong>Registrar ocorrência</strong><small>Atraso, comportamento, criança que passou mal… os pais recebem na hora</small></span></button>
     {sent && <p className="mt-2.5 flex items-center gap-2 rounded-2xl bg-[#e9f8f6] px-4 py-3 text-[14px] font-semibold text-[#0b6f63] dark:bg-[#12302d] dark:text-[#4fe0c9]" data-testid="log-sent"><Check size={16} strokeWidth={3} />{sent}</p>}
     {items.length > 0 && <div className="mt-3"><Book items={items.slice(0, 12)} side="driver" photo={id => `/api/driver/${code}/ocorrencias/${id}/foto?k=${encodeURIComponent(driverKey(code) ?? '')}`} /></div>}
 
@@ -176,7 +177,7 @@ export function DriverLog({ code, kids }: { code: string; kids: DriverKidLite[] 
       <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-background p-5 shadow-2xl">
         <div className="flex items-center justify-between"><h2 id="log-title" className="font-display text-[22px] font-bold">{kind ? kind.label : 'O que aconteceu?'}</h2>
           <button onClick={close} className="grid h-9 w-9 place-items-center rounded-full bg-foreground/[.06]" aria-label="Fechar"><X size={18} /></button></div>
-        {!kind ? <div className="mt-4 grid grid-cols-2 gap-2.5">{kinds.map(k => { const Icon = ICON[k.id] ?? PenLine; return <button key={k.id} onClick={() => setKind(k)} className={`log-kind ${TONE[k.id] ?? ''}`} data-testid={`log-kind-${k.id}`}><Icon size={24} /><span>{k.label}</span></button>; })}</div> : <>
+        {!kind ? <div className="mt-4 grid grid-cols-2 gap-2.5">{kinds.map(k => { const Icon = ICON[k.id] ?? PenLine; return <button key={k.id} onClick={() => { if (k.id === 'objeto') { close(); onObjeto(); } else setKind(k); }} className={`log-kind ${TONE[k.id] ?? ''}`} data-testid={`log-kind-${k.id}`}><Icon size={24} /><span>{k.label}</span></button>; })}</div> : <>
           <p className="mt-3 text-[14px] font-semibold">{kind.van ? 'Com qual criança? (ou a van toda)' : 'Com qual criança?'}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {kind.van && <button onClick={() => setPicked([])} className={`log-kid ${picked.length === 0 ? 'is-on' : ''}`} data-testid="log-kid-all"><Users size={18} />Van toda</button>}
@@ -221,7 +222,7 @@ export function LogBook() {
   return <div className="max-w-2xl">
     <div className="max-w-2xl space-y-4">
       {err && <Card><p className="font-semibold">{err}</p></Card>}
-      {pending > 0 && <p className="rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14px] font-semibold text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="log-pending">{pending === 1 ? '1 ocorrência esperando seu ciente' : `${pending} ocorrências esperando seu ciente`}</p>}
+      {pending > 0 && <p className="rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14px] font-semibold text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="log-pending">{pending === 1 ? '1 recado esperando sua resposta' : `${pending} recados esperando sua resposta`}</p>}
       {items && items.length === 0 && <Card data-testid="log-empty"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><BookOpenText size={24} /></span>
         <p className="mt-3 text-[17px] font-bold">Nenhuma ocorrência</p><p className="mt-1 text-[14.5px] text-muted-foreground">{vans.length ? 'Quando o motorista registrar algo no trajeto (um atraso, um objeto esquecido), aparece aqui e você recebe um aviso na hora.' : 'Conecte a criança à van em Crianças para receber as ocorrências do transporte.'}</p></Card>}
       {items && items.length > 0 && <Card className="p-3 md:p-4"><Book items={items} side="family" onAck={ack} focus={focus} photo={id => `/api/ocorrencias/${id}/foto`} /></Card>}

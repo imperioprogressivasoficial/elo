@@ -15,7 +15,7 @@ const router: IRouter = Router();
 /** Tipos de ocorrência. `alert`: chega sempre (não dá para desligar). `van`: pode valer para a van toda. */
 export const KINDS = {
   atraso: { label: "Atraso no trajeto", van: true, alert: false },
-  objeto: { label: "Esqueceu um objeto na van", van: false, alert: false },
+  objeto: { label: "Esqueceu um objeto na van", van: true, alert: false },
   comportamento: { label: "Comportamento", van: false, alert: false },
   saude: { label: "Passou mal ou se machucou", van: false, alert: true },
   veiculo: { label: "Problema no veículo", van: true, alert: false },
@@ -25,7 +25,8 @@ type Kind = keyof typeof KINDS;
 const isKind = (k: unknown): k is Kind => typeof k === "string" && k in KINDS;
 const clean = (raw: unknown, max: number) => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const nameOf = (kid: typeof childrenTable.$inferSelect) => kid.preferredName || kid.name;
-const LINK = (id: number) => `/ocorrencias?id=${id}`;
+const LINK = (id: number) => `/ocorrencias?id=${id}`, FOUND = (id: number) => `/esquecido/${id}`;
+const vanFamilies = async (vanId: number) => [...new Set((await db.select({ familyId: childrenTable.familyId }).from(childrenTable).where(eq(childrenTable.vanId, vanId))).map((k) => k.familyId))];
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Uploads liberados para cada van (só esses caminhos podem virar foto de ocorrência): caminho → van, por 30 min. */
@@ -73,7 +74,7 @@ function view(row: Row, kids: Map<number, typeof childrenTable.$inferSelect>) {
   return {
     id: row.id, kind: row.kind, label: isKind(row.kind) ? KINDS[row.kind].label : "Ocorrência", alert: isKind(row.kind) && KINDS[row.kind].alert,
     note: row.note, driverName: row.driverName, childId: row.childId, childName: kid ? nameOf(kid) : null, childPhotoUrl: kid?.photoUrl ?? null,
-    lat: row.lat, lng: row.lng, hasPhoto: Boolean(row.photoPath), ackAt: row.ackAt, ackBy: row.ackBy, createdAt: row.createdAt, ...brTime(row.createdAt),
+    lat: row.lat, lng: row.lng, hasPhoto: Boolean(row.photoPath), ackAt: row.ackAt, ackBy: row.ackBy, wish: row.returnWish, returnedAt: row.returnedAt, createdAt: row.createdAt, ...brTime(row.createdAt),
   };
 }
 async function kidsById(ids: (number | null)[]) {
@@ -124,6 +125,7 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   const kids = ids.length ? await db.select().from(childrenTable).where(and(inArray(childrenTable.id, ids), eq(childrenTable.vanId, van.id))) : [];
   if (ids.length && kids.length !== ids.length) { res.status(404).json({ error: "Criança não vinculada a esta van" }); return; }
   if (!kids.length && !KINDS[kind].van) { res.status(400).json({ error: "Escolha a criança" }); return; }
+  if (kind === "objeto" && note.length < 3) { res.status(400).json({ error: "Diga o que ficou na van" }); return; }
   if (kind === "outro" && note.length < 3) { res.status(400).json({ error: "Escreva o que aconteceu" }); return; }
   if (!allowed(`vanlog:${van.id}`, 30, 60 * 60_000)) { res.status(429).json({ error: "Muitas ocorrências seguidas. Aguarde alguns minutos." }); return; }
 
@@ -141,20 +143,77 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   const said = (note ? `: “${note}”` : ".") + (photoPath ? " Com foto." : "");
   // Aviso que não pode ser desligado (saúde) usa um tipo sem grupo de preferência.
   const type = KINDS[kind].alert ? "vanalert" : "van";
-  if (kids.length) {
+  if (kind === "objeto") {
+    // Com dono, só a família dele. Sem dono, todas as famílias da van veem a foto e uma delas diz que é do filho.
+    for (const row of rows) {
+      const kid = kids.find((k) => k.id === row.childId);
+      if (kid) await addNotification(kid.familyId, `${nameOf(kid)} esqueceu algo na van`, `${base.driverName} achou: ${note}. Diga como quer receber.`, "van", `vanlog-${row.id}`, FOUND(row.id));
+      else for (const familyId of await vanFamilies(van.id)) await addNotification(familyId, "Esqueceram algo na van", `${base.driverName} achou: ${note}. Veja se é do seu filho.`, "van", `vanlog-${row.id}`, FOUND(row.id));
+    }
+  } else if (kids.length) {
     for (const row of rows) {
       const kid = kids.find((k) => k.id === row.childId)!;
       await addNotification(kid.familyId, `${nameOf(kid)}: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${row.id}`, LINK(row.id));
     }
   } else {
-    const families = [...new Set((await db.select({ familyId: childrenTable.familyId }).from(childrenTable).where(eq(childrenTable.vanId, van.id))).map((k) => k.familyId))];
-    for (const familyId of families) await addNotification(familyId, `Van: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${rows[0].id}`, LINK(rows[0].id));
+    for (const familyId of await vanFamilies(van.id)) await addNotification(familyId, `Van: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${rows[0].id}`, LINK(rows[0].id));
   }
   const map = new Map(kids.map((kid) => [kid.id, kid]));
   res.status(201).json({ items: rows.map((row) => view(row, map)) });
 });
 
+/** Objetos que ainda estão com o motorista, com a resposta da família. */
+router.get("/driver/:code/guardados", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
+  const rows = await db.select().from(vanLogTable).where(and(eq(vanLogTable.vanId, van.id), eq(vanLogTable.kind, "objeto"), isNull(vanLogTable.returnedAt), gt(vanLogTable.createdAt, new Date(Date.now() - 30 * 86_400_000)))).orderBy(desc(vanLogTable.createdAt)).limit(30);
+  const kids = await kidsById(rows.map((row) => row.childId));
+  res.json({ guardados: rows.map((row) => view(row, kids)) });
+});
+
+/** O motorista entregou o objeto. */
+router.post("/driver/:code/ocorrencias/:id/devolvido", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code), id = Number(req.params.id);
+  const [row] = van && Number.isInteger(id) ? await db.update(vanLogTable).set({ returnedAt: new Date() }).where(and(eq(vanLogTable.id, id), eq(vanLogTable.vanId, van.id), eq(vanLogTable.kind, "objeto"), isNull(vanLogTable.returnedAt))).returning() : [];
+  if (!row) { res.status(404).json({ error: "Este objeto já foi devolvido" }); return; }
+  const kid = (await kidsById([row.childId])).get(row.childId ?? 0);
+  if (kid) await addNotification(kid.familyId, `Objeto de ${nameOf(kid)} devolvido`, `${(res.locals.access as DriverAccess).name} marcou como entregue: ${row.note}.`, "van", `vanlog-dev-${row.id}`, FOUND(row.id));
+  res.json({ returnedAt: row.returnedAt });
+});
+
 /* ---------- Família ---------- */
+/** Um objeto achado na van, para a família dizer se é dela e como quer receber. */
+async function found(req: Request, res: Response) {
+  const userId = await ownerId(req, res); if (!userId) return null;
+  const id = Number(req.params.id);
+  const [row] = Number.isInteger(id) ? await db.select().from(vanLogTable).where(and(eq(vanLogTable.id, id), eq(vanLogTable.kind, "objeto"))) : [];
+  const kids = row ? await db.select().from(childrenTable).where(eq(childrenTable.familyId, await familyOwnerId(userId))) : [];
+  const mine = row?.childId ? kids.filter((k) => k.id === row.childId) : [], riders = row ? kids.filter((k) => k.vanId === row.vanId) : [];
+  if (!row || (!mine.length && !riders.length)) { res.status(404).json({ error: "Aviso não encontrado" }); return null; }
+  return { userId, row, kids, riders, mine };
+}
+router.get("/ocorrencias/:id", async (req, res): Promise<void> => {
+  const f = await found(req, res); if (!f) return;
+  // Já tem dono em outra família: nada dela aparece aqui.
+  if (f.row.childId && !f.mine.length) { res.json({ dono: "outro" }); return; }
+  res.json({ dono: f.row.childId ? "meu" : null, item: view(f.row, new Map(f.kids.map((k) => [k.id, k]))), criancas: f.riders.map((k) => ({ id: k.id, name: nameOf(k), photoUrl: k.photoUrl })) });
+});
+router.post("/ocorrencias/:id/devolucao", async (req, res): Promise<void> => {
+  const f = await found(req, res); if (!f) return;
+  const como = req.body?.como;
+  if (como !== "leva" && como !== "busca") { res.status(400).json({ error: "Escolha como quer receber" }); return; }
+  if (f.row.childId && !f.mine.length) { res.status(409).json({ error: "Outra família já disse que é dela" }); return; }
+  if (f.row.returnedAt) { res.status(409).json({ error: "Este objeto já foi devolvido" }); return; }
+  const kid = f.mine[0] ?? f.riders.find((k) => k.id === Number(req.body?.childId)) ?? (f.riders.length === 1 ? f.riders[0] : undefined);
+  if (!kid) { res.status(400).json({ error: "Escolha de qual criança é" }); return; }
+  const by = ((await getUser(f.userId))?.name ?? "Família").trim().split(/\s+/)[0];
+  // Duas famílias ao mesmo tempo: fica com quem respondeu primeiro.
+  const [saved] = await db.update(vanLogTable).set({ childId: kid.id, returnWish: como, ackAt: f.row.ackAt ?? new Date(), ackBy: f.row.ackBy ?? by })
+    .where(and(eq(vanLogTable.id, f.row.id), isNull(vanLogTable.returnedAt), f.row.childId ? eq(vanLogTable.childId, f.row.childId) : isNull(vanLogTable.childId))).returning();
+  if (!saved) { res.status(409).json({ error: "Outra família já disse que é dela" }); return; }
+  res.json({ dono: "meu", item: view(saved, new Map([[kid.id, kid]])), criancas: f.riders.map((k) => ({ id: k.id, name: nameOf(k), photoUrl: k.photoUrl })) });
+});
+
 /** Ocorrências das crianças da família e as da van toda das vans em que elas andam (últimos 60 dias). */
 router.get("/ocorrencias", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;

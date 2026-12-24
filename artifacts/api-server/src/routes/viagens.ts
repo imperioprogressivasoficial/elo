@@ -134,7 +134,9 @@ router.post("/driver/:code/pedidos/:id", async (req, res): Promise<void> => {
     .where(and(eq(tripRequestsTable.id, id), eq(tripRequestsTable.vanId, van.id), eq(tripRequestsTable.kind, "objeto"), eq(tripRequestsTable.status, "aberto"))).returning();
   if (!row) { res.status(404).json({ error: "Este pedido já foi respondido" }); return; }
   const [kid] = await db.select().from(childrenTable).where(eq(childrenTable.id, row.childId));
-  if (kid) await addNotification(kid.familyId, achou ? "O motorista achou o objeto" : "O objeto não está na van", achou ? `${by} achou: ${row.note}. Combine a entrega com ele.` : `${by} procurou e não achou: ${row.note}.`, "van", `pedido-${row.id}`, row.routineId ? `/rotina/viagem/${row.routineId}` : "/rotina");
+  // Achou: o objeto entra na lista do motorista e a família escolhe como quer receber.
+  const [log] = achou && kid ? await db.insert(vanLogTable).values({ vanId: van.id, childId: kid.id, kind: "objeto", note: row.note, driverName: by }).returning() : [];
+  if (kid) await addNotification(kid.familyId, achou ? "O motorista achou o objeto" : "O objeto não está na van", achou ? `${by} achou: ${row.note}. Diga como quer receber.` : `${by} procurou e não achou: ${row.note}.`, "van", `pedido-${row.id}`, log ? `/esquecido/${log.id}` : row.routineId ? `/rotina/viagem/${row.routineId}` : "/rotina");
   res.json({ ok: true });
 });
 

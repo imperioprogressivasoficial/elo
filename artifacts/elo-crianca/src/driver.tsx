@@ -11,6 +11,7 @@ import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { PublicBand } from '@/achados';
 import { AbsentBanner, absentNow, useAbsenceChanges, type Absent } from '@/faltas';
+import { AcheiAlgo, AcheiBotao, Guardados, useGuardados } from '@/esquecido';
 import { DriverLog, PedidosObjetos } from '@/ocorrencias';
 import { saida } from '@/abertura';
 import { Quadro } from '@/entrar';
@@ -19,6 +20,7 @@ import { rostos3d } from '@/mapa3d';
 import { CriaAcesso, esqueceAcesso } from '@/motorista-entrar';
 import { Leitor } from '@/motorista-leitor';
 import { AlunosTela, Anel, CodigoDosPais, ContaTela, Peca, SegurancaTela, Titulo } from '@/motorista-telas';
+import { Folha } from '@/folha';
 import { Obj } from '@/objetos';
 import { money } from '@/painel-ui';
 import { km, loadPlan, mins, type Plan } from '@/rota-dados';
@@ -229,19 +231,21 @@ export function DriverPage() {
 
   // Encerrar: antes de fechar a van, o app mostra quem ainda está a bordo. Ninguém fica esquecido.
   const [check, setCheck] = useState<null | { busy: boolean; warned?: string[] }>(null);
+  // Trajeto encerrado: um lembrete para olhar os bancos e avisar quem esqueceu algo.
+  const [bancos, setBancos] = useState(false), [achei, setAchei] = useState(false);
   const finishTrip = async () => {
     let list = info?.children ?? [];
     try { const fresh = await api<DriverInfo>(`/driver/${code}`); setInfo(fresh); list = fresh.children; } catch { /* usa a lista da tela */ }
     if (list.some(kid => kid.last?.type === 'board')) { setCheck({ busy: false }); return; }
     try { await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }); } catch { /* sem internet: encerra assim mesmo */ }
-    stopGps();
+    stopGps(); setBancos(true);
   };
   const confirmFinish = async () => {
     setCheck(prev => prev && { ...prev, busy: true });
     try {
       const result = await api<{ onboard: { name: string }[] }>(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({ confirm: true }) });
       stopGps();
-      if (result.onboard.length) setCheck({ busy: false, warned: result.onboard.map(kid => kid.name) }); else setCheck(null);
+      if (result.onboard.length) setCheck({ busy: false, warned: result.onboard.map(kid => kid.name) }); else { setCheck(null); setBancos(true); }
     } catch (e) { setCheck({ busy: false }); show({ kind: 'error', message: (e as Error).message }); }
   };
 
@@ -331,6 +335,7 @@ export function DriverPage() {
 
   // Se o motorista já liberou a localização, o mapa parte de onde ele está. Sem liberar, não pergunta nada antes de iniciar.
   useEffect(() => { if (!dentro) return; navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') navigator.geolocation.getCurrentPosition(({ coords: c }) => setFix(f => f ?? { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }), () => undefined, { maximumAge: 60_000, timeout: 8000 }); }).catch(() => undefined); }, [dentro]);
+  const guardados = useGuardados(code, dentro);
   // Pedidos de objeto esquecido aparecem como número em Ocorrências.
   const [achados, setAchados] = useState(0);
   useEffect(() => { if (!dentro || tab) return; const v = () => { api<{ items: unknown[] }>(`/driver/${code}/pedidos`).then(r => setAchados(r.items.length)).catch(() => undefined); }; v(); const t = window.setInterval(v, 60_000); return () => window.clearInterval(t); }, [dentro, tab, code]);
@@ -365,7 +370,7 @@ export function DriverPage() {
     {tab === 'numeros' && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}><DriverSummary code={code} /></Suspense></div>}
     {tab === 'conta' && <ContaTela code={code} info={info} equipe={equipe} onChanged={() => void load()} onSair={() => void sair()} />}
     {tab === 'seguranca' && <SegurancaTela base={base} kids={kids} sharing={sharing} equipe={equipe} badge={info.badge} onConferir={confere} onFicha={setDocsOf} />}
-    {tab === 'ocorrencias' && <div className="dv-col"><Titulo t="Ocorrências" s="O que aconteceu no caminho, com hora e local." /><PedidosObjetos code={code} /><DriverLog code={code} kids={kids} /></div>}
+    {tab === 'ocorrencias' && <div className="dv-col"><Titulo t="Ocorrências" s="O que aconteceu no caminho, com hora e local." />{kids.length > 0 && <AcheiBotao onClick={() => setAchei(true)} test="achei-ocorrencias" />}<Guardados code={code} {...guardados} /><PedidosObjetos code={code} onAchou={guardados.recarrega} /><DriverLog code={code} kids={kids} onObjeto={() => setAchei(true)} /></div>}
 
     {!tab && <>
       <div className="dv-mapa"><Suspense fallback={null}><MapaMotorista plan={plan} van={van} rostos={rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })))} /></Suspense>
@@ -387,10 +392,13 @@ export function DriverPage() {
           {alertas}
           <Link href={`${base}/alunos`} className="dv-turma toca" data-testid="dv-turma"><Anel parte={onboard} de={going} size={66} /><div className="min-w-0 flex-1"><b>{onboard === 0 ? 'Ninguém a bordo' : onboard === going ? 'Todos a bordo' : `${onboard} de ${going} a bordo`}</b><span className="dv-caras">{ordered.slice(0, 6).map(k => <i key={k.id} className={k.last?.type === 'board' ? 'on' : ''}><Face kid={k} size={34} /></i>)}{ordered.length > 6 && <em>+{ordered.length - 6}</em>}</span></div><ChevronRight size={21} className="shrink-0 opacity-45" /></Link>
         </> : <>{alertas}<div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Conecte a primeira criança</h2><p>Mande o código para os pais. A rota aparece aqui quando eles cadastrarem casa e escola.</p></div><CodigoDosPais code={info.van.code} /></>}
-        <div className="dv-pecas quatro"><Peca nome="pulseira" label="Ler pulseira" onClick={abreLeitor} test="abrir-leitor" /><Peca nome="criancas" label="Alunos" href={`${base}/alunos`} test="ir-alunos" /><Peca nome="documentos" label="Ocorrências" href={`${base}/ocorrencias`} test="ir-ocorrencias" conta={achados} />{full && <Peca nome="seguranca" label="Segurança" href={`${base}/seguranca`} test="ir-seguranca" />}</div>
+        <div className="dv-pecas quatro"><Peca nome="pulseira" label="Ler pulseira" onClick={abreLeitor} test="abrir-leitor" /><Peca nome="criancas" label="Alunos" href={`${base}/alunos`} test="ir-alunos" /><Peca nome="documentos" label="Ocorrências" href={`${base}/ocorrencias`} test="ir-ocorrencias" conta={achados + guardados.itens.filter(i => i.wish).length} />{full && <Peca nome="seguranca" label="Segurança" href={`${base}/seguranca`} test="ir-seguranca" />}</div>
+        {kids.length > 0 && <AcheiBotao onClick={() => setAchei(true)} test="achei-inicio" />}
         {full && brinde && !info.company && <Link href={`${base}/carteira`} className="dv-meta toca" data-testid="dv-brinde"><span className="dv-peca-i"><Obj nome="chegou" /></span><span className="min-w-0 flex-1"><b>{brinde.nome}</b><small>{brinde.texto}</small><span className="dv-barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (brinde.conta / brinde.meta) * 100)}%` }} /></span></span><ChevronRight size={21} className="shrink-0 opacity-45" /></Link>}
       </div></>}
 
+    {achei && <AcheiAlgo code={code} kids={ordered} onClose={() => setAchei(false)} onEnviado={() => void guardados.recarrega()} />}
+    {bancos && <Folha titulo="Olhe os bancos" onClose={() => setBancos(false)} test="folha-bancos">{fechar => <><p className="mb-5 text-[16.5px] leading-relaxed text-foreground/75">Trajeto encerrado. Alguém esqueceu algo na van?</p><button className="fol-b" onClick={() => fechar(() => setAchei(true))} data-testid="bancos-achei">Achei algo</button><button className="fol-b claro mt-3" onClick={() => fechar()} data-testid="bancos-nada">Não ficou nada</button></>}</Folha>}
     {lendo && <Leitor camera={camera} nfc={nfc} hasNfc={hasNfc} modo={leitura} ler={ler} flash={flash} ultimas={ultimas} onCodigo={c => void scan(c)} onClose={() => { back.current = false; fechaLeitor(); }} />}
     {flash && !lendo && !nav && <p className={`dv-aviso ${flash.kind}`} role="status" data-testid="dv-aviso">{flash.kind === 'ok' ? <><Check size={19} strokeWidth={3} /><span><b>{flash.result.name} {flash.result.type === 'board' ? 'embarcou' : 'desceu'}</b> Os pais já foram avisados.</span></> : flash.kind === 'error' ? <><X size={19} strokeWidth={3} /><span>{flash.message}</span></> : <span>Leitura guardada às {flash.time}</span>}</p>}
         {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
