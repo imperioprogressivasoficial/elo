@@ -8,6 +8,7 @@ import { enviaFoto, Helpers, KitSheet, proximoBrinde, type Equipe } from '@/equi
 import { absentText } from '@/faltas';
 import { telHref } from '@/ficha';
 import { Folha } from '@/folha';
+import type { Trajeto } from '@/trajetos';
 import { AcessoForm } from '@/motorista-entrar';
 import { Obj, type Objeto } from '@/objetos';
 import { Selo } from '@/selo';
@@ -32,23 +33,24 @@ export function CodigoDosPais({ code }: { code: string }) {
     <a className="fol-b mt-4" href={`https://wa.me/?text=${encodeURIComponent(`Olá! No app ELO Criança, conecte seu filho ao meu transporte com o código ${code}. Você recebe um aviso quando ele embarca e quando desce.`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a></div>;
 }
 
-type Estado = 'todos' | 'aguardando' | 'bordo' | 'desceu' | 'falta';
+type Estado = 'todos' | 'aguardando' | 'bordo' | 'desceu' | 'falta' | 'outro';
 /** Aba Alunos: quem está a bordo, quem falta e o que fazer com cada um. */
-export function AlunosTela({ code, kids, out, onFicha, onManual }: { code: string; kids: DriverKid[]; out: DriverKid[]; onFicha: (k: DriverKid) => void; onManual: (k: DriverKid) => Promise<void> }) {
+export function AlunosTela({ code, trajetos, atual, kids, out, onFicha, onManual }: { code: string; trajetos: Trajeto[]; atual: Trajeto | null; kids: DriverKid[]; out: DriverKid[]; onFicha: (k: DriverKid) => void; onManual: (k: DriverKid) => Promise<void> }) {
   const [filtro, setFiltro] = useState<Estado>('todos'), [busca, setBusca] = useState(''), [indo, setIndo] = useState(0);
-  const de = (k: DriverKid): Estado => (out.includes(k) ? 'falta' : k.last?.type === 'board' ? 'bordo' : k.last ? 'desceu' : 'aguardando');
-  const n = (e: Estado) => kids.filter(k => de(k) === e).length, vao = kids.length - out.length, bordo = n('bordo');
+  const de = (k: DriverKid): Estado => (k.last?.type === 'board' ? 'bordo' : k.fora ? 'outro' : out.includes(k) ? 'falta' : k.last ? 'desceu' : 'aguardando');
+  const n = (e: Estado) => kids.filter(k => de(k) === e).length, vao = kids.filter(k => !k.fora && !out.includes(k)).length, bordo = n('bordo');
   const limpa = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const ordem: Estado[] = ['aguardando', 'bordo', 'desceu', 'falta'], vistos = kids.filter(k => (filtro === 'todos' || de(k) === filtro) && limpa(k.name).includes(limpa(busca))).sort((a, b) => ordem.indexOf(de(a)) - ordem.indexOf(de(b)));
+  const ordem: Estado[] = ['aguardando', 'bordo', 'desceu', 'falta', 'outro'], vistos = kids.filter(k => (filtro === 'todos' || de(k) === filtro) && limpa(k.name).includes(limpa(busca))).sort((a, b) => ordem.indexOf(de(a)) - ordem.indexOf(de(b)));
+  const outros = (k: DriverKid) => trajetos.filter(t => t.kids.includes(k.id) && t.id !== atual?.id).map(t => t.hora), vai = (k: DriverKid) => { const h = outros(k); return h.length ? `Vai ${h.length === 1 ? 'no trajeto' : 'nos trajetos'} das ${h.join(' e ')}` : 'Ainda sem trajeto'; };
   if (!kids.length) return <div className="dv-col"><Titulo t="Alunos" /><div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Sua turma começa aqui</h2><p>Mande o código para as famílias. Cada criança conectada entra nesta lista com foto, ficha e telefone.</p></div><CodigoDosPais code={code} /></div>;
-  const opcoes: [Estado, string][] = [['todos', 'Todos'], ['aguardando', 'Aguardando'], ['bordo', 'A bordo'], ['desceu', 'Desceram'], ['falta', 'Não vão']];
+  const opcoes: [Estado, string][] = [['todos', 'Todos'], ['aguardando', 'Aguardando'], ['bordo', 'A bordo'], ['desceu', 'Desceram'], ['falta', 'Não vão'], ['outro', 'Outro trajeto']];
   return <div className="dv-col larga" data-testid="alunos"><Titulo t="Alunos" s={`${kids.length} ${kids.length === 1 ? 'criança' : 'crianças'} no seu transporte`} />
     <section className="dv-turma"><Anel parte={bordo} de={vao} /><div className="min-w-0"><b>{bordo === 0 ? 'Ninguém a bordo' : bordo === vao ? 'Todos a bordo' : `${bordo} de ${vao} a bordo`}</b><p>{out.length ? `${out.length} ${out.length === 1 ? 'não vai' : 'não vão'} neste trajeto` : n('aguardando') ? `${n('aguardando')} aguardando embarque` : 'Nenhuma falta avisada'}</p></div></section>
     <div className="dv-filtros" role="group" aria-label="Mostrar">{opcoes.filter(([id]) => id === 'todos' || n(id)).map(([id, l]) => <button key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)} data-testid={`filtro-${id}`}>{l}<span>{id === 'todos' ? kids.length : n(id)}</span></button>)}</div>
     {kids.length > 6 && <label className="dv-busca"><Search size={19} /><input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Procurar pelo nome" aria-label="Procurar pelo nome" data-testid="busca-aluno" /></label>}
     <div className="dv-lista">{vistos.map(k => { const e = de(k), falta = e === 'falta'; return <article key={k.id} className={`dv-aluno ${e} ${falta ? 'falta-row' : ''}`} data-testid={`row-driver-kid-${k.id}`}>
       <button type="button" className="dv-aluno-t" onClick={() => onFicha(k)} aria-label={`Ficha de ${k.name}`} data-testid={`button-ficha-${k.id}`}><span className="dv-face"><Face kid={k} size={58} /></span><span className="min-w-0 flex-1"><b>{k.name}</b>
-        {falta ? <small className="falta-tag" data-testid={`falta-kid-${k.id}`}>{absentText(k.absent!)}{k.absent?.note ? ` · ${k.absent.note}` : ''}</small> : <small className={`sit ${e}`}>{e === 'bordo' ? `A bordo desde ${k.last?.time}` : e === 'desceu' ? `Desceu às ${k.last?.time}` : 'Aguardando embarque'}</small>}
+        {falta ? <small className="falta-tag" data-testid={`falta-kid-${k.id}`}>{absentText(k.absent!)}{k.absent?.note ? ` · ${k.absent.note}` : ''}</small> : <small className={`sit ${e}`}>{e === 'bordo' ? `A bordo desde ${k.last?.time}` : e === 'desceu' ? `Desceu às ${k.last?.time}` : e === 'outro' ? vai(k) : 'Aguardando embarque'}</small>}
         {k.ficha?.allergies && <small className="alergia" data-testid={`allergy-${k.id}`}><TriangleAlert size={14} />Alergia: {k.ficha.allergies}</small>}
         {!falta && k.absent?.period === 'volta' && e !== 'bordo' && <small className="falta-next">Na volta não vai</small>}{k.absentTomorrow && <small className="falta-next">Amanhã não vai{k.absentTomorrow === 'ida' ? ' na ida' : k.absentTomorrow === 'volta' ? ' na volta' : ''}</small>}</span><ChevronRight size={20} className="shrink-0 opacity-45" /></button>
       <div className="dv-aluno-a"><button className={`pri ${e === 'bordo' ? 'desce' : ''}`} disabled={indo === k.id} onClick={async () => { setIndo(k.id); await onManual(k); setIndo(0); }} data-testid={`button-manual-${k.id}`}>{e === 'bordo' ? 'Desceu' : 'Embarcou'}</button>

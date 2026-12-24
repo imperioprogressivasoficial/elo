@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
-import { BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Map as MapIcon, QrCode, Settings, Wallet, X } from 'lucide-react';
+import { BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Map as MapIcon, QrCode, Route as RotaIcone, Settings, Wallet, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Logo } from '@/components/elo-ui';
 import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
 import { LerPulseira } from '@/ler-pulseira';
 import { tocar } from '@/som';
 import { Forgot } from '@/senha';
+import { Frota, TrocaVan } from '@/frota-trajetos';
 import { Carteira, Pix, type Due, type Statement } from '@/carteira';
 import { Desempenho } from '@/desempenho';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
@@ -76,14 +77,15 @@ function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | nul
   const school = org.kind === 'escola';
   const { data, offline, reload } = useLive(() => call<Board>('/painel/resumo'), 6000, () => setOrg(null), (d, p) => ({ ...d, vans: d.vans.map(v => v.id === p.id ? { ...v, live: true, lat: p.lat, lng: p.lng, heading: p.heading } : v) }));
   const [kid, setKid] = useState<number | null>(null);
-  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'resumo', label: 'Resumo', icon: BarChart3 }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'carteira', label: 'Carteira', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
+  const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'resumo', label: 'Resumo', icon: BarChart3 }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, ...(school ? [] : [{ id: 'trajetos', label: 'Trajetos', icon: RotaIcone }]), { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'carteira', label: 'Carteira', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
   const open = data?.children.find(k => k.id === kid);
   return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} onLogout={onLogout}>
     {offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}
-    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} setOrg={setOrg} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
+    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'trajetos' && !school ? <Frota data={data} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} setOrg={setOrg} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
     {open && data && <Drawer label={open.name} onClose={() => setKid(null)}>
       <div className="mb-5 flex items-center gap-3.5"><Face kid={open} size={60} /><div className="min-w-0 flex-1"><h2 className="text-[22px] font-bold leading-tight">{open.name}</h2><span className={`pn-st mt-1.5 inline-block ${open.status}`}>{STATUS[open.status]}</span></div><button onClick={() => setKid(null)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted" aria-label="Fechar"><X size={18} /></button></div>
       <dl className="mb-4 grid gap-2.5 text-[15px]">{[['Hoje', lastText(open)], ['Veículo', (() => { const v = data.vans.find(x => x.id === open.vanId); return v ? `${v.driverName}${v.plate ? ` · ${v.plate}` : ''}` : 'Sem transporte conectado'; })()], ...(open.school ? [['Escola', open.school]] : [])].map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-border pb-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
+      {!school && data.vans.length > 1 && <TrocaVan kid={open} vans={data.vans} onMudou={reload} />}
       <FichaBody ficha={open.ficha} docs={open.documents} />
     </Drawer>}
   </PanelFrame>;

@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -127,6 +128,8 @@ export const vansTable = pgTable("elo_vans", {
   sentidoAt: timestamp("sentido_at", { withTimezone: true }),
   /** Horário da escola por sentido e turno: "ida-manha" é a entrada, "volta-manha" é a saída. */
   horarios: jsonb("horarios").$type<Record<string, string>>().notNull().default({}),
+  /** Trajeto que o motorista escolheu (ver trajetosTable). Vale desde sentidoAt. */
+  trajetoId: integer("trajeto_id"),
   /** Identidade do motorista conferida por uma pessoa do ELO. Some se o nome ou a foto mudarem. */
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
@@ -613,3 +616,23 @@ export const identitiesTable = pgTable("elo_identities", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("elo_identities_van").on(t.vanId), uniqueIndex("elo_identities_user").on(t.userId)]);
+
+/**
+ * Trajeto que o veículo faz: quem vai, em que dias e a hora de cada escola. Um motorista pode ter vários no mesmo dia (manhã,
+ * meio-dia, tarde) e várias escolas em um só. Sem nenhum trajeto, o app leva todas as crianças na ida e na volta.
+ */
+export const trajetosTable = pgTable("elo_trajetos", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  sentido: text("sentido").$type<"ida" | "volta">().notNull(),
+  /** Hora da primeira escola: põe os trajetos do dia em ordem. */
+  hora: text("hora").notNull(),
+  /** Entrada (ida) ou saída (volta) de cada escola, pela chave de escolaDe(). */
+  horas: jsonb("horas").$type<Record<string, string>>().notNull().default({}),
+  /** Dias da semana, 0 = domingo. */
+  dias: jsonb("dias").$type<number[]>().notNull().default([1, 2, 3, 4, 5]),
+  kids: jsonb("kids").$type<number[]>().notNull().default([]),
+  /** Último dia em que foi encerrado. */
+  feitoEm: date("feito_em", { mode: "string" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("elo_trajetos_van").on(t.vanId)]);

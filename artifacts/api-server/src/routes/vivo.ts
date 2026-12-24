@@ -2,13 +2,20 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { childrenTable, db, vansTable } from "@workspace/db";
 import { abreVivo } from "../lib/vivo";
-import { familyOwnerId, ownerId } from "./elo";
+import { comTrajeto, vaiAgora } from "../lib/trajetos";
+import { familyOwnerId, lastBandEvents, ownerId } from "./elo";
 
 const router: IRouter = Router();
 /** Pais e responsáveis: posição das vans das crianças da família, no segundo em que o GPS envia. */
 router.get("/vivo", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const root = await familyOwnerId(userId);
-  await abreVivo(req, res, async () => (await db.select({ id: vansTable.id }).from(childrenTable).innerJoin(vansTable, eq(childrenTable.vanId, vansTable.id)).where(eq(childrenTable.familyId, root))).map((v) => v.id), userId);
+  await abreVivo(req, res, async () => {
+    const linhas = await db.select({ kid: childrenTable.id, van: vansTable }).from(childrenTable).innerJoin(vansTable, eq(childrenTable.vanId, vansTable.id)).where(eq(childrenTable.familyId, root));
+    const last = await lastBandEvents(linhas.map((l) => l.kid)), ids: number[] = [];
+    // Só enquanto a van roda o trajeto da criança desta família.
+    for (const { kid, van } of linhas) if (vaiAgora(await comTrajeto(van), kid, last.get(kid)?.type === "board")) ids.push(van.id);
+    return ids;
+  }, userId);
 });
 export default router;

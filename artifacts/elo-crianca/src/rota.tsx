@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, QrCode, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { telHref } from '@/ficha';
+import { BotaoCamadas, ligaCamadas } from '@/camadas';
 import { api, isDark, photoSrc } from '@/trajeto';
 import { fatia, km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
 import './rota.css';
@@ -63,16 +64,16 @@ function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
   return <ArrowUp {...p} />;
 }
 
-let pulados: { code: string; way: string; ids: number[] } = { code: '', way: '', ids: [] };
+let pulados: { code: string; way: string; t: number; ids: number[] } = { code: '', way: '', t: 0, ids: [] };
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
-export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose }: { code: string; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
+export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose }: { code: string; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [list, setList] = useState(false);
   // Ler uma pulseira fecha e abre esta tela: quem não apareceu continua fora da rota enquanto o trajeto for o mesmo.
-  const [skipped, setSkipped] = useState<number[]>(() => (pulados.code === code && pulados.way === way ? pulados.ids : []));
-  useEffect(() => { pulados = { code, way, ids: skipped }; }, [code, way, skipped]);
+  const [skipped, setSkipped] = useState<number[]>(() => (pulados.code === code && pulados.way === way && pulados.t === (trajeto?.id ?? 0) ? pulados.ids : []));
+  useEffect(() => { pulados = { code, way, t: trajeto?.id ?? 0, ids: skipped }; }, [code, way, skipped, trajeto?.id]);
   const [first, setFirst] = useState<string | undefined>();
   const [muted, setMuted] = useState(() => { try { return localStorage.getItem('elo.voz') === '0'; } catch { return false; } });
   const [free, setFree] = useState(false);
@@ -130,7 +131,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
     m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: 52, zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
   }, []);
   useEffect(() => {
-    let dead = false;
+    let dead = false, desliga: (() => void) | undefined;
     (async () => {
       const [ml, worker] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), import('maplibre-gl/dist/maplibre-gl.css')]);
       if (dead || !box.current) return;
@@ -150,11 +151,11 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
         m.addLayer({ id: 'ahead', type: 'line', source: 'ahead', layout, paint: { 'line-color': '#12b5a2', 'line-width': 9 } });
         m.addSource('lento', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never });
         m.addLayer({ id: 'lento', type: 'line', source: 'lento', layout, paint: { 'line-color': '#ff3f7a', 'line-width': 9 } });
-        ready.current = true; m.resize(); draw(); window.dispatchEvent(new Event('elo-rota-mapa'));
+        ready.current = true; m.resize(); draw(); desliga = ligaCamadas(m, () => live.current.line.coords.map(([y, x]) => [x, y])).desliga; window.dispatchEvent(new Event('elo-rota-mapa'));
         m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       });
     })().catch(() => undefined);
-    return () => { dead = true; ready.current = false; if (car.current) paraVan(car.current); car.current = null; pins.current = []; map.current?.remove(); map.current = null; };
+    return () => { dead = true; desliga?.(); ready.current = false; if (car.current) paraVan(car.current); car.current = null; pins.current = []; map.current?.remove(); map.current = null; };
   }, [draw]);
   // Números das paradas no mapa.
   useEffect(() => {
@@ -237,6 +238,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
     <div className="rt-side">
       <button onClick={flip} aria-label={muted ? 'Ligar a voz' : 'Desligar a voz'} aria-pressed={!muted} data-testid="rota-voice">{muted ? <VolumeX size={21} /> : <Volume2 size={21} />}</button>
       <button onClick={() => setList(true)} aria-label="Ver paradas" data-testid="rota-list"><List size={21} /></button>
+      <BotaoCamadas transito={!!plan?.trafego} />
       {free && <button onClick={() => { setFree(false); live.current.free = false; move(live.current.along, 500); }} aria-label="Centralizar" data-testid="rota-center"><LocateFixed size={21} /></button>}
     </div>
     <div className="rt-card" data-testid="rota-card">
@@ -259,7 +261,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
     </div>
     {list && <><div className="rt-veil" onClick={() => setList(false)} /><div className="rt-list" role="dialog" aria-label="Paradas" data-testid="rota-stops">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-[22px] font-bold">Paradas</h2><button onClick={() => setList(false)} className="rt-x" aria-label="Fechar"><X size={19} /></button></div>
-      <div className="rt-way" role="group" aria-label="Sentido">{(['ida', 'volta'] as const).map(w => <button key={w} aria-pressed={direction === w} className={direction === w ? 'on' : ''} onClick={() => { setFirst(undefined); setSkipped([]); onWay(w); }} data-testid={`rota-${w}`}>{w === 'ida' ? 'Ida para a escola' : 'Volta para casa'}</button>)}</div>
+      {trajeto ? <p className="rt-tj" data-testid="rota-trajeto">{trajeto.texto}</p> : <div className="rt-way" role="group" aria-label="Sentido">{(['ida', 'volta'] as const).map(w => <button key={w} aria-pressed={direction === w} className={direction === w ? 'on' : ''} onClick={() => { setFirst(undefined); setSkipped([]); onWay(w); }} data-testid={`rota-${w}`}>{w === 'ida' ? 'Ida para a escola' : 'Volta para casa'}</button>)}</div>}
       {plan?.route && <p className="text-[14px] text-muted-foreground">{km(plan.route.distance)} · {mins(plan.route.duration)} de rua</p>}
       <ol>{stops.map((s, i) => <li key={s.key} data-testid={`rota-stop-${i}`}><span className={`rt-badge ${s.kind}`}>{i + 1}</span><div className="min-w-0 flex-1"><b className="block truncate">{s.kind === 'school' ? s.label : s.kids.map(k => k.name).join(', ')}</b><small className="block truncate">{s.kind === 'school' ? `${s.kids.length} ${s.kids[0].action === 'board' ? 'para embarcar' : 'para desembarcar'}` : s.label}{s.seconds ? ` · ${mins(s.seconds)}` : ''}</small></div>{i > 0 && s.kind === stops[0].kind && <button onClick={() => { setFirst(s.key); setList(false); }} data-testid={`rota-first-${i}`}>Ir agora</button>}</li>)}</ol>
       {skipped.length > 0 && <button className="rt-alt w-full" onClick={() => setSkipped([])}>Voltar quem não apareceu ({skipped.length})</button>}

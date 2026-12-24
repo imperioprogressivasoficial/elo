@@ -127,3 +127,8 @@
 @media (min-width: 744px) and (max-width: 1023.98px) and (min-height: 500px) { .dv-pecas.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 1024px) and (min-height: 500px) { .dv-palco { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(330px, 430px); } .dv-mapa { position: relative; } .dv-folha { position: relative; inset: auto; border-radius: 0; box-shadow: none; will-change: auto; } .dv-puxa, .dv-min { display: none; } .dv-folha .dv-rola { overflow: hidden auto; padding: 24px 22px 40px; } .dv-mira { right: calc(100% + 20px); bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .dv-col, .lt, .dv-aviso, .lt-q b, .lt-n i, .dv-aovivo i, .dv-st i { animation: none; } }
+.dv-rota li small.dv-rota-h { font-weight: 600; color: #0d7568; } .dark .dv-rota li small.dv-rota-h { color: #6fd8ca; }
+.rt-tj { font-size: 15px; font-weight: 600; opacity: .8; }
+@media (max-width: 374px) { .dv-st { flex-wrap: wrap; row-gap: 4px; } .dv-st .dv-prazo { margin-left: 0; } }
+.dv-mira.dv-cam { bottom: calc(100% + 76px); }
+@media (min-width: 1024px) and (min-height: 500px) { .dv-mira.dv-cam { bottom: 86px; } }

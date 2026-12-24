@@ -7,7 +7,7 @@ const LARGO = '(min-width: 1024px) and (min-height: 500px)';
  * O mapa é a tela e o painel desliza por cima dele, com três paradas: embaixo (o mapa inteiro), no meio (a próxima
  * viagem) e no alto (tudo). No computador os dois ficam lado a lado e nada desliza.
  */
-export function Painel({ mapa, topo, resumo, verMapa, children }: { /** Muda quando alguém pede para ver algo no mapa. */ verMapa: number; mapa: (o: { fundo: number; centro: number; onMexeu: () => void }) => React.ReactNode; topo: React.ReactNode; resumo: React.ReactNode; children: React.ReactNode }) {
+export function Painel({ mapa, botao, topo, resumo, verMapa, children }: { /** Muda quando alguém pede para ver algo no mapa. */ verMapa: number; mapa: (o: { fundo: number; centro: number; onMexeu: () => void }) => React.ReactNode; /** Acompanha o botão de centralizar. */ botao?: React.ReactNode; topo: React.ReactNode; resumo: React.ReactNode; children: React.ReactNode }) {
   const palco = useRef<HTMLDivElement>(null), folha = useRef<HTMLDivElement>(null), rola = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Pos>('meio'), [fundo, setFundo] = useState(0), [centro, setCentro] = useState(0);
   const agora = useRef<Pos>('meio'), y = useRef(0), par = useRef({ alto: 0, meio: 0, baixo: 0 }), dedo = useRef(false);
@@ -90,6 +90,7 @@ export function Painel({ mapa, topo, resumo, verMapa, children }: { /** Muda qua
   return <div className="dv-palco" ref={palco} data-pos={pos}>
     <div className="dv-mapa" style={{ '--fundo': `${fundo}px` } as React.CSSProperties}>{mapa({ fundo, centro, onMexeu: mexeu })}{topo}</div>
     <div className="dv-folha" ref={folha} data-pos={pos} data-testid="dv-folha">
+      {botao}
       <button type="button" className="dv-mira" onClick={() => setCentro(n => n + 1)} aria-label="Centralizar o mapa" data-testid="dv-mira"><LocateFixed size={22} /></button>
       <button type="button" className="dv-puxa" onClick={() => vai(pos === 'baixo' ? 'meio' : pos === 'meio' ? 'baixo' : 'meio')} aria-label={pos === 'baixo' ? 'Abrir o painel' : 'Ver o mapa'} data-testid="dv-puxa"><span className="dv-alca" /></button>
       <div className="dv-min" inert={pos !== 'baixo'} onClick={e => { if (!(e.target as Element).closest('button')) vai('meio'); }}>{resumo}</div>
