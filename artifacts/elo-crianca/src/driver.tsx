@@ -127,7 +127,7 @@ export function DriverPage() {
   const back = useRef(false);
   const [fix, setFix] = useState<Fix | null>(null);
   const last = useRef(0);
-  const watch = useRef<number | null>(null);
+  const watch = useRef<number | null>(null), pulso = useRef<number | undefined>(undefined);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const flashTimer = useRef<number | null>(null);
 
@@ -203,7 +203,7 @@ export function DriverPage() {
 
   const stopGps = () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
-    watch.current = null; setSharing(false); setStatus('Localização desligada');
+    window.clearInterval(pulso.current); watch.current = null; setSharing(false); setStatus('Localização desligada');
     wake.current?.release().catch(() => undefined); wake.current = null;
   };
   useEffect(() => stopGps, []);
@@ -234,15 +234,23 @@ export function DriverPage() {
     if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
     await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
-    watch.current = navigator.geolocation.watchPosition(async position => {
-      setFix({ lat: position.coords.latitude, lng: position.coords.longitude, heading: position.coords.heading, speed: position.coords.speed });
-      if (Date.now() - last.current < 4000) return;
+    let visto = 0, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null;
+    const manda = async (p: NonNullable<typeof ponto>) => {
+      const { lat, lng, heading, speed } = p;
+      if (watch.current === null || Date.now() - last.current < 4000) return;
       last.current = Date.now();
       try {
-        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat: position.coords.latitude, lng: position.coords.longitude, heading: position.coords.heading, speed: position.coords.speed }) });
+        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat, lng, heading, speed }) });
         setStatus(`Pais acompanhando · ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
       } catch { setStatus('Sem conexão. Tentando de novo…'); }
-    }, () => { setStatus('Permita o acesso à localização para iniciar'); setSharing(false); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    };
+    const envia = ({ coords: c }: GeolocationPosition) => { visto = Date.now(); ponto = { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }; setFix(ponto); void manda(ponto); };
+    // Só para quando o motorista nega a localização. Demora ou falta de sinal (garagem, túnel, van parada) não encerra o trajeto.
+    const falha = (e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) { stopGps(); setStatus('Permita o acesso à localização para iniciar'); } else if (ponto && Date.now() - visto < 120_000) void manda({ ...ponto, speed: 0 }); else setStatus('Procurando sinal de GPS…'); };
+    const gps = { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 };
+    watch.current = navigator.geolocation.watchPosition(envia, falha, gps);
+    // Parado, o celular pode ficar sem mandar posição nova: pede uma leitura a cada 10 s para os pais seguirem vendo ao vivo.
+    pulso.current = window.setInterval(() => { if (Date.now() - last.current > 9_000) navigator.geolocation.getCurrentPosition(envia, falha, { ...gps, timeout: 8000 }); }, 10_000);
   };
 
   const manual = async (kid: DriverKid) => {
