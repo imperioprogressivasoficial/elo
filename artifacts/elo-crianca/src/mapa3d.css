@@ -1,18 +1,18 @@
-.m3-van { display: block; width: 66px; height: 66px; background: url(/mapa/van.webp) 0 0 / 600% 600% no-repeat; pointer-events: none; will-change: transform; }
-/* A casa e a escola são sempre maiores que a van. */
-.m3-lugar { position: relative; display: block; width: 112px; height: 112px; pointer-events: none; }
-.m3-lugar img { display: block; width: 100%; height: 100%; max-width: none; }
-.m3-lugar b { position: absolute; top: 0; left: 50%; display: grid; min-width: 22px; height: 22px; place-items: center; transform: translate(-50%, -9px); border: 2.5px solid #fff; border-radius: 99px; background: #0f8f80; padding: 0 5px; font: 700 12px/1 Inter, sans-serif; color: #fff; box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .5); }
+.m3-van { display: block; width: 46px; height: 46px; background: url(/mapa/van.webp) 0 0 / 600% 600% no-repeat; pointer-events: none; will-change: transform; }
+/* Casa e escola: ícones pequenos, no ponto exato. */
+.m3-lugar { position: relative; display: grid; width: 34px; height: 34px; place-items: center; border: 3px solid #fff; border-radius: 50%; color: #fff; background: #12877a; box-shadow: 0 5px 14px -4px rgba(8, 28, 30, .55); pointer-events: none; }
+.m3-lugar.escola { background: #16324f; }
+.m3-lugar svg { display: block; width: 17px; height: 17px; }
+.m3-lugar b { position: absolute; top: -9px; right: -10px; display: grid; min-width: 20px; height: 20px; place-items: center; border: 2.5px solid #fff; border-radius: 99px; background: #0f8f80; padding: 0 5px; font: 700 12px/1 Inter, sans-serif; color: #fff; box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .5); }
 /* A van que anda, com o rosto de quem está a bordo em cima. */
-.m3-carro { z-index: 3; width: 72px; height: 72px; pointer-events: none; }
-.m3-carro .m3-van { width: 72px; height: 72px; }
-.m3-carro .m3-rosto { position: absolute; left: 50%; bottom: calc(50% + 24px); transform: translateX(-50%); }
+.m3-carro { z-index: 3; width: 46px; height: 46px; pointer-events: none; }
+.m3-carro .m3-van { width: 46px; height: 46px; }
+.m3-carro .m3-rosto { position: absolute; left: 50%; bottom: calc(50% + 17px); transform: translateX(-50%); }
 .m3-rosto { display: flex; align-items: center; border: 3px solid #fff; border-radius: 99px; background: #fff; box-shadow: 0 8px 18px -5px rgba(8, 28, 30, .55); }
 .m3-rosto::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
-.m3-rosto .face-avatar { position: relative; display: grid; width: 40px; height: 40px; font-size: 16px; box-shadow: none; }
+.m3-rosto .face-avatar { position: relative; display: grid; width: 34px; height: 34px; font-size: 14px; box-shadow: none; }
 .m3-rosto .face-avatar + .face-avatar { margin-left: -12px; border: 2px solid #fff; }
 .m3-rosto em { font-style: normal; } .m3-rosto img { position: absolute; inset: 0; }
 .m3-rosto > b { padding: 0 9px 0 6px; font: 700 14px/1 Inter, sans-serif; color: #0b1f1e; }
-.fam-van .m3-van, .fl-van .m3-van { margin: -8px 0 -33px; }
+.fam-van .m3-van, .fl-van .m3-van { margin: -5px 0 -23px; }
 .fl-van { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-.vi-m .m3-lugar { width: 68px; height: 68px; }

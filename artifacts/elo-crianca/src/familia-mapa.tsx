@@ -1,4 +1,4 @@
-import { desliza, lugar3d, paraVan, rumoFinal, van3d } from '@/mapa3d';
+import { desliza, lugarNoMapa, paraVan, rumoFinal, van3d } from '@/mapa3d';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { useDark } from '@/tema';
@@ -47,7 +47,7 @@ function Inner({ list, soVan = false, interactive = true, pad, onKid, dark }: { 
         const same = live.current.list.filter(x => x.van?.code === van.code);
         if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>${van3d}`, gira: van.heading ?? rumoFinal((van.trail ?? []).map(([a, b]) => [b, a] as [number, number])) ?? 90 });
       }
-      for (const kind of ['home', 'school'] as const) { const p = places[kind]; if (p) want.set(`${kind}${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, { at: [p.lng, p.lat], cls: '', kid: kid.id, label: p.label, html: lugar3d(kind) }); }
+      for (const kind of ['home', 'school'] as const) { const p = places[kind]; if (p) want.set(`${kind}${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, { at: [p.lng, p.lat], cls: '', kid: kid.id, label: p.label, html: lugarNoMapa(kind) }); }
     }
     for (const [id, x] of marks.current) if (!want.has(id)) { paraVan(x.m); x.m.remove(); marks.current.delete(id); }
     for (const [id, w] of want) {

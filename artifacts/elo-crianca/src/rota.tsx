@@ -1,4 +1,4 @@
-import { desliza, lugar3d, paraVan, ritmo, rostos3d, rumoDaVan, van3d, viraVan } from '@/mapa3d';
+import { desliza, lugarNoMapa, paraVan, ritmo, rostos3d, rumoDaVan, van3d, viraVan } from '@/mapa3d';
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
@@ -161,7 +161,7 @@ export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning,
     const paint = () => {
       const m = map.current, ml = lib.current; if (!m || !ml || !ready.current) return;
       pins.current.forEach(p => p.remove());
-      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = 'rt-lugar'; el.innerHTML = lugar3d(s.kind === 'school' ? 'school' : 'home', `<b>${i + 1}</b>`); return new ml.Marker({ element: el, offset: [70, -28] }).setLngLat([s.lng, s.lat]).addTo(m); });
+      pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.className = 'rt-lugar'; el.innerHTML = lugarNoMapa(s.kind === 'school' ? 'school' : 'home', `<b>${i + 1}</b>`); return new ml.Marker({ element: el, offset: [32, -14] }).setLngLat([s.lng, s.lat]).addTo(m); });
       draw();
       const p = plan?.start; if (p && line.coords.length > 1) place(line.coords[0], pointAt(line, 0).heading, 600);
     };

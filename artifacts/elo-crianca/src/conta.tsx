@@ -1,3 +1,4 @@
+import { saida } from '@/abertura';
 import { useEffect, useState } from 'react';
 import { Link, Redirect, useLocation, useParams, useSearch } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,7 +52,7 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
   </div>;
 }
 
-const sair = async (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => { await api('/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined); go('/login'); qc.clear(); esquecerRecentes(); };
+const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await api('/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined); go('/login'); qc.clear(); esquecerRecentes(); });
 
 type Passo = { t: string; ok: boolean; href: string };
 function usePronto() {

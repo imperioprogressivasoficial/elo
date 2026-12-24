@@ -10,7 +10,7 @@ import { LinhaRota, NotaParadas, rotaNoMapa, useRota, type Parada } from '@/rota
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
 import { vivoFamilia } from '@/vivo';
-import { giraAos, lugar3d, naRua, ritmo, rostos3d, rumo, rumoFinal, van3d, viraVan } from '@/mapa3d';
+import { giraAos, lugarNoMapa, naRua, ritmo, rostos3d, rumo, rumoFinal, van3d, viraVan } from '@/mapa3d';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
@@ -124,7 +124,7 @@ const HOME_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" st
 const SCHOOL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5 12 4l10 5.5-10 5.5z"/><path d="M6 12v5c3 2.2 9 2.2 12 0v-5"/></svg>';
 /** Casa ou escola em 3D. */
 function pinHtml(kind: 'home' | 'school') {
-  return lugar3d(kind);
+  return lugarNoMapa(kind);
 }
 type Opts = { onDrag: () => void; inset: () => number; interactive: boolean; centro?: [number, number] };
 
@@ -261,7 +261,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
   const pinNodes = { home: document.createElement('div'), school: document.createElement('div') };
-  const pins = { home: new ml.Marker({ element: pinNodes.home, offset: [0, -40] }), school: new ml.Marker({ element: pinNodes.school, offset: [0, -40] }) };
+  const pins = { home: new ml.Marker({ element: pinNodes.home }), school: new ml.Marker({ element: pinNodes.school }) };
   const pinOn = { home: false, school: false };
   let stopMarks: { remove: () => void }[] = []; let stopKey = '';
   const node = document.createElement('div');
@@ -312,7 +312,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     const { clientWidth: cw, clientHeight: ch } = map.getContainer();
     if (cw < 80 || ch < 80) return;
     // Margens que cabem no mapa: em telas pequenas o painel não pode “esmagar” o enquadramento.
-    const top = Math.min(100, ch * 0.2); const bottom = Math.min(o.inset() + 30, Math.max(0, ch - top - 60)); const side = Math.min(72, cw * 0.16);
+    const top = Math.min(140, ch * 0.28); const bottom = Math.min(o.inset() + 30, Math.max(0, ch - top - 60)); const side = Math.min(72, cw * 0.16);
     if (ch - top - bottom < 160) { focus(pts[0], duration, easing); return; }
     try { map.fitBounds([[w, so], [e, n]], { padding: { top, bottom, left: side, right: side }, maxZoom: 16.4, duration, ...(easing && { easing }) }); } catch { focus([(w + e) / 2, (so + n) / 2], duration); }
   };
@@ -352,10 +352,11 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
       if (cur && meters(cur, end) > 0.5) glide(coords); else draw(coords);
       // A câmera acompanha em movimentos longos; quem anda a cada segundo é a van.
-      if (follow && performance.now() - camera > 3500) {
-        camera = performance.now();
+      const px = map.project(end), { clientWidth: cw, clientHeight: ch } = map.getContainer(), fora = px.x < 36 || px.x > cw - 36 || px.y < 130 || px.y > ch - o.inset() - 20;
+      if (follow && performance.now() - camera > (fora ? 900 : 3500)) {
+        const ms = fora ? 1200 : 3800; camera = performance.now();
         const ahead: LL[] = (next?.kind === 'live' ? next.coords : []).map(([lat, lng]) => [lng, lat]);
-        if (ahead.length) frame([end, ...ahead], 3800, t => t); else focus(end, 3800, t => t);
+        if (ahead.length) frame([end, ...ahead], ms, fora ? undefined : t => t); else focus(end, ms, fora ? undefined : t => t);
       }
     },
     recenter() { follow = true; view(900); },

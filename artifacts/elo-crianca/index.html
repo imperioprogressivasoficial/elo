@@ -43,7 +43,7 @@
     <link rel="preload" as="image" href="/brand/elo-simbolo.svg" />
     <link rel="preload" as="image" href="/brand/elo-nome.svg" />
     <style>
-      #abre { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #F6F7F8; transition: opacity .34s ease; } .dark #abre { background: #0A0A0A; } #abre.vai { opacity: 0; pointer-events: none; }
+      #abre { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #F6F7F8; transition: opacity .34s ease; } .dark #abre { background: #0A0A0A; } #abre.vai { opacity: 0; pointer-events: none; } #abre.sai { animation: cobre .3s ease both; } #abre.sai .l { animation: pousa .5s cubic-bezier(.2, .8, .2, 1) both; } #abre.sai.vai { animation: none; } #abre.sai.vai .l { transform: scale(1.06); transition: transform .34s ease; animation: none; } @keyframes cobre { from { opacity: 0; } } @keyframes pousa { from { opacity: 0; transform: scale(.88); } }
       #abre > div { display: grid; justify-items: center; gap: 34px; } #abre .l { display: flex; align-items: center; gap: 13px; } #abre img { display: block; width: auto; max-width: none; } #abre img:first-child { height: 38px; } #abre img:last-child { height: 28px; }
       #abre i { position: relative; display: block; width: 132px; height: 4px; overflow: hidden; border-radius: 9px; background: rgba(125, 140, 140, .24); } #abre i::after { content: ''; position: absolute; inset: 0; width: 42%; border-radius: 9px; background: #FA3C6E; animation: abre 1.15s cubic-bezier(.5, .1, .4, .9) infinite; } @keyframes abre { from { transform: translateX(-110%); } to { transform: translateX(250%); } }
     </style>

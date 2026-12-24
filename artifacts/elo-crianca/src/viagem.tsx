@@ -1,4 +1,4 @@
-import { lugar3d } from '@/mapa3d';
+import { lugarNoMapa } from '@/mapa3d';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,7 +42,7 @@ function Mapa({ de, ate, ida, path, solto = false }: { de: Ponto | null; ate: Po
         m.addSource('cam', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: path.map(([a, o]) => [o, a]) } } });
         for (const [id, w, c] of [['cam-b', 9, dark ? '#0b1f1e' : '#ffffff'], ['cam-l', 5, '#12a392']] as const) m.addLayer({ id, type: 'line', source: 'cam', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c, 'line-width': w } });
       });
-      for (const [p, casa] of [[de, ida], [ate, !ida]] as const) if (p) { const el = document.createElement('div'); el.className = 'vi-m'; el.innerHTML = lugar3d(casa ? 'home' : 'school'); new ml.Marker({ element: el, offset: [0, -10] }).setLngLat([p.lng, p.lat]).addTo(m); }
+      for (const [p, casa] of [[de, ida], [ate, !ida]] as const) if (p) { const el = document.createElement('div'); el.className = 'vi-m'; el.innerHTML = lugarNoMapa(casa ? 'home' : 'school'); new ml.Marker({ element: el, offset: [0, 0] }).setLngLat([p.lng, p.lat]).addTo(m); }
     })().catch(() => undefined);
     return () => { dead = true; map?.remove(); };
   }, [dark, solto, de?.lat, de?.lng, ate?.lat, ate?.lng, path]); // eslint-disable-line react-hooks/exhaustive-deps
