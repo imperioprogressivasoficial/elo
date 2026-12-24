@@ -87,7 +87,7 @@ export function Painel({ mapa, topo, resumo, verMapa, children }: { /** Muda qua
 
   useEffect(() => { if (verMapa && !matchMedia(LARGO).matches) vai('baixo'); }, [verMapa, vai]);
   const mexeu = useCallback(() => { if (!matchMedia(LARGO).matches && agora.current !== 'baixo') vai('baixo'); }, [vai]);
-  return <div className="dv-palco" ref={palco}>
+  return <div className="dv-palco" ref={palco} data-pos={pos}>
     <div className="dv-mapa" style={{ '--fundo': `${fundo}px` } as React.CSSProperties}>{mapa({ fundo, centro, onMexeu: mexeu })}{topo}</div>
     <div className="dv-folha" ref={folha} data-pos={pos} data-testid="dv-folha">
       <button type="button" className="dv-mira" onClick={() => setCentro(n => n + 1)} aria-label="Centralizar o mapa" data-testid="dv-mira"><LocateFixed size={22} /></button>
