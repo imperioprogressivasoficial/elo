@@ -1,8 +1,7 @@
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
-import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
-import { IconBand } from '@/components/icons';
+import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, QrCode, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { telHref } from '@/ficha';
 import { api, isDark } from '@/trajeto';
 import './rota.css';
@@ -67,14 +66,16 @@ function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
   return <ArrowUp {...p} />;
 }
 
+let pulados: { code: string; way: string; ids: number[] } = { code: '', way: '', ids: [] };
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
-export default function RotaPage({ code, badge, fix, kids, scanning, onManual, onScan, onClose }: { code: string; badge?: string; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
+export default function RotaPage({ code, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose }: { code: string; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [list, setList] = useState(false);
-  const [way, setWay] = useState<'ida' | 'volta' | undefined>();
-  const [skipped, setSkipped] = useState<number[]>([]);
+  // Ler uma pulseira fecha e abre esta tela: quem não apareceu continua fora da rota enquanto o trajeto for o mesmo.
+  const [skipped, setSkipped] = useState<number[]>(() => (pulados.code === code && pulados.way === way ? pulados.ids : []));
+  useEffect(() => { pulados = { code, way, ids: skipped }; }, [code, way, skipped]);
   const [first, setFirst] = useState<string | undefined>();
   const [muted, setMuted] = useState(() => { try { return localStorage.getItem('elo.voz') === '0'; } catch { return false; } });
   const [free, setFree] = useState(false);
@@ -179,7 +180,9 @@ export default function RotaPage({ code, badge, fix, kids, scanning, onManual, o
     return () => window.clearInterval(t);
   }, [plan, line, targetPos, move]);
 
-  const next = line.steps.find(s => s.pos > along + 12) ?? line.steps.find(s => s.leg === 0 && s.type === 'arrive');
+  const chegada = line.steps.find(s => s.leg === 0 && s.type === 'arrive');
+  // Na parada, o topo mostra a chegada. A próxima curva só aparece depois que o veículo sai dali.
+  const next = chegada && along >= targetPos - 45 && along < targetPos + 60 ? chegada : line.steps.find(s => s.pos > along + 12) ?? chegada;
   const after = next ? line.steps[line.steps.indexOf(next) + 1] : undefined;
   const toNext = next ? Math.max(0, next.pos - along) : 0;
   const toStop = Math.max(0, targetPos - along);
@@ -214,7 +217,7 @@ export default function RotaPage({ code, badge, fix, kids, scanning, onManual, o
   const kidOf = (id: number) => kids.find(k => k.id === id);
   const manual = async (id: number) => { setBusy(true); await onManual(id); setBusy(false); };
   const noShow = () => { if (target) { setFirst(undefined); setSkipped(v => [...v, ...target.kids.filter(k => k.action === 'board').map(k => k.id)]); } };
-  const direction = plan?.sentido ?? way ?? 'ida';
+  const direction = way;
 
   return <div className="rt" role="dialog" aria-modal="true" aria-label="Rota do trajeto" data-testid="rota">
     <div ref={box} className="rt-map" />
@@ -240,18 +243,18 @@ export default function RotaPage({ code, badge, fix, kids, scanning, onManual, o
           <button onClick={onClose} className="rt-x" aria-label="Voltar para a lista" data-testid="rota-close"><X size={19} /></button>
         </div>
         {target.gate && <div className={`rt-gate ${target.gate.status}`} data-testid="rota-gate"><Building2 size={19} /><span className="min-w-0 flex-1"><b>{target.gate.name}</b><small>{target.gate.status === 'liberado' ? `Entrada liberada${target.gate.byName ? ` por ${target.gate.byName}` : ''}` : target.gate.status === 'negado' ? 'A portaria não liberou. Fale com a família.' : target.gate.status === 'chegando' ? 'A portaria já foi avisada' : 'A portaria é avisada quando você chegar perto'}</small></span>{badge && <a href={`/cracha/${badge}`} target="_blank" rel="noreferrer">Crachá</a>}</div>}
-        {target.spot && <p className="rt-spot">{target.spot}</p>}
+        {target.spot && target.spot !== 'casa' && <p className="rt-spot">{target.spot}</p>}
         {target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{k.unit && <small>{k.unit}</small>}{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy} onClick={() => manual(k.id)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
           : <p className="mt-3 text-[14.5px] text-muted-foreground">{target.kids.length} crianças para {target.kids[0].action === 'board' ? 'embarcar' : 'desembarcar'} aqui. Aproxime cada pulseira.</p>}
         <div className="mt-3 flex gap-2">
-          <button className="rt-main" onClick={onScan} data-testid="rota-scan"><IconBand size={20} />Aproximar pulseira</button>
+          <button className="rt-main" onClick={onScan} data-testid="rota-scan"><QrCode size={20} />Ler pulseira</button>
           {target.kids.some(k => k.action === 'board') && arrived && <button className="rt-alt" onClick={noShow} data-testid="rota-skip">Não apareceu</button>}
         </div>
       </> : <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-[18px] font-bold">{busy && !plan ? 'Montando a rota' : 'Trajeto sem paradas'}</p><p className="text-[14px] text-muted-foreground">{plan?.done ? `${plan.done} ${plan.done === 1 ? 'criança já fez' : 'crianças já fizeram'} este trajeto.` : plan?.missing.length ? 'Faltam endereços. Veja a lista.' : 'As paradas aparecem quando os pais conectarem as crianças.'}</p></div><button onClick={onClose} className="rt-x" aria-label="Voltar para a lista" data-testid="rota-close"><X size={19} /></button></div>}
     </div>
     {list && <><div className="rt-veil" onClick={() => setList(false)} /><div className="rt-list" role="dialog" aria-label="Paradas" data-testid="rota-stops">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-[22px] font-bold">Paradas</h2><button onClick={() => setList(false)} className="rt-x" aria-label="Fechar"><X size={19} /></button></div>
-      <div className="rt-way" role="group" aria-label="Sentido">{(['ida', 'volta'] as const).map(w => <button key={w} aria-pressed={direction === w} className={direction === w ? 'on' : ''} onClick={() => { setFirst(undefined); setSkipped([]); setWay(w); }} data-testid={`rota-${w}`}>{w === 'ida' ? 'Ida para a escola' : 'Volta para casa'}</button>)}</div>
+      <div className="rt-way" role="group" aria-label="Sentido">{(['ida', 'volta'] as const).map(w => <button key={w} aria-pressed={direction === w} className={direction === w ? 'on' : ''} onClick={() => { setFirst(undefined); setSkipped([]); onWay(w); }} data-testid={`rota-${w}`}>{w === 'ida' ? 'Ida para a escola' : 'Volta para casa'}</button>)}</div>
       {plan?.route && <p className="text-[14px] text-muted-foreground">{km(plan.route.distance)} · {mins(plan.route.duration)} de rua</p>}
       <ol>{stops.map((s, i) => <li key={s.key} data-testid={`rota-stop-${i}`}><span className={`rt-badge ${s.kind}`}>{i + 1}</span><div className="min-w-0 flex-1"><b className="block truncate">{s.kind === 'school' ? s.label : s.kids.map(k => k.name).join(', ')}</b><small className="block truncate">{s.kind === 'school' ? `${s.kids.length} ${s.kids[0].action === 'board' ? 'para embarcar' : 'para desembarcar'}` : s.label}{s.seconds ? ` · ${mins(s.seconds)}` : ''}</small></div>{i > 0 && s.kind === stops[0].kind && <button onClick={() => { setFirst(s.key); setList(false); }} data-testid={`rota-first-${i}`}>Ir agora</button>}</li>)}</ol>
       {skipped.length > 0 && <button className="rt-alt w-full" onClick={() => setSkipped([])}>Voltar quem não apareceu ({skipped.length})</button>}

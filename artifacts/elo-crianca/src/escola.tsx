@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, Nfc, X } from 'lucide-react';
+import { Check, Nfc } from 'lucide-react';
 import { api, Face } from '@/trajeto';
-import { bandCodeFrom, nfcSupported, useNfc } from '@/nfc';
+import { LerPulseira } from '@/ler-pulseira';
+import { bandCodeFrom } from '@/nfc';
 
 type ExitResult = { ok: boolean; name: string; time: string; photoUrl: string | null; pickedUpBy: string | null };
 export type ExitPeople = { name: string; role?: string | null }[];
@@ -17,16 +18,14 @@ export function SchoolExit({ token, childName, people }: { token: string; childN
   const [who, setWho] = useState('');
   const [result, setResult] = useState<ExitResult | null>(null);
   const [error, setError] = useState('');
-  const [hasNfc] = useState(nfcSupported);
   useEffect(() => { try { localStorage.setItem(SCHOOL_KEY, token); } catch { /* modo privado */ } }, [token]);
   const send = async (text: string) => {
     const code = bandCodeFrom(text);
     if (!code) return;
     setError('');
-    try { setResult(await registerExit(token, code, who)); nfc.stop(); }
+    try { setResult(await registerExit(token, code, who)); }
     catch (e) { setError((e as Error).message); }
   };
-  const nfc = useNfc(send);
 
   return <section className="rounded-[22px] border border-[#bfeae4] bg-[linear-gradient(160deg,#effbf9,#ffffff)] p-5" data-testid="school-exit">
     <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-full bg-[#0f8f80] text-white"><Nfc size={22} /></span><div><h2 className="font-display text-xl font-bold">Saída pela pulseira</h2><p className="text-xs text-muted-foreground">A família recebe o aviso na hora, com o horário.</p></div></div>
@@ -42,11 +41,8 @@ export function SchoolExit({ token, childName, people }: { token: string; childN
         <option value="">Transporte escolar ou sozinho</option>
         {people.map(p => <option key={p.name} value={p.name}>{p.name}{p.role ? ` · ${p.role}` : ''}</option>)}
       </select>
-      {hasNfc ? <button onClick={nfc.on ? nfc.stop : nfc.start} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-[16px] font-semibold ${nfc.on ? 'bg-[#0f8f80] text-white' : 'bg-foreground text-background'}`} data-testid="button-exit-nfc">
-        {nfc.on ? <><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70" /><span className="relative inline-flex h-3 w-3 rounded-full bg-white" /></span>Encoste o celular na pulseira de {childName}</> : <><Nfc size={20} />Ler pulseira por NFC</>}
-      </button> : <p className="mt-4 rounded-2xl bg-muted/70 p-4 text-[13.5px] leading-relaxed text-muted-foreground">No iPhone: encoste o topo do celular na pulseira e toque no aviso <b className="text-foreground">ELO</b> que aparece. A saída é registrada por este acesso.</p>}
-      {nfc.on && <button onClick={nfc.stop} className="mt-2 flex w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted-foreground"><X size={14} />Cancelar</button>}
+      <div className="mt-4"><LerPulseira onCode={send} /></div>
     </>}
-    {(error || nfc.error) && <p className="mt-3 text-[13.5px] font-semibold text-destructive" data-testid="exit-error">{error || nfc.error}</p>}
+    {error && <p className="mt-3 text-[13.5px] font-semibold text-destructive" data-testid="exit-error">{error}</p>}
   </section>;
 }

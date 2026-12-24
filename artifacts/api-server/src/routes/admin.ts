@@ -73,7 +73,7 @@ router.post("/admin/teste/zerar", async (_req, res): Promise<void> => {
       recados = (await tx.delete(vanLogTable).where(inArray(vanLogTable.vanId, vanIds)).returning({ id: vanLogTable.id })).length;
       await tx.delete(vanArrivalsTable).where(inArray(vanArrivalsTable.vanId, vanIds));
       await tx.delete(gateVisitsTable).where(inArray(gateVisitsTable.vanId, vanIds));
-      await tx.update(vansTable).set({ lat: null, lng: null, heading: null, speed: null, locationAt: null, trail: [] }).where(inArray(vansTable.id, vanIds));
+      await tx.update(vansTable).set({ lat: null, lng: null, heading: null, speed: null, locationAt: null, sentido: null, sentidoAt: null, trail: [] }).where(inArray(vansTable.id, vanIds));
     }
     return { leituras: viagens.length, avisos: avisos.length, recados };
   });

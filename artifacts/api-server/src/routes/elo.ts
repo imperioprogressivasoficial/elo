@@ -1522,21 +1522,15 @@ async function streetRoute(from: Point, to: Point) {
  */
 async function tripRoute(child: typeof childrenTable.$inferSelect, van: typeof vansTable.$inferSelect | null, places: { home: Place | null; school: Place | null }) {
   if (!places.home && !places.school) return null;
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
-  const today = `${parts.year}-${parts.month}-${parts.day}`;
-  const morning = Number(parts.hour) < 12;
   const live = !!van?.locationAt && Date.now() - van.locationAt.getTime() < 10 * 60 * 1000 && van.lat != null && van.lng != null;
   if (!live) {
     if (!places.home || !places.school) return null;
     const plan = await streetRoute([places.home.lat, places.home.lng], [places.school.lat, places.school.lng]);
     return plan ? { kind: "plan" as const, to: "school" as const, ...plan } : null;
   }
-  const events = await db.select({ title: routinesTable.title, time: routinesTable.time }).from(routinesTable)
-    .where(and(eq(routinesTable.childId, child.id), eq(routinesTable.category, "transport"), eq(routinesTable.date, today)));
-  const inPeriod = events.filter((event) => (Number(event.time.slice(0, 2)) < 12) === morning).sort((a, b) => a.time.localeCompare(b.time));
-  const last = inPeriod.at(-1);
-  const onboard = !!last?.title.startsWith("Embarcou");
-  const to: "home" | "school" | null = onboard ? (morning ? "school" : "home") : last ? null : (morning ? "home" : "school");
+  const ev = (await lastBandEvents([child.id])).get(child.id), last = ev && destaViagem(ev, van!) ? ev : undefined;
+  const { ida } = sentidoDe(van!), onboard = last?.type === "board";
+  const to: "home" | "school" | null = onboard ? (ida ? "school" : "home") : last ? null : (ida ? "home" : "school");
   const target = to ? places[to] : null;
   if (!to || !target) return null;
   const end = Array.isArray(van!.trail) && van!.trail.length ? van!.trail[van!.trail.length - 1] : [van!.lat!, van!.lng!] as Point;
@@ -1623,14 +1617,47 @@ export const BAND_READS = [BAND_READ, "Pulseira bipada pelo motorista"];
 
 type Kid = typeof childrenTable.$inferSelect;
 /** Último embarque/desembarque de hoje de cada criança (para o motorista ver quem está a bordo). */
+type VanRow = typeof vansTable.$inferSelect;
+/**
+ * Ida ou volta: vale o que o motorista escolheu (ou o que o primeiro embarque mostrou) enquanto o trajeto é o mesmo.
+ * Turno que entra ou sai no meio do dia não combina com "manhã é ida". Sem escolha recente, vale a hora.
+ */
+export function sentidoDe(van: VanRow) {
+  const morning = Number(brTime().time.slice(0, 2)) < 12, at = van.sentidoAt;
+  const live = !!van.locationAt && Date.now() - van.locationAt.getTime() < 30 * 60_000;
+  const holds = !van.isDemo && !!van.sentido && !!at && Date.now() - at.getTime() < 4 * 3600_000 && (live || (Number(brTime(at).time.slice(0, 2)) < 12) === morning);
+  const ida = holds ? van.sentido === "ida" : morning;
+  return { ida, desde: holds ? at : null, periodo: ida ? "manha" as const : "tarde" as const };
+}
+/** Guarda o sentido. Repetir o mesmo não recomeça a viagem: quem já desceu continua fora da rota. */
+export async function guardaSentido(van: VanRow, sentido: "ida" | "volta", at = new Date()) {
+  const now = sentidoDe(van);
+  if (van.isDemo || (now.desde && van.sentido === sentido)) return;
+  van.sentido = sentido; van.sentidoAt = at;
+  await db.update(vansTable).set({ sentido, sentidoAt: at }).where(eq(vansTable.id, van.id));
+}
+/** A leitura é da viagem de agora? */
+export function destaViagem(ev: { type: "board" | "alight"; time: string; at: Date }, van: VanRow) {
+  const { desde } = sentidoDe(van);
+  return ev.type === "board" || (desde ? ev.at >= desde : (Number(ev.time.slice(0, 2)) < 12) === (Number(brTime().time.slice(0, 2)) < 12));
+}
+/** Primeira criança a embarcar mostra o sentido: na porta da escola é volta, na porta de casa é ida. */
+async function sentidoPeloEmbarque(van: VanRow, child: Kid) {
+  if (van.isDemo || van.lat == null || van.lng == null || !van.locationAt || Date.now() - van.locationAt.getTime() > 3 * 60_000) return;
+  const [kid] = await withSchool([child]);
+  if (kid.homeLat == null || kid.homeLng == null || kid.schoolLat == null || kid.schoolLng == null || (await stillOnboard(van.id)).length) return;
+  const here: Point = [van.lat, van.lng], home = meters(here, [kid.homeLat, kid.homeLng]), school = meters(here, [kid.schoolLat, kid.schoolLng]);
+  if (school <= 250 && home > 500) await guardaSentido(van, "volta"); else if (home <= 150 && school > 500) await guardaSentido(van, "ida");
+}
+
 export async function lastBandEvents(ids: number[]) {
-  const out = new Map<number, { type: "board" | "alight"; time: string; at: Date }>();
+  const out = new Map<number, { type: "board" | "alight"; time: string; at: Date; lat: number | null; lng: number | null }>();
   if (!ids.length) return out;
   const rows = await db.select().from(routinesTable)
     .where(and(inArray(routinesTable.childId, ids), eq(routinesTable.date, brTime().date), eq(routinesTable.category, "transport"), or(like(routinesTable.title, "Embarcou%"), like(routinesTable.title, "Desembarcou%"))))
     .orderBy(desc(routinesTable.createdAt));
   for (const row of rows) {
-    if (!out.has(row.childId)) out.set(row.childId, { type: row.title.startsWith("Embarcou") ? "board" : "alight", time: row.time, at: row.createdAt });
+    if (!out.has(row.childId)) out.set(row.childId, { type: row.title.startsWith("Embarcou") ? "board" : "alight", time: row.time, at: row.createdAt, lat: row.lat, lng: row.lng });
   }
   return out;
 }
@@ -1648,6 +1675,7 @@ function tripPath(trail: Point[], from: Point, to: Point): Point[] | null {
 
 async function recordBandEvent(child: Kid, type: "board" | "alight", source: "band" | "manual", byName: string, van: typeof vansTable.$inferSelect, at?: Date) {
   const { date, time } = brTime(at);
+  if (type === "board" && !at) await sentidoPeloEmbarque(van, child);
   // Só guarda o lugar quando a posição do veículo é do momento da leitura.
   const when = at?.getTime() ?? Date.now(), here = van.lat != null && van.lng != null && van.locationAt && Math.abs(when - van.locationAt.getTime()) < 3 * 60_000 ? { lat: van.lat, lng: van.lng } : null;
   let path: Point[] | null = null;
@@ -1693,7 +1721,7 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
       .orderBy(desc(childDocumentsTable.createdAt))
     : [];
   res.json({
-    van: publicVan(van), trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo,
+    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo,
     children: kids.map((kid) => ({
       ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,
       id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(req, kid),
@@ -1750,7 +1778,9 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
   const name = child.preferredName || child.name;
   const previous = (await lastBandEvents([child.id])).get(child.id);
   // Aproximou de novo logo em seguida: é a mesma leitura, não um desembarque.
-  if (previous && Date.now() - previous.at.getTime() < 90_000) {
+  // Se o veículo já andou desde então, é outra leitura (trajeto curto).
+  const andou = !!previous && previous.lat != null && previous.lng != null && van.lat != null && van.lng != null && !!van.locationAt && Date.now() - van.locationAt.getTime() < 60_000 && meters([previous.lat, previous.lng], [van.lat, van.lng]) > 200;
+  if (previous && !andou && Date.now() - previous.at.getTime() < 90_000) {
     res.json({ ok: true, repeated: true, type: previous.type, time: previous.time, childId: child.id, name, photoUrl: driverPhoto(req, child) });
     return;
   }
@@ -1886,6 +1916,15 @@ async function warnOnboard(kid: Kid, title: string, message: string, key: string
 }
 
 // Encerrar o trajeto: o app confere quem ainda está a bordo antes de deixar o motorista fechar a van.
+router.post("/driver/:code/sentido", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code);
+  if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
+  const sentido = req.body?.sentido;
+  if (sentido !== "ida" && sentido !== "volta") { res.status(400).json({ error: "Escolha ida ou volta" }); return; }
+  await guardaSentido(van, sentido);
+  res.json({ sentido: sentidoDe(van).ida ? "ida" : "volta" });
+});
+
 router.post("/driver/:code/finish", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) {
@@ -1943,14 +1982,14 @@ async function schoolArrival(van: typeof vansTable.$inferSelect, pos: Point, kid
     const onboard = group.filter((kid) => last.get(kid.id)?.type === "board");
     const [row] = await db.insert(vanArrivalsTable).values({ vanId: van.id, schoolId: group[0].schoolId, placeKey, label: group[0].schoolLabel || "Escola", date, period, onboard: onboard.length }).onConflictDoNothing().returning();
     if (!row) continue;
-    for (const kid of onboard) await addNotification(kid.familyId, `A van de ${kid.preferredName || kid.name} chegou na escola`, `${van.driverName} chegou às ${time}. O desembarque aparece quando a pulseira for lida.`, "van", `chegou:${kid.id}:${date}:${period}`);
+    if (period === "manha") for (const kid of onboard) await addNotification(kid.familyId, `A van de ${kid.preferredName || kid.name} chegou na escola`, `${van.driverName} chegou às ${time}. O desembarque aparece quando a pulseira for lida.`, "van", `chegou:${kid.id}:${date}:${period}`);
   }
 }
 
 async function tripAlerts(van: typeof vansTable.$inferSelect, pos: Point, speed: number | null, newTrip: boolean) {
   if (van.isDemo) return;
   const { date, time } = brTime();
-  const period = Number(time.slice(0, 2)) < 12 ? "manha" : "tarde";
+  const period = sentidoDe(van).periodo;
   const kids = await withSchool(await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)));
   if (!kids.length) return;
   await schoolArrival(van, pos, kids, date, period, time);
@@ -1966,7 +2005,7 @@ async function tripAlerts(van: typeof vansTable.$inferSelect, pos: Point, speed:
       await addNotification(kid.familyId, `A van de ${label} saiu`, `${van.driverName} começou o trajeto às ${time}. Acompanhe ao vivo.`, "van", `saiu:${van.id}:${kid.id}:${date}:${period}`);
     }
     const ev = last.get(kid.id);
-    const now = ev && (Number(ev.time.slice(0, 2)) < 12 ? "manha" : "tarde") === period ? ev.type : null;
+    const now = ev && destaViagem(ev, van) ? ev.type : null;
     if (now === "alight") continue;
     const pickup = now !== "board";
     const dest = pickup ? (period === "manha" ? "home" : "school") : (period === "manha" ? "school" : "home");

@@ -1,9 +1,8 @@
 import { TabBar } from '@/components/tab-bar';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
-import { BarChart3, Bus, Camera, Check, UserRound, Wallet, ChevronRight, FileText, Keyboard, Nfc, Route, TriangleAlert, X, Phone } from 'lucide-react';
+import { BarChart3, Bus, Camera, Check, UserRound, Wallet, ChevronRight, FileText, GraduationCap, House, Keyboard, Nfc, QrCode, Route, TriangleAlert, X, Phone } from 'lucide-react';
 import jsQR from 'jsqr';
-import { IconBand } from '@/components/icons';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, Face, photoSrc, type Van } from '@/trajeto';
 import type { SharedDoc } from '@/documentos';
@@ -24,6 +23,7 @@ const DriverSummary = lazy(() => import('@/motorista-abas').then(m => ({ default
 const DriverWallet = lazy(() => import('@/motorista-abas').then(m => ({ default: m.DriverWallet })));
 const TABS = [['', 'Início', Bus], ['resumo', 'Resumo', BarChart3], ['carteira', 'Carteira', Wallet], ['conta', 'Conta', UserRound]] as const;
 
+const readLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 type BandEvent = { type: 'board' | 'alight'; time: string } | null;
 type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; ficha?: Ficha | null; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
 type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
@@ -105,7 +105,7 @@ export function useQrCamera(onCode: (text: string) => void) {
 }
 
 
-type DriverInfo = { van: Van; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
+type DriverInfo = { van: Van; sentido?: 'ida' | 'volta'; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
 
 export function DriverPage() {
   const { code = '', aba = '' } = useParams<{ code: string; aba?: string }>();
@@ -198,6 +198,12 @@ export function DriverPage() {
   const camera = useQrCamera(scan);
   const nfc = useNfc(scan);
   const [hasNfc] = useState(nfcSupported);
+  // QR Code ou NFC: o motorista troca aqui e o celular lembra. No iPhone quem lê o NFC é o próprio aparelho, que abre a página da pulseira.
+  const [leitura, setLeitura] = useState<'qr' | 'nfc'>(() => { const v = readLocal('elo.leitura'); return v === 'qr' || v === 'nfc' ? v : nfcSupported() ? 'nfc' : 'qr'; });
+  const ler = (modo: 'qr' | 'nfc') => {
+    setLeitura(modo); try { localStorage.setItem('elo.leitura', modo); } catch { /* modo privado */ }
+    if (modo === 'qr') { nfc.stop(); if (!camera.on) void camera.start(); } else { camera.stop(); if (hasNfc && !nfc.on) void nfc.start(); }
+  };
   // Guarda o veículo neste celular: encostar o celular na pulseira (link /p/CÓDIGO) registra direto nesta van.
   useEffect(() => { if (info) try { localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } }, [info, code]);
 
@@ -230,8 +236,15 @@ export function DriverPage() {
   // O celular solta a trava da tela quando o motorista sai do app: ao voltar com o trajeto aberto, acende de novo.
   useEffect(() => { if (!sharing) return; const volta = () => { if (!document.hidden) void acende(); }; document.addEventListener('visibilitychange', volta); return () => document.removeEventListener('visibilitychange', volta); }, [sharing]);
 
+  // Ida ou volta fica guardado no servidor: a rota, os avisos e o mapa dos pais seguem o mesmo sentido.
+  const sentido = info?.sentido ?? 'ida';
+  const trocaSentido = async (novo: 'ida' | 'volta') => {
+    setInfo(prev => prev && { ...prev, sentido: novo });
+    try { await api(`/driver/${code}/sentido`, { method: 'POST', body: JSON.stringify({ sentido: novo }) }); } catch { /* sem internet: a rota envia de novo */ }
+  };
   const startTrip = async () => {
     if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
+    void trocaSentido(sentido);
     await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
     let visto = 0, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null;
@@ -315,18 +328,22 @@ export function DriverPage() {
           <span className="min-w-0 flex-1"><strong className="block text-[17px] font-semibold">{sharing ? 'Trajeto em andamento' : 'Iniciar trajeto'}</strong><small className="block truncate text-[13px] opacity-80">{sharing ? status : 'Os pais veem você no mapa'}</small></span>
           <span className="shrink-0 rounded-full bg-white/20 px-3 py-1.5 text-[13px] font-semibold">{sharing ? 'Encerrar' : 'Começar'}</span>
         </button>}
+        {info.trusted !== false && kids.length > 0 && <div className="leitura mb-5!" data-modo={sentido === 'volta' ? 'nfc' : 'qr'} role="group" aria-label="Sentido do trajeto">{(['ida', 'volta'] as const).map(s => <button key={s} type="button" aria-pressed={sentido === s} onClick={() => void trocaSentido(s)} data-testid={`sentido-${s}`}>{s === 'ida' ? <GraduationCap size={18} /> : <House size={18} />}{s === 'ida' ? 'Ida à escola' : 'Volta para casa'}</button>)}</div>}
         {info.trusted !== false && kids.length > 0 && <button onClick={openRoute} className="route-btn" data-testid="button-open-route"><span className="ic"><Route size={22} /></span><span className="min-w-0 flex-1"><strong>Abrir a rota</strong><small>Paradas em ordem, com voz</small></span><ChevronRight size={20} className="shrink-0 opacity-60" /></button>}
 
         {info.trusted === false ? <Card><p className="text-[17px] font-semibold" data-testid="driver-untrusted">Entre pelo QR Code</p><p className="mt-1 text-[15px] text-muted-foreground">Este celular ainda não foi liberado. Abra pelo QR Code ou pelo link que a empresa ou o motorista gerou para você.</p></Card> : <>
         <section>
+          <div className="leitura" data-modo={leitura} role="group" aria-label="Como ler a pulseira">
+            <button type="button" aria-pressed={leitura === 'qr'} onClick={() => ler('qr')} data-testid="leitura-qr"><QrCode size={18} />QR Code</button>
+            <button type="button" aria-pressed={leitura === 'nfc'} onClick={() => ler('nfc')} data-testid="leitura-nfc"><Nfc size={18} />NFC</button>
+          </div>
           <div className="scan-box" data-testid="scan-box">
             <video ref={camera.video} playsInline muted className={camera.on ? 'block' : 'hidden'} />
-            {!camera.on && !nfc.on && !flash && <div className="scan-idle" aria-hidden="true"><span className="nfc-rings"><i /><i /><i /><Nfc size={44} strokeWidth={1.8} /></span></div>}
+            {!camera.on && !nfc.on && !flash && <div className="scan-idle" aria-hidden="true"><span className="nfc-rings"><i /><i /><i />{leitura === 'nfc' ? <Nfc size={44} strokeWidth={1.8} /> : <QrCode size={44} strokeWidth={1.8} />}</span></div>}
             {camera.on && <span className="scan-frame" aria-hidden="true"><i /><i /><i /><i /><b className="scan-line" /></span>}
-            {!camera.on && !nfc.on && <div className="scan-ctas">
-              {hasNfc && <button onClick={nfc.start} className="scan-cta" data-testid="button-start-nfc"><Nfc size={20} />Ler por NFC</button>}
-              <button onClick={camera.start} className={hasNfc ? 'scan-cta scan-cta-alt' : 'scan-cta'} data-testid="button-start-scan">{hasNfc ? <Camera size={20} /> : <IconBand size={20} />}{hasNfc ? 'Câmera' : 'Aproximar pulseira'}</button>
-            </div>}
+            {!camera.on && !nfc.on && !flash && (leitura === 'nfc' && !hasNfc
+              ? <p className="scan-hint px-5" data-testid="nfc-iphone">Encoste o topo do celular na pulseira e toque no aviso que aparecer</p>
+              : <div className="scan-ctas"><button onClick={() => ler(leitura)} className="scan-cta" data-testid={leitura === 'nfc' ? 'button-start-nfc' : 'button-start-scan'}>{leitura === 'nfc' ? <Nfc size={20} /> : <Camera size={20} />}{leitura === 'nfc' ? 'Ler por NFC' : 'Ler QR Code'}</button></div>)}
             {nfc.on && !camera.on && !flash && <div className="nfc-live" data-testid="nfc-live"><span className="nfc-rings" aria-hidden="true"><i /><i /><i /><Nfc size={30} /></span><strong>Encoste o celular na pulseira</strong><small>NFC ligado · aproxime uma atrás da outra</small><button onClick={nfc.stop} className="scan-close" aria-label="Desligar NFC"><X size={18} /></button></div>}
             {camera.on && <button onClick={camera.stop} className="scan-close" aria-label="Fechar câmera"><X size={18} /></button>}
             {camera.on && <p className="scan-hint">Aponte para o QR Code da pulseira</p>}
@@ -340,7 +357,7 @@ export function DriverPage() {
           </div>
           {(camera.error || nfc.error) && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error || nfc.error}</p>}
           <div className="mt-2.5 flex items-center justify-between gap-3 text-[13.5px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">{hasNfc ? <Nfc size={15} /> : <Camera size={15} />}Os pais sabem na hora</span>
+            <span className="flex items-center gap-1.5">{leitura === 'nfc' ? <Nfc size={15} /> : <QrCode size={15} />}Os pais sabem na hora</span>
             <button onClick={() => setTyping(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold text-foreground" data-testid="button-type-code"><Keyboard size={15} />Digitar código</button>
           </div>
           {typing && <form className="mt-2.5 flex gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) { scan(typed.trim()); setTyped(''); setTyping(false); } }}>
@@ -392,7 +409,7 @@ export function DriverPage() {
             </>}
           </div>
         </div>}
-        {nav && <Suspense fallback={null}><RotaPage badge={info.badge} code={code} fix={fix} kids={kids} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); window.scrollTo({ top: 0 }); if (hasNfc) nfc.start(); else camera.start(); }} /></Suspense>}
+        {nav && <Suspense fallback={null}><RotaPage badge={info.badge} code={code} way={sentido} onWay={trocaSentido} fix={fix} kids={kids} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); window.scrollTo({ top: 0 }); ler(leitura); }} /></Suspense>}
         {docsOf && <KidSheet kid={docsOf} onClose={() => setDocsOf(null)} />}
       </>}
     </div>
@@ -407,7 +424,6 @@ export function DriverPage() {
 type Tap = { kind: 'loading' } | { kind: 'ok'; result: ScanResult } | { kind: 'saved'; time: string } | { kind: 'error'; message: string; retry?: string } | { kind: 'public' }
   | { kind: 'school'; name: string; time: string; photoUrl: string | null; pickedUpBy: string | null }
   | { kind: 'parent'; kids: { id: number; name: string; has: boolean }[]; linked?: string };
-const readLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 export function BandTapPage() {
   const { code = '' } = useParams<{ code: string }>();

@@ -6,7 +6,7 @@ import { useDark } from '@/tema';
 import { useAtiva } from '@/ativa';
 import { BuscaEndereco } from '@/endereco';
 import { useVoltar } from '@/casca';
-import { BotaoVoz, LinhaRota, NotaParadas, rotaNoMapa, useRota, useVozRota, type Parada } from '@/rota-pai';
+import { LinhaRota, NotaParadas, rotaNoMapa, useRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
 import { doTransporte } from '@/foco';
 import { FaltaCard, absentNow, useFaltas } from '@/faltas';
@@ -520,7 +520,6 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const headline = absent ? `${name} não vai hoje${faltas.todayItem?.period === 'volta' ? ' na volta' : faltas.todayItem?.period === 'ida' ? ' na ida' : ''}` : trip.headline;
   const where = van?.lat != null && van?.lng != null ? `${van.lat},${van.lng}` : '';
   const rota = useRota(childId, !!van && !absent);
-  const voz = useVozRota(rota, name);
   const desenho = useMemo(() => rotaNoMapa(rota), [rota]);
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
@@ -555,13 +554,12 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><b className="font-semibold text-[#0a7568] dark:text-[#6fe0d1]">Ao vivo</b><span className="truncate tabular-nums">· {kmh ? `${kmh} km/h` : 'parado agora'} · {van.driverName}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'} · {van.driverName}</span>}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{kmh ? `${kmh} km/h` : 'parado agora'} · {van.driverName}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'} · {van.driverName}</span>}</p>
           </div>
         </div>
         {!absent && rota?.stops.length ? <LinhaRota rota={rota} kid={kid} /> : !absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
         <div className="mt-3 flex items-center gap-2 overflow-x-auto text-[13.5px] font-semibold [scrollbar-width:none]">
-          {!absent && <BotaoVoz {...voz} />}
-          {childId !== null && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
+          {childId !== null && !onboard && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
         </div>
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
         <button onClick={() => setOpen(v => !v)} className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-foreground/10 pt-2 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Motorista e leituras de hoje</span><span className="flex items-center gap-1 text-muted-foreground">{events.length}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>

@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { childrenTable, db, orgSessionsTable, orgsTable, vanArrivalsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent, type Absence } from "./faltas";
-import { brTime, demoLive, driverPhotoUrl, lastBandEvents } from "../routes/elo";
+import { brTime, demoLive, driverPhotoUrl, lastBandEvents, meters, withSchool } from "../routes/elo";
 
 export type Org = typeof orgsTable.$inferSelect;
 type Kid = typeof childrenTable.$inferSelect;
@@ -44,10 +44,14 @@ export async function orgScope(org: Org): Promise<{ kids: Kid[]; vans: VanRow[] 
 
 export type DayStatus = "van" | "escola" | "casa" | "falta" | "aguardando";
 /** Onde a criança está agora, pelas leituras de hoje. De manhã desembarcar é chegar à escola; à tarde, chegar em casa. */
-export function dayStatus(last: { type: "board" | "alight"; time: string } | undefined, absence: Absence | undefined, hour: number): DayStatus {
+export function dayStatus(last: { type: "board" | "alight"; time: string; lat?: number | null; lng?: number | null } | undefined, absence: Absence | undefined, hour: number, kid?: Kid): DayStatus {
   if (last?.type === "board") return "van";
   if (isAbsent(absence, hour < 12 ? "manha" : "tarde")) return "falta";
   if (!last) return "aguardando";
+  // Com o lugar da leitura, vale o mais perto; sem ele, a hora.
+  if (kid && last.lat != null && last.lng != null && kid.homeLat != null && kid.homeLng != null && kid.schoolLat != null && kid.schoolLng != null) {
+    return meters([last.lat, last.lng], [kid.schoolLat, kid.schoolLng]) < meters([last.lat, last.lng], [kid.homeLat, kid.homeLng]) ? "escola" : "casa";
+  }
   return Number(last.time.slice(0, 2)) < 12 ? "escola" : "casa";
 }
 
@@ -64,13 +68,13 @@ export async function dayBoard(kids: Kid[], vans: VanRow[], schoolId?: number) {
   const { date, time } = brTime();
   const hour = Number(time.slice(0, 2));
   const ids = kids.map((k) => k.id);
-  const [last, absent, arrivals] = await Promise.all([lastBandEvents(ids), absencesOn(ids, date), vans.length ? db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), eq(vanArrivalsTable.period, hour < 12 ? "manha" : "tarde"), ...(schoolId ? [eq(vanArrivalsTable.schoolId, schoolId)] : []))) : Promise.resolve([] as (typeof vanArrivalsTable.$inferSelect)[])]);
-  const status = new Map(kids.map((k) => [k.id, dayStatus(last.get(k.id), absent.get(k.id), hour)]));
+  const [last, absent, arrivals] = await Promise.all([lastBandEvents(ids), absencesOn(ids, date), vans.length ? db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), ...(schoolId ? [eq(vanArrivalsTable.schoolId, schoolId)] : []))) : Promise.resolve([] as (typeof vanArrivalsTable.$inferSelect)[])]);
+  const status = new Map((await withSchool(kids)).map((k) => [k.id, dayStatus(last.get(k.id), absent.get(k.id), hour, k)]));
   return {
     date, time, last, absent, status,
     vans: vans.map((van) => {
       const mine = kids.filter((k) => k.vanId === van.id);
-      const arrival = arrivals.filter((a) => a.vanId === van.id).sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())[0];
+      const arrival = arrivals.filter((a) => a.vanId === van.id && (Number(brTime(a.arrivedAt).time.slice(0, 2)) < 12) === (hour < 12)).sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())[0];
       return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: driverPhotoUrl(van), arrivedAt: arrival ? brTime(arrival.arrivedAt).time : null, arrivedLabel: arrival?.label ?? null, plate: van.plate, model: van.model, ...vanLive(van), children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
     }),
   };

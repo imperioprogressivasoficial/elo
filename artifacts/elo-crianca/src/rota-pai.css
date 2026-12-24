@@ -18,8 +18,6 @@
 .rp .stop small { margin-top: 7px; }
 .rp-n { font-size: 13.5px; line-height: 1.45; color: hsl(var(--foreground) / .66); }
 @keyframes rp-pulso { 70% { box-shadow: 0 0 0 10px #12b5a200; } 100% { box-shadow: 0 0 0 0 #12b5a200; } }
-.rp-voz { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; border-radius: 999px; background: hsl(var(--foreground) / .07); padding: 0 13px 0 10px; font-size: 13.5px; font-weight: 600; transition: background .2s, color .2s; }
-.rp-voz.on { background: #0f8f80; color: #fff; }
 .stop-ml { display: grid; width: 26px; height: 26px; place-items: center; border: 4px solid #0b1f1e; border-radius: 50%; background: #fff; font: 700 12px/1 Inter, sans-serif; color: #0b1f1e; box-shadow: 0 4px 12px -3px rgba(11, 31, 30, .5); }
 .dark .stop-ml { border-color: #f2f4f5; background: #16181b; color: #fff; }
 .stop-ml.plano { opacity: .75; }

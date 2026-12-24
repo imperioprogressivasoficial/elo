@@ -117,6 +117,9 @@ export const vansTable = pgTable("elo_vans", {
   heading: doublePrecision("heading"),
   speed: doublePrecision("speed"),
   locationAt: timestamp("location_at", { withTimezone: true }),
+  /** Sentido do trajeto ("ida" para a escola, "volta" para casa) e desde quando vale. Sem isso, vale a hora do dia. */
+  sentido: text("sentido").$type<"ida" | "volta">(),
+  sentidoAt: timestamp("sentido_at", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode)]);

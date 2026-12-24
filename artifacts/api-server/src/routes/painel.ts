@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from "../lib/auth";
 import { absencesOn } from "../lib/faltas";
 import { createOrgSession, dayBoard, destroyOrgSession, orgScope, sessionOrg, type Org } from "../lib/painel";
 import { allowed, ipOf } from "./achados";
-import { BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, sendDocument, vanByCode } from "./elo";
+import { addNotification, BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, parseBandCode, sendDocument, vanByCode } from "./elo";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
@@ -126,6 +126,24 @@ router.get("/painel/resumo", async (req, res): Promise<void> => {
       };
     }),
   });
+});
+
+/** Saída na porta da escola: a pulseira lida (QR Code ou NFC) avisa a família na hora. Só para crianças ligadas a esta escola. */
+router.post("/painel/saida", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  if (org.kind !== "escola") { res.status(403).json({ error: "Só a escola registra a saída." }); return; }
+  if (org.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
+  const code = parseBandCode(req.body?.code);
+  const [child] = code ? await db.select().from(childrenTable).where(and(eq(childrenTable.bandCode, code), eq(childrenTable.schoolId, org.id))) : [];
+  if (!child) { res.status(404).json({ error: code ? "Esta pulseira não é de um aluno ligado à escola." : "Este QR Code não é de uma pulseira ELO." }); return; }
+  const { date, time } = brTime(), label = kidLabel(child);
+  const photoUrl = child.photoUrl ? (child.photoUrl.startsWith("/objects/") ? `/api/painel/criancas/${child.id}/foto` : child.photoUrl) : null;
+  const [before] = await db.select({ time: routinesTable.time, at: routinesTable.createdAt }).from(routinesTable)
+    .where(and(eq(routinesTable.childId, child.id), eq(routinesTable.date, date), eq(routinesTable.title, "Saiu da escola"))).orderBy(desc(routinesTable.id)).limit(1);
+  if (before && Date.now() - before.at.getTime() < 10 * 60_000) { res.json({ id: child.id, name: label, time: before.time, photoUrl, repeated: true }); return; }
+  await db.insert(routinesTable).values({ childId: child.id, title: "Saiu da escola", description: `Pulseira lida por ${org.name}`, date, time, category: "school", status: "confirmed", place: "Escola" });
+  await addNotification(child.familyId, `${label} saiu da escola`, `Registrado às ${time} por ${org.name}.`, "trip");
+  res.json({ id: child.id, name: label, time, photoUrl, repeated: false });
 });
 
 router.get("/painel/criancas/:id/foto", async (req, res): Promise<void> => {

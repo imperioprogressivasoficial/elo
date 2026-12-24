@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { childrenTable, db, orgsTable, vanHelpersTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { allowed } from "./achados";
-import { brTime, demoLive, driverPhotoUrl, lastBandEvents, meters, newDriverKey, osrm, ownedChild, ownerId, vanByCode, withSchool, type Point } from "./elo";
+import { brTime, demoLive, destaViagem, driverPhotoUrl, guardaSentido, lastBandEvents, meters, newDriverKey, osrm, ownedChild, ownerId, sentidoDe, vanByCode, withSchool, type Point } from "./elo";
 import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
@@ -98,7 +98,7 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
     if (!onboard && isAbsent(absent.get(kid.id), ida ? "manha" : "tarde")) { out.push(kid.preferredName || kid.name); continue; }
     if (!onboard && skip.has(kid.id)) continue;
     // Já fez este trajeto há pouco: não entra de novo na rota.
-    if (ev?.type === "alight" && Date.now() - ev.at.getTime() < 3 * 3600_000) { done++; continue; }
+    if (ev?.type === "alight" && destaViagem(ev, van) && Date.now() - ev.at.getTime() < 3 * 3600_000) { done++; continue; }
     if (!onboard) put(kid, ida ? "home" : "school", "board");
     put(kid, ida ? "school" : "home", "alight");
   }
@@ -123,7 +123,8 @@ router.get("/driver/:code/rota", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
   if (!allowed(`rota:${van.id}`, 240, 60 * 60_000)) { res.status(429).json({ error: "Muitas rotas seguidas. Aguarde um minuto." }); return; }
-  const ida = req.query.sentido === "ida" ? true : req.query.sentido === "volta" ? false : Number(brTime().time.slice(0, 2)) < 12;
+  if (req.query.sentido === "ida" || req.query.sentido === "volta") await guardaSentido(van, req.query.sentido);
+  const { ida } = sentidoDe(van);
   const num = (raw: unknown, max: number) => { const n = Number(raw); return raw !== undefined && raw !== "" && Number.isFinite(n) && Math.abs(n) <= max ? n : null; };
   const live = van.isDemo ? demoLive(van).van : van;
   const plan = await buildPlan(van, {
@@ -196,10 +197,10 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   const live = van.lat != null && van.lng != null && !!van.locationAt && Date.now() - van.locationAt.getTime() < LIVE_MS;
   const [placed] = await withSchool([child]);
   const mine = (s: Stop) => s.kids.some((k) => k.id === child.id);
-  let ida = Number(brTime().time.slice(0, 2)) < 12;
+  let { ida } = sentidoDe(van);
 
   const hit = plans.get(van.id);
-  let plan = hit && Date.now() - hit.at < 5 * 60_000 && hit.plan.start ? hit.plan : null;
+  let plan = hit && Date.now() - hit.at < 5 * 60_000 && hit.plan.start && (van.isDemo || (hit.plan.sentido === "ida") === ida) ? hit.plan : null;
   const at: Point | null = live ? [van.lat!, van.lng!] : null;
   const measure = (p: Plan) => { const line = (p.route?.geometry.coordinates ?? []).map(([x, y]) => [y, x] as Point); const acc = [0]; for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + meters(line[i - 1], line[i])); return { line, acc }; };
   let shape = plan ? measure(plan) : null;

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
-import { BarChart3, Bus, ClipboardList, GraduationCap, Map as MapIcon, Settings, Wallet, X } from 'lucide-react';
+import { BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Map as MapIcon, QrCode, Settings, Wallet, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Logo } from '@/components/elo-ui';
 import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
+import { LerPulseira } from '@/ler-pulseira';
+import { tocar } from '@/som';
 import { Forgot } from '@/senha';
 import { Carteira, Pix, type Due, type Statement } from '@/carteira';
 import { Desempenho } from '@/desempenho';
@@ -91,6 +93,25 @@ function KidLine({ k, van, onOpen }: { k: KidRow; van?: VanRow; onOpen: (id: num
   return <button className="pn-row" onClick={() => onOpen(k.id)} data-testid={`kid-${k.id}`}><Face kid={k} size={40} /><span className="tx"><b>{k.name}</b><small>{lastText(k)}{van ? ` · ${van.driverName}` : ''}</small>{k.ficha?.allergies && <small className="al">Alergia: {k.ficha.allergies}</small>}</span><span className={`pn-st ${k.status}`}>{STATUS[k.status]}</span></button>;
 }
 
+type Saida = { id: number; name: string; time: string; photoUrl: string | null; repeated: boolean };
+/** Porta da escola: lê a pulseira de quem está saindo e a família recebe o aviso na hora. */
+function SaidaEscola() {
+  const [aberto, setAberto] = useState(false);
+  const [saiu, setSaiu] = useState<Saida | null>(null);
+  const [erro, setErro] = useState('');
+  const ler = useCallback(async (code: string) => {
+    setErro('');
+    try { const r = await call<Saida>('/painel/saida', { method: 'POST', body: JSON.stringify({ code }) }); tocar('leitura_ok'); setSaiu(r); }
+    catch (e) { tocar('leitura_erro'); setSaiu(null); setErro((e as Error).message); }
+  }, []);
+  if (!aberto) return <button className="pn-saida" onClick={() => setAberto(true)} data-testid="abrir-saida"><QrCode size={24} /><span className="min-w-0 flex-1 text-left"><b className="block">Registrar saída</b><small>Leia a pulseira na porta e a família é avisada</small></span><ChevronRight size={20} /></button>;
+  return <section className="pn-card mb-4 max-w-md" data-testid="saida-escola"><div className="mb-3 flex items-center justify-between"><h2 className="text-[19px] font-bold">Saída da escola</h2><button className="text-[14.5px] font-semibold text-muted-foreground" onClick={() => { setAberto(false); setSaiu(null); setErro(''); }}>Fechar</button></div>
+    <LerPulseira onCode={ler} />
+    {saiu && <div className="mt-3 flex items-center gap-3" role="status" data-testid="saida-ok"><Face kid={{ id: saiu.id, name: saiu.name, photoUrl: saiu.photoUrl }} size={52} /><p><b className="block text-[17px]">{saiu.name} saiu às {saiu.time}</b><small className="text-[14px] text-muted-foreground">{saiu.repeated ? 'Saída já registrada' : 'A família já foi avisada'}</small></p></div>}
+    {erro && <p className="mt-3 text-[14.5px] font-semibold text-destructive" role="alert">{erro}</p>}
+  </section>;
+}
+
 function Now({ data, onOpen }: { data: Board; onOpen: (id: number) => void }) {
   const [van, setVan] = useState<number | null>(null);
   const [only, setOnly] = useState<string | null>(null);
@@ -100,6 +121,7 @@ function Now({ data, onOpen }: { data: Board; onOpen: (id: number) => void }) {
   const picked = data.vans.find(v => v.id === van);
   const nums = ['van', 'escola', 'casa', 'falta', 'aguardando'];
   return <><Head title="Ao vivo" text={`Atualizado às ${data.time}`} />
+    {data.org.kind === 'escola' && !data.org.isDemo && <SaidaEscola />}
     <div className="pn-nums"><div><b data-testid="num-live">{live}</b><small>em rota</small></div>{nums.map(s => <button key={s} className={only === s ? 'on' : ''} aria-pressed={only === s} onClick={() => setOnly(only === s ? null : s)} data-testid={`num-${s}`}><b>{count(s)}</b><small>{STATUS[s].toLowerCase()}</small></button>)}</div>
     <div className="pn-live"><div className="pn-mapbox"><FleetMap vans={data.vans} selected={van} onSelect={setVan} />{!live && <p className="pn-empty-map">Nenhum veículo em rota agora</p>}</div>
       <div className="pn-list">
