@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
-import { db, orgSessionsTable, orgsTable, passwordResetsTable, sessionsTable, usersTable } from "@workspace/db";
+import { db, orgSessionsTable, orgsTable, passwordResetsTable, sessionsTable, usersTable, vansTable } from "@workspace/db";
 import { hashPassword } from "../lib/auth";
 import { emailConfig, saveEmailConfig, sendEmail, type EmailConfig } from "../lib/email";
 import { logger } from "../lib/logger";
 import { allowed, ipOf } from "./achados";
-import { addNotification, DEMO_DOMAIN } from "./elo";
+import { addNotification, DEMO_DOMAIN, newDriverKey } from "./elo";
 import { clean, isAdmin } from "./loja";
 import { siteOrigin } from "./parceiros";
 
@@ -15,12 +15,13 @@ import { siteOrigin } from "./parceiros";
  * Sem e-mail, o pedido aparece no painel do administrador, que confere a pessoa e manda o link pelo WhatsApp do cadastro.
  */
 const router: IRouter = Router();
-type Kind = "familia" | "painel";
+type Kind = "familia" | "painel" | "motorista";
 const HOUR = 3_600_000;
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 
 async function account(kind: Kind, by: { email?: string; id?: number }) {
   if (kind === "painel") { const [o] = await db.select().from(orgsTable).where(by.id ? eq(orgsTable.id, by.id) : eq(orgsTable.email, by.email ?? "")); return o ? { id: o.id, name: o.name, email: o.email, phone: o.phone } : null; }
+  if (kind === "motorista") { const [v] = await db.select().from(vansTable).where(by.id ? eq(vansTable.id, by.id) : eq(vansTable.loginEmail, by.email ?? "")); return v?.loginEmail ? { id: v.id, name: v.driverName, email: v.loginEmail, phone: v.driverPhone ?? "" } : null; }
   const [u] = await db.select().from(usersTable).where(by.id ? eq(usersTable.id, by.id) : eq(usersTable.email, by.email ?? ""));
   return u && !u.email.endsWith(DEMO_DOMAIN) ? { id: u.id, name: u.name, email: u.email, phone: u.phone } : null;
 }
@@ -32,7 +33,7 @@ async function issue(req: Request, resetId: number, hours: number, sentBy: strin
 
 router.post("/auth/esqueci", async (req, res): Promise<void> => {
   if (!allowed(`esqueci:${ipOf(req)}`, 6, HOUR)) { res.status(429).json({ error: "Muitos pedidos seguidos. Tente de novo em uma hora." }); return; }
-  const kind: Kind = req.body?.kind === "painel" ? "painel" : "familia";
+  const kind: Kind = req.body?.kind === "painel" ? "painel" : req.body?.kind === "motorista" ? "motorista" : "familia";
   const email = clean(req.body?.email, 160).toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) { res.status(400).json({ error: "Confira o e-mail." }); return; }
   const config = await emailConfig();
@@ -58,6 +59,8 @@ router.post("/auth/nova-senha", async (req, res): Promise<void> => {
   if (row.kind === "painel") {
     await db.update(orgsTable).set({ passwordHash }).where(eq(orgsTable.id, row.accountId));
     await db.delete(orgSessionsTable).where(eq(orgSessionsTable.orgId, row.accountId));
+  } else if (row.kind === "motorista") {
+    await db.update(vansTable).set({ passwordHash, driverKey: newDriverKey() }).where(eq(vansTable.id, row.accountId));
   } else {
     await db.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, row.accountId));
     await db.delete(sessionsTable).where(eq(sessionsTable.userId, row.accountId));

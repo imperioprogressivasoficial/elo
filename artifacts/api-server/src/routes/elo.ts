@@ -1730,7 +1730,8 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
       .orderBy(desc(childDocumentsTable.createdAt))
     : [];
   res.json({
-    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo,
+    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo, plate: van.plate, model: van.model, company: !!van.orgId,
+    loginEmail: access.role === "driver" ? van.loginEmail : null,
     children: kids.map((kid) => ({
       ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,
       id: kid.id, name: kid.preferredName || kid.name, photoUrl: driverPhoto(req, kid),

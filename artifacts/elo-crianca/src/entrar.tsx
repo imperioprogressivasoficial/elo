@@ -11,11 +11,11 @@ import { ThemeSwitch } from '@/tema';
 import { MarcaApple, MarcaGoogle } from '@/marcas';
 import { esquecerViagens } from '@/trajeto';
 
-function Quadro({ titulo, texto, children }: { titulo: string; texto: string; children: React.ReactNode }) {
+export function Quadro({ titulo, texto, children, selo, foto = '/inicio/foto-embarque.webp', frase = 'Saiba onde seu filho está.' }: { titulo: string; texto: string; children: React.ReactNode; selo?: string; foto?: string; frase?: string }) {
   useEffect(() => { pronto(); }, []);
   return <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[.9fr_1.1fr]">
-    <div className="relative hidden overflow-hidden lg:block"><img src="/inicio/foto-embarque.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_72%]" /><span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(200deg,rgba(6,34,38,.3)_0%,rgba(6,34,38,.1)_40%,rgba(6,34,38,.86)_92%)]" /><div className="absolute inset-x-10 bottom-10"><p className="brand-font max-w-[11ch] text-[56px] font-bold leading-[1] tracking-[-.05em] text-white">Saiba onde seu filho está.</p></div></div>
-    <div className="flex flex-col px-6 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-[calc(env(safe-area-inset-top)+14px)] md:px-12"><div className="flex items-center justify-between"><Logo alfa /><ThemeSwitch /></div>
+    <div className="relative hidden overflow-hidden lg:block"><img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_72%]" /><span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(200deg,rgba(6,34,38,.3)_0%,rgba(6,34,38,.1)_40%,rgba(6,34,38,.86)_92%)]" /><div className="absolute inset-x-10 bottom-10"><p className="brand-font max-w-[11ch] text-[56px] font-bold leading-[1] tracking-[-.05em] text-white">{frase}</p></div></div>
+    <div className="flex flex-col px-6 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-[calc(env(safe-area-inset-top)+14px)] md:px-12"><div className="flex items-center justify-between"><Logo alfa label={selo} /><ThemeSwitch /></div>
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-9"><h1 className="brand-font text-[34px] font-bold leading-[1.08] tracking-[-.045em]">{titulo}</h1><p className="mt-2 text-[16.5px] leading-relaxed text-foreground/75">{texto}</p>{children}</div></div>
   </div>;
 }
@@ -31,7 +31,7 @@ function Provedores({ cadastro }: { cadastro?: boolean }) {
   </div>{cadastro && (liga?.google || liga?.apple) && <p className="mt-3 text-center text-[14px] leading-relaxed text-foreground/70">Ao continuar por aqui, você aceita os <Link href="/termos" className="font-semibold underline underline-offset-4">termos</Link> e a <Link href="/privacidade" className="font-semibold underline underline-offset-4">privacidade</Link>.</p>}
     <div className="mt-6 flex items-center gap-3 text-[14.5px] text-foreground/65"><span className="h-px flex-1 bg-foreground/15" />ou com seu e-mail<span className="h-px flex-1 bg-foreground/15" /></div></div>;
 }
-const Erro = ({ children, test }: { children: React.ReactNode; test: string }) => <p className="rounded-[14px] bg-destructive/10 p-3.5 text-[15px] font-medium text-destructive" role="alert" data-testid={test}>{children}</p>;
+export const Erro = ({ children, test }: { children: React.ReactNode; test: string }) => <p className="rounded-[14px] bg-destructive/10 p-3.5 text-[15px] font-medium text-destructive" role="alert" data-testid={test}>{children}</p>;
 
 export function LoginPage() {
   const login = useLogin(), qc = useQueryClient(), [, go] = useLocation(), busca = new URLSearchParams(useSearch());
@@ -48,7 +48,7 @@ export function LoginPage() {
   return <Quadro titulo="Entre na sua conta" texto="Acompanhe a van do seu filho no mapa.">
     <Provedores /><form className="mt-5 space-y-4" onSubmit={entrar}>{social && <p className="rounded-[14px] bg-foreground/[.07] p-3.5 text-[15px] font-medium" role="status" data-testid="aviso-social">{social}</p>}<Field label="E-mail" type="email" autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} placeholder="voce@exemplo.com" required data-testid="input-login-email" /><Field label="Senha" type="password" autoComplete="current-password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} placeholder="Sua senha" required data-testid="input-login-password" />{erro && <Erro test="status-login-error">{erro}</Erro>}
       <Button className="w-full !rounded-[14px] !py-4 !text-[17px]" disabled={login.isPending} type="submit" data-testid="button-login">{login.isPending ? 'Entrando…' : 'Entrar'}</Button><button type="button" className="w-full py-1.5 text-[15.5px] font-semibold" onClick={() => setEsqueci(true)} data-testid="button-forgot">Esqueci minha senha</button></form>
-    <p className="mt-8 text-center text-[15.5px] text-foreground/75">Ainda não tem conta? <Link href="/cadastro" className="font-semibold text-foreground underline underline-offset-4" data-testid="link-register">Criar conta</Link></p></Quadro>;
+    <p className="mt-8 text-center text-[15.5px] text-foreground/75">Ainda não tem conta? <Link href="/cadastro" className="font-semibold text-foreground underline underline-offset-4" data-testid="link-register">Criar conta</Link></p><p className="mt-3 text-center text-[14.5px] text-foreground/65">Leva crianças? <Link href="/motorista" className="font-semibold underline underline-offset-4" data-testid="link-motorista">Entre no app do motorista</Link></p></Quadro>;
 }
 
 export function CadastroPage() {

@@ -1,24 +1,62 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Carteira, Pix, type Due, type Statement as Extrato } from '@/carteira';
+import { ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { Pix, type Due, type Statement as Extrato } from '@/carteira';
 import { Desempenho } from '@/desempenho';
-import { DriverOffer, ShareBox, type Statement } from '@/indique';
-import { Head } from '@/painel-ui';
+import { proximoBrinde, type Equipe } from '@/equipe';
+import { Folha } from '@/folha';
+import { Columns } from '@/graficos';
+import { ShareBox, type Statement } from '@/indique';
+import { Field } from '@/components/elo-ui';
+import { Titulo } from '@/motorista-telas';
+import { Obj } from '@/objetos';
+import { money, monthLabel } from '@/painel-ui';
+import { tocar } from '@/som';
 import { api } from '@/trajeto';
 
-/** Resumo e carteira do motorista. Ficam em arquivo próprio para a tela da van abrir rápido no celular. */
-type Wallet = { s: (Extrato & Statement) | null; company: string | null; pixKey: string | null; due: Due | null };
+/** Números e carteira do motorista. Ficam em arquivo próprio para a tela da van abrir rápido no celular. */
+type Sem = { partner: null; feeCents: number; sharePct: number; perChildCents: number };
+type Wallet = { s: (Extrato & Statement) | null; sem: Sem | null; company: string | null; pixKey: string | null; due: Due | null };
 
 export function DriverSummary({ code }: { code: string }) { return <Desempenho who="motorista" load={d => api(`/driver/${code}/analise?dias=${d}`)} />; }
 
-export function DriverWallet({ code, driverName }: { code: string; driverName: string }) {
-  const [w, setW] = useState<Wallet | null>(null), [err, setErr] = useState('');
-  const load = useCallback(() => Promise.all([api<Extrato & Statement>(`/driver/${code}/parceiro`), api<{ company: string | null; pixKey: string | null }>(`/driver/${code}/recebimento`), api<Due>(`/driver/${code}/mensalidade`)])
-    .then(([s, r, due]) => { setW({ s: s.partner ? s : null, ...r, due }); setErr(''); }).catch(e => setErr((e as Error).message)), [code]);
+export function DriverWallet({ code, driverName, oculto, onOculto, equipe, onAtivou }: { code: string; driverName: string; oculto: boolean; onOculto: () => void; equipe: Equipe; onAtivou: () => void }) {
+  const [w, setW] = useState<Wallet | null>(null), [err, setErr] = useState(''), [ativar, setAtivar] = useState(false), [todas, setTodas] = useState(false);
+  const load = useCallback(() => Promise.all([api<(Extrato & Statement) | Sem>(`/driver/${code}/parceiro`), api<{ company: string | null; pixKey: string | null }>(`/driver/${code}/recebimento`), api<Due>(`/driver/${code}/mensalidade`)])
+    .then(([s, r, due]) => { setW({ s: s.partner ? s as Extrato & Statement : null, sem: s.partner ? null : s as Sem, ...r, due }); setErr(''); }).catch(e => setErr((e as Error).message)), [code]);
   useEffect(() => { load(); }, [load]);
-  const head = <Head title="Carteira" text={w?.s ? `Você recebe ${w.s.partner.sharePct}% da mensalidade de cada família que entrar pelo seu código.` : undefined} />;
-  if (!w) return <>{head}{err ? <p className="pn-note" role="alert">{err}</p> : <div className="skeleton h-[50dvh] rounded-[22px]" />}</>;
-  if (!w.s) return <>{head}<div className="mx-auto max-w-xl"><DriverOffer code={code} driverName={driverName} onDone={load} /></div></>;
-  const pix = w.company ? <div><h2>Quem recebe</h2><p className="mt-2 text-[15px]">Os ganhos deste veículo vão para <b>{w.company}</b>.</p></div>
-    : <Pix value={w.pixKey} onSave={async pixKey => { const r = await api<{ pixKey: string }>(`/driver/${code}/recebimento`, { method: 'PUT', body: JSON.stringify({ pixKey }) }); setW(x => x && { ...x, pixKey: r.pixKey }); }} />;
-  return <>{head}<Carteira kind="motorista" list={[w.s]} pix={pix} due={w.due}><section className="pn-card" data-testid="driver-share"><h2 className="mb-3">Convide as famílias</h2><ShareBox s={w.s} /></section></Carteira></>;
+  if (!w) return <div className="dv-col larga"><Titulo t="Carteira" />{err ? <p className="dv-nota" role="alert">{err}</p> : <div className="skeleton h-[50dvh] rounded-[28px]" />}</div>;
+  const s = w.s, fee = s?.partner.monthlyFeeCents ?? w.sem?.feeCents ?? 0, cada = s?.perChildCents ?? w.sem?.perChildCents ?? 0, pct = s?.partner.sharePct ?? w.sem?.sharePct ?? 0;
+  const mes = s?.thisMonth.runningCents ?? 0, meses = s?.months ?? [], espera = meses.reduce((n, m) => n + m.waitingCents, 0), pago = meses.reduce((n, m) => n + Math.max(0, m.settledCents ?? 0), 0);
+  const falta = cada && fee > mes ? Math.ceil((fee - mes) / cada) : 0, brinde = proximoBrinde(equipe.kit), ver = (c: number) => (oculto ? 'R$\u00a0••••' : money(c)), saldo = s?.balanceCents ?? 0;
+  const gente = [...(s?.people ?? [])].sort((a, b) => b.thisMonthCents - a.thisMonthCents), extrato = meses.filter((m, i) => !i || m.earnedCents || m.waitingCents || m.lostCents || m.feeCents || m.settledCents).slice(0, 12);
+  const estado = (m: Extrato['months'][number]) => (m.month === meses[0]?.month ? 'Em andamento' : m.settledCents !== null ? (m.settledCents < 0 ? 'Mensalidade paga' : m.settledCents > 0 ? 'Pago no Pix' : 'Acertado') : m.waitingCents ? 'Aguardando 30 dias' : m.netCents < 0 ? 'A pagar' : m.netCents > 0 ? 'A receber' : 'Sem valor');
+  return <div className="dv-col larga" data-testid="carteira"><Titulo t="Carteira" />
+    <section className="dv-saldo"><div className="flex items-center justify-between gap-3"><small>{saldo < 0 ? 'Mensalidade em aberto' : 'Ganhos deste mês'}</small><button onClick={onOculto} aria-label={oculto ? 'Mostrar valores' : 'Esconder valores'} data-testid="saldo-olho">{oculto ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
+      <strong data-testid="saldo">{saldo < 0 ? ver(-saldo) : ver(mes)}</strong>
+      <p>{!s ? `Você ganha ${pct}% da mensalidade de cada criança que entrar pelo seu código.` : saldo < 0 ? 'Sai dos seus próximos ganhos. Você não precisa pagar agora.' : saldo > 0 ? <>Mais <b>{ver(saldo)}</b> de meses fechados vão para o seu Pix.</> : 'Quando o mês fecha, o valor vai para o seu Pix.'}</p>
+      {!s ? <button className="dv-saldo-b" onClick={() => setAtivar(true)} data-testid="button-referral-open">Quero meu código<ChevronRight size={19} /></button>
+        : <dl><div><dt>Aguardando 30 dias</dt><dd>{ver(espera)}</dd></div><div><dt>Já recebido</dt><dd>{ver(pago)}</dd></div></dl>}</section>
+    <div className="dv-nums"><div><b>{s?.families ?? 0}</b><small>{s?.families === 1 ? 'família sua' : 'famílias suas'}</small></div><div><b>{s?.activeThisMonth ?? 0}</b><small>{s?.activeThisMonth === 1 ? 'rendeu' : 'renderam'} neste mês</small></div><div><b>{money(cada)}</b><small>por criança, todo mês</small></div></div>
+    <div className="dv-metas">{fee > 0 && <Meta obj="plano" t={falta ? `Faltam ${falta} ${falta === 1 ? 'criança' : 'crianças'} para o app se pagar` : 'O app já se pagou neste mês'} s={`${money(Math.min(mes, fee))} de ${money(fee)} da mensalidade do app`} parte={mes} de={fee} />}
+      {brinde && <Meta obj="chegou" t={brinde.nome} s={brinde.texto} parte={brinde.conta} de={brinde.meta} passos />}</div>
+    {s ? <section className="dv-codigo" data-testid="driver-share"><h2 className="dv-h !mb-4 !mt-0">Convide as famílias</h2><ShareBox s={s} /></section>
+      : <section className="dv-codigo"><h2 className="dv-h !mb-1 !mt-0">Quanto dá para ganhar</h2><p className="dv-nota">Exemplo por mês, antes da mensalidade de {money(fee)} do app.</p><div className="dv-ex">{[10, 20, 30].map(n => <div key={n}><i style={{ height: `${n * 3.1}px` }} /><b>{money(cada * n)}</b><small>{n} crianças</small></div>)}</div></section>}
+    {s && meses.some(m => m.earnedCents + m.waitingCents + m.runningCents > 0) && <section className="dv-codigo"><h2 className="dv-h !mb-3 !mt-0">Mês a mês</h2><Columns name="Ganhos por mês" height={170} format={money} data={[...meses].reverse().slice(-12).map(m => ({ label: monthLabel(m.month).slice(0, 3), title: monthLabel(m.month), value: m.earnedCents + m.waitingCents + m.runningCents }))} /></section>}
+    {s && <section><h2 className="dv-h">Famílias</h2>{gente.length ? <div className="dv-seg">{gente.slice(0, todas ? undefined : 6).map((p, i) => <div key={i} className="dv-seg-i"><span className="dv-letra">{p.name.slice(0, 1)}</span><span className="min-w-0 flex-1"><b className="truncate">{p.name}</b><small className="truncate">Família de {p.family}{p.bippedThisMonth ? '' : ' · sem leitura no mês'}</small></span><strong>{ver(p.thisMonthCents)}</strong></div>)}</div> : <div className="dv-vazio curto"><img src="/objetos/indique.webp" alt="" /><p>Quem assinar pelo seu link aparece aqui, com quanto rende por mês.</p></div>}
+      {gente.length > 6 && <button className="pil mt-3" onClick={() => setTodas(!todas)} data-testid="all-people">{todas ? 'Mostrar menos' : `Ver as ${gente.length} crianças`}</button>}</section>}
+    {s && <section><h2 className="dv-h">Extrato</h2><div className="dv-seg">{extrato.map(m => { const bruto = m.earnedCents + m.waitingCents + m.runningCents, liq = bruto - m.feeCents; return <div key={m.month} className="dv-seg-i"><span className="min-w-0 flex-1"><b className="capitalize">{monthLabel(m.month)}</b><small>{estado(m)}{m.feeCents ? ` · app ${money(m.feeCents)}` : ''}</small></span><strong className={liq < 0 ? '!text-destructive' : ''}>{oculto ? ver(0) : liq < 0 ? `− ${money(-liq)}` : money(liq)}</strong></div>; })}</div></section>}
+    {(s || w.company) && <section className="dv-codigo">{w.company ? <><h2 className="dv-h !mb-1 !mt-0">Quem recebe</h2><p className="dv-nota">Os ganhos deste veículo vão para {w.company}.</p></> : <Pix value={w.pixKey} onSave={async pixKey => { const r = await api<{ pixKey: string }>(`/driver/${code}/recebimento`, { method: 'PUT', body: JSON.stringify({ pixKey }) }); setW(x => x && { ...x, pixKey: r.pixKey }); }} />}</section>}
+    <section><h2 className="dv-h">Como você recebe</h2><ol className="dv-passos"><li><b>A família assina pelo seu link</b><small>Ela paga a mensalidade direto para o ELO.</small></li><li><b>A criança embarca com a pulseira</b><small>Uma leitura no mês já conta para você receber.</small></li><li><b>O mês fecha e cai no Pix</b><small>A primeira mensalidade espera 30 dias, caso a família desista.</small></li></ol></section>
+    {ativar && <Ativar code={code} nome={driverName} fee={fee} onClose={() => setAtivar(false)} onFeito={() => { void load(); equipe.load(); onAtivou(); }} />}
+  </div>;
+}
+function Meta({ obj, t, s, parte, de, passos }: { obj: 'plano' | 'chegou'; t: string; s: string; parte: number; de: number; passos?: boolean }) {
+  return <section className="dv-meta"><span className="dv-peca-i"><Obj nome={obj} /></span><div className="min-w-0 flex-1"><b>{t}</b><small>{s}</small>{passos && de <= 12 ? <span className="dv-passo" aria-hidden="true">{Array.from({ length: de }, (_, i) => <i key={i} className={i < parte ? 'on' : ''} />)}</span> : <span className="dv-barra" aria-hidden="true"><i style={{ width: `${de ? Math.min(100, (parte / de) * 100) : 0}%` }} /></span>}</div></section>;
+}
+function Ativar({ code, nome, fee, onClose, onFeito }: { code: string; nome: string; fee: number; onClose: () => void; onFeito: () => void }) {
+  const [f, setF] = useState({ name: nome, phone: '', pixKey: '' }), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
+  return <Folha titulo="Seu código de ganhos" onClose={onClose} test="folha-ganhos">{fechar => <form className="space-y-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { await api(`/driver/${code}/parceiro`, { method: 'POST', body: JSON.stringify(f) }); tocar('sucesso'); onFeito(); fechar(); } catch (x) { setErro((x as Error).message); setBusy(false); } }}>
+    <Field label="Nome completo" autoComplete="name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} data-testid="input-referral-name" /><Field label="Celular com DDD" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} data-testid="input-referral-phone" /><Field label="Chave Pix para receber" value={f.pixKey} onChange={e => setF({ ...f, pixKey: e.target.value })} data-testid="input-referral-pixKey" />
+    <p className="dv-nota">O app do transporte custa {money(fee)} por mês, descontados dos seus ganhos.</p>{erro && <p className="text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
+    <button className="fol-b" disabled={busy} data-testid="button-referral-activate">{busy ? 'Gerando…' : 'Gerar meu código'}</button></form>}</Folha>;
 }

@@ -5,21 +5,17 @@ import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, QrCode, RotateCw, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { telHref } from '@/ficha';
 import { api, isDark, photoSrc } from '@/trajeto';
+import { km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
 import './rota.css';
+
+export { km, loadPlan, mins, type Plan };
 
 export type Fix = { lat: number; lng: number; heading: number | null; speed: number | null };
 export type RouteKid = { id: number; name: string; photoUrl?: string | null; last: { type: 'board' | 'alight'; time: string } | null; ficha?: { phone?: string | null; allergies?: string | null } | null };
-type LL = [number, number];
-type Stop = { key: string; kind: 'home' | 'school'; lat: number; lng: number; label: string; kids: { id: number; name: string; action: 'board' | 'alight'; unit?: string | null }[]; spot?: string | null; gate?: { name: string; status: string; byName: string | null; time: string | null } | null; seconds: number | null; meters: number | null };
-type Step = { leg: number; text: string; type: string; modifier: string | null; street: string; at: LL };
-export type Plan = { sentido: 'ida' | 'volta'; demo: boolean; start: { lat: number; lng: number } | null; missing: { id: number; name: string; place: 'casa' | 'escola' }[]; absent: string[]; done: number; stops: Stop[]; route: { distance: number; duration: number; coords: LL[]; steps: Step[] } | null };
 
 const dist = (a: LL, b: LL) => { const x = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180); return Math.hypot(x, b[0] - a[0]) * 111320; };
 const course = (a: LL, b: LL) => (Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI + 360) % 360;
-export const km = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 const spoken = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} metros` : `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} quilômetros`);
-export const mins = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
-export const loadPlan = (code: string, q: Record<string, string | number | undefined>) => api<Plan>(`/driver/${code}/rota?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`);
 
 /** Prepara a rota: distância acumulada de cada ponto e onde fica cada manobra. */
 function measure(plan: Plan | null) {

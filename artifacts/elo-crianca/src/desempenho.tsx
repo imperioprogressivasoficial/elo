@@ -30,7 +30,7 @@ export function Desempenho({ load, who }: { load: (dias: string) => Promise<unkn
   const { data: a, offline, reload } = useLive(() => load(days) as Promise<Data>, 60_000);
   useEffect(() => { reload(); }, [days]);
   const kidWord: [string, string] = who === 'motorista' ? ['criança', 'crianças'] : ['aluno', 'alunos'];
-  const top = <Head title="Resumo" text={who === 'motorista' ? 'O que aconteceu no seu transporte.' : who === 'escola' ? 'O que aconteceu no transporte dos seus alunos.' : 'O que aconteceu na sua frota.'}><div className="pn-opts" role="group" aria-label="Período">{PERIODS.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} aria-pressed={days === v} onClick={() => setDays(v)} data-testid={`period-${v}`}>{l}</button>)}</div></Head>;
+  const top = <Head title={who === 'motorista' ? 'Meus números' : 'Resumo'} text={who === 'motorista' ? 'O que aconteceu no seu transporte.' : who === 'escola' ? 'O que aconteceu no transporte dos seus alunos.' : 'O que aconteceu na sua frota.'}><div className="pn-opts" role="group" aria-label="Período">{PERIODS.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} aria-pressed={days === v} onClick={() => setDays(v)} data-testid={`period-${v}`}>{l}</button>)}</div></Head>;
   if (!a) return <>{top}{offline ? <p className="pn-note">Sem conexão. Assim que voltar, os números aparecem aqui.</p> : <div className="skeleton h-[50dvh] rounded-[22px]" />}</>;
   const title = (d: string) => (a.step === 'dia' ? dm(d) : a.step === 'semana' ? `semana de ${dm(d)}` : monthLabel(d.slice(0, 7)));
   const points = (k: Serie) => a.series.map(s => ({ label: a.step === 'mes' ? monthLabel(s.date.slice(0, 7)).slice(0, 3) : dm(s.date), title: title(s.date), value: s[k] }));

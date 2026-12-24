@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import QRCode from 'qrcode';
-import { BadgeCheck, Camera, ChevronRight, Gift, Printer, Share2, Trash2, UserPlus, X } from 'lucide-react';
+import { BadgeCheck, Printer, Share2, Trash2, X } from 'lucide-react';
 import { Card, Logo } from '@/components/elo-ui';
 import { shrink } from '@/ocorrencias';
 import { ago, api } from '@/trajeto';
@@ -21,39 +21,29 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 const field = 'w-full rounded-2xl border border-input bg-card px-4 py-3 text-[16px] outline-none focus:border-primary';
 const main = 'flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[16px] font-semibold text-background disabled:opacity-50';
 
-/** Bloco do motorista: crachá, auxiliares e brindes. */
-export function DriverTeam({ code, badge, demo, photo, onChanged }: { code: string; badge?: string; demo: boolean; photo: string; onChanged: () => void }) {
-  const [open, setOpen] = useState<'aux' | 'kit' | null>(null);
-  const [helpers, setHelpers] = useState<Helper[]>([]);
-  const [kit, setKit] = useState<Kit | null>(null);
-  const [msg, setMsg] = useState('');
-  const load = useCallback(() => { api<{ items: Helper[] }>(`/driver/${code}/auxiliares`).then(r => setHelpers(r.items)).catch(() => undefined); api<Kit>(`/driver/${code}/kit`).then(setKit).catch(() => undefined); }, [code]);
+/** Auxiliares e brindes do motorista, com o aviso do que falta para o próximo. */
+export function useEquipe(code: string, on: boolean) {
+  const [helpers, setHelpers] = useState<Helper[]>([]), [kit, setKit] = useState<Kit | null>(null);
+  const load = useCallback(() => { if (!on) return; api<{ items: Helper[] }>(`/driver/${code}/auxiliares`).then(r => setHelpers(r.items)).catch(() => undefined); api<Kit>(`/driver/${code}/kit`).then(setKit).catch(() => undefined); }, [code, on]);
   useEffect(() => { load(); }, [load]);
-  const send = async (file?: File) => {
-    if (!file) return; setMsg('Enviando a foto…');
-    try {
-      const blob = await shrink(file, 900);
-      const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>(`/driver/${code}/foto-url`, { method: 'POST', body: '{}' });
-      const put = await fetch(uploadURL, { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/jpeg' } }); if (!put.ok) throw new Error('A foto não chegou. Tente de novo.');
-      await api(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify({ photo: objectPath }) }); setMsg(''); onChanged();
-    } catch (e) { setMsg((e as Error).message); }
-  };
-  const goal = kit?.levels.find(l => !l.request) ?? kit?.levels[kit.levels.length - 1];
-  const kitText = !kit || !goal ? '' : goal.request ? (goal.request.status === 'enviado' ? `${goal.level === 'kit' ? 'Kit' : 'Adesivo'} enviado` : 'Pedido recebido') : goal.reached ? `${goal.level === 'kit' ? 'Kit' : 'Adesivo'} liberado. Diga onde entregar` : `${goal.count} de ${goal.goal} ${goal.goal === 1 ? 'família' : 'famílias'} para ganhar o ${goal.level === 'kit' ? 'kit' : 'adesivo'}`;
-  return <section>
-    <h2 className="mb-2 font-display text-[20px] font-bold">Meu transporte</h2>
-    <div className="group-ios">
-      {badge && <div className="flex items-center gap-3.5 px-4 py-3.5"><label className="relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[#e2f6f3] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label="Trocar minha foto">{photo ? <img src={photo} alt="" className="h-11 w-11 rounded-full object-cover" /> : <Camera size={19} />}{!demo && <input type="file" accept="image/*" className="sr-only" onChange={e => { send(e.target.files?.[0]); e.target.value = ''; }} data-testid="input-driver-photo" />}</label><a href={`/cracha/${badge}`} className="flex min-w-0 flex-1 items-center gap-3" data-testid="link-badge"><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Meu crachá</b><small className="block truncate text-[13.5px] text-muted-foreground">{photo ? 'Mostre na escola e aos pais' : 'Toque na câmera para pôr sua foto'}</small></span><ChevronRight size={18} className="opacity-50" /></a></div>}
-      <button className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left" onClick={() => setOpen('aux')} data-testid="button-helpers"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#e2f6f3] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><UserPlus size={19} /></span><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Auxiliares</b><small className="block truncate text-[13.5px] text-muted-foreground">{helpers.length ? helpers.map(h => h.name).join(', ') : 'Outra pessoa aproxima as pulseiras por você'}</small></span><ChevronRight size={18} className="opacity-50" /></button>
-      {kit && goal && <button className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left" onClick={() => setOpen('kit')} data-testid="button-kit"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#fff1d6] text-[#a86500] dark:bg-[#3a2a08] dark:text-[#ffd58a]"><Gift size={19} /></span><span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">Meus brindes</b><small className="block truncate text-[13.5px] text-muted-foreground">{kitText}</small></span><ChevronRight size={18} className="opacity-50" /></button>}
-    </div>
-    {msg && <p className="mt-2 text-[14px] font-medium" role="status">{msg}</p>}
-    {open === 'aux' && <Helpers code={code} items={helpers} onChange={load} onClose={() => setOpen(null)} />}
-    {open === 'kit' && kit && <KitSheet code={code} kit={kit} demo={demo} onChange={load} onClose={() => setOpen(null)} />}
-  </section>;
+  return { helpers, kit, load };
+}
+export type Equipe = ReturnType<typeof useEquipe>;
+/** O próximo brinde: o que é, quanto falta e em que pé está. */
+export function proximoBrinde(kit: Kit | null) {
+  const l = kit?.levels.find(x => !x.request) ?? kit?.levels[kit.levels.length - 1]; if (!l) return null;
+  const nome = ITEM[l.level], falta = Math.max(0, l.goal - l.count);
+  return { nome, conta: Math.min(l.count, l.goal), meta: l.goal, texto: l.request ? (l.request.status === 'enviado' ? 'Já foi enviado para você' : 'Pedido recebido. Estamos preparando') : l.reached ? 'Liberado. Diga onde entregar' : `${falta === 1 ? 'Falta 1 família' : `Faltam ${falta} famílias`} pelo seu código` };
+}
+/** Envia a foto do motorista, que aparece no crachá e para as famílias. */
+export async function enviaFoto(code: string, file: File) {
+  const blob = await shrink(file, 900);
+  const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>(`/driver/${code}/foto-url`, { method: 'POST', body: '{}' });
+  const put = await fetch(uploadURL, { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/jpeg' } }); if (!put.ok) throw new Error('A foto não chegou. Tente de novo.');
+  await api(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify({ photo: objectPath }) });
 }
 
-function Helpers({ code, items, onChange, onClose }: { code: string; items: Helper[]; onChange: () => void; onClose: () => void }) {
+export function Helpers({ code, items, onChange, onClose }: { code: string; items: Helper[]; onChange: () => void; onClose: () => void }) {
   const [name, setName] = useState(''); const [shown, setShown] = useState<Helper | null>(null); const [img, setImg] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { setImg(''); if (shown) QRCode.toDataURL(shown.url, { margin: 1, width: 560, color: { dark: '#0b1f1e', light: '#ffffff' } }).then(setImg); }, [shown]);
   const add = async (e: React.FormEvent) => { e.preventDefault(); setError(''); setBusy(true); try { const h = await api<Helper>(`/driver/${code}/auxiliares`, { method: 'POST', body: JSON.stringify({ name }) }); setName(''); setShown(h); onChange(); } catch (err) { setError((err as Error).message); } setBusy(false); };
@@ -65,7 +55,7 @@ function Helpers({ code, items, onChange, onClose }: { code: string; items: Help
 }
 
 const ITEM = { adesivo: 'Adesivo do veículo', kit: 'Kit ELO' } as const;
-function KitSheet({ code, kit, demo, onChange, onClose }: { code: string; kit: Kit; demo: boolean; onChange: () => void; onClose: () => void }) {
+export function KitSheet({ code, kit, demo, onChange, onClose }: { code: string; kit: Kit; demo: boolean; onChange: () => void; onClose: () => void }) {
   const [ask, setAsk] = useState<'adesivo' | 'kit' | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ name: '', phone: '', cep: '', street: '', number: '', complement: '', neighborhood: '', city: '', state: '', size: '' });
   const cep = async (v: string) => { const d = v.replace(/\D/g, '').slice(0, 8); setF(x => ({ ...x, cep: d })); if (d.length === 8) try { const r = await (await fetch(`https://viacep.com.br/ws/${d}/json/`)).json() as Record<string, string>; if (!('erro' in r)) setF(x => ({ ...x, street: r.logradouro || x.street, neighborhood: r.bairro || x.neighborhood, city: r.localidade || x.city, state: r.uf || x.state })); } catch { /* preenche à mão */ } };

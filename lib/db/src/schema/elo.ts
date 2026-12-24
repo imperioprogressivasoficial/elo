@@ -107,6 +107,9 @@ export const vansTable = pgTable("elo_vans", {
   orgId: integer("org_id").references(() => orgsTable.id, { onDelete: "set null" }),
   /** Chave do celular do motorista. O código da van os pais também têm; ficha, telefone e documentos exigem esta chave. */
   driverKey: text("driver_key"),
+  /** Acesso do motorista com e-mail e senha. Vazio: ainda não criou. */
+  loginEmail: text("login_email"),
+  passwordHash: text("password_hash"),
   /** Código público do crachá (/cracha/CÓDIGO): mostra só o motorista e o veículo, nunca as crianças. */
   badgeCode: text("badge_code"),
   /** Veículo de demonstração: a posição é calculada pelo servidor ao longo de um trajeto real. */
@@ -122,7 +125,7 @@ export const vansTable = pgTable("elo_vans", {
   sentidoAt: timestamp("sentido_at", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode)]);
+}, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode), uniqueIndex("elo_vans_login_email").on(t.loginEmail)]);
 
 /** Auxiliar do motorista: tem acesso próprio só para embarque, desembarque, rota e ocorrências. */
 export const vanHelpersTable = pgTable("elo_van_helpers", {

@@ -1,18 +1,27 @@
 import { TabBar } from '@/components/tab-bar';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'wouter';
-import { BarChart3, Bus, Camera, Check, UserRound, Wallet, ChevronRight, FileText, GraduationCap, House, Keyboard, Nfc, QrCode, Route, TriangleAlert, X, Phone } from 'lucide-react';
+import { Link, useLocation, useParams } from 'wouter';
+import { ArrowLeft, Check, ChevronRight, Eye, EyeOff, GraduationCap, House, Navigation, Nfc, Route, TriangleAlert, UserRound, UsersRound, Wallet, X } from 'lucide-react';
 import jsQR from 'jsqr';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, Face, photoSrc, type Van } from '@/trajeto';
 import type { SharedDoc } from '@/documentos';
-import { KidSheet, telHref, type Ficha } from '@/ficha';
+import { KidSheet, type Ficha } from '@/ficha';
 import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { PublicBand } from '@/achados';
-import { AbsentBanner, absentNow, absentText, useAbsenceChanges, type Absent } from '@/faltas';
+import { AbsentBanner, absentNow, useAbsenceChanges, type Absent } from '@/faltas';
 import { DriverLog, PedidosObjetos } from '@/ocorrencias';
-import { DriverTeam } from '@/equipe';
+import { saida } from '@/abertura';
+import { Quadro } from '@/entrar';
+import { proximoBrinde, useEquipe } from '@/equipe';
+import { rostos3d } from '@/mapa3d';
+import { CriaAcesso, esqueceAcesso } from '@/motorista-entrar';
+import { Leitor } from '@/motorista-leitor';
+import { AlunosTela, Anel, CodigoDosPais, ContaTela, Peca, SegurancaTela, Titulo } from '@/motorista-telas';
+import { Obj } from '@/objetos';
+import { money } from '@/painel-ui';
+import { km, loadPlan, mins, type Plan } from '@/rota-dados';
 import { ThemeSwitch } from '@/tema';
 import { tocar } from '@/som';
 import type { Fix } from '@/rota';
@@ -21,13 +30,16 @@ import './motorista.css';
 const RotaPage = lazy(() => import('@/rota'));
 const DriverSummary = lazy(() => import('@/motorista-abas').then(m => ({ default: m.DriverSummary })));
 const DriverWallet = lazy(() => import('@/motorista-abas').then(m => ({ default: m.DriverWallet })));
-const TABS = [['', 'Início', Bus], ['resumo', 'Resumo', BarChart3], ['carteira', 'Carteira', Wallet], ['conta', 'Conta', UserRound]] as const;
+const MapaMotorista = lazy(() => import('@/motorista-mapa'));
+const TABS = [['', 'Início', House], ['alunos', 'Alunos', UsersRound], ['carteira', 'Carteira', Wallet], ['conta', 'Conta', UserRound]] as const;
+/** Telas que abrem por cima de uma aba, com o botão de voltar. */
+const DENTRO: Record<string, '' | 'conta'> = { ocorrencias: '', seguranca: '', numeros: 'conta' };
 
 const readLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-type BandEvent = { type: 'board' | 'alight'; time: string } | null;
-type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; ficha?: Ficha | null; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
-type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
-type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string } | { kind: 'saved'; time: string };
+export type BandEvent = { type: 'board' | 'alight'; time: string } | null;
+export type DriverKid = { id: number; name: string; photoUrl: string | null; last: BandEvent; documents?: SharedDoc[]; ficha?: Ficha | null; absent?: Absent | null; absentTomorrow?: Absent['period'] | null };
+export type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
+export type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string } | { kind: 'saved'; time: string };
 
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
@@ -105,7 +117,7 @@ export function useQrCamera(onCode: (text: string) => void) {
 }
 
 
-type DriverInfo = { van: Van; sentido?: 'ida' | 'volta'; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
+export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; van: Van; sentido?: 'ida' | 'volta'; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
 
 export function DriverPage() {
   const { code = '', aba = '' } = useParams<{ code: string; aba?: string }>();
@@ -114,13 +126,13 @@ export function DriverPage() {
     const k = new URLSearchParams(window.location.search).get('k');
     if (k) { try { localStorage.setItem(`elo.chave.${code.toUpperCase()}`, k); } catch { /* modo privado */ } window.history.replaceState(null, '', window.location.pathname); }
   });
+  const [, go] = useLocation();
   const [info, setInfo] = useState<DriverInfo | null>(null);
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(false);
   const [status, setStatus] = useState('Localização desligada');
   const [flash, setFlash] = useState<Flash | null>(null);
-  const [typing, setTyping] = useState(false);
-  const [typed, setTyped] = useState('');
+  const [lendo, setLendo] = useState(false), [ultimas, setUltimas] = useState<ScanResult[]>([]);
   const [docsOf, setDocsOf] = useState<DriverKid | null>(null);
   // Rota dentro do app: usa a mesma leitura de GPS que os pais acompanham.
   const [nav, setNav] = useState(false);
@@ -179,8 +191,8 @@ export function DriverPage() {
       const result = await api<ScanResult>(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify({ code: text }) });
       beep(true);
       applyEvent(result.childId, { type: result.type, time: result.time });
-      show({ kind: 'ok', result });
-      if (back.current) window.setTimeout(() => { if (back.current) { back.current = false; camera.stop(); setNav(true); } }, 1500);
+      show({ kind: 'ok', result }); setUltimas(l => [result, ...l.filter(x => x.childId !== result.childId || x.type !== result.type)].slice(0, 3));
+      if (back.current) window.setTimeout(() => { if (back.current) { back.current = false; fechaLeitor(); setNav(true); } }, 1500);
     } catch (e) {
       if (e instanceof TypeError || !navigator.onLine) {
         const at = new Date();
@@ -204,8 +216,9 @@ export function DriverPage() {
     setLeitura(modo); try { localStorage.setItem('elo.leitura', modo); } catch { /* modo privado */ }
     if (modo === 'qr') { nfc.stop(); if (!camera.on) void camera.start(); } else { camera.stop(); if (hasNfc && !nfc.on) void nfc.start(); }
   };
+  const fechaLeitor = () => { camera.stop(); nfc.stop(); setLendo(false); };
   // Guarda o veículo neste celular: encostar o celular na pulseira (link /p/CÓDIGO) registra direto nesta van.
-  useEffect(() => { if (info) try { localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } }, [info, code]);
+  useEffect(() => { if (info && info.trusted !== false) try { localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } }, [info, code]);
 
   const stopGps = () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -294,105 +307,92 @@ export function DriverPage() {
   const changes = useAbsenceChanges(info ? kids : null, () => beep(true));
   const driverPhoto = photoSrc(info?.van.driverPhotoUrl);
 
-  // Resumo, carteira e conta são do motorista. O auxiliar só lê as pulseiras. Trocar de aba não para o GPS nem o trajeto.
-  const full = !!info && info.trusted !== false && !helper;
-  const tab = full && TABS.some(([id]) => id === aba) ? aba : '';
-  useEffect(() => { if (tab) { camera.stop(); nfc.stop(); } window.scrollTo({ top: 0 }); }, [tab]);
-  const menu = <aside className="app-side"><div className="mb-6 px-2.5"><Logo label="Transporte" href={`/motorista/${code}`} alfa /></div>
-    <nav aria-label="Transporte">{TABS.map(([id, label, Icon]) => <Link key={id} href={`/motorista/${code}${id ? `/${id}` : ''}`} className={`app-link ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} data-testid={`top-${id || 'inicio'}`}><Icon size={20} />{label}</Link>)}</nav>
-    <div className="mt-auto pt-6"><ThemeSwitch texto /></div></aside>;
+  // Carteira e conta são do motorista. O auxiliar lê as pulseiras e vê os alunos. Trocar de aba não para o GPS nem o trajeto.
+  const dentro = !!info && info.trusted !== false, full = dentro && !helper;
+  const abas = full ? TABS : TABS.slice(0, 2), pode = full ? [...TABS.map(([id]) => id as string), ...Object.keys(DENTRO)] : ['', 'alunos', 'ocorrencias'];
+  const tab = dentro && pode.includes(aba) ? aba : '', ativa = tab in DENTRO ? DENTRO[tab] : tab, base = `/motorista/${code}`;
+  useEffect(() => { if (tab) fechaLeitor(); window.scrollTo({ top: 0 }); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const equipe = useEquipe(code, full);
 
-  return <div className={`dr min-h-[100dvh] bg-background px-5 pt-[calc(env(safe-area-inset-top)+16px)] text-foreground ${full ? 'dr-full' : 'pb-10'}`}>
-    <header className={`mx-auto mb-5 flex items-center justify-between gap-3 ${full ? 'dr-wide' : 'max-w-md'}`}><span className="logo-dr flex items-center gap-2"><Logo label="Transporte" href={`/motorista/${code}`} alfa /></span>{info && <span className="rounded-full bg-foreground/[.06] px-3 py-1.5 font-data text-[12px] font-semibold tracking-[.08em]">{info.van.code}</span>}</header>
-    {full && menu}
-    {full && <TabBar className="dr-tabs" label="Transporte" active={TABS.findIndex(([id]) => id === tab)} items={TABS.map(([id, label, Icon]) => ({ href: `/motorista/${code}${id ? `/${id}` : ''}`, label, test: `drv-${id || 'inicio'}`, icon: () => <Icon size={24} /> }))} />}
-    {tab && sharing && <Link href={`/motorista/${code}`} className="dr-wide dr-on"><span className="live-dot h-2.5 w-2.5 rounded-full bg-[#30d158]" />Trajeto em andamento<ChevronRight size={17} className="ml-auto" /></Link>}
-    {(tab === 'resumo' || tab === 'carteira') && info && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}>{tab === 'resumo' ? <DriverSummary code={code} /> : <DriverWallet code={code} driverName={info.van.driverName} />}</Suspense></div>}
-    {tab === 'conta' && info && <div className="mx-auto max-w-md space-y-6"><DriverTeam code={code} badge={info.badge} demo={!!info.isDemo} photo={driverPhoto} onChanged={load} />
-      <section><h2 className="mb-2 font-display text-[20px] font-bold">Código para os pais</h2><Card><p className="font-data text-[32px] font-bold leading-none tracking-[.14em]">{info.van.code}</p><p className="mt-2.5 text-[14.5px] text-muted-foreground">Os pais digitam no app para conectar a criança ao seu transporte.</p></Card></section>
-      <section><h2 className="mb-2 font-display text-[20px] font-bold">Aparência</h2><ThemeSwitch texto /></section></div>}
-    <div className={tab ? 'hidden' : 'mx-auto max-w-md space-y-5'}>
-      {error && !info && <Card><p className="font-semibold">Link inválido</p><p className="mt-1 text-sm text-muted-foreground">{error}. Peça um novo link à empresa de transporte.</p></Card>}
-      {info && <>
-        <div className="flex items-center gap-3.5">
-          {driverPhoto ? <img src={driverPhoto} alt="" className="driver-ph h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-foreground/[.07] text-xl font-bold">{info.van.driverName.slice(0, 1)}</span>}
-          <div className="min-w-0"><h1 className="truncate font-display text-[26px] font-bold leading-tight">Olá, {info.name ?? info.van.driverName}.</h1><p className="text-[14.5px] text-muted-foreground">{helper && <>Auxiliar de {info.van.driverName} · </>}<b className="text-foreground">{onboard} de {going}</b> a bordo agora</p></div>
-        </div>
+  // Ganhos do mês no topo. O olho esconde os valores e o celular lembra.
+  const [ganhos, setGanhos] = useState<{ tem: boolean; cents: number } | null>(null), [oculto, setOculto] = useState(() => readLocal('elo.ganhos') === '0');
+  const trocaOculto = () => setOculto(o => { try { localStorage.setItem('elo.ganhos', o ? '1' : '0'); } catch { /* modo privado */ } return !o; });
+  const vaiGanhar = full && !info?.company;
+  const carregaGanhos = useCallback(() => { if (vaiGanhar) api<{ partner: unknown; thisMonth?: { runningCents: number } }>(`/driver/${code}/parceiro`).then(r => setGanhos({ tem: !!r.partner, cents: r.thisMonth?.runningCents ?? 0 })).catch(() => undefined); }, [vaiGanhar, code]);
+  useEffect(() => { if (!tab) carregaGanhos(); }, [tab, carregaGanhos]);
 
-        {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[18px] bg-[#fff4dc] px-4 py-3 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner">
-          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} />
-          <p className="text-[14px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p>
-        </div>}
-        <AbsentBanner out={out} changes={changes.list} onDismiss={changes.clear} />
-        {!sharing && !helper && onboard > 0 && !check && <button onClick={() => setCheck({ busy: false })} className="flex w-full items-center gap-3 rounded-[18px] bg-[#ffe5e2] px-4 py-3 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner">
-          <TriangleAlert size={20} className="shrink-0" />
-          <span className="text-[14px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira a van.</span>
-        </button>}
-        {info.trusted !== false && !helper && <button onClick={sharing ? finishTrip : startTrip} className={`trip-btn flex w-full items-center gap-3 rounded-[22px] px-5 py-4 text-left ${sharing ? 'trip-btn-on' : ''}`} data-testid="button-toggle-share">
-          <span className={`h-3 w-3 shrink-0 rounded-full ${sharing ? 'live-dot bg-[#30d158]' : 'bg-white/70'}`} />
-          <span className="min-w-0 flex-1"><strong className="block text-[17px] font-semibold">{sharing ? 'Trajeto em andamento' : 'Iniciar trajeto'}</strong><small className="block truncate text-[13px] opacity-80">{sharing ? status : 'Os pais veem você no mapa'}</small></span>
-          <span className="shrink-0 rounded-full bg-white/20 px-3 py-1.5 text-[13px] font-semibold">{sharing ? 'Encerrar' : 'Começar'}</span>
-        </button>}
-        {info.trusted !== false && kids.length > 0 && <div className="leitura mb-5!" data-modo={sentido === 'volta' ? 'nfc' : 'qr'} role="group" aria-label="Sentido do trajeto">{(['ida', 'volta'] as const).map(s => <button key={s} type="button" aria-pressed={sentido === s} onClick={() => void trocaSentido(s)} data-testid={`sentido-${s}`}>{s === 'ida' ? <GraduationCap size={18} /> : <House size={18} />}{s === 'ida' ? 'Ida à escola' : 'Volta para casa'}</button>)}</div>}
-        {info.trusted !== false && kids.length > 0 && <button onClick={openRoute} className="route-btn" data-testid="button-open-route"><span className="ic"><Route size={22} /></span><span className="min-w-0 flex-1"><strong>Abrir a rota</strong><small>Paradas em ordem, com voz</small></span><ChevronRight size={20} className="shrink-0 opacity-60" /></button>}
+  // Paradas do trajeto escolhido, para o mapa e o cartão do Início. Refaz quando alguém embarca, desce ou falta.
+  const [plan, setPlan] = useState<Plan | null>(null), sig = kids.map(k => `${k.id}${k.last?.type ?? '-'}${k.absent?.period ?? ''}`).join(), posicao = useRef(fix); posicao.current = fix;
+  useEffect(() => {
+    if (!dentro || tab || nav || !kids.length) return; let vale = true;
+    const busca = () => { if (!document.hidden) loadPlan(code, { lat: posicao.current?.lat, lng: posicao.current?.lng, sentido }).then(p => { if (vale) setPlan(p); }).catch(() => undefined); };
+    busca(); const t = window.setInterval(busca, sharing ? 45_000 : 180_000); return () => { vale = false; window.clearInterval(t); };
+  }, [dentro, tab, nav, sig, sentido, sharing, code, !!fix]); // eslint-disable-line react-hooks/exhaustive-deps
 
-        {info.trusted === false ? <Card><p className="text-[17px] font-semibold" data-testid="driver-untrusted">Entre pelo QR Code</p><p className="mt-1 text-[15px] text-muted-foreground">Este celular ainda não foi liberado. Abra pelo QR Code ou pelo link que a empresa ou o motorista gerou para você.</p></Card> : <>
-        <section>
-          <div className="leitura" data-modo={leitura} role="group" aria-label="Como ler a pulseira">
-            <button type="button" aria-pressed={leitura === 'qr'} onClick={() => ler('qr')} data-testid="leitura-qr"><QrCode size={18} />QR Code</button>
-            <button type="button" aria-pressed={leitura === 'nfc'} onClick={() => ler('nfc')} data-testid="leitura-nfc"><Nfc size={18} />NFC</button>
-          </div>
-          <div className="scan-box" data-testid="scan-box">
-            <video ref={camera.video} playsInline muted className={camera.on ? 'block' : 'hidden'} />
-            {!camera.on && !nfc.on && !flash && <div className="scan-idle" aria-hidden="true"><span className="nfc-rings"><i /><i /><i />{leitura === 'nfc' ? <Nfc size={44} strokeWidth={1.8} /> : <QrCode size={44} strokeWidth={1.8} />}</span></div>}
-            {camera.on && <span className="scan-frame" aria-hidden="true"><i /><i /><i /><i /><b className="scan-line" /></span>}
-            {!camera.on && !nfc.on && !flash && (leitura === 'nfc' && !hasNfc
-              ? <p className="scan-hint px-5" data-testid="nfc-iphone">Encoste o topo do celular na pulseira e toque no aviso que aparecer</p>
-              : <div className="scan-ctas"><button onClick={() => ler(leitura)} className="scan-cta" data-testid={leitura === 'nfc' ? 'button-start-nfc' : 'button-start-scan'}>{leitura === 'nfc' ? <Nfc size={20} /> : <Camera size={20} />}{leitura === 'nfc' ? 'Ler por NFC' : 'Ler QR Code'}</button></div>)}
-            {nfc.on && !camera.on && !flash && <div className="nfc-live" data-testid="nfc-live"><span className="nfc-rings" aria-hidden="true"><i /><i /><i /><Nfc size={30} /></span><strong>Encoste o celular na pulseira</strong><small>NFC ligado · aproxime uma atrás da outra</small><button onClick={nfc.stop} className="scan-close" aria-label="Desligar NFC"><X size={18} /></button></div>}
-            {camera.on && <button onClick={camera.stop} className="scan-close" aria-label="Fechar câmera"><X size={18} /></button>}
-            {camera.on && <p className="scan-hint">Aponte para o QR Code da pulseira</p>}
-            {flash?.kind === 'ok' && <div className={`scan-flash ${flash.result.type === 'board' ? 'scan-flash-board' : 'scan-flash-alight'}`} data-testid="scan-flash">
-              <span className="relative"><Face kid={{ id: flash.result.childId, name: flash.result.name, photoUrl: flash.result.photoUrl }} size={84} /><span className="scan-check"><Check size={18} strokeWidth={3.2} /></span></span>
-              <strong>{flash.result.repeated ? `${flash.result.name} já registrado` : `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}`}</strong>
-              <small>{flash.result.repeated ? `Leitura das ${flash.result.time}` : `${flash.result.time} · os pais já foram avisados`}</small>
-            </div>}
-            {flash?.kind === 'saved' && <div className="scan-flash scan-flash-saved" data-testid="scan-saved"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><Check size={30} strokeWidth={3} /></span><strong>Leitura guardada · {flash.time}</strong><small>Sem internet. Envia sozinha quando a conexão voltar.</small></div>}
-            {flash?.kind === 'error' && <div className="scan-flash scan-flash-error" data-testid="scan-error"><span className="grid h-16 w-16 place-items-center rounded-full bg-white/20"><X size={30} strokeWidth={3} /></span><strong>{flash.message}</strong><small>Confira a pulseira e aproxime de novo</small></div>}
-          </div>
-          {(camera.error || nfc.error) && <p className="mt-2 text-[13.5px] font-medium text-destructive">{camera.error || nfc.error}</p>}
-          <div className="mt-2.5 flex items-center justify-between gap-3 text-[13.5px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">{leitura === 'nfc' ? <Nfc size={15} /> : <QrCode size={15} />}Os pais sabem na hora</span>
-            <button onClick={() => setTyping(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold text-foreground" data-testid="button-type-code"><Keyboard size={15} />Digitar código</button>
-          </div>
-          {typing && <form className="mt-2.5 flex gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) { scan(typed.trim()); setTyped(''); setTyping(false); } }}>
-            <input value={typed} onChange={e => setTyped(e.target.value.toUpperCase())} placeholder="Código da pulseira" maxLength={20} className="min-w-0 flex-1 rounded-2xl border border-input bg-card px-4 py-3 font-data text-[15px] uppercase tracking-[.12em] outline-none focus:border-primary" data-testid="input-band-code" />
-            <button className="rounded-2xl bg-foreground px-5 text-[15px] font-semibold text-background" data-testid="button-send-code">Registrar</button>
-          </form>}
-        </section>
+  // Se o motorista já liberou a localização, o mapa parte de onde ele está. Sem liberar, não pergunta nada antes de iniciar.
+  useEffect(() => { if (!dentro) return; navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') navigator.geolocation.getCurrentPosition(({ coords: c }) => setFix(f => f ?? { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }), () => undefined, { maximumAge: 60_000, timeout: 8000 }); }).catch(() => undefined); }, [dentro]);
+  // Pedidos de objeto esquecido aparecem como número em Ocorrências.
+  const [achados, setAchados] = useState(0);
+  useEffect(() => { if (!dentro || tab) return; const v = () => { api<{ items: unknown[] }>(`/driver/${code}/pedidos`).then(r => setAchados(r.items.length)).catch(() => undefined); }; v(); const t = window.setInterval(v, 60_000); return () => window.clearInterval(t); }, [dentro, tab, code]);
 
-        <section>
-          <div className="mb-2 flex items-baseline justify-between"><h2 className="font-display text-[20px] font-bold">Alunos</h2><span className="text-[13.5px] text-muted-foreground">{out.length ? `${going} neste trajeto · ${out.length} ${out.length === 1 ? 'não vai' : 'não vão'}` : `${kids.length} no transporte`}</span></div>
-          {kids.length === 0 ? <Card><p className="text-sm text-muted-foreground">Nenhuma criança conectada ainda. Os pais conectam usando o código <b className="font-data">{info.van.code}</b>.</p></Card>
-            : <div className="group-ios">{ordered.map(kid => {
-              const board = kid.last?.type === 'board';
-              const absent = out.includes(kid);
-              return <div key={kid.id} className={`flex items-center gap-3.5 px-4 py-3 ${absent ? 'falta-row' : ''}`} data-testid={`row-driver-kid-${kid.id}`}>
-                <button type="button" onClick={() => setDocsOf(kid)} className="flex min-w-0 flex-1 items-center gap-3.5 text-left" aria-label={`Ficha de ${kid.name}`} data-testid={`button-ficha-${kid.id}`}><Face kid={kid} size={44} />
-                <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p>
-                  {kid.ficha?.allergies && <p className="truncate text-[13px] font-semibold text-[#c0261a] dark:text-[#ffb4aa]" data-testid={`allergy-${kid.id}`}>Alergia: {kid.ficha.allergies}</p>}
-                  {absent ? <p className="falta-tag" data-testid={`falta-kid-${kid.id}`}>{absentText(kid.absent!)}{kid.absent?.note ? ` · ${kid.absent.note}` : ''}</p> : <p className={`text-[13px] font-semibold ${board ? 'text-[#0f8f80]' : kid.last ? 'text-muted-foreground' : 'text-[#c27c0e]'}`}>{board ? `A bordo · ${kid.last?.time}` : kid.last ? `Desceu · ${kid.last.time}` : 'Aguardando'}</p>}
-                  {!absent && kid.absent?.period === 'volta' && !board && <p className="falta-next">Na volta não vai</p>}{kid.absentTomorrow && <p className="falta-next">Amanhã não vai{kid.absentTomorrow === 'ida' ? ' na ida' : kid.absentTomorrow === 'volta' ? ' na volta' : ''}</p>}</div></button>
-                {kid.ficha?.phone && <a href={telHref(kid.ficha.phone)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0f8f80] text-white" aria-label={`Ligar para o responsável de ${kid.name}`} data-testid={`call-${kid.id}`}><Phone size={17} /></a>}
-                {!!kid.documents?.length && !kid.ficha?.phone && <button onClick={() => setDocsOf(kid)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]" aria-label={`Documentos de ${kid.name}`} data-testid={`button-docs-${kid.id}`}><FileText size={16} /></button>}
-                <button onClick={() => manual(kid)} className="shrink-0 rounded-full bg-foreground/[.06] px-3.5 py-2 text-[13px] font-semibold" data-testid={`button-manual-${kid.id}`}>{board ? 'Desceu' : 'Embarcou'}</button>
-              </div>;
-            })}</div>}
-          <p className="mt-2.5 text-[12.5px] text-muted-foreground">Sem a pulseira à mão? Use o botão ao lado do nome. Toque no nome para ver a ficha e os documentos que os pais liberaram.</p>
-        </section>
-        <PedidosObjetos code={code} />
-        <DriverLog code={code} kids={kids} />
-        </>}
+  const [depois, setDepois] = useState(() => { try { return sessionStorage.getItem('elo.acesso.depois') === '1'; } catch { return false; } });
+  // Com criança a bordo ninguém sai da conta: antes o app mostra quem falta descer.
+  const sair = async () => { if (onboard > 0) { setCheck({ busy: false }); return; } await saida(async () => { stopGps(); if (sharing) await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined); esqueceAcesso(code.toUpperCase()); go('/motorista'); }); };
+  const abreLeitor = () => { setLendo(true); };
+  const confere = () => { setCheck({ busy: false }); };
+
+  if (error && !info) return <Quadro selo="Transporte" foto="/inicio/foto-na-van.webp" frase="Sua van, organizada." titulo="Não achamos esse transporte" texto={`${error}. Entre com seu e-mail e senha.`}><Link href="/motorista" onClick={() => esqueceAcesso(code.toUpperCase())} className="fol-b mt-7">Entrar</Link></Quadro>;
+  if (info?.trusted === false) return <Quadro selo="Transporte" foto="/inicio/foto-na-van.webp" frase="Sua van, organizada." titulo="Entre no seu transporte" texto="Este celular ainda não está liberado para esta van."><div className="mt-7" data-testid="driver-untrusted"><Link href="/motorista" onClick={() => esqueceAcesso(code.toUpperCase())} className="fol-b" data-testid="ir-login">Entrar com e-mail e senha</Link><p className="mt-5 text-[15px] leading-relaxed text-foreground/75">Ainda não criou a senha? Abra pelo QR Code ou pelo link que você recebeu.</p></div></Quadro>;
+  if (full && !info!.loginEmail && !info!.isDemo && !depois && !sharing && onboard === 0) return <CriaAcesso code={code.toUpperCase()} nome={info!.van.driverName} onFeito={() => void load()} onDepois={() => { try { sessionStorage.setItem('elo.acesso.depois', '1'); } catch { /* modo privado */ } setDepois(true); }} />;
+  if (!info) return <div className="dv-carrega"><Logo label="Transporte" alfa semLink /></div>;
+
+  const prox = plan?.stops[0], hora = new Date().getHours(), oi = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite', nome = (info.name ?? info.van.driverName).split(' ')[0];
+  const van = fix ?? (sharing && info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : plan?.start ?? (info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : null));
+  const brinde = proximoBrinde(equipe.kit), acao = prox && prox.kids.length ? `${prox.kids[0].action === 'board' ? (prox.kids.length > 1 ? 'Embarcam' : 'Embarca') : prox.kids.length > 1 ? 'Descem' : 'Desce'} ${prox.kids.map(k => k.name).slice(0, 3).join(', ')}${prox.kids.length > 3 ? ` e mais ${prox.kids.length - 3}` : ''}` : '';
+  const alertas = <>
+    {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[20px] bg-[#fff4dc] px-4 py-3.5 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} /><p className="text-[14.5px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p></div>}
+    <AbsentBanner out={out} changes={changes.list} onDismiss={changes.clear} />
+    {!sharing && !helper && onboard > 0 && !check && <button onClick={confere} className="flex w-full items-center gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner"><TriangleAlert size={20} className="shrink-0" /><span className="text-[14.5px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira a van.</span></button>}</>;
+
+  return <div className={`dr dv text-foreground ${tab ? 'dv-pag' : 'dv-casa'}`}>
+    <aside className="app-side"><div className="mb-6 px-2.5"><Logo label="Transporte" href={base} alfa /></div>
+      <nav aria-label="Transporte">{abas.map(([id, label, Icon]) => <Link key={id} href={`${base}${id ? `/${id}` : ''}`} className={`app-link ${ativa === id ? 'on' : ''}`} aria-current={ativa === id ? 'page' : undefined} data-testid={`top-${id || 'inicio'}`}><Icon size={20} />{label}</Link>)}</nav><div className="mt-auto pt-6"><ThemeSwitch texto /></div></aside>
+    <TabBar className="dr-tabs" label="Transporte" active={abas.findIndex(([id]) => id === ativa)} items={abas.map(([id, label, Icon]) => ({ href: `${base}${id ? `/${id}` : ''}`, label, test: `drv-${id || 'inicio'}`, icon: () => <Icon size={24} /> }))} />
+
+    {tab && <header className="dv-topo">{tab in DENTRO ? <Link href={`${base}${DENTRO[tab] ? `/${DENTRO[tab]}` : ''}`} className="topo-bt" aria-label="Voltar" data-testid="dv-voltar"><ArrowLeft size={21} /></Link> : <span className="dv-marca"><Logo label="Transporte" href={base} alfa /></span>}<span className="flex-1" />{sharing && <Link href={base} className="dv-aovivo"><i />Em trajeto</Link>}<span className="dv-tema"><ThemeSwitch /></span></header>}
+    {tab === 'alunos' && <AlunosTela code={info.van.code} kids={ordered} out={out} onFicha={setDocsOf} onManual={manual} />}
+    {tab === 'carteira' && <Suspense fallback={<div className="dv-col larga"><div className="skeleton h-[50dvh] rounded-[28px]" /></div>}><DriverWallet code={code} driverName={info.van.driverName} oculto={oculto} onOculto={trocaOculto} equipe={equipe} onAtivou={carregaGanhos} /></Suspense>}
+    {tab === 'numeros' && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}><DriverSummary code={code} /></Suspense></div>}
+    {tab === 'conta' && <ContaTela code={code} info={info} equipe={equipe} onChanged={() => void load()} onSair={() => void sair()} />}
+    {tab === 'seguranca' && <SegurancaTela base={base} kids={kids} sharing={sharing} equipe={equipe} badge={info.badge} onConferir={confere} onFicha={setDocsOf} />}
+    {tab === 'ocorrencias' && <div className="dv-col"><Titulo t="Ocorrências" s="O que aconteceu no caminho, com hora e local." /><PedidosObjetos code={code} /><DriverLog code={code} kids={kids} /></div>}
+
+    {!tab && <>
+      <div className="dv-mapa"><Suspense fallback={null}><MapaMotorista plan={plan} van={van} rostos={rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })))} /></Suspense>
+        {!!plan?.stops.length && <button className="dv-mapa-t" onClick={openRoute} aria-label="Abrir a rota no mapa" />}
+        <div className="dv-cima"><Link href={full ? `${base}/conta` : `${base}/alunos`} className="dv-eu" data-testid="dv-eu">{driverPhoto ? <img src={driverPhoto} alt="" /> : <span>{nome.slice(0, 1)}</span>}<b><small>{oi}</small>{nome}</b></Link>
+          {vaiGanhar && ganhos && (ganhos.tem ? <div className="dv-ganhos" data-testid="dv-ganhos"><Link href={`${base}/carteira`}><small>Este mês</small><b>{oculto ? 'R$\u00a0••••' : money(ganhos.cents)}</b></Link><button onClick={trocaOculto} aria-label={oculto ? 'Mostrar ganhos' : 'Esconder ganhos'}>{oculto ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
+            : <Link href={`${base}/carteira`} className="dv-ganhos so" data-testid="dv-ganhos"><small>Carteira</small><b>Comece a ganhar</b></Link>)}</div></div>
+      <div className="dv-folha"><span className="dv-alca" aria-hidden="true" />
+        {kids.length > 0 ? <>
+          <div className="leitura dv-sentido" data-modo={sentido === 'volta' ? 'nfc' : 'qr'} role="group" aria-label="Sentido do trajeto">{(['ida', 'volta'] as const).map(s => <button key={s} type="button" aria-pressed={sentido === s} onClick={() => void trocaSentido(s)} data-testid={`sentido-${s}`}>{s === 'ida' ? <GraduationCap size={18} /> : <House size={18} />}{s === 'ida' ? 'Ida à escola' : 'Volta para casa'}</button>)}</div>
+          <section className={`dv-viagem ${sharing ? 'on' : ''}`} data-testid="dv-viagem">
+            <p className="dv-st" role="status">{sharing ? <><i />{status}</> : helper ? `Auxiliar de ${info.van.driverName}` : status === 'Localização desligada' ? (prox ? 'Pronto para sair' : 'Seu trajeto') : status}</p>
+            <h2>{prox ? prox.label : plan ? (plan.missing.length ? 'Falta endereço para montar a rota' : 'Sem paradas agora') : 'Montando a rota…'}</h2>
+            <p>{prox ? acao : plan?.missing.length ? `Peça aos pais de ${plan.missing.map(m => m.name).slice(0, 3).join(', ')} para cadastrar no app.` : plan ? 'Todos já foram entregues neste sentido.' : 'Um instante.'}</p>
+            <div className="dv-acoes">{!helper && <button onClick={sharing ? finishTrip : startTrip} className={sharing ? 'dv-fim' : 'dv-ir'} data-testid="button-toggle-share">{sharing ? 'Encerrar' : <><Navigation size={20} />Iniciar trajeto</>}</button>}
+              <button onClick={openRoute} className={sharing || helper ? 'dv-ir' : 'dv-fim'} data-testid="button-open-route"><Route size={20} /><span>{sharing || helper ? 'Abrir a rota' : 'Rota'}</span></button></div>
+            {plan?.route && plan.stops.length > 0 && <dl><div><dt>{plan.stops.length === 1 ? 'parada' : 'paradas'}</dt><dd>{plan.stops.length}</dd></div><div><dt>de percurso</dt><dd>{km(plan.route.distance)}</dd></div><div><dt>no total</dt><dd>{mins(plan.route.duration)}</dd></div></dl>}
+          </section>
+          {alertas}
+          <Link href={`${base}/alunos`} className="dv-turma toca" data-testid="dv-turma"><Anel parte={onboard} de={going} size={66} /><div className="min-w-0 flex-1"><b>{onboard === 0 ? 'Ninguém a bordo' : onboard === going ? 'Todos a bordo' : `${onboard} de ${going} a bordo`}</b><span className="dv-caras">{ordered.slice(0, 6).map(k => <i key={k.id} className={k.last?.type === 'board' ? 'on' : ''}><Face kid={k} size={34} /></i>)}{ordered.length > 6 && <em>+{ordered.length - 6}</em>}</span></div><ChevronRight size={21} className="shrink-0 opacity-45" /></Link>
+        </> : <>{alertas}<div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Conecte a primeira criança</h2><p>Mande o código para os pais. A rota aparece aqui quando eles cadastrarem casa e escola.</p></div><CodigoDosPais code={info.van.code} /></>}
+        <div className="dv-pecas quatro"><Peca nome="pulseira" label="Ler pulseira" onClick={abreLeitor} test="abrir-leitor" /><Peca nome="criancas" label="Alunos" href={`${base}/alunos`} test="ir-alunos" /><Peca nome="documentos" label="Ocorrências" href={`${base}/ocorrencias`} test="ir-ocorrencias" conta={achados} />{full && <Peca nome="seguranca" label="Segurança" href={`${base}/seguranca`} test="ir-seguranca" />}</div>
+        {full && brinde && !info.company && <Link href={`${base}/carteira`} className="dv-meta toca" data-testid="dv-brinde"><span className="dv-peca-i"><Obj nome="chegou" /></span><span className="min-w-0 flex-1"><b>{brinde.nome}</b><small>{brinde.texto}</small><span className="dv-barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (brinde.conta / brinde.meta) * 100)}%` }} /></span></span><ChevronRight size={21} className="shrink-0 opacity-45" /></Link>}
+      </div></>}
+
+    {lendo && <Leitor camera={camera} nfc={nfc} hasNfc={hasNfc} modo={leitura} ler={ler} flash={flash} ultimas={ultimas} onCodigo={c => void scan(c)} onClose={() => { back.current = false; fechaLeitor(); }} />}
+    {flash && !lendo && !nav && <p className={`dv-aviso ${flash.kind}`} role="status" data-testid="dv-aviso">{flash.kind === 'ok' ? <><Check size={19} strokeWidth={3} /><span><b>{flash.result.name} {flash.result.type === 'board' ? 'embarcou' : 'desceu'}</b> Os pais já foram avisados.</span></> : flash.kind === 'error' ? <><X size={19} strokeWidth={3} /><span>{flash.message}</span></> : <span>Leitura guardada às {flash.time}</span>}</p>}
         {check && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="check-title" data-testid="onboard-check">
           <div className="flex max-h-[calc(100dvh-24px)] w-full max-w-md flex-col rounded-[28px] bg-background p-5 shadow-2xl">
             {check.warned ? <>
@@ -414,10 +414,8 @@ export function DriverPage() {
             </>}
           </div>
         </div>}
-        {nav && <Suspense fallback={null}><RotaPage badge={info.badge} code={code} way={sentido} onWay={trocaSentido} fix={fix} kids={kids} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); window.scrollTo({ top: 0 }); ler(leitura); }} /></Suspense>}
+        {nav && <Suspense fallback={null}><RotaPage badge={info.badge} code={code} way={sentido} onWay={trocaSentido} fix={fix} kids={kids} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); abreLeitor(); }} /></Suspense>}
         {docsOf && <KidSheet kid={docsOf} onClose={() => setDocsOf(null)} />}
-      </>}
-    </div>
   </div>;
 }
 

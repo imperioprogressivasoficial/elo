@@ -263,7 +263,7 @@ router.get("/driver/:code/parceiro", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
   const [p] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id));
-  if (!p) { res.json({ partner: null, driverName: van.driverName, feeCents: DRIVER_FEE_CENTS }); return; }
+  if (!p) { const sharePct = (await commissionRules()).motorista; res.json({ partner: null, driverName: van.driverName, feeCents: DRIVER_FEE_CENTS, sharePct, perChildCents: Math.round(MONTHLY_CENTS * sharePct / 100) }); return; }
   res.json({ ...(await statement(p)), ...links(req, p) });
 });
 
