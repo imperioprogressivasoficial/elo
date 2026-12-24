@@ -47,3 +47,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Cópias temporárias do assistente (repetem o que já está no repositório)
+.claude/worktrees/
