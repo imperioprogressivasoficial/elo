@@ -226,9 +226,13 @@ export function DriverPage() {
     } catch (e) { setCheck({ busy: false }); show({ kind: 'error', message: (e as Error).message }); }
   };
 
+  const acende = async () => { try { wake.current = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* opcional */ } };
+  // O celular solta a trava da tela quando o motorista sai do app: ao voltar com o trajeto aberto, acende de novo.
+  useEffect(() => { if (!sharing) return; const volta = () => { if (!document.hidden) void acende(); }; document.addEventListener('visibilitychange', volta); return () => document.removeEventListener('visibilitychange', volta); }, [sharing]);
+
   const startTrip = async () => {
     if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
-    try { wake.current = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* opcional */ }
+    await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
     watch.current = navigator.geolocation.watchPosition(async position => {
       setFix({ lat: position.coords.latitude, lng: position.coords.longitude, heading: position.coords.heading, speed: position.coords.speed });
