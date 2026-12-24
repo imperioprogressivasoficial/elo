@@ -3,6 +3,11 @@ const FILES = import.meta.glob('./assets/som/*.mp3', { eager: true, query: '?url
 export type Som = 'abertura' | 'van_saiu' | 'chegando' | 'embarcou' | 'desembarcou' | 'nao_embarcou' | 'alerta' | 'ocorrencia' | 'encontrada' | 'chamada' | 'aviso' | 'pagamento' | 'leitura_ok' | 'leitura_erro' | 'proxima_parada' | 'chegou_parada' | 'portaria' | 'sucesso' | 'toque' | 'botao';
 export const urlDoSom = (s: Som) => FILES[`./assets/som/${s}.mp3`];
 
+/* ---------- volume ---------- */
+/** Volume de cada som, de 0 a 1. Discreto por padrão; mais presente só onde precisa ser ouvido: criança na van e leitura com o motor ligado. */
+const VOLUME: Partial<Record<Som, number>> = { alerta: .6, encontrada: .6, leitura_ok: .45, leitura_erro: .45, chamada: .42, proxima_parada: .42, chegou_parada: .42, portaria: .36, chegando: .26, abertura: .26 };
+const volumeDe = (s: Som) => VOLUME[s] ?? .32;
+
 /* ---------- motor ---------- */
 let ctx: AudioContext | null = null;
 const ready = new Map<Som, Promise<AudioBuffer>>();
@@ -34,7 +39,7 @@ export function tocar(s: Som, o: { laco?: boolean; sempre?: boolean; volume?: nu
   load(c, s).then(b => {
     // Demorou para carregar ou o áudio segue bloqueado: melhor não tocar atrasado.
     if (off || c.state !== 'running' || (!o.laco && !o.sempre && Date.now() - now > 2500)) return;
-    node = c.createBufferSource(); gain = c.createGain(); gain.gain.value = o.volume ?? 1; node.buffer = b; node.loop = !!o.laco; node.connect(gain).connect(c.destination); if (o.fim) node.onended = () => { if (!off) o.fim!(); }; node.start();
+    node = c.createBufferSource(); gain = c.createGain(); gain.gain.value = o.volume ?? volumeDe(s); node.buffer = b; node.loop = !!o.laco; node.connect(gain).connect(c.destination); if (o.fim) node.onended = () => { if (!off) o.fim!(); }; node.start();
   }).catch(() => {});
   return () => { off = true; if (node && gain) { gain.gain.setTargetAtTime(0, c.currentTime, .04); node.stop(c.currentTime + .2); } };
 }
