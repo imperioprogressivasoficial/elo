@@ -43,7 +43,8 @@ export function fraseRota(r: Rota, name: string) {
 type Linha = { key: string; tipo: 'feita' | 'van' | 'mine' | 'stop' | 'mais'; icone: React.ReactNode; t: string; s?: string | null; seg?: number | null };
 /** As paradas de cima para baixo, com a rua e a hora de cada uma: o que a van já fez, onde ela está, quem vem antes e a parada da criança. */
 export function LinhaRota({ rota, kid }: { rota: Rota; kid?: Kid }) {
-  const name = kidName(kid), f = fraseRota(rota, name), [todas, setTodas] = useState(() => window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches);
+  const name = kidName(kid), f = fraseRota(rota, name), [aberta, setTodas] = useState(() => window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches);
+  const cabe = rota.stops.length <= 3, todas = aberta || cabe;
   const linhas: Linha[] = [], dela = rota.stops.map((s, i) => (s.mine ? i : -1)).filter(i => i >= 0), alvo = rota.sentido === 'volta' ? dela.at(-1) ?? 0 : dela[0] ?? 0;
   if (rota.live && rota.feitas > 0 && todas) linhas.push({ key: 'feitas', tipo: 'feita', icone: <Check size={14} strokeWidth={3} />, t: `${paradas(rota.feitas)} já ${rota.feitas === 1 ? 'feita' : 'feitas'}` });
   if (rota.live) linhas.push({ key: 'van', tipo: 'van', icone: rota.onboard ? <Face kid={kid} size={26} /> : <VanIcon />, t: rota.onboard ? `${name} está na van` : 'A van está aqui', s: [rota.rua, rota.meters ? `a ${kmText(rota.meters)} ${rota.target === 'escola' ? 'da escola' : 'de casa'}` : ''].filter(Boolean).join(', ').replace(/^a /, 'A ') });
@@ -55,7 +56,6 @@ export function LinhaRota({ rota, kid }: { rota: Rota; kid?: Kid }) {
   const solta = () => { if (guarda.length === 1) mostra(guarda[0], rota.stops.indexOf(guarda[0])); else if (guarda.length) linhas.push({ key: `g${guarda[0].n}`, tipo: 'mais', icone: null, t: `Mais ${paradas(guarda.length)}` }); guarda = []; };
   rota.stops.forEach((s, i) => { if (!todas && i > alvo && rota.stops.length > 3) return; if (!todas && !s.mine && i > 0) { guarda.push(s); return; } solta(); mostra(s, i); });
   solta();
-  const cabe = rota.stops.length <= 2 && !rota.feitas;
   return <div className="rp" data-testid="card-rota-pai">
     <p className="rp-t"><b>{f.title}</b>{f.side && <span>{f.side}</span>}</p>
     <ol className={rota.live ? 'live' : ''}>
