@@ -12,6 +12,7 @@ import type { Trajeto } from '@/trajetos';
 import { AcessoForm } from '@/motorista-entrar';
 import { Obj, type Objeto } from '@/objetos';
 import { Selo } from '@/selo';
+import { EscolheVeiculo, fala, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { api, Face, photoSrc } from '@/trajeto';
 import { ThemeSwitch } from '@/tema';
@@ -70,12 +71,12 @@ export function Anel({ parte, de, size = 58 }: { parte: number; de: number; size
 
 const CHAMADAS: [string, string, string][] = [['190', 'Polícia', 'Assalto, ameaça ou briga'], ['192', 'SAMU', 'Criança passando mal ou acidente'], ['193', 'Bombeiros', 'Fogo, resgate ou alguém preso']];
 /** Segurança: o que o app faz pela turma e os telefones de emergência. */
-export function SegurancaTela({ base, kids, sharing, equipe, badge, onConferir, onFicha }: { base: string; kids: DriverKid[]; sharing: boolean; equipe: Equipe; badge?: string; onConferir: () => void; onFicha: (k: DriverKid) => void }) {
+export function SegurancaTela({ base, tipo, kids, sharing, equipe, badge, onConferir, onFicha }: { base: string; tipo?: Veiculo; kids: DriverKid[]; sharing: boolean; equipe: Equipe; badge?: string; onConferir: () => void; onFicha: (k: DriverKid) => void }) {
   const alergia = kids.filter(k => k.ficha?.allergies), bordo = kids.filter(k => k.last?.type === 'board').length;
   const item = (nome: Objeto, t: string, s: string, p: { href?: string; onClick?: () => void; test: string }) => { const d = <><span className="dv-peca-i"><Obj nome={nome} /></span><span className="min-w-0 flex-1"><b>{t}</b><small>{s}</small></span><ChevronRight size={20} className="shrink-0 opacity-45" /></>; return p.href ? <Link href={p.href} className="dv-seg-i" data-testid={p.test}>{d}</Link> : <button className="dv-seg-i" onClick={p.onClick} data-testid={p.test}>{d}</button>; };
   return <div className="dv-col" data-testid="seguranca"><Titulo t="Segurança" s="Tudo para cuidar da turma em um lugar só." />
-    <section className={`dv-vivo ${sharing ? 'on' : ''}`}><span className="dv-peca-i"><Obj nome="mapa" /></span><div><b>{sharing ? 'Os pais estão vendo a van' : 'Os pais não estão vendo a van'}</b><p>{sharing ? 'A posição vai para o mapa das famílias em tempo real.' : 'A posição só aparece no mapa das famílias depois que você inicia o trajeto.'}</p></div></section>
-    <div className="dv-seg">{item('embarque', 'Conferir a van', bordo ? `${bordo} ${bordo === 1 ? 'criança consta' : 'crianças constam'} a bordo` : 'Ninguém consta a bordo', { onClick: onConferir, test: 'seg-conferir' })}
+    <section className={`dv-vivo ${sharing ? 'on' : ''}`}><span className="dv-peca-i"><Obj nome="mapa" /></span><div><b>{sharing ? `Os pais estão vendo ${fala(tipo).o}` : `Os pais não estão vendo ${fala(tipo).o}`}</b><p>{sharing ? 'A posição vai para o mapa das famílias em tempo real.' : 'A posição só aparece no mapa das famílias depois que você inicia o trajeto.'}</p></div></section>
+    <div className="dv-seg">{item('embarque', `Conferir ${fala(tipo).o}`, bordo ? `${bordo} ${bordo === 1 ? 'criança consta' : 'crianças constam'} a bordo` : 'Ninguém consta a bordo', { onClick: onConferir, test: 'seg-conferir' })}
       {item('documentos', 'Registrar ocorrência', 'Com foto, hora e local. Os pais recebem na hora', { href: `${base}/ocorrencias`, test: 'seg-ocorrencia' })}
       {item('pessoas', 'Quem usa este transporte', equipe.helpers.length ? `Você e ${equipe.helpers.length} ${equipe.helpers.length === 1 ? 'auxiliar' : 'auxiliares'}` : 'Só você tem acesso', { href: `${base}/conta`, test: 'seg-acesso' })}
       {badge && item('seguranca', 'Mostrar meu crachá', 'A escola e os pais conferem pela câmera', { href: `/cracha/${badge}`, test: 'seg-cracha' })}</div>
@@ -109,9 +110,9 @@ export function ContaTela({ code, info, equipe, onChanged, onSair }: { code: str
   </div>;
 }
 function Dados({ code, info, onClose, onFeito }: { code: string; info: DriverInfo; onClose: () => void; onFeito: () => void }) {
-  const [f, setF] = useState({ driverName: info.van.driverName, model: info.model ?? '', plate: info.plate ?? '' }), [erro, setErro] = useState(''), [busy, setBusy] = useState(false), fixo = !!info.company || !!info.isDemo;
+  const [f, setF] = useState({ driverName: info.van.driverName, model: info.model ?? '', plate: info.plate ?? '' }), [tipo, setTipo] = useState<Veiculo>(info.van.tipo ?? 'van'), [erro, setErro] = useState(''), [busy, setBusy] = useState(false), fixo = !!info.company || !!info.isDemo;
   const campo = (k: keyof typeof f, l: string, max: number) => <Field label={l} value={f[k]} maxLength={max} disabled={fixo} onChange={e => setF({ ...f, [k]: e.target.value })} data-testid={`dados-${k}`} />;
-  return <Folha titulo="Meus dados" onClose={onClose} test="folha-dados">{fechar => <form className="space-y-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { await api(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify(f) }); tocar('sucesso'); onFeito(); fechar(); } catch (x) { setErro((x as Error).message); setBusy(false); } }}>
-    {campo('driverName', 'Seu nome', 80)}{campo('model', 'Veículo', 60)}{campo('plate', 'Placa', 10)}{erro && <p className="text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
+  return <Folha titulo="Meus dados" onClose={onClose} test="folha-dados">{fechar => <form className="space-y-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { await api(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify({ ...f, tipo }) }); tocar('sucesso'); onFeito(); fechar(); } catch (x) { setErro((x as Error).message); setBusy(false); } }}>
+    {campo('driverName', 'Seu nome', 80)}<EscolheVeiculo valor={tipo} onMuda={setTipo} disabled={fixo} />{campo('model', 'Modelo', 60)}{campo('plate', 'Placa', 10)}{erro && <p className="text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
     {fixo ? <p className="dv-nota">Quem muda esses dados é a empresa, no painel dela.</p> : <button className="fol-b" disabled={busy} data-testid="dados-salvar">{busy ? 'Salvando…' : 'Salvar'}</button>}</form>}</Folha>;
 }

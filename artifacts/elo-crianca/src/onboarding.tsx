@@ -121,7 +121,7 @@ export function OnboardingFlow() {
 
       {step === 1 && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Casa e escola</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com os dois endereços, o mapa mostra o caminho da van e quanto tempo falta.</p>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com os dois endereços, o mapa mostra o caminho do transporte e quanto tempo falta.</p>
         {kids.map(k => <div key={k.id} className="mt-5 rounded-[22px] bg-card px-4 pb-2 pt-3.5 ring-1 ring-foreground/10">{kids.length > 1 && <p className="mb-1 flex items-center gap-2.5 text-[16px] font-bold"><Face kid={k} size={30} />{k.preferredName || k.name}</p>}<PlacesEditor childId={k.id} places={info[k.id]?.places ?? { home: null, school: null }} onSaved={() => { tocar('sucesso'); void loadInfo(); }} /></div>)}
         {modelo && semLugar.length > 0 && <button onClick={() => void copiar()} disabled={busy} className="mt-3 px-1 py-2 text-left text-[15px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" data-testid="button-onb-same">Usar os mesmos de {modelo.preferredName || modelo.name} para todos</button>}
         {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
@@ -129,10 +129,10 @@ export function OnboardingFlow() {
       </section>}
 
       {step === 2 && <section className="mt-2 flex flex-1 flex-col">
-        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Conecte a van</h1>
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Conecte o transporte</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Digite o código de 6 letras que o motorista ou a empresa de transporte passou.</p>
         {kids.some(k => info[k.id]?.van) && <div className="group-ios mt-6">{kids.filter(k => info[k.id]?.van).map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3"><Face kid={k} size={42} /><span className="min-w-0 flex-1"><b className="block truncate text-[16px]">{k.preferredName || k.name}</b><small className="block truncate text-[14px] text-muted-foreground">Vai com {info[k.id].van!.driverName}</small></span><Check size={19} className="text-[#0f9a88]" /></div>)}</div>}
-        {semVan.length > 0 && <div className="mt-6"><input value={code} onChange={e => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError(''); }} maxLength={6} placeholder="K7M2QX" aria-label="Código da van" autoCapitalize="characters" autoComplete="off" className="w-full rounded-[20px] bg-foreground/[.06] px-4 py-4 text-center text-[26px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-onb-van" />
+        {semVan.length > 0 && <div className="mt-6"><input value={code} onChange={e => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError(''); }} maxLength={6} placeholder="K7M2QX" aria-label="Código do transporte" autoCapitalize="characters" autoComplete="off" className="w-full rounded-[20px] bg-foreground/[.06] px-4 py-4 text-center text-[26px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-onb-van" />
           <Button className="mt-3 w-full py-3.5 text-[16px]" variant="secondary" disabled={code.length !== 6 || busy} onClick={() => void conectar()} data-testid="button-onb-van">{busy ? 'Conectando…' : 'Conectar'}</Button>
           <p className="mt-4 text-[14.5px] leading-relaxed text-muted-foreground">Ainda não tem o código? Peça ao motorista. Ele fica no app dele, em Conta.</p></div>}
         {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="onb-van-error">{error}</p>}
@@ -163,7 +163,7 @@ export function OnboardingFlow() {
 
       {step === AVISOS && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Ative as notificações</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">A van saiu, está chegando, embarcou, desembarcou: chega na tela, mesmo com o app fechado.</p>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">O transporte saiu, está chegando, embarcou, desembarcou: chega na tela, mesmo com o app fechado.</p>
         <div className="group-ios mt-6"><AvisosRow /></div>
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={done} data-testid="button-onb-finish">Começar a usar o ELO <ChevronRight size={18} /></Button></div>
       </section>}

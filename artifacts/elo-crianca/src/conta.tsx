@@ -24,9 +24,9 @@ type User = { id: number; name: string; email: string; phone: string; role?: str
 export const VINCULOS = ['Mãe', 'Pai', 'Avó/Avô', 'Tutor(a)', 'Outro responsável'] as const;
 
 const TOPICS: { key: keyof Prefs; icon: React.ElementType; title: string; text: string }[] = [
-  { key: 'van', icon: Bus, title: 'A van saiu e está chegando', text: 'Quando o trajeto começa e uns 5 minutos antes de chegar.' },
+  { key: 'van', icon: Bus, title: 'O transporte saiu e está chegando', text: 'Quando o trajeto começa e uns 5 minutos antes de chegar.' },
   { key: 'band', icon: ScanLine, title: 'Embarque e desembarque', text: 'Cada leitura da pulseira, com o horário.' },
-  { key: 'missed', icon: CircleAlert, title: 'Não embarcou', text: 'A van passou pelo ponto e a pulseira não foi lida.' },
+  { key: 'missed', icon: CircleAlert, title: 'Não embarcou', text: 'O transporte passou pelo ponto e a pulseira não foi lida.' },
   { key: 'access', icon: FileText, title: 'Acessos e documentos', text: 'Quando alguém abre o que você liberou.' },
   { key: 'routine', icon: CalendarClock, title: 'Lembretes e rotina', text: 'Os lembretes que você criou.' },
 ];
@@ -44,7 +44,7 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
   const put = (s: EstadoAvisos) => { setState(s); onState?.(s); };
   useEffect(() => { estadoAvisos().then(put).catch(() => put('off')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const change = async (on: boolean) => { setBusy(true); setErro(''); try { put(await (on ? ligarAvisos() : desligarAvisos())); } catch (e) { setErro((e as Error).message); } finally { setBusy(false); } };
-  const text = busy ? 'Só um instante…' : state === 'on' ? 'Você recebe mesmo com o app fechado.' : state === 'off' ? 'Desligadas. Só avisamos se a criança ficar na van ou for encontrada, com o app aberto.'
+  const text = busy ? 'Só um instante…' : state === 'on' ? 'Você recebe mesmo com o app fechado.' : state === 'off' ? 'Desligadas. Só avisamos se a criança ficar no transporte ou for encontrada, com o app aberto.'
     : state === 'blocked' ? 'Bloqueadas no celular. Libere as notificações do ELO nos ajustes do aparelho.' : state === 'ios-install' ? 'No iPhone, toque em Compartilhar, depois em "Adicionar à Tela de Início", e abra o ELO pelo ícone.'
       : state === 'unsupported' ? 'Este navegador não recebe notificações. Abra o ELO no celular.' : '';
   return <div className="flex items-center gap-3.5 px-4 py-3.5" data-testid="row-avisos" data-state={state ?? ''}>

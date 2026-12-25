@@ -47,7 +47,7 @@ function Inner({ list, soVan = false, interactive = true, botoes = false, pad, o
       if (van?.lat != null && van.lng != null) {
         const id = `v${van.code}`; const on = !!van.locationAt && Date.now() - new Date(van.locationAt).getTime() < 60_000;
         const same = live.current.list.filter(x => x.van?.code === van.code);
-        if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>${van3d}`, gira: van.heading ?? rumoFinal((van.trail ?? []).map(([a, b]) => [b, a] as [number, number])) ?? 90 });
+        if (!want.has(id)) want.set(id, { at: [van.lng, van.lat], cls: `fam-van ${on ? 'live' : ''}`, kid: kid.id, label: `Transporte de ${same.map(x => kidName(x.kid)).join(' e ')}`, html: `<span class="fs">${same.map(x => face(x.kid)).join('')}</span><b>${esc(same.map(x => kidName(x.kid)).join(' e '))}</b>${van3d(van.tipo)}`, gira: van.heading ?? rumoFinal((van.trail ?? []).map(([a, b]) => [b, a] as [number, number])) ?? 90 });
       }
       for (const kind of ['home', 'school'] as const) { const p = places[kind]; if (p) want.set(`${kind}${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, { at: [p.lng, p.lat], cls: '', kid: kid.id, label: p.label, html: lugarNoMapa(kind) }); }
     }

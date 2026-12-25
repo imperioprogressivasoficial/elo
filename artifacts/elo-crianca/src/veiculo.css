@@ -1,0 +1,20 @@
+.vei { min-width: 0; border: 0; padding: 0; }
+.vei legend { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.vei > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.vei label { position: relative; display: grid; justify-items: center; align-content: end; gap: 6px; min-height: 92px; border-radius: 16px; background: color-mix(in srgb, currentColor 6%, transparent); padding: 12px 8px 10px; cursor: pointer; transition: box-shadow .18s, background .18s; }
+.vei label.on { box-shadow: inset 0 0 0 2.5px #04c6bf; background: color-mix(in srgb, #04c6bf 14%, transparent); }
+.vei input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
+.vei label:has(:focus-visible) { outline: 2.5px solid #04c6bf; outline-offset: 2px; }
+.vei img { width: 100%; max-width: 104px; height: 44px; object-fit: contain; }
+.vei b { font-size: 15px; font-weight: 650; }
+.vei:disabled { opacity: .6; }
+
+.qleva { display: flex; align-items: center; gap: 12px; margin-top: 14px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); padding-top: 14px; }
+.qleva-f { display: grid; width: 50px; height: 50px; flex-shrink: 0; place-items: center; border-radius: 17px; background: #0f8f80; object-fit: cover; font-size: 20px; font-weight: 700; color: #fff; }
+.qleva-t { min-width: 0; flex: 1; }
+.qleva-t > b { display: block; overflow: hidden; font-size: 16.5px; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.qleva-t > small { display: block; overflow: hidden; font-size: 14px; opacity: .72; text-overflow: ellipsis; white-space: nowrap; }
+.qleva-v { display: grid; flex-shrink: 0; justify-items: center; }
+.qleva-v > img { width: 96px; height: 40px; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(8, 28, 30, .28)); }
+/* Placa no formato brasileiro: faixa azul em cima. */
+.placa { margin-top: 4px; border-top: 5px solid #1a4fa3; border-radius: 5px; background: #fff; padding: 1px 8px 2px; font: 750 13.5px/1.25 Inter, sans-serif; letter-spacing: .05em; color: #0b1f1e; box-shadow: 0 0 0 1px rgba(11, 31, 30, .22); }

@@ -4,7 +4,9 @@
  * - /api/*, /vendas e qualquer outra coisa: direto na rede, nunca em cache.
  * Para forçar a troca do cache em todos os aparelhos, aumente a versão abaixo.
  */
-const VERSION = 'v4';
+importScripts('/cartao.js');
+
+const VERSION = 'v5';
 const SHELL_CACHE = `elo-shell-${VERSION}`;
 const ASSET_CACHE = `elo-assets-${VERSION}`;
 const SHELL_URL = '/';
@@ -90,18 +92,30 @@ self.addEventListener('push', (event) => {
   // App aberto na tela: ele busca o aviso na hora e toca o som próprio do ELO.
   const tell = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: 'elo-aviso', tag: data.tag })));
   // Aviso da viagem: foto da criança e botão para o mapa.
-  event.waitUntil(Promise.all([tell, foto(data.foto).then((icon) => self.registration.showNotification(title, {
+  // Cartão da viagem (Android): a barra grande que anda. É trocado no lugar, sem som, enquanto a van se move.
+  const vivo = data.vivo, silencio = Boolean(data.silencio);
+  const barra = vivo && self.eloCartao ? self.eloCartao.imagemDoAviso(vivo) : Promise.resolve('');
+  event.waitUntil(Promise.all([silencio ? null : tell, Promise.all([foto(data.foto), barra]).then(([icon, image]) => self.registration.showNotification(title, {
     body: data.body || '',
+    ...(image && { image }),
+    ...(silencio && { silent: true }),
     icon: icon || '/icon-192.png',
     badge: '/avisos/selo.png',
     actions: data.viagem ? [{ action: 'mapa', title: 'Ver no mapa' }] : undefined,
     tag: data.tag || undefined,
-    renotify: Boolean(data.tag),
+    renotify: Boolean(data.tag) && !silencio,
     // Chamada de vídeo: fica na tela até a pessoa tocar e vibra como ligação.
-    requireInteraction: String(data.url || '').startsWith('/chamada/'),
+    // O cartão da viagem fica na tela enquanto a van anda.
+    requireInteraction: String(data.url || '').startsWith('/chamada/') || Boolean(vivo && !vivo.fim),
     vibrate: String(data.url || '').startsWith('/chamada/') ? [600, 250, 600, 250, 600, 250, 600] : undefined,
-    data: { url: data.url || '/notificacoes' },
+    data: { url: data.url || '/notificacoes', vivo: vivo && !vivo.fim ? vivo.id : '' },
   }))]));
+});
+
+/* Arrastou o cartão da viagem para fora: ele não volta até a próxima. */
+self.addEventListener('notificationclose', (event) => {
+  const id = event.notification.data && event.notification.data.vivo; if (!id) return;
+  event.waitUntil(self.registration.pushManager.getSubscription().then((sub) => sub && fetch('/api/cartao/fechou', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, id }) })).catch(() => undefined));
 });
 
 self.addEventListener('notificationclick', (event) => {

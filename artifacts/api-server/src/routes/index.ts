@@ -30,6 +30,7 @@ import motoristaRouter from "./motorista";
 import identidadeRouter from "./identidade";
 import trajetosRouter from "./trajetos";
 import pontoRouter from "./ponto";
+import cartaoRouter from "./cartao";
 
 const router: IRouter = Router();
 
@@ -64,6 +65,7 @@ router.use(motoristaRouter);
 router.use(identidadeRouter);
 router.use(trajetosRouter);
 router.use(pontoRouter);
+router.use(cartaoRouter);
 router.use(storageRouter);
 
 export default router;

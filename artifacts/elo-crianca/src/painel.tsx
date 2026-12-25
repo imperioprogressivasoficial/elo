@@ -6,6 +6,7 @@ import { Logo } from '@/components/elo-ui';
 import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
 import { LerPulseira } from '@/ler-pulseira';
 import './motorista.css';
+import { EscolheVeiculo, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { Forgot } from '@/senha';
 import { Frota, TrocaVan } from '@/frota-trajetos';
@@ -172,7 +173,7 @@ function Students({ data, onOpen }: { data: Board; onOpen: (id: number) => void 
 
 function Vehicles({ data, reload }: { data: Board; reload: () => void }) {
   const mine = data.org.kind === 'empresa';
-  const [form, setForm] = useState<{ id?: number; driverName: string; driverPhone: string; plate: string; model: string; link?: string } | null>(null);
+  const [form, setForm] = useState<{ id?: number; driverName: string; driverPhone: string; plate: string; model: string; tipo: Veiculo; link?: string } | null>(null);
   const [access, setAccess] = useState<VanRow | null>(null);
   const [error, setError] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -180,13 +181,14 @@ function Vehicles({ data, reload }: { data: Board; reload: () => void }) {
     e.preventDefault(); if (!form || salvando) return; setError(''); setSalvando(true);
     try { await call(form.id ? `/painel/vans/${form.id}` : '/painel/vans', { method: form.id ? 'PATCH' : 'POST', body: JSON.stringify(form) }); setForm(null); reload(); } catch (err) { setError((err as Error).message); } finally { setSalvando(false); }
   };
-  const blank = { driverName: '', driverPhone: '', plate: '', model: '' };
+  const blank = { driverName: '', driverPhone: '', plate: '', model: '', tipo: 'van' as Veiculo };
   return <><Head title="Veículos" text={mine ? 'Cada motorista entra no celular dele pelo QR Code.' : 'Os transportes que levam os seus alunos.'}>{mine && <button className="pn-btn" onClick={() => { setError(''); setForm(blank); }} data-testid="button-new-van">Cadastrar veículo</button>}</Head>
     <div className="pn-list">{data.vans.map(v => <div key={v.id} className="pn-row flex-wrap" data-testid={`van-${v.id}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${v.live ? 'bg-[#1fbfa9] text-white' : 'bg-muted text-muted-foreground'}`}><Bus size={20} /></span><span className="tx"><b>{v.driverName}</b><small>{[arrival(v, !mine), v.plate, v.model, `${v.children} ${v.children === 1 ? 'aluno' : 'alunos'}`].filter(Boolean).join(' · ')}</small></span><span className={`pn-st ${v.live ? 'van' : ''}`}>{v.live ? `Em rota · ${v.onboard} a bordo` : 'Parado'}</span>
-      <span className="flex gap-2 max-sm:w-full">{v.driverPhone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" href={telHref(v.driverPhone)}>Ligar</a>}{mine && <><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => { setError(''); setForm({ id: v.id, driverName: v.driverName, driverPhone: v.driverPhone ?? '', plate: v.plate ?? '', model: v.model ?? '' }); }}>Editar</button><button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => setAccess(v)} data-testid={`access-${v.id}`}>QR Code</button></>}</span></div>)}
+      <span className="flex gap-2 max-sm:w-full">{v.driverPhone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" href={telHref(v.driverPhone)}>Ligar</a>}{mine && <><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => { setError(''); setForm({ id: v.id, driverName: v.driverName, driverPhone: v.driverPhone ?? '', plate: v.plate ?? '', model: v.model ?? '', tipo: v.tipo ?? 'van' }); }}>Editar</button><button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => setAccess(v)} data-testid={`access-${v.id}`}>QR Code</button></>}</span></div>)}
       {!data.vans.length && <Empty title={mine ? 'Nenhum veículo ainda' : 'Nenhum transporte ainda'} text={mine ? 'Cadastre a van ou o ônibus para gerar o acesso do motorista.' : 'Os veículos aparecem quando os alunos conectados usam um transporte com ELO.'} />}</div>
     {form && <Drawer label="Veículo" onClose={() => setForm(null)}><h2 className="mb-4 text-[22px] font-bold">{form.id ? 'Editar veículo' : 'Cadastrar veículo'}</h2><form className="grid gap-3" onSubmit={save}>
       {([['driverName', 'Nome do motorista', true], ['driverPhone', 'Celular do motorista', false], ['plate', 'Placa', false], ['model', 'Modelo', false]] as const).map(([k, label, req]) => <label key={k}><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" required={req && !form.link} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} data-testid={`van-${k}`} /></label>)}
+      <EscolheVeiculo valor={form.tipo} onMuda={tipo => setForm({ ...form, tipo })} />
       {!form.id && <details className="text-[14.5px]"><summary className="cursor-pointer font-semibold">O veículo já usa o ELO</summary><label className="mt-3 block"><span className="mb-1.5 block text-[13.5px] text-muted-foreground">Cole o link do motorista. As crianças continuam conectadas.</span><input className="pn-in w-full" value={form.link ?? ''} onChange={e => setForm({ ...form, link: e.target.value })} data-testid="van-link" /></label></details>}
       {error && <p className="pn-err" role="alert">{error}</p>}<div className="mt-2 flex gap-2"><button className="pn-btn flex-1" disabled={salvando} data-testid="van-save">{salvando ? 'Salvando…' : 'Salvar'}</button><button type="button" className="pn-btn alt" onClick={() => setForm(null)}>Cancelar</button></div></form></Drawer>}
     {access && <Access van={access} onClose={() => setAccess(null)} />}</>;

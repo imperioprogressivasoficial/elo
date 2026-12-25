@@ -1,3 +1,4 @@
+import { veiculoDe } from "../lib/veiculo";
 import { Router, type IRouter } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { childrenTable, db, orgsTable, vanHelpersTable, vansTable } from "@workspace/db";
@@ -8,7 +9,7 @@ import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
 import { pontosDoQuadro } from "../lib/pontos";
-import { ensinaPrevisao, type Previsao } from "../lib/previsao";
+import { ensinaMudanca, ensinaPrevisao, type Previsao } from "../lib/previsao";
 import { soRua } from "../lib/rua";
 import { trafego, type Trafego } from "../lib/trafego";
 import { comTrajeto, escolaDe, vaiAgora, type VanViva } from "../lib/trajetos";
@@ -227,6 +228,7 @@ const shift = (key: string) => { let h = 7; for (const c of key) h = (h * 31 + c
 function mede(p: Plan) { const line = linha(p), acc = [0]; for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + meters(line[i - 1], line[i])); return { line, acc }; }
 type AoVivo = { plan: Plan; agora: Trafego | null; line: Point[]; acc: number[]; pos: { m: number; off: number } | null };
 const calculando = new Map<number, Promise<AoVivo>>();
+ensinaMudanca((id) => { const p = plans.get(id); if (p) p.at = Math.min(p.at, Date.now() - 95_000); });
 /** A rota que o motorista está seguindo, com a van no lugar de agora. Calcula de novo quando fica velha ou quando a van sai do caminho. */
 async function rotaViva(van: Van, validade: number): Promise<AoVivo> {
   const at: Point = [van.lat!, van.lng!], { ida } = sentidoDe(van), hit = plans.get(van.id);
@@ -262,11 +264,12 @@ function marcos({ plan, agora, acc }: Pick<AoVivo, "plan" | "agora" | "acc">) {
 ensinaPrevisao(async (van) => {
   const out = new Map<number, Previsao>(); if (van.lat == null || van.lng == null) return out;
   const viva = await rotaViva(van, 4 * 60_000); if (!viva.plan.route || !viva.pos) return out;
-  const { marks, quando } = marcos(viva), here = viva.pos.m, hereT = quando(here);
+  const { marks, quando } = marcos(viva), here = viva.pos.m, hereT = quando(here), falta = (x: (typeof marks)[number]) => { const antes = marks.filter((y) => y.i < x.i && y.m > here + 25).length; return Math.max(0, Math.round(x.t - hereT + antes * STOP_SECONDS)); };
+  const total = viva.plan.feitas + marks.length, fim = marks.length ? falta(marks.at(-1)!) : 0;
   for (const x of marks) for (const k of x.s.kids) {
     if (out.has(k.id)) continue; // vale a primeira parada da criança: buscar vem antes de deixar
     const antes = marks.filter((y) => y.i < x.i && y.m > here + 25).length;
-    out.set(k.id, { antes, segundos: Math.max(0, Math.round(x.t - hereT + antes * STOP_SECONDS)), vez: viva.plan.feitas + x.i + 1 });
+    out.set(k.id, { antes, segundos: falta(x), vez: viva.plan.feitas + x.i + 1, parada: x.s.label, escola: x.s.kind === "school", total, fim });
   }
   return out;
 });
@@ -376,7 +379,7 @@ router.get("/cracha/:badge", async (req, res): Promise<void> => {
   const van = await byBadge(req.params.badge);
   if (!van) { res.status(404).json({ error: "Crachá não encontrado" }); return; }
   const [org] = van.orgId ? await db.select().from(orgsTable).where(eq(orgsTable.id, van.orgId)) : [];
-  res.json({ badge: van.badgeCode, verified: !!van.verifiedAt, driverName: van.driverName, photoUrl: driverPhotoUrl(van), plate: van.plate, model: van.model, company: org?.name ?? null, since: van.createdAt, active: org ? org.active : true, demo: van.isDemo, url: `${siteOrigin(req)}/cracha/${van.badgeCode}` });
+  res.json({ badge: van.badgeCode, verified: !!van.verifiedAt, driverName: van.driverName, photoUrl: driverPhotoUrl(van), plate: van.plate, model: van.model, tipo: van.tipo, company: org?.name ?? null, since: van.createdAt, active: org ? org.active : true, demo: van.isDemo, url: `${siteOrigin(req)}/cracha/${van.badgeCode}` });
 });
 router.get("/cracha/:badge/foto", async (req, res): Promise<void> => {
   const van = await byBadge(req.params.badge);
@@ -411,6 +414,7 @@ router.put("/driver/:code/dados", async (req, res): Promise<void> => {
     if (req.body?.driverName !== undefined) { const v = clean(req.body.driverName, 80); if (v.length < 3) { res.status(400).json({ error: "Informe o nome do motorista." }); return; } set.driverName = v; }
     if (req.body?.plate !== undefined) set.plate = clean(req.body.plate, 10).toUpperCase() || null;
     if (req.body?.model !== undefined) set.model = clean(req.body.model, 60) || null;
+    const tipo = veiculoDe(req.body?.tipo); if (tipo) set.tipo = tipo;
   }
   if (muda(van, set)) set.verifiedAt = null;
   if (Object.keys(set).length) await db.update(vansTable).set(set).where(eq(vansTable.id, van.id));

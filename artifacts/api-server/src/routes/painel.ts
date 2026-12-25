@@ -1,3 +1,4 @@
+import { veiculoDe } from "../lib/veiculo";
 import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
@@ -201,7 +202,7 @@ function readVan(b: Record<string, unknown>) {
   const driverName = clean(b.driverName, 80), driverPhone = digits(b.driverPhone);
   if (driverName.length < 3) return { error: "Informe o nome do motorista." };
   if (driverPhone && driverPhone.length < 10) return { error: "Informe o celular do motorista com DDD." };
-  return { values: { driverName, driverPhone: driverPhone || null, plate: clean(b.plate, 10).toUpperCase() || null, model: clean(b.model, 60) || null } };
+  return { values: { driverName, driverPhone: driverPhone || null, plate: clean(b.plate, 10).toUpperCase() || null, model: clean(b.model, 60) || null, ...(veiculoDe(b.tipo) && { tipo: veiculoDe(b.tipo) }) } };
 }
 
 router.post("/painel/vans", async (req, res): Promise<void> => {

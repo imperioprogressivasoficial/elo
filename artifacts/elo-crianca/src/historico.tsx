@@ -8,6 +8,7 @@ import { useAtiva } from '@/ativa';
 import { doTransporte } from '@/foco';
 import { FolhaData, FolhaEscolha, type Dias } from '@/folha';
 import { LogBook } from '@/ocorrencias';
+import type { Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { api, bahiaToday, Face, kidName, type Kid, type Routine } from '@/trajeto';
 import { Estrelas, nomeViagem, type Marcas } from '@/viagem';
@@ -25,21 +26,21 @@ export function emViagens(kid: Kid, itens: Routine[]): Viagem[] {
 }
 const MES = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
 const data = (d: string) => new Date(`${d}T12:00:00Z`);
-const situacao = (v: Viagem) => (v.subiu && v.desceu ? { t: 'Concluída', c: 'ok' } : v.subiu ? (v.dia === bahiaToday() ? { t: 'Na van agora', c: 'van' } : { t: 'Sem leitura na saída', c: 'falta' }) : { t: 'Sem leitura na entrada', c: 'falta' });
+const situacao = (v: Viagem) => (v.subiu && v.desceu ? { t: 'Concluída', c: 'ok' } : v.subiu ? (v.dia === bahiaToday() ? { t: 'A bordo agora', c: 'van' } : { t: 'Sem leitura na saída', c: 'falta' }) : { t: 'Sem leitura na entrada', c: 'falta' });
 
 const hora = (v: Viagem) => v.subiu?.time ?? v.desceu?.time ?? '';
 /** O dia ao lado e o cartão com a van. Tocar em qualquer parte abre as informações da viagem. */
-function Cartao({ v, nota }: { v: Viagem; nota?: number }) {
+function Cartao({ v, nota, tipo }: { v: Viagem; nota?: number; tipo?: Veiculo }) {
   const s = situacao(v), qc = useQueryClient(), id = v.leituras[0].id;
   return <div className="his" data-testid={`viagem-${v.id}`}>
     <div className="his-d"><small>{MES.format(data(v.dia)).replace('.', '')}.</small><b>{data(v.dia).getUTCDate()}</b></div>
     <Link href={`/rotina/viagem/${id}`} className="his-c" onPointerDown={() => void qc.prefetchQuery({ queryKey: ['viagem', id], queryFn: () => api(`/viagens/${id}`), staleTime: 10_000 })}>
-      <span className="flex gap-4"><span className="his-f"><img src="/objetos/van.webp" alt="" loading="lazy" /><Face kid={v.kid} size={32} /></span>
+      <span className="flex gap-4"><span className="his-f"><img src={`/objetos/${tipo ?? 'van'}.webp`} alt="" loading="lazy" /><Face kid={v.kid} size={32} /></span>
         <span className="hist-t min-w-0 flex-1 self-center"><small className="block truncate text-[15px] tabular-nums text-foreground/75">{kidName(v.kid)} • {hora(v)}</small><b className="block text-[18.5px] leading-tight tracking-[-.025em]">{nomeViagem(v.sentido)}</b><small className="mt-1 flex items-center gap-2 text-[15px] text-foreground/75"><i className={`ponto ${s.c}`} /><span className="truncate">{s.t}</span></small></span></span>
       <span className="mt-3.5 flex items-center gap-3"><span className="pil">Abrir<ArrowRight size={17} /></span>{nota && <Estrelas n={nota} />}</span>
     </Link></div>;
 }
-const OPCOES: [string, string][] = [['tudo', 'Todas as viagens'], ['ida', 'Só ida'], ['volta', 'Só volta'], ['recados', 'Recados da van']];
+const OPCOES: [string, string][] = [['tudo', 'Todas as viagens'], ['ida', 'Só ida'], ['volta', 'Só volta'], ['recados', 'Recados do motorista']];
 const curta = (d: string) => `${data(d).getUTCDate()} de ${MES.format(data(d)).replace('.', '')}`;
 const Chip = ({ on, onClick, children, test }: { on: boolean; onClick: () => void; children: React.ReactNode; test: string }) => <button type="button" className={`chip ${on ? 'on' : ''}`} onClick={() => { tocar('toque'); onClick(); }} aria-haspopup="dialog" data-testid={test}>{children}<ChevronDown size={16} /></button>;
 
@@ -59,7 +60,7 @@ export function HistoricoPage({ recados = false }: { recados?: boolean }) {
   const vistas = naLista.filter(v => ocultas.has(v.leituras[0].id) === verOcultas), escondidas = naLista.filter(v => ocultas.has(v.leituras[0].id)).length;
   const marcados = useMemo(() => new Set(viagens.filter(v => !ocultas.has(v.leituras[0].id)).map(v => v.dia)), [viagens, ocultas]);
   const [max, setMax] = useState(30), hoje = bahiaToday(), filtro = quem !== 'todos' || op !== 'tudo' || !!dias, na = vistas.slice(0, max);
-  const grupo = (titulo: string, itens: Viagem[]) => itens.length > 0 && <section className="mb-7"><h2 className="mb-3.5 text-[20px] font-bold tracking-[-.03em]">{titulo}</h2>{itens.map(v => <Cartao key={v.id} v={v} nota={marcas?.notas[v.leituras[0].id]} />)}</section>;
+  const grupo = (titulo: string, itens: Viagem[]) => itens.length > 0 && <section className="mb-7"><h2 className="mb-3.5 text-[20px] font-bold tracking-[-.03em]">{titulo}</h2>{itens.map(v => <Cartao key={v.id} v={v} nota={marcas?.notas[v.leituras[0].id]} tipo={marcas?.veiculos?.[v.leituras[0].id]} />)}</section>;
   return <div className="max-w-2xl" data-testid="historico"><h1 className="mb-5 text-[30px] font-bold leading-none tracking-[-.04em]">Histórico</h1>
     <div className="chips mb-7">
       {op !== 'recados' && kids.length > 1 && <Chip on={quem !== 'todos'} onClick={() => setFolha('crianca')} test="hist-crianca">{quem === 'todos' ? 'Criança' : kidName(kids.find(k => String(k.id) === quem))}</Chip>}

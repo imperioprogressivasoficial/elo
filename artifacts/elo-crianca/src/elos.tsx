@@ -4,7 +4,7 @@ import '@/elos.css';
 
 /** Os dois anéis da logo do ELO: casa de um lado, escola do outro e o rosto da criança onde ela está. */
 export type Lado = 'casa' | 'van' | 'escola';
-export function Elos({ kid, onde, feito = '', falta = '', casa, escola, tamanho = 54, parado = false }: { kid?: Kid; onde: Lado | null; /** Lado já percorrido. */ feito?: '' | 'casa' | 'escola' | 'tudo'; /** Lado sem leitura. */ falta?: '' | 'casa' | 'escola'; casa?: React.ReactNode; escola?: React.ReactNode; tamanho?: number; /** Só mostra a ligação, sem dizer que a criança está na van agora. */ parado?: boolean }) {
+export function Elos({ kid, onde, feito = '', falta = '', casa, escola, tamanho = 54, parado = false }: { kid?: Kid; onde: Lado | null; /** Lado já percorrido. */ feito?: '' | 'casa' | 'escola' | 'tudo'; /** Lado sem leitura. */ falta?: '' | 'casa' | 'escola'; casa?: React.ReactNode; escola?: React.ReactNode; tamanho?: number; /** Só mostra a ligação, sem dizer que a criança está no transporte agora. */ parado?: boolean }) {
   const cor = (l: 'casa' | 'escola') => (falta === l ? 'falta' : feito === 'tudo' || feito === l ? 'on' : '');
   return <div className="elos" data-onde={onde ?? ''}>
     <div className="elos-d"><svg viewBox="0 0 320 96" fill="none" aria-hidden="true">

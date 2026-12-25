@@ -42,6 +42,27 @@ export const pushSubscriptionsTable = pgTable("elo_push_subscriptions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Celular com o app da loja (não o navegador). Recebe o cartão da viagem na tela bloqueada.
+ * tipo: android · ios (avisos comuns) · ios-inicio (abre o cartão com o app fechado) · ios-viagem (atualiza um cartão que está aberto).
+ */
+export const aparelhosTable = pgTable("elo_aparelhos", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
+  vanId: integer("van_id").references((): AnyPgColumn => vansTable.id, { onDelete: "cascade" }),
+  app: text("app").notNull(),
+  tipo: text("tipo").notNull(),
+  token: text("token").notNull().unique(),
+  /** O app usa este segredo para mandar o token do cartão mesmo com a tela fechada. */
+  segredo: text("segredo").notNull(),
+  cartao: text("cartao"),
+  /** App instalado pelo Xcode ou TestFlight interno usa o servidor de testes da Apple. */
+  teste: boolean("teste").notNull().default(false),
+  /** Inscrição do navegador do mesmo celular: ali o cartão nativo já aparece, então o do navegador não vai. */
+  endpoint: text("endpoint"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Configurações do servidor guardadas no banco (ex.: chaves VAPID geradas no primeiro uso). */
 export const settingsTable = pgTable("elo_settings", {
   key: text("key").primaryKey(),
@@ -116,6 +137,8 @@ export const vansTable = pgTable("elo_vans", {
   driverPhone: text("driver_phone"),
   plate: text("plate"),
   model: text("model"),
+  /** Van, carro ou ônibus: muda o desenho no mapa e no cartão da viagem e os textos dos avisos. */
+  tipo: text("tipo").$type<"van" | "carro" | "onibus">().notNull().default("van"),
   /** Empresa dona do veículo (frota). */
   orgId: integer("org_id").references(() => orgsTable.id, { onDelete: "set null" }),
   /** Chave do celular do motorista. O código da van os pais também têm; ficha, telefone e documentos exigem esta chave. */

@@ -19,13 +19,14 @@ import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 
 import { Selo } from '@/selo';
+import { QuemLeva, type Veiculo } from '@/veiculo';
 
-export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; verified?: boolean; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
+export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; plate?: string | null; model?: string | null; verified?: boolean; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
 export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string };
 export type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
 export type Place = { lat: number; lng: number; label: string };
 export type Places = { home: Place | null; school: Place | null };
-export type TripRoute = { kind: 'plan' | 'live'; to: 'home' | 'school'; pickup?: boolean; coords: [number, number][]; distance: number; /** Trechos engarrafados, em rosa. */ lento?: [number, number][][] };
+export type TripRoute = { kind: 'plan' | 'live'; to: 'home' | 'school'; pickup?: boolean; coords: [number, number][]; distance: number; /** Trechos engarrafados, em rosa. */ lento?: [number, number][][]; /** Metros que faltam, quando a criança é a próxima parada. */ perto?: number };
 type MapState = { van: Van | null; kid?: Kid; places?: Places; route?: TripRoute | null; stops?: Parada[] };
 
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) || '';
@@ -279,7 +280,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   const pinOn = { home: false, school: false };
   let stopMarks: { remove: () => void }[] = []; let stopKey = '';
   const node = document.createElement('div');
-  node.className = 'm3-carro';
+  node.className = 'm3-carro'; const falta = document.createElement('span'); falta.className = 'm3-falta';
   const marker = new ml.Marker({ element: node, anchor: 'center' });
   let added = false; let follow = true; let html = '';
   let cur: LL | null = null; let raf = 0; let tracado = 0, camera = 0;
@@ -362,8 +363,9 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       if (agora && (!coords.length || meters(coords[coords.length - 1], agora) > 4)) coords.push(agora);
       if (!coords.length) { if (first) { view(0); first = false; } else if (follow) view(1200); return; }
       const end = coords[coords.length - 1];
-      const face = `${van3d}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
+      const face = `${van3d(van?.tipo)}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
       if (face !== html) { node.innerHTML = face; html = face; if (!Number.isFinite(graus)) graus = rumoFinal(coords) ?? van?.heading ?? 90; viraJa(); }
+      falta.textContent = next?.perto ? (next.perto < 1000 ? `${Math.max(10, Math.round(next.perto / 10) * 10)} m` : kmText(next.perto)) : ''; if (falta.parentNode !== node) node.appendChild(falta);
       if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
       if (cur && meters(cur, end) > 0.5) glide(coords); else draw(coords);
       // A câmera acompanha em movimentos longos; quem anda a cada segundo é a van.
@@ -552,6 +554,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
+  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} modelo={van.model} placa={van.plate}>{van.verified && <Selo />}</QuemLeva>;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
     <LiveMap van={van ?? null} kid={kid} places={places} route={absent ? null : desenho ?? route} stops={absent ? undefined : rota?.stops} inset={inset} onAway={setAway} controls={controls} />
 
@@ -585,21 +588,18 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{kmh ? `${kmh} km/h` : 'parado agora'} · {van.driverName}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'} · {van.driverName}</span>}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{kmh ? `${kmh} km/h` : 'parado agora'}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'}</span>}</p>
           </div>
         </div>
-        {!absent && rota?.stops.length ? <LinhaRota rota={rota} kid={kid} /> : !absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
+        {/* Antes de a criança subir, a placa e o motorista vêm primeiro. Depois, o caminho. */}{!onboard && quem}
+        {!absent && rota?.stops.length ? <LinhaRota rota={rota} kid={kid} tipo={van.tipo} /> : !absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
+        {onboard && quem}
         <div className="mt-3 flex items-center gap-2 overflow-x-auto text-[13.5px] font-semibold [scrollbar-width:none]">
           {childId !== null && !onboard && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
         </div>
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
-        <button onClick={() => setOpen(v => !v)} className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-foreground/10 pt-2 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Motorista e leituras de hoje</span><span className="flex items-center gap-1 text-muted-foreground">{events.length}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
+        <button onClick={() => setOpen(v => !v)} className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-foreground/10 pt-2 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Leituras de hoje</span><span className="flex items-center gap-1 text-muted-foreground">{events.length}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
         {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto lg:max-h-none">
-        <div className="flex items-center gap-3 rounded-[18px] bg-foreground/[.045] p-2.5 pr-3.5" data-testid="card-driver">
-          {van.driverPhotoUrl ? <img src={photoSrc(van.driverPhotoUrl)} alt="" className="driver-ph" /> : <span className="driver-ph grid place-items-center bg-foreground text-[17px] font-bold text-background">{van.driverName.slice(0, 1).toUpperCase()}</span>}
-          <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold leading-tight">{van.driverName}</p>{van.verified ? <Selo /> : <p className="truncate text-[13px] text-muted-foreground">Código {van.code}</p>}</div>
-          <span className="flex items-center gap-1.5 shrink-0 rounded-full bg-card px-2.5 py-1.5 text-[12px] font-semibold text-foreground/75 shadow-[0_1px_2px_rgba(11,31,30,.08)]"><IconBand size={15} strokeWidth={2} />Pulseira ativa</span>
-        </div>
           <NotaParadas rota={rota} />{where && <div className="grid grid-cols-2 gap-2">
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[15px] font-semibold text-background" href={`https://www.google.com/maps/search/?api=1&query=${where}`} target="_blank" rel="noreferrer" data-testid="link-google-maps"><Navigation size={16} />Google Maps</a>
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground/[.07] py-3.5 text-[15px] font-semibold" href={`https://maps.apple.com/?ll=${where}&q=${encodeURIComponent('Transporte de ' + name)}`} target="_blank" rel="noreferrer" data-testid="link-apple-maps"><Navigation size={16} />Apple Maps</a>

@@ -21,7 +21,7 @@
 .rp .mine .rp-h b { font-weight: 700; color: #0a7568; } .dark .rp .mine .rp-h b { color: #6fe0d1; }
 .rp-v { display: block; width: 100%; min-height: 36px; margin-top: 2px; border-top: 1px solid hsl(var(--foreground) / .08); padding-top: 4px; font-size: 13px; font-weight: 600; color: #0a7568; } .dark .rp-v { color: #6fe0d1; }
 /* No celular a folha nunca toma o mapa inteiro: o que passar, rola dentro dela. */
-@media (max-width: 1023px) { .map-stage .sheet { max-height: calc(100dvh - 210px); overflow-y: auto; scrollbar-width: none; } } @media (max-width: 1023px) and (max-height: 640px) { .map-stage .sheet { max-height: calc(100dvh - 150px); } }
+@media (max-width: 1023px) { .map-stage .sheet { max-height: min(calc(100dvh - 210px), 62dvh); overflow-y: auto; scrollbar-width: none; } } @media (max-width: 1023px) and (max-height: 640px) { .map-stage .sheet { max-height: calc(100dvh - 150px); } }
 .rp-n { font-size: 12.5px; line-height: 1.45; color: hsl(var(--foreground) / .66); }
 @keyframes rp-pulso { 70% { box-shadow: 0 0 0 10px #12b5a200; } 100% { box-shadow: 0 0 0 0 #12b5a200; } }
 .stop-ml { display: grid; width: 23px; height: 23px; place-items: center; border: 4px solid #0b1f1e; border-radius: 50%; background: #fff; font: 700 12px/1 Inter, sans-serif; color: #0b1f1e; box-shadow: 0 4px 12px -3px rgba(11, 31, 30, .5); }

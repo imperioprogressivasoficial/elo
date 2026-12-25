@@ -1,3 +1,4 @@
+import { falaVeiculo } from "../lib/veiculo";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childDocumentsTable, childrenTable, db, routinesTable, tripMarksTable, tripRequestsTable, usersTable, vanLogTable, vansTable } from "@workspace/db";
@@ -49,7 +50,7 @@ function directions(kids: Kid[], rows: Read[]) {
   });
   return out;
 }
-const readCols = { id: routinesTable.id, childId: routinesTable.childId, date: routinesTable.date, time: routinesTable.time, title: routinesTable.title, lat: routinesTable.lat, lng: routinesTable.lng };
+const readCols = { id: routinesTable.id, childId: routinesTable.childId, date: routinesTable.date, time: routinesTable.time, title: routinesTable.title, lat: routinesTable.lat, lng: routinesTable.lng, vanId: routinesTable.vanId };
 
 /** Viagens que a pessoa ocultou, as notas que deu e o sentido de cada uma, para a lista. */
 router.get("/viagens", async (req, res): Promise<void> => {
@@ -57,7 +58,11 @@ router.get("/viagens", async (req, res): Promise<void> => {
   const rows = await db.select({ id: tripMarksTable.routineId, stars: tripMarksTable.stars, hidden: tripMarksTable.hidden }).from(tripMarksTable).where(eq(tripMarksTable.userId, userId));
   const kids = await withSchool(await db.select().from(childrenTable).where(eq(childrenTable.familyId, await familyOwnerId(userId))));
   const reads = kids.length ? await db.select(readCols).from(routinesTable).where(and(inArray(routinesTable.childId, kids.map((k) => k.id)), eq(routinesTable.category, "transport"))) : [];
-  res.json({ sentidos: directions(kids, reads), ocultas: rows.filter((r) => r.hidden).map((r) => r.id), notas: Object.fromEntries(rows.filter((r) => r.stars).map((r) => [r.id, r.stars])) });
+  // O desenho da lista segue o veículo de cada viagem; leitura antiga, sem veículo guardado, usa o de hoje.
+  const daVez = new Map(kids.map((k) => [k.id, k.vanId])), usados = [...new Set([...reads.map((r) => r.vanId), ...daVez.values()].filter((id): id is number => id != null))];
+  const tipos = new Map(usados.length ? (await db.select({ id: vansTable.id, tipo: vansTable.tipo }).from(vansTable).where(inArray(vansTable.id, usados))).filter((v) => v.tipo !== "van").map((v) => [v.id, v.tipo]) : []);
+  const veiculos = Object.fromEntries(reads.flatMap((r) => { const t = tipos.get((r.vanId ?? daVez.get(r.childId)) ?? 0); return t ? [[r.id, t]] : []; }));
+  res.json({ veiculos, sentidos: directions(kids, reads), ocultas: rows.filter((r) => r.hidden).map((r) => r.id), notas: Object.fromEntries(rows.filter((r) => r.stars).map((r) => [r.id, r.stars])) });
 });
 
 router.get("/viagens/:id", async (req, res): Promise<void> => {
@@ -81,7 +86,7 @@ router.get("/viagens/:id", async (req, res): Promise<void> => {
   const read = (r: typeof start) => ({ id: r.id, title: r.title, time: r.time, how: r.description === "Registrado pelo motorista" ? "botao" : "pulseira", byName: r.byName, lat: r.lat, lng: r.lng });
   res.json({
     id: start.id, childId: kid.id, date: start.date, sentido: directions([placed], day)[start.id] ?? (start.time < "12:00" ? "ida" : "volta"), leituras: [read(start), ...(end ? [read(end)] : [])], path: end?.path ?? null,
-    van: same ? { driverName: same.driverName, driverPhotoUrl: driverPhotoUrl(same), model: same.model, plate: same.plate } : null,
+    van: same ? { driverName: same.driverName, driverPhotoUrl: driverPhotoUrl(same), model: same.model, plate: same.plate, tipo: same.tipo } : null,
     casa: place(placed.homeLat, placed.homeLng, placed.homeLabel, "Casa"), escola: place(placed.schoolLat, placed.schoolLng, placed.schoolLabel, "Escola"),
     estrelas: mark?.stars ?? null, oculta: mark?.hidden ?? false,
     ocorrencias: logs.filter((l) => l.createdAt <= to).map((l) => ({ id: l.id, label: KINDS[l.kind as keyof typeof KINDS]?.label ?? "Ocorrência", note: l.note, time: brTime(l.createdAt).time })),
@@ -109,7 +114,7 @@ router.post("/viagens/:id/pedido", async (req, res): Promise<void> => {
   if (!t) { res.status(404).json({ error: "Viagem não encontrada" }); return; }
   const kind = req.body?.kind, note = clean(req.body?.note, 500), vanId = t.start.vanId ?? t.end?.vanId ?? t.kid.vanId;
   if (kind !== "objeto" && kind !== "seguranca") { res.status(400).json({ error: "Pedido inválido" }); return; }
-  if (note.length < 3) { res.status(400).json({ error: kind === "objeto" ? "Diga o que ficou na van" : "Conte o que aconteceu" }); return; }
+  if (note.length < 3) { res.status(400).json({ error: kind === "objeto" ? "Diga o que ficou no transporte" : "Conte o que aconteceu" }); return; }
   if (kind === "objeto" && !vanId) { res.status(400).json({ error: "Esta viagem não tem um transporte conectado" }); return; }
   if (!allowed(`viagem:${userId}`, 12, 60 * 60_000)) { res.status(429).json({ error: "Muitos pedidos seguidos. Aguarde alguns minutos." }); return; }
   const me = await getUser(userId);
@@ -136,7 +141,7 @@ router.post("/driver/:code/pedidos/:id", async (req, res): Promise<void> => {
   const [kid] = await db.select().from(childrenTable).where(eq(childrenTable.id, row.childId));
   // Achou: o objeto entra na lista do motorista e a família escolhe como quer receber.
   const [log] = achou && kid ? await db.insert(vanLogTable).values({ vanId: van.id, childId: kid.id, kind: "objeto", note: row.note, driverName: by }).returning() : [];
-  if (kid) await addNotification(kid.familyId, achou ? "O motorista achou o objeto" : "O objeto não está na van", achou ? `${by} achou: ${row.note}. Diga como quer receber.` : `${by} procurou e não achou: ${row.note}.`, "van", `pedido-${row.id}`, log ? `/esquecido/${log.id}` : row.routineId ? `/rotina/viagem/${row.routineId}` : "/rotina");
+  if (kid) await addNotification(kid.familyId, achou ? "O motorista achou o objeto" : `O objeto não está ${falaVeiculo(van).no}`, achou ? `${by} achou: ${row.note}. Diga como quer receber.` : `${by} procurou e não achou: ${row.note}.`, "van", `pedido-${row.id}`, log ? `/esquecido/${log.id}` : row.routineId ? `/rotina/viagem/${row.routineId}` : "/rotina");
   res.json({ ok: true });
 });
 

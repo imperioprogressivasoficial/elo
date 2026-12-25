@@ -1,4 +1,5 @@
 import { desliza, lugarNoMapa, paraVan, ritmo, rostos3d, van3d } from '@/mapa3d';
+import type { Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
@@ -68,7 +69,7 @@ function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
 
 let pulados: { code: string; way: string; t: number; ids: number[] } = { code: '', way: '', t: 0, ids: [] };
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
-export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose }: { code: string; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
+export default function RotaPage({ code, tipo, trajeto = null, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose } : { code: string; tipo?: Veiculo; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState(''), [falhas, setFalhas] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -126,7 +127,7 @@ export default function RotaPage({ code, trajeto = null, badge, way, onWay, fix,
   }, []);
   const place = useCallback((point: LL, heading: number, ms: number) => {
     const m = map.current, ml = lib.current; if (!m || !ml) return;
-    if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; el.innerHTML = van3d + aBordo.current; car.current = new ml.Marker({ element: el }).setLngLat([point[1], point[0]]).addTo(m); }
+    if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; el.innerHTML = van3d(tipo) + aBordo.current; car.current = new ml.Marker({ element: el }).setLngLat([point[1], point[0]]).addTo(m); }
     desliza(car.current, [point[1], point[0]], heading, ms, () => m.getBearing());
     if (live.current.free) return;
     const h = m.getContainer().clientHeight;

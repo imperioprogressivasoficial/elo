@@ -1,3 +1,4 @@
+import { falaVeiculo } from "../lib/veiculo";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childrenTable, db, vanLogTable, vansTable } from "@workspace/db";
@@ -15,7 +16,7 @@ const router: IRouter = Router();
 /** Tipos de ocorrência. `alert`: chega sempre (não dá para desligar). `van`: pode valer para a van toda. */
 export const KINDS = {
   atraso: { label: "Atraso no trajeto", van: true, alert: false },
-  objeto: { label: "Esqueceu um objeto na van", van: true, alert: false },
+  objeto: { label: "Esqueceu um objeto", van: true, alert: false },
   comportamento: { label: "Comportamento", van: false, alert: false },
   saude: { label: "Passou mal ou se machucou", van: false, alert: true },
   veiculo: { label: "Problema no veículo", van: true, alert: false },
@@ -125,7 +126,7 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   const kids = ids.length ? await db.select().from(childrenTable).where(and(inArray(childrenTable.id, ids), eq(childrenTable.vanId, van.id))) : [];
   if (ids.length && kids.length !== ids.length) { res.status(404).json({ error: "Criança não vinculada a esta van" }); return; }
   if (!kids.length && !KINDS[kind].van) { res.status(400).json({ error: "Escolha a criança" }); return; }
-  if (kind === "objeto" && note.length < 3) { res.status(400).json({ error: "Diga o que ficou na van" }); return; }
+  if (kind === "objeto" && note.length < 3) { res.status(400).json({ error: `Diga o que ficou ${falaVeiculo(van).no}` }); return; }
   if (kind === "outro" && note.length < 3) { res.status(400).json({ error: "Escreva o que aconteceu" }); return; }
   if (!allowed(`vanlog:${van.id}`, 30, 60 * 60_000)) { res.status(429).json({ error: "Muitas ocorrências seguidas. Aguarde alguns minutos." }); return; }
 
@@ -147,8 +148,8 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
     // Com dono, só a família dele. Sem dono, todas as famílias da van veem a foto e uma delas diz que é do filho.
     for (const row of rows) {
       const kid = kids.find((k) => k.id === row.childId);
-      if (kid) await addNotification(kid.familyId, `${nameOf(kid)} esqueceu algo na van`, `${base.driverName} achou: ${note}. Diga como quer receber.`, "van", `vanlog-${row.id}`, FOUND(row.id));
-      else for (const familyId of await vanFamilies(van.id)) await addNotification(familyId, "Esqueceram algo na van", `${base.driverName} achou: ${note}. Veja se é do seu filho.`, "van", `vanlog-${row.id}`, FOUND(row.id));
+      if (kid) await addNotification(kid.familyId, `${nameOf(kid)} esqueceu algo ${falaVeiculo(van).no}`, `${base.driverName} achou: ${note}. Diga como quer receber.`, "van", `vanlog-${row.id}`, FOUND(row.id));
+      else for (const familyId of await vanFamilies(van.id)) await addNotification(familyId, `Esqueceram algo ${falaVeiculo(van).no}`, `${base.driverName} achou: ${note}. Veja se é do seu filho.`, "van", `vanlog-${row.id}`, FOUND(row.id));
     }
   } else if (kids.length) {
     for (const row of rows) {

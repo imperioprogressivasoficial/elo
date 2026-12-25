@@ -1,3 +1,4 @@
+import { veiculoDe } from "../lib/veiculo";
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, vansTable } from "@workspace/db";
@@ -29,7 +30,7 @@ router.post("/motorista/cadastro", async (req, res): Promise<void> => {
   const erro = driverName.length < 3 ? "Informe seu nome." : phone.length < 10 ? "Informe o celular com DDD." : !EMAIL.test(email) ? "Confira o e-mail." : password.length < 8 || password.length > 200 ? "A senha precisa ter 8 caracteres ou mais." : b.terms !== true ? "Marque que leu os termos para continuar." : "";
   if (erro) { res.status(400).json({ error: erro }); return; }
   try {
-    const [van] = await db.insert(vansTable).values({ code: newVanCode(), driverName, driverPhone: phone, plate: clean(b.plate, 10).toUpperCase() || null, model: clean(b.model, 60) || null, driverKey: newDriverKey(), badgeCode: newBandCode(), loginEmail: email, passwordHash: hashPassword(password) }).returning();
+    const [van] = await db.insert(vansTable).values({ code: newVanCode(), driverName, driverPhone: phone, plate: clean(b.plate, 10).toUpperCase() || null, model: clean(b.model, 60) || null, tipo: veiculoDe(b.tipo) ?? "van", driverKey: newDriverKey(), badgeCode: newBandCode(), loginEmail: email, passwordHash: hashPassword(password) }).returning();
     res.status(201).json({ code: van.code, key: van.driverKey });
   } catch (e) { if (!emUso(e)) throw e; res.status(409).json({ error: "Já existe uma conta com esse e-mail. Entre com ela." }); }
 });

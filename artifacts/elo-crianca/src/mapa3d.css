@@ -5,6 +5,13 @@
 .m3-lugar svg { display: block; width: 17px; height: 17px; }
 .m3-lugar b { position: absolute; top: -9px; right: -10px; display: grid; min-width: 20px; height: 20px; place-items: center; border: 2.5px solid #fff; border-radius: 99px; background: #0f8f80; padding: 0 5px; font: 700 12px/1 Inter, sans-serif; color: #fff; box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .5); }
 /* A van que anda, com o rosto de quem está a bordo em cima. */
+/* O ônibus é mais comprido que a van, e o carro é menor. */
+.m3-van.carro { background-image: url(/mapa/carro.webp); scale: .84; }
+.m3-van.onibus { background-image: url(/mapa/onibus.webp); scale: 1.28; }
+/* Quanto falta, ao lado do veículo, quando já está perto. */
+.m3-falta { position: absolute; left: calc(100% + 1px); top: 50%; transform: translateY(-50%); border-radius: 99px; background: #0b1f1e; padding: 5px 10px 6px; font: 700 13px/1 Inter, sans-serif; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; box-shadow: 0 6px 14px -5px rgba(8, 28, 30, .7); }
+.dark .m3-falta { background: #fff; color: #0b1f1e; }
+.m3-falta:empty { display: none; }
 .m3-carro { z-index: 3; width: 46px; height: 46px; pointer-events: none; }
 .m3-carro .m3-van { width: 46px; height: 46px; }
 .m3-carro .m3-rosto { position: absolute; left: 50%; bottom: calc(50% + 17px); transform: translateX(-50%); }

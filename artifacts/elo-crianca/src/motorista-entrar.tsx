@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { Button, Field } from '@/components/elo-ui';
 import { Erro, Quadro } from '@/entrar';
 import { Forgot } from '@/senha';
+import { EscolheVeiculo, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { api, driverKey } from '@/trajeto';
 
@@ -16,20 +17,20 @@ const botao = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 
 export function MotoristaEntrar() {
   const [, go] = useLocation(), [tela, setTela] = useState<'entrar' | 'criar' | 'senha'>(() => (new URLSearchParams(window.location.search).has('criar') ? 'criar' : 'entrar'));
-  const [f, setF] = useState({ email: '', password: '', name: '', phone: '', plate: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ email: '', password: '', name: '', phone: '', plate: '' }), [tipo, setTipo] = useState<Veiculo>('van'), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { const antes = document.title; document.title = 'ELO Motorista'; const c = aberto(); if (c) go(`/motorista/${c}`, { replace: true }); return () => { document.title = antes; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const troca = (t: typeof tela) => { setErro(''); setTela(t); window.scrollTo(0, 0); };
   const envia = async (e: React.FormEvent) => {
     e.preventDefault(); setErro(''); setBusy(true);
     try {
-      const a = await api<Acesso>(tela === 'criar' ? '/motorista/cadastro' : '/motorista/entrar', { method: 'POST', body: JSON.stringify(tela === 'criar' ? { ...f, terms: aceito } : { email: f.email, password: f.password }) });
+      const a = await api<Acesso>(tela === 'criar' ? '/motorista/cadastro' : '/motorista/entrar', { method: 'POST', body: JSON.stringify(tela === 'criar' ? { ...f, tipo, terms: aceito } : { email: f.email, password: f.password }) });
       guardaAcesso(a); tocar('abertura'); go(`/motorista/${a.code}`, { replace: true });
     } catch (x) { setErro(x instanceof TypeError ? 'Sem internet. Tente de novo quando a conexão voltar.' : (x as Error).message); setBusy(false); }
   };
   const campo = (k: keyof typeof f, label: string, p: Omit<React.ComponentProps<typeof Field>, 'label'>) => <Field label={label} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} data-testid={`mot-${k}`} {...p} />;
   if (tela === 'senha') return <Quadro {...MOLDE} titulo="Senha nova" texto="Diga o e-mail da conta para criar outra senha."><div className="mt-7"><Forgot kind="motorista" email={f.email} onBack={() => troca('entrar')} /></div></Quadro>;
   if (tela === 'criar') return <Quadro {...MOLDE} titulo="Crie sua conta" texto="Seu transporte pronto para receber as famílias."><form className="mt-7 space-y-4" onSubmit={envia} noValidate>
-    {campo('name', 'Seu nome', { autoComplete: 'name', placeholder: 'Nome e sobrenome', maxLength: 80 })}{campo('phone', 'Celular', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '(71) 90000-0000' })}{campo('plate', 'Placa do veículo', { placeholder: 'Pode colocar depois', maxLength: 10, autoCapitalize: 'characters' })}
+    {campo('name', 'Seu nome', { autoComplete: 'name', placeholder: 'Nome e sobrenome', maxLength: 80 })}{campo('phone', 'Celular', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '(71) 90000-0000' })}<EscolheVeiculo valor={tipo} onMuda={setTipo} />{campo('plate', 'Placa do veículo', { placeholder: 'Pode colocar depois', maxLength: 10, autoCapitalize: 'characters' })}
     {campo('email', 'E-mail', { type: 'email', autoComplete: 'email', placeholder: 'voce@exemplo.com' })}{campo('password', 'Senha', { type: 'password', autoComplete: 'new-password', placeholder: '8 caracteres ou mais' })}
     <label className="flex items-start gap-3 pt-1 text-[15px] leading-relaxed text-foreground/80"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} className="mt-0.5 h-[21px] w-[21px] shrink-0 accent-[#0f8f80]" data-testid="mot-termos" /><span>Li e aceito os <Link href="/termos" className="font-semibold text-foreground underline underline-offset-4">termos de uso</Link> e a <Link href="/privacidade" className="font-semibold text-foreground underline underline-offset-4">política de privacidade</Link>.</span></label>
     {erro && <Erro test="mot-erro">{erro}</Erro>}<Button className={botao} disabled={busy} data-testid="mot-criar">{busy ? 'Criando…' : 'Criar conta'}</Button></form>

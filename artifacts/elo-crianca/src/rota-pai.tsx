@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, GraduationCap, House, MapPin } from 'lucide-react';
 import { api, Face, kidName, kmText, type Kid, type TripRoute } from '@/trajeto';
+import { fala, type Veiculo } from '@/veiculo';
 import { useAtiva } from '@/ativa';
 import '@/rota-pai.css';
 
@@ -20,7 +21,7 @@ export function useRota(childId: number | null, on: boolean) {
   return rota;
 }
 /** Mesmo formato do mapa: a linha até a última parada da criança. */
-export const rotaNoMapa = (r: Rota | null): TripRoute | null => (r && r.coords.length > 1 && r.target ? { kind: r.live ? 'live' : 'plan', to: r.target === 'escola' ? 'school' : 'home', pickup: !r.onboard, coords: r.coords, lento: r.lento, distance: r.meters ?? 0 } : null);
+export const rotaNoMapa = (r: Rota | null): TripRoute | null => (r && r.coords.length > 1 && r.target ? { kind: r.live ? 'live' : 'plan', to: r.target === 'escola' ? 'school' : 'home', pickup: !r.onboard, coords: r.coords, lento: r.lento, distance: r.meters ?? 0, ...(r.live && !r.before && r.meters != null && r.meters <= 1500 && { perto: r.meters }) } : null);
 export const minutos = (s: number | null) => (s == null ? '' : s < 60 ? '1 min' : `${Math.round(s / 60)} min`);
 const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' });
 /** A hora em que a van chega, para a família se programar. */
@@ -42,12 +43,12 @@ export function fraseRota(r: Rota, name: string) {
 
 type Linha = { key: string; tipo: 'feita' | 'van' | 'mine' | 'stop' | 'mais'; icone: React.ReactNode; t: string; s?: string | null; seg?: number | null };
 /** As paradas de cima para baixo, com a rua e a hora de cada uma: o que a van já fez, onde ela está, quem vem antes e a parada da criança. */
-export function LinhaRota({ rota, kid }: { rota: Rota; kid?: Kid }) {
+export function LinhaRota({ rota, kid, tipo }: { rota: Rota; kid?: Kid; tipo?: Veiculo }) {
   const name = kidName(kid), f = fraseRota(rota, name), [aberta, setTodas] = useState(() => window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches);
   const cabe = rota.stops.length <= 3, todas = aberta || cabe;
   const linhas: Linha[] = [], dela = rota.stops.map((s, i) => (s.mine ? i : -1)).filter(i => i >= 0), alvo = rota.sentido === 'volta' ? dela.at(-1) ?? 0 : dela[0] ?? 0;
   if (rota.live && rota.feitas > 0 && todas) linhas.push({ key: 'feitas', tipo: 'feita', icone: <Check size={14} strokeWidth={3} />, t: `${paradas(rota.feitas)} já ${rota.feitas === 1 ? 'feita' : 'feitas'}` });
-  if (rota.live) linhas.push({ key: 'van', tipo: 'van', icone: rota.onboard ? <Face kid={kid} size={26} /> : <VanIcon />, t: rota.onboard ? `${name} está na van` : 'A van está aqui', s: [rota.rua, rota.meters ? `a ${kmText(rota.meters)} ${rota.target === 'escola' ? 'da escola' : 'de casa'}` : ''].filter(Boolean).join(', ').replace(/^a /, 'A ') });
+  if (rota.live) linhas.push({ key: 'van', tipo: 'van', icone: rota.onboard ? <Face kid={kid} size={26} /> : <VanIcon />, t: rota.onboard ? `${name} está ${fala(tipo).no}` : `${fala(tipo).O} está aqui`, s: [rota.rua, rota.meters ? `a ${kmText(rota.meters)} ${rota.target === 'escola' ? 'da escola' : 'de casa'}` : ''].filter(Boolean).join(', ').replace(/^a /, 'A ') });
   const mostra = (s: Parada, i: number) => linhas.push(s.mine
     ? { key: `m${i}`, tipo: 'mine', icone: s.kind === 'escola' ? <GraduationCap size={15} /> : s.kind === 'ponto' ? <MapPin size={14} /> : <House size={14} />, t: s.kind === 'escola' ? 'Escola' : s.kind === 'ponto' ? 'Ponto de encontro' : 'Sua casa', s: s.label, seg: s.seconds }
     : { key: `p${i}`, tipo: 'stop', icone: s.n, t: s.label ?? `Parada ${s.n}`, seg: s.seconds });

@@ -34,7 +34,7 @@ export function ExcluirContaPage() {
           <p className="text-[14.5px] text-muted-foreground">Não lembra a senha? Crie outra em <Link href="/login" className="font-semibold underline">Entrar › Esqueci minha senha</Link>.</p>
         </form>}
       <Lista titulo="O que é apagado" itens={['Nome, e-mail, celular, foto e senha da conta', 'Perfis, fotos e documentos das crianças, com o histórico de embarques e a localização dos trajetos ligados a elas', 'Avisos, links de acesso e as contas das pessoas que o titular convidou', 'Quem foi convidado e não é o titular apaga só a própria conta']} />
-      <Lista titulo="O que continua guardado" itens={['Pedidos já feitos: nome, contato e endereço de entrega informados na compra, e o registro do pagamento', 'Os registros da van que pertencem ao motorista']} />
+      <Lista titulo="O que continua guardado" itens={['Pedidos já feitos: nome, contato e endereço de entrega informados na compra, e o registro do pagamento', 'Os registros do transporte que pertencem ao motorista']} />
       <p className="mt-9 text-[15px] text-muted-foreground">Excluir a conta não cancela sozinho uma assinatura ativa. Cancele antes pelo e-mail de compra. Veja também a <Link href="/privacidade" className="font-semibold underline">política de privacidade</Link>.</p>
     </main></div>;
 }

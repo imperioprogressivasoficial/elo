@@ -1,3 +1,4 @@
+import { falaVeiculo } from "./veiculo";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, mkdir, readdir, rename, rm, stat, statfs } from "node:fs/promises";
@@ -100,7 +101,7 @@ async function trajetos() {
     }
     // Criança a bordo e a localização parou de chegar: o celular fechou o app ou ficou sem sinal.
     const parado = van.locationAt ? Date.now() - van.locationAt.getTime() : Infinity;
-    if (parado > 5 * MIN && parado < 60 * MIN && (await stillOnboard(van.id)).length) n += await umaVez(`gps:${van.id}:${van.locationAt!.getTime()}`, () => sendPushVan(van.id, { title: "A localização parou", body: "As famílias não estão vendo a van. Toque para abrir o ELO.", url, tag: "gps" }));
+    if (parado > 5 * MIN && parado < 60 * MIN && (await stillOnboard(van.id)).length) n += await umaVez(`gps:${van.id}:${van.locationAt!.getTime()}`, () => sendPushVan(van.id, { title: "A localização parou", body: `As famílias não estão vendo ${falaVeiculo(van).o}. Toque para abrir o ELO.`, url, tag: "gps" }));
   }
   return n ? `${n} avisos enviados` : "Tudo em dia";
 }

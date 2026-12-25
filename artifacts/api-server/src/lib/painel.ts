@@ -78,7 +78,7 @@ export async function dayBoard(kids: Kid[], vans: VanRow[], schoolId?: number) {
     vans: vans.map((van) => {
       const mine = kids.filter((k) => k.vanId === van.id);
       const arrival = arrivals.filter((a) => a.vanId === van.id && (Number(brTime(a.arrivedAt).time.slice(0, 2)) < 12) === (hour < 12)).sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())[0];
-      return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: driverPhotoUrl(van), arrivedAt: arrival ? brTime(arrival.arrivedAt).time : null, arrivedLabel: arrival?.label ?? null, plate: van.plate, model: van.model, ...vanLive(van), children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
+      return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: driverPhotoUrl(van), arrivedAt: arrival ? brTime(arrival.arrivedAt).time : null, arrivedLabel: arrival?.label ?? null, plate: van.plate, model: van.model, tipo: van.tipo, ...vanLive(van), children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
     }),
   };
 }

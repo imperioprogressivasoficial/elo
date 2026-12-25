@@ -132,7 +132,7 @@ router.get("/portaria/:code", async (req, res): Promise<void> => {
       const at: Point | null = g.lat != null && g.lng != null ? [g.lat, g.lng] : null;
       const list = kids.filter((k) => k.vanId === v.id && !isAbsent(absent.get(k.id), period));
       return {
-        id: v.id, driverName: v.driverName, photoUrl: driverPhotoUrl(v), plate: v.plate, model: v.model, company: v.orgId ? orgs.get(v.orgId) ?? null : null, badge: v.badgeCode,
+        id: v.id, driverName: v.driverName, photoUrl: driverPhotoUrl(v), plate: v.plate, model: v.model, tipo: v.tipo, company: v.orgId ? orgs.get(v.orgId) ?? null : null, badge: v.badgeCode,
         live, meters: live && at && v.lat != null && v.lng != null ? Math.round(meters([v.lat, v.lng], at)) : null,
         status: visit?.status ?? "esperado", byName: visit?.byName ?? null, decidedAt: visit?.decidedAt ? brTime(visit.decidedAt).time : null,
         kids: list.map((k) => ({ name: (k.preferredName || k.name).split(" ")[0], unit: k.homeUnit, done: last.get(k.id)?.type === (period === "manha" ? "board" : "alight") })),

@@ -22,9 +22,9 @@ const TONE: Record<string, string> = { atraso: 'log-amber', objeto: 'log-teal', 
 /** Frases prontas: o motorista está trabalhando, um toque já escreve. */
 const QUICK: Record<string, string[]> = {
   atraso: ['Trânsito intenso, uns 15 min de atraso', 'Acidente no caminho, vamos atrasar', 'Esperando um aluno que não desceu'],
-  comportamento: ['Não quis usar o cinto', 'Discutiu com um colega', 'Ficou de pé com a van andando', 'Muito bem hoje'],
-  saude: ['Vomitou na van', 'Caiu e machucou o joelho', 'Reclamou de dor de cabeça', 'Parece estar com febre'],
-  veiculo: ['Pneu furado, vamos trocar de van', 'Van na oficina, outra vai buscar', 'Ar-condicionado parou'],
+  comportamento: ['Não quis usar o cinto', 'Discutiu com um colega', 'Ficou de pé com o veículo andando', 'Muito bem hoje'],
+  saude: ['Vomitou no transporte', 'Caiu e machucou o joelho', 'Reclamou de dor de cabeça', 'Parece estar com febre'],
+  veiculo: ['Pneu furado, vamos trocar de veículo', 'Veículo na oficina, outro vai buscar', 'Ar-condicionado parou'],
   outro: [],
 };
 
@@ -78,7 +78,7 @@ function Entry({ item, side, onAck, focus, photo }: { item: LogItem; side: 'driv
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2"><KindTag item={item} />
         {item.childName ? <span className="flex items-center gap-1.5 text-[14px] font-semibold"><Face kid={{ id: item.childId ?? 0, name: item.childName, photoUrl: item.childPhotoUrl }} size={22} />{item.childName}</span>
-          : <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted-foreground"><Users size={15} />Van toda</span>}
+          : <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted-foreground"><Users size={15} />Todos</span>}
       </div>
       {item.note && <p className="mt-2 text-[15px] leading-snug">“{item.note}”</p>}
       {item.hasPhoto && <Photo src={photo(item.id)} id={item.id} />}
@@ -116,7 +116,7 @@ export function PedidosObjetos({ code, onAchou }: { code: string; onAchou: () =>
   if (!items.length) return null;
   return <section data-testid="driver-pedidos"><h2 className="dv-h !mt-0">Os pais estão procurando</h2>{erro && <p className="mb-2 text-[14px] font-semibold text-destructive" role="alert">{erro}</p>}
     <div className="group-ios">{items.map(i => <div key={i.id} className="px-4 py-3.5" data-testid={`pedido-${i.id}`}><p className="text-[16.5px] font-semibold">{i.note}</p><p className="mt-0.5 text-[14px] text-muted-foreground">{i.childName}, a pedido de {i.byName} • {dayLabel(i.date)} às {i.time}</p>
-      <div className="mt-3 flex gap-2.5"><button className="flex-1 rounded-full bg-foreground py-3 text-[15px] font-semibold text-background" onClick={() => void responder(i.id, true)} data-testid="pedido-achei">Achei</button><button className="flex-1 rounded-full bg-foreground/[.07] py-3 text-[15px] font-semibold" onClick={() => void responder(i.id, false)} data-testid="pedido-nao">Não está na van</button></div></div>)}</div></section>;
+      <div className="mt-3 flex gap-2.5"><button className="flex-1 rounded-full bg-foreground py-3 text-[15px] font-semibold text-background" onClick={() => void responder(i.id, true)} data-testid="pedido-achei">Achei</button><button className="flex-1 rounded-full bg-foreground/[.07] py-3 text-[15px] font-semibold" onClick={() => void responder(i.id, false)} data-testid="pedido-nao">Não está no transporte</button></div></div>)}</div></section>;
 }
 
 export function DriverLog({ code, kids, onObjeto }: { code: string; kids: DriverKidLite[]; onObjeto: () => void }) {
@@ -159,7 +159,7 @@ export function DriverLog({ code, kids, onObjeto }: { code: string; kids: Driver
     setBusy(true); setError('');
     try {
       await api(`/driver/${code}/ocorrencias`, { method: 'POST', body: JSON.stringify({ kind: kind.id, childIds: picked, note, photo: shot?.path }) });
-      const who = picked.length ? kids.filter(k => picked.includes(k.id)).map(k => k.name).join(', ') : 'todas as famílias da van';
+      const who = picked.length ? kids.filter(k => picked.includes(k.id)).map(k => k.name).join(', ') : 'todas as famílias do transporte';
       setSent(`Enviado para ${picked.length ? `a família de ${who}` : who}.`); close(); load();
       clearTimeout(sentTimer.current); sentTimer.current = setTimeout(() => setSent(null), 6000);
     } catch (e) { setError((e as Error).message); setBusy(false); }
@@ -178,9 +178,9 @@ export function DriverLog({ code, kids, onObjeto }: { code: string; kids: Driver
         <div className="flex items-center justify-between"><h2 id="log-title" className="font-display text-[22px] font-bold">{kind ? kind.label : 'O que aconteceu?'}</h2>
           <button onClick={close} className="grid h-9 w-9 place-items-center rounded-full bg-foreground/[.06]" aria-label="Fechar"><X size={18} /></button></div>
         {!kind ? <div className="mt-4 grid grid-cols-2 gap-2.5">{kinds.map(k => { const Icon = ICON[k.id] ?? PenLine; return <button key={k.id} onClick={() => { if (k.id === 'objeto') { close(); onObjeto(); } else setKind(k); }} className={`log-kind ${TONE[k.id] ?? ''}`} data-testid={`log-kind-${k.id}`}><Icon size={24} /><span>{k.label}</span></button>; })}</div> : <>
-          <p className="mt-3 text-[14px] font-semibold">{kind.van ? 'Com qual criança? (ou a van toda)' : 'Com qual criança?'}</p>
+          <p className="mt-3 text-[14px] font-semibold">{kind.van ? 'Com qual criança? (ou todas)' : 'Com qual criança?'}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {kind.van && <button onClick={() => setPicked([])} className={`log-kid ${picked.length === 0 ? 'is-on' : ''}`} data-testid="log-kid-all"><Users size={18} />Van toda</button>}
+            {kind.van && <button onClick={() => setPicked([])} className={`log-kid ${picked.length === 0 ? 'is-on' : ''}`} data-testid="log-kid-all"><Users size={18} />Todos</button>}
             {kids.map(k => <button key={k.id} onClick={() => setPicked(p => p.includes(k.id) ? p.filter(x => x !== k.id) : [...p, k.id])} className={`log-kid ${picked.includes(k.id) ? 'is-on' : ''}`} data-testid={`log-kid-${k.id}`}><Face kid={k} size={26} />{k.name}</button>)}
           </div>
           {QUICK[kind.id]?.length > 0 && <><p className="mt-4 text-[14px] font-semibold">Toque para escrever</p>
@@ -224,7 +224,7 @@ export function LogBook() {
       {err && <Card><p className="font-semibold">{err}</p></Card>}
       {pending > 0 && <p className="rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14px] font-semibold text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="log-pending">{pending === 1 ? '1 recado esperando sua resposta' : `${pending} recados esperando sua resposta`}</p>}
       {items && items.length === 0 && <Card data-testid="log-empty"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9f8f6] text-[#0f8f80] dark:bg-[#12302d] dark:text-[#4fe0c9]"><BookOpenText size={24} /></span>
-        <p className="mt-3 text-[17px] font-bold">Nenhuma ocorrência</p><p className="mt-1 text-[14.5px] text-muted-foreground">{vans.length ? 'Quando o motorista registrar algo no trajeto (um atraso, um objeto esquecido), aparece aqui e você recebe um aviso na hora.' : 'Conecte a criança à van em Crianças para receber as ocorrências do transporte.'}</p></Card>}
+        <p className="mt-3 text-[17px] font-bold">Nenhuma ocorrência</p><p className="mt-1 text-[14.5px] text-muted-foreground">{vans.length ? 'Quando o motorista registrar algo no trajeto (um atraso, um objeto esquecido), aparece aqui e você recebe um aviso na hora.' : 'Conecte a criança ao transporte em Crianças para receber as ocorrências do transporte.'}</p></Card>}
       {items && items.length > 0 && <Card className="p-3 md:p-4"><Book items={items} side="family" onAck={ack} focus={focus} photo={id => `/api/ocorrencias/${id}/foto`} /></Card>}
     </div></div>;
 }
