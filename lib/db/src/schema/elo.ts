@@ -84,6 +84,9 @@ export const orgsTable = pgTable("elo_orgs", {
   lng: doublePrecision("lng"),
   addressLabel: text("address_label"),
   passwordHash: text("password_hash").notNull(),
+  /** Ponto do portão: chave do aparelho fixo que só lê pulseiras. Com pontoEntrada, ele também marca a chegada. */
+  pontoKey: text("ponto_key"),
+  pontoEntrada: boolean("ponto_entrada").notNull().default(false),
   pixKey: text("pix_key"),
   /** Cadastro de parceiro da escola (Indique e Ganhe). A empresa tem um por veículo. */
   partnerId: integer("partner_id"),
@@ -91,6 +94,12 @@ export const orgsTable = pgTable("elo_orgs", {
   referredById: integer("referred_by_id"),
   isDemo: boolean("is_demo").notNull().default(false),
   active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+/** Número de fábrica do chip de cada pulseira. O leitor USB do ponto só enxerga esse número; o celular ensina qual é a pulseira. */
+export const bandChipsTable = pgTable("elo_band_chips", {
+  chip: text("chip").primaryKey(),
+  bandCode: text("band_code").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 export const orgSessionsTable = pgTable("elo_org_sessions", {

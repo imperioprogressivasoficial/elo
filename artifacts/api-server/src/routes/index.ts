@@ -29,6 +29,7 @@ import vivoRouter from "./vivo";
 import motoristaRouter from "./motorista";
 import identidadeRouter from "./identidade";
 import trajetosRouter from "./trajetos";
+import pontoRouter from "./ponto";
 
 const router: IRouter = Router();
 
@@ -62,6 +63,7 @@ router.use(vivoRouter);
 router.use(motoristaRouter);
 router.use(identidadeRouter);
 router.use(trajetosRouter);
+router.use(pontoRouter);
 router.use(storageRouter);
 
 export default router;

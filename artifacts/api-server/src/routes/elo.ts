@@ -1,3 +1,4 @@
+import { aprendeChip } from "../lib/porta";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
@@ -1728,7 +1729,7 @@ async function recordBandEvent(child: Kid, type: "board" | "alight", source: "ba
 
 /** Leituras da mesma criança andam uma por vez: motorista e auxiliar aproximando juntos não registram dois embarques. (A API roda em um processo só.) */
 const filaDaCrianca = new Map<number, Promise<unknown>>();
-function umaPorVez<T>(id: number, fn: () => Promise<T>): Promise<T> {
+export function umaPorVez<T>(id: number, fn: () => Promise<T>): Promise<T> {
   const antes = filaDaCrianca.get(id) ?? Promise.resolve(), agora = antes.then(fn, fn), fim = agora.catch(() => undefined).finally(() => { if (filaDaCrianca.get(id) === fim) filaDaCrianca.delete(id); });
   filaDaCrianca.set(id, fim);
   return agora;
@@ -1833,6 +1834,8 @@ router.post("/driver/:code/scan", async (req, res): Promise<void> => {
     res.status(403).json({ error: "Esta pulseira não é deste transporte" });
     return;
   }
+  // O celular do motorista ensina o número de fábrica do chip: assim o leitor USB da escola já conhece a pulseira.
+  if (typeof req.body?.chip === "string") await aprendeChip(req.body.chip.slice(0, 60), code).catch(() => {});
   const name = child.preferredName || child.name;
   // Leitura feita sem internet: o app do motorista guarda o horário e envia depois.
   const at = horaGuardada(req.body?.at);

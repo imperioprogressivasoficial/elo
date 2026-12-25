@@ -424,6 +424,10 @@ input,select{background-color:#1f2627}input::placeholder{color:#8b9999}.msg{colo
 @media(max-width:560px){nav .logo{zoom:.86}nav .btn{padding:.5rem .95rem;font-size:.85rem}}
 @media(max-width:380px){nav .logo{zoom:.76}nav .btn{padding:.5rem .8rem;font-size:.8rem}}@media(max-width:340px){nav .logo{zoom:.66}nav .btn{padding:.5rem .65rem;font-size:.74rem}}
 footer.site{background:#050505;color:#c3cdcd}footer.site a{color:#c3cdcd}footer.site .store{background:#16191a}footer.site .about,footer.site .bottom{color:#93a0a0}
+.hero h1{font-size:clamp(2.6rem,6.1vw,5.6rem);line-height:1.13}.hero .sub{max-width:30ch}
+@media(max-width:820px){.hero h1{font-size:clamp(2.3rem,12.4vw,4.6rem)}}
+/* abertura no celular: título, botão e já o começo da foto na primeira tela */
+@media(max-width:900px){.hero,.hero.sch.ft{padding:106px 0 72px;min-height:0}.hero .wrap{gap:2.1rem;text-align:center}.hero .eyebrow{margin-bottom:.9rem}.hero .sub{margin:1.1rem auto 0;text-wrap:balance}.hero .cta{justify-content:center;margin-top:1.5rem;gap:.2rem .6rem}.free-note{justify-content:center;margin-top:.9rem}.chipf{text-align:left}.shot .ph{aspect-ratio:1/1.08;border-radius:32px}}
 </style>
 </head>
 <body>
@@ -439,10 +443,10 @@ footer.site{background:#050505;color:#c3cdcd}footer.site a{color:#c3cdcd}footer.
 <header class="hero" id="top"><div class="wrap">
   <div>
     <p class="eyebrow reveal">Para motoristas de transporte escolar</p>
-    <h1 class="reveal d1">Dirija em paz.<br>Os pais já sabem.</h1>
-    <p class="sub reveal d2">O ELO mostra à família onde a van está e a que horas ela chega. Você só cuida do caminho.</p>
+    <h1 class="reveal d1">Você dirige.<br>O ELO avisa.</h1>
+    <p class="sub reveal d2">Toque em Iniciar e pronto. A rota abre com as paradas em ordem e cada família vê a van chegando.</p>
     <div class="cta reveal d2"><a class="btn btn-ink" href="#contato">Quero na minha van</a><a class="btn btn-link" href="/motorista">Já tenho conta</a></div>
-    <p class="free-note reveal d3"><b></b><span>E você ganha <span data-pct="motorista">30%</span> de cada família que indicar</span></p>
+    <p class="free-note reveal d3"><b></b><span>E ainda ganha <span data-pct="motorista">30%</span> de cada família</span></p>
   </div>
   <div class="shot reveal d1">
     <div class="ph"><video class="filme" poster="img/foto-embarque.jpg" muted loop playsinline preload="none" data-src="img/video-embarque.mp4" aria-label="Motorista aproxima o celular da pulseira da menina e ela entra na van"></video></div>
@@ -554,7 +558,7 @@ footer.site{background:#050505;color:#c3cdcd}footer.site a{color:#c3cdcd}footer.
   </div>
   <div class="bottom"><span>© 2026 ELO Criança. Todos os direitos reservados.</span><span>Indicou, ganhou.</span></div>
 </div></footer>
-<div class="sticky" id="sticky"><span>ELO Motorista<small>Os pais já sabem</small></span><a class="btn btn-ink" href="#contato">Quero na minha van</a></div>
+<div class="sticky" id="sticky"><span>ELO Motorista<small>Você dirige, o ELO avisa</small></span><a class="btn btn-ink" href="#contato">Quero na minha van</a></div>
 
 <script>
 const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');

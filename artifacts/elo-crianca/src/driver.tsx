@@ -57,7 +57,7 @@ type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupport
 const beep = (ok: boolean) => { tocar(ok ? 'leitura_ok' : 'leitura_erro'); };
 
 /** Câmera traseira lendo QR Code: usa o leitor nativo do aparelho quando existe e o jsQR nos demais (iPhone). */
-export function useQrCamera(onCode: (text: string) => void) {
+export function useQrCamera(onCode: (text: string) => void, lado: 'environment' | 'user' = 'environment') {
   const video = useRef<HTMLVideoElement | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<number | null>(null);
@@ -80,7 +80,7 @@ export function useQrCamera(onCode: (text: string) => void) {
     if (!navigator.mediaDevices?.getUserMedia) { setError('Este aparelho não libera a câmera pelo navegador'); return; }
     const minha = ++vez.current;
     try {
-      const aberta = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+      const aberta = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: lado }, width: { ideal: 1280 } }, audio: false });
       // Fechou o leitor enquanto a câmera abria: desliga na hora.
       if (minha !== vez.current) { aberta.getTracks().forEach(track => track.stop()); return; }
       stream.current = aberta;
@@ -126,7 +126,7 @@ export function useQrCamera(onCode: (text: string) => void) {
       } catch { /* quadro ilegível */ }
       busy = false;
     }, 220);
-  }, [onCode]);
+  }, [onCode, lado]);
 
   useEffect(() => stop, [stop]);
   return { video, on, error, start, stop };
@@ -210,9 +210,9 @@ export function DriverPage() {
     localStorage.setItem(queueKey, JSON.stringify(queue)); setPending(queue.length); setOffline(true); beep(true); show({ kind: 'saved', time });
     return time;
   };
-  const scan = useCallback(async (text: string) => {
+  const scan = useCallback(async (text: string, chip?: string) => {
     try {
-      const result = await api<ScanResult>(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify({ code: text }) });
+      const result = await api<ScanResult>(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify({ code: text, chip }) });
       beep(true);
       applyEvent(result.childId, { type: result.type, time: result.time });
       show({ kind: 'ok', result }); setUltimas(l => [result, ...l.filter(x => x.childId !== result.childId || x.type !== result.type)].slice(0, 3));

@@ -23,7 +23,7 @@
     <script>
       // Três apps, um símbolo, uma cor em cada: Pais (azul Tiffany), Motorista (azul-marinho) e Escola (rosa). Ícone e manifesto de cada um.
       (function () {
-        var app = /^\/motorista(\/|$)/.test(location.pathname) ? 'motorista' : /^\/painel(\/|$)/.test(location.pathname) ? 'escola' : 'pais';
+        var app = /^\/motorista(\/|$)/.test(location.pathname) ? 'motorista' : /^\/(painel|ponto)(\/|$)/.test(location.pathname) ? 'escola' : 'pais';
         document.documentElement.setAttribute('data-app', app); if (app === 'pais') return;
         var nome = app === 'escola' ? 'ELO Escola' : 'ELO Motorista', d = '/apps/' + app + '/';
         function troca(q, a, v) { var e = document.querySelector(q); if (e) e.setAttribute(a, v); }

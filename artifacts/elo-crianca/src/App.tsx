@@ -279,6 +279,7 @@ function AccessSection({ title, icon: Icon, children }: { title: string; icon: R
 
 // Painéis (escola, empresa e administrador) carregam só quando alguém abre.
 const PainelPage = lazy(() => import('@/painel'));
+const PontoPage = lazy(() => import('@/ponto'));
 const SonsPage = lazy(() => import('@/sons'));
 const AdminPage = lazy(() => import('@/admin'));
 const Later = ({ children }: { children: React.ReactNode }) => <Suspense fallback={<div className="min-h-[100dvh] bg-background" />}>{children}</Suspense>;
@@ -331,7 +332,7 @@ function Router() {
   if (DE_DENTRO.test(location)) return <ErrorBoundary resetKey={location}><Moldura /></ErrorBoundary>;
   return <ErrorBoundary resetKey={location}><PorFora><Switch>
     <Route path="/cracha/:badge" component={CrachaPage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
-    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/excluir-conta" component={ExcluirContaPage} /><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista" component={MotoristaEntrar} /><Route path="/motorista/:code/:aba?" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/access/:token" component={AccessPage} />
+    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/ponto/:code">{() => <Later><PontoPage /></Later>}</Route><Route path="/excluir-conta" component={ExcluirContaPage} /><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista" component={MotoristaEntrar} /><Route path="/motorista/:code/:aba?" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/access/:token" component={AccessPage} />
     <Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacidade /></Route><Route component={NotFound} />
   </Switch></PorFora></ErrorBoundary>;
 }

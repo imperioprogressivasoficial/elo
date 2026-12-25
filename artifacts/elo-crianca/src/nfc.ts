@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type NdefRecord = { recordType: string; data?: DataView; encoding?: string };
 type NdefReaderLike = { scan: (o?: { signal?: AbortSignal }) => Promise<void>; onreading: ((e: { serialNumber: string; message: { records: NdefRecord[] } }) => void) | null; onreadingerror: (() => void) | null };
 export const nfcSupported = () => typeof window !== 'undefined' && 'NDEFReader' in window;
-export function useNfc(onRead: (text: string) => void) {
+export function useNfc(onRead: (text: string, chip?: string) => void) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState('');
   const abort = useRef<AbortController | null>(null);
@@ -26,7 +26,7 @@ export function useNfc(onRead: (text: string) => void) {
         // O chip fica encostado: ignora a mesma pulseira lida de novo em menos de 4 s.
         if (text === lastRead.current.text && Date.now() - lastRead.current.at < 4000) return;
         lastRead.current = { text, at: Date.now() };
-        onRead(text);
+        onRead(text, e.serialNumber || undefined);
       };
       reader.onreadingerror = () => setError('Não deu para ler o chip. Encoste de novo, parado, por 1 segundo.');
       setOn(true);
