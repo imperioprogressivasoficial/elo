@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="description" content="Os pais veem onde a van está e a que horas ela chega. O motorista dirige sem o celular tocando, com a rota pronta, e ganha 30% de cada família que indicar.">
-<meta name="theme-color" content="#81d8d0">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Tsukimi+Rounded:wght@500;600;700&display=swap" rel="stylesheet">
@@ -117,7 +117,7 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 .steps .pic{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 80px -40px rgba(8,70,65,.55)}
 .steps .pic img{display:block;width:100%;height:100%;object-fit:cover}
 .steps ol{list-style:none;display:grid;gap:0}
-.steps li{display:grid;grid-template-columns:5.2rem 1fr;gap:1rem;padding:2.2rem 0;border-top:1px solid rgba(11,31,30,.12)}
+.steps li{display:grid;grid-template-columns:5.2rem 1fr;gap:1rem;padding:2.2rem 0;border-top:1px solid rgba(255,255,255,.12)}
 .steps li:first-child{border-top:0;padding-top:0}
 .num{font-size:3rem;font-weight:700;letter-spacing:-.05em;line-height:1;background:linear-gradient(160deg,var(--tf),#2a9f95);-webkit-background-clip:text;background-clip:text;color:transparent}
 .steps h3{font-size:clamp(1.5rem,2.4vw,1.9rem)}
@@ -145,8 +145,8 @@ nav .btn{padding:.5rem 1.15rem;font-size:.9rem}
 
 /* por que */
 .why{background:#fff}
-.list{margin-top:4rem;border-bottom:1px solid #e6eceb}
-.row{display:grid;grid-template-columns:1fr 1.15fr;gap:2rem;align-items:baseline;padding:2.1rem 0;border-top:1px solid #e6eceb}
+.list{margin-top:4rem;border-bottom:1px solid rgba(255,255,255,.12)}
+.row{display:grid;grid-template-columns:1fr 1.15fr;gap:2rem;align-items:baseline;padding:2.1rem 0;border-top:1px solid rgba(255,255,255,.12)}
 .row h3{font-size:clamp(1.5rem,2.6vw,2.1rem)}
 .row p{color:var(--mut);font-size:1.12rem;max-width:40ch;text-wrap:pretty}
 @media(max-width:760px){.row{grid-template-columns:1fr;gap:.5rem;padding:1.7rem 0}}
@@ -276,7 +276,7 @@ h1,h2{font-family:'Tsukimi Rounded',-apple-system,BlinkMacSystemFont,'Inter',san
  .lane{display:grid;grid-template-columns:78px 1fr;gap:0 1.2rem;text-align:left;padding:0}.lane .dot{grid-row:1/4;margin:0}.lane p{margin:.4rem 0 0}.lane .tag{justify-self:start}}
 /* rodapé da empresa */
 footer.site{background:var(--ink);color:#cfe3e0;padding:4.5rem 0 calc(6rem + env(safe-area-inset-bottom));text-align:left;border:0;font-size:.95rem}
-footer.site .top{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:2.5rem}
+footer.site .top{display:grid;grid-template-columns:2fr 1fr 1fr;gap:2.5rem}
 footer.site .brand{color:#fff;display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:800;text-transform:uppercase}
 footer.site .brand svg.sym{width:48px;height:22px}footer.site .brand svg.nm{width:44px;height:17px}
 footer.site .brand .cr{font-family:'Tsukimi Rounded',sans-serif;text-transform:none;font-weight:600;color:var(--tf);font-size:1.05rem}
@@ -322,7 +322,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 @media(max-width:860px){.duo .phone{position:relative;right:auto;bottom:auto;width:min(270px,72vw);margin:2.4rem auto 0;border-radius:60px}.duo .phone .scr{border-radius:56px;border-width:7px}.can{grid-template-columns:1fr 1fr;gap:1.6rem 1.2rem;margin-top:3.5rem}}
 .kit{background:#fff}.kit .grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:5rem;align-items:center}
 .kit .pic{border-radius:36px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 50px 80px -44px rgba(8,70,65,.55)}.kit .pic img{display:block;width:100%;height:100%;object-fit:cover}
-.need{list-style:none;margin-top:2.6rem}.need li{display:flex;gap:1.1rem;align-items:flex-start;padding:1.25rem 0;border-top:1px solid #e6eceb}.need svg{width:26px;height:26px;flex:none;fill:none;stroke:#0f8f80;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-top:.1rem}.need b{display:block;font-size:1.15rem;letter-spacing:-.015em}.need span{color:var(--mut)}
+.need{list-style:none;margin-top:2.6rem}.need li{display:flex;gap:1.1rem;align-items:flex-start;padding:1.25rem 0;border-top:1px solid rgba(255,255,255,.12)}.need svg{width:26px;height:26px;flex:none;fill:none;stroke:#0f8f80;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-top:.1rem}.need b{display:block;font-size:1.15rem;letter-spacing:-.015em}.need span{color:var(--mut)}
 #rota{padding-bottom:6rem;overflow:hidden}#rota+.driver{padding-top:5rem}#rota+.driver{background:linear-gradient(180deg,#071413,#0b2220 60%,#071413)}
 .crew{background:var(--tf-l)}.crew .grid{grid-template-columns:1.1fr .9fr}.kit .badge{position:relative;display:grid;place-items:end center;background:radial-gradient(90% 60% at 50% 20%,#7fe3d6,#12a393 70%,#0c6f65);aspect-ratio:4/5}.kit .badge img{position:relative;width:54%;height:auto;margin-bottom:7%;border-radius:26px;object-fit:contain;filter:drop-shadow(0 34px 34px rgba(4,40,36,.5));transform-origin:50% -20%;animation:pend 6s ease-in-out infinite}
 .kit .badge:before{content:'';position:absolute;left:50%;top:-4%;width:26px;height:31%;margin-left:-13px;border-radius:0 0 7px 7px;background:linear-gradient(90deg,#0b2a28,#17544d 50%,#0b2a28);transform-origin:50% 0;animation:pend 6s ease-in-out infinite;z-index:1}@keyframes pend{0%,100%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}}@media(prefers-reduced-motion:reduce){.kit .badge img,.kit .badge:before{animation:none}}
@@ -356,11 +356,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .shot .ph video{object-position:50% 34%}.shot .chipf.c1{left:auto;right:-14px;top:22px}
 
 /* ===== Páginas por público: a dor primeiro, a resposta logo depois ===== */
-.sou{display:flex;gap:2px;padding:4px;border-radius:999px;background:rgba(11,31,30,.09)}
-.sou a{padding:.5rem 1rem;border-radius:999px;font-size:.9rem;font-weight:600;line-height:1.2;text-decoration:none;color:var(--ink);transition:background .25s}
 @media(max-width:380px){nav .logo{zoom:.84}nav .btn{padding:.5rem .85rem;font-size:.82rem}h2{font-size:clamp(1.6rem,8.6vw,2.2rem)}}
-.sou a:hover{background:rgba(255,255,255,.4)}.sou a[aria-current]{background:#fff;box-shadow:0 4px 12px -6px rgba(8,70,65,.55)}
-@media(max-width:820px){nav .wrap{flex-wrap:wrap;height:auto;padding:12px 0}nav .sou{order:3;flex:0 0 100%;margin-top:.7rem;max-height:52px;overflow:hidden;transition:max-height .3s,opacity .25s,margin .3s,padding .3s}nav .sou a{flex:1;text-align:center;padding:.62rem .3rem}nav.solid .sou{max-height:0;margin-top:0;padding-block:0;opacity:0;pointer-events:none}}
 .dor{background:linear-gradient(180deg,#fff 0%,var(--tf-l) 100%);overflow:hidden}
 .dor .grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:clamp(2.5rem,6vw,6rem);align-items:center}
 .dor .sub{max-width:27ch}
@@ -384,7 +380,7 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .selo-h.a{left:-18px;top:30px}.selo-h.b{right:-18px;bottom:34px}
 .kit .junto{position:relative;overflow:visible;box-shadow:none;border-radius:0;aspect-ratio:auto}.kit .junto>.pic{margin-right:12%}.kit .junto>.mini{position:absolute;right:0;bottom:-34px;width:39%;height:auto;object-fit:contain;filter:drop-shadow(0 26px 30px rgba(8,70,65,.42));transform:rotate(4deg)}
 .perg{background:#fff}.perg .wrap{max-width:820px}.perg h2{text-align:center;margin-bottom:3rem}
-.perg details{border-top:1px solid #dfe8e6}.perg details:last-child{border-bottom:1px solid #dfe8e6}
+.perg details{border-top:1px solid rgba(255,255,255,.14)}.perg details:last-child{border-bottom:1px solid rgba(255,255,255,.14)}
 .perg summary{display:flex;justify-content:space-between;align-items:center;gap:1.4rem;padding:1.45rem 0;cursor:pointer;list-style:none;font-size:1.2rem;font-weight:700;letter-spacing:-.02em}.perg summary::-webkit-details-marker{display:none}
 .perg summary::after{content:"";flex:none;width:11px;height:11px;margin:-6px 6px 0 0;border:solid #0f8f80;border-width:0 2.4px 2.4px 0;transform:rotate(45deg);transition:transform .3s}.perg details[open] summary::after{transform:rotate(225deg);margin-top:6px}
 .perg p{padding:0 2.5rem 1.6rem 0;color:var(--mut);font-size:1.08rem;max-width:62ch;text-wrap:pretty}
@@ -392,7 +388,6 @@ footer.site .bottom{margin-top:3.5rem;padding-top:1.6rem;border-top:1px solid rg
 .zero li:first-child{background:linear-gradient(150deg,#0b1f1e,#12574f 70%,#17a08f);color:#fff}.zero li:first-child span{color:rgba(255,255,255,.86)}
 .hero.sch.ft{display:grid;min-height:100vh;padding:120px 0 90px}.hero.sch.ft .wrap{display:grid;text-align:left}.hero.sch.ft .cta{justify-content:flex-start}.hero.sch.ft .sub{margin-inline:0;max-width:29ch}
 @media(max-width:900px){.dor .grid{grid-template-columns:1fr;gap:3rem}.dor .grid>div:first-child{text-align:center}.dor .sub{margin-inline:auto}.zero{grid-template-columns:1fr}.hero.sch.ft{min-height:0;padding:150px 0 80px}.hero.sch.ft .wrap{text-align:center}.hero.sch.ft .cta{justify-content:center}.hero.sch.ft .sub{margin-inline:auto}}
-@media(max-width:820px){.hero{padding-top:160px}}
 @media(max-width:860px){.driver .foto{max-width:340px}.selo-h.a{left:-8px}.selo-h.b{right:-8px}.driver .pts li{text-align:left}.kit .junto{max-width:400px;margin:0 auto 34px}}
 h1{font-size:clamp(1.95rem,4.5vw,4rem);white-space:nowrap}.dor h2{font-size:clamp(1.9rem,4.1vw,3.3rem);white-space:nowrap}.kit h2{font-size:clamp(2rem,4vw,3.3rem);white-space:nowrap}
 .ctrl h2{font-size:clamp(1.75rem,2.7vw,2.35rem);white-space:nowrap}.ctrl .grid{gap:3rem}#direcao h2{font-size:clamp(1.65rem,2.9vw,2.6rem)}
@@ -401,6 +396,34 @@ h1{font-size:clamp(1.95rem,4.5vw,4rem);white-space:nowrap}.dor h2{font-size:clam
 .zero li,.zero li:first-child{display:block;border-top:0;padding:1.7rem 1.6rem}.hero .wrap{gap:3rem}
 .driver .grid>*{min-width:0}.driver .pts{max-width:100%}@media(max-width:860px){.driver .grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:340px){nav .logo{zoom:.76}nav .btn{padding:.5rem .7rem;font-size:.76rem}#direcao h2{font-size:1.02rem}}#rota+.driver.claro{background:#fff}#direcao,.ctrl{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.fila-msg li{opacity:1;transform:none}}
+/* cor do app do motorista: preto com Tiffany */
+:root{--tf:#2ed9d1;--tf-d:#04c6bf;--tf-l:#121617;--ink:#f4f8f8;--mut:#a5b2b2;color-scheme:dark}
+body{background:#0a0a0a}
+.logo svg.sym,footer.site .brand svg.sym{color:#04c6bf}.logo .cr{opacity:.9}
+.hero{background:radial-gradient(60% 70% at 86% 30%,rgba(4,198,191,.38),rgba(4,198,191,0) 70%),radial-gradient(46% 50% at 0 104%,rgba(4,198,191,.2),rgba(4,198,191,0) 70%),linear-gradient(180deg,#050505,#0d1112)}
+.hero::before,.hero::after{display:none}.hero .eyebrow{color:#5fe6de}.hero .sub{color:#b9c5c5}.free-note{color:#d9e4e4}.free-note b{background:#04c6bf;box-shadow:0 0 0 4px rgba(4,198,191,.24)}
+.btn-ink,.btn-tf{background:linear-gradient(135deg,#35e0d8,#04c6bf);color:#04100f}
+nav.solid,.sticky{background:rgba(10,11,11,.8);box-shadow:0 1px 0 rgba(255,255,255,.08)}
+.dor,.driver.claro,.kit,.perg{background:linear-gradient(180deg,#0a0a0a,#0f1213)}
+#rota+.driver.claro{background:linear-gradient(180deg,#0a0a0a,#0f1213)}
+.driver.claro.tom,.steps{background:radial-gradient(50% 70% at 12% 50%,rgba(4,198,191,.16),rgba(4,198,191,0) 72%),#121617}
+.driver#confere{background:radial-gradient(60% 80% at 80% 20%,rgba(4,198,191,.26),rgba(4,198,191,0) 70%),linear-gradient(180deg,#0a0a0a,#070808)}
+.price{background:radial-gradient(60% 60% at 50% 0,rgba(4,198,191,.24),rgba(4,198,191,0) 72%),#050505}
+.pnl,.wal,.contact{background:radial-gradient(60% 46% at 50% 44%,rgba(4,198,191,.15),rgba(4,198,191,0) 72%),linear-gradient(180deg,#0f1213,#0a0a0a)}
+.driver .eyebrow,.driver.claro .eyebrow,.dor .eyebrow,.kit .eyebrow,.pnl .eyebrow,.steps .eyebrow,.price .eyebrow{color:#4fe2da}
+.driver.claro .pts li{color:#e8efef}
+.fila-msg li{background:#1a1f20;box-shadow:0 26px 44px -26px #000,inset 0 0 0 1px rgba(255,255,255,.08)}.fila-msg .perdida p{color:#ff86a5}
+.fila-msg .ok{background:linear-gradient(135deg,#35e0d8,#04b3ac);color:#04100f}.fila-msg .ok small,.fila-msg .ok time{color:rgba(4,16,15,.76)}.fila-msg .ok i{background:#0a0a0a;color:#2ed9d1}
+.chipf{color:#0a0a0a}.chipf small{color:#4d5a5a}
+.phone{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),inset 0 -2px 4px rgba(90,30,0,.35),0 40px 90px -20px rgba(4,198,191,.34)}
+.duo .win{box-shadow:0 50px 100px -40px rgba(4,198,191,.4),0 0 0 1px rgba(255,255,255,.1)}
+.need svg{stroke:#2ed9d1}
+.formcard{background:#14191a;box-shadow:0 40px 90px -50px rgba(4,198,191,.5),inset 0 0 0 1px rgba(255,255,255,.1)}
+input,select{background-color:#1f2627}input::placeholder{color:#8b9999}.msg{color:#4fe2da}.msg.err{color:#ff9d8a}
+.chipf .t{color:#0b6b62}.fila-msg i{background:linear-gradient(140deg,#5f7c79,#3f5a57)}.store em,.store .tag,.store i{color:#04100f}
+@media(max-width:560px){nav .logo{zoom:.86}nav .btn{padding:.5rem .95rem;font-size:.85rem}}
+@media(max-width:380px){nav .logo{zoom:.76}nav .btn{padding:.5rem .8rem;font-size:.8rem}}@media(max-width:340px){nav .logo{zoom:.66}nav .btn{padding:.5rem .65rem;font-size:.74rem}}
+footer.site{background:#050505;color:#c3cdcd}footer.site a{color:#c3cdcd}footer.site .store{background:#16191a}footer.site .about,footer.site .bottom{color:#93a0a0}
 </style>
 </head>
 <body>
@@ -408,9 +431,8 @@ h1{font-size:clamp(1.95rem,4.5vw,4rem);white-space:nowrap}.dor h2{font-size:clam
 
 <nav id="nav"><div class="wrap">
   <a class="logo" href="#top" aria-label="ELO para motoristas">
-    <svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span> <small>Motorista</small>
+    <svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Motorista</span>
   </a>
-  <div class="sou" role="navigation" aria-label="Para quem é"><a href="./">Pais</a><a href="empresas" aria-current=page>Motorista</a><a href="escolas">Escola</a></div>
   <div class="navr"><a class="navl" href="/motorista">Entrar</a><a class="btn btn-ink" href="#contato">Quero na minha van</a></div>
 </div></nav>
 
@@ -525,10 +547,9 @@ h1{font-size:clamp(1.95rem,4.5vw,4rem);white-space:nowrap}.dor h2{font-size:clam
 
 <footer class="site"><div class="wrap">
   <div class="top">
-    <div class="col1"><a class="brand" href="#top" aria-label="ELO Criança"><svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Criança</span></a>
+    <div class="col1"><a class="brand" href="#top" aria-label="ELO Motorista"><svg class="sym" aria-hidden="true"><use href="#elo-sym"/></svg><svg class="nm" aria-hidden="true"><use href="#elo-nome"/></svg><span class="cr">Motorista</span></a>
       <p class="about">O app que avisa os pais enquanto você dirige.</p><div class="stores"><a class="store" href="#contato" aria-label="Em breve na App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg><span><small>Em breve na</small>App Store</span><em>Em breve</em></a><a class="store" href="#contato" aria-label="Em breve no Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6 13.6 12l-9.4 9.4c-.4-.2-.7-.7-.7-1.3V3.9c0-.6.3-1.1.7-1.3z" fill="#2fd27a"/><path d="m16.7 8.9-3.1 3.1 3.1 3.1 3.6-2c1-.6 1-1.6 0-2.2z" fill="#ffc533"/><path d="M13.6 12 4.2 21.4c.4.2 1 .2 1.5-.1l11-6.2z" fill="#f2464c"/><path d="M13.6 12 16.7 8.9l-11-6.2c-.5-.3-1.1-.3-1.5-.1z" fill="#3aa6f5"/></svg><span><small>Em breve no</small>Google Play</span><em>Em breve</em></a></div></div>
-    <div><h4>Conheça</h4><ul><li><a href="./">Para pais</a></li><li><a href="empresas">Para motoristas</a></li><li><a href="escolas">Para escolas</a></li></ul></div>
-    <div><h4>Acesso</h4><ul><li><a href="/login">App dos pais</a></li><li><a href="/motorista">App do motorista</a></li><li><a href="/painel">Painel da empresa</a></li><li><a href="/painel?criar=escola">Painel da escola</a></li><li><a href="pedido">Acompanhar pedido</a></li></ul></div>
+    <div><h4>Acesso</h4><ul><li><a href="/motorista">App do motorista</a></li><li><a href="/painel">Painel da empresa</a></li></ul></div>
     <div><h4>ELO</h4><ul><li><a href="parceiro">Meu código</a></li><li><a href="#contato">Fale conosco</a></li><li><a href="/termos">Termos de uso</a></li><li><a href="/privacidade">Privacidade</a></li></ul></div>
   </div>
   <div class="bottom"><span>© 2026 ELO Criança. Todos os direitos reservados.</span><span>Indicou, ganhou.</span></div>
