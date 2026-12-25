@@ -9,6 +9,7 @@ import { FaltaCard, useFaltas } from '@/faltas';
 import { FamilyMap, useFamilyLive } from '@/familia-mapa';
 import { Face, kidName, kmText, LiveMap, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
 import { resumoRota, rotaNoMapa, useRota } from '@/rota-pai';
+import { iphonePermitiu, noIphone, ouveApp } from '@/app-loja';
 import { ligarAvisos } from '@/avisos';
 import { onde, vanNaRua, type Onde } from '@/onde';
 import { ObjLink } from '@/objetos';
@@ -19,6 +20,8 @@ function ConviteAvisos() {
   // Quem aceitou este convite antes só deu a permissão; aqui o aparelho passa a receber de verdade.
   useEffect(() => { try { if (localStorage.getItem('elo.promo.avisos') !== '1') return; if ('Notification' in window && Notification.permission === 'granted') ligarAvisos().then(() => localStorage.setItem('elo.promo.avisos', '2')).catch(() => {}); } catch { /* modo privado */ } }, []);
   const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !lembra('elo.promo.avisos'));
+  // No app do iPhone quem pergunta é o próprio app, e só uma vez.
+  useEffect(() => { if (!noIphone()) return; const f = () => setShow(iphonePermitiu() === undefined && !lembra('elo.promo.avisos')); f(); return ouveApp(f); }, []);
   if (!show) return null;
   const close = () => { guarda('elo.promo.avisos', '1'); setShow(false); };
   return <div className="flex items-center gap-3 rounded-[20px] bg-[#dff6f2] py-2.5 pl-4 pr-2 text-[#0b3a35] dark:bg-[#0f302c] dark:text-[#d5f7f1]" data-testid="promo-avisos">

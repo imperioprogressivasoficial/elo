@@ -1,0 +1,8 @@
+<resources>
+    <string name="nome">ELO Criança</string>
+    <string name="nome_curto">ELO</string>
+    <color name="fundo_app">#F6F7F8</color>
+    <color name="fundo_app_escuro">#0B1214</color>
+    <color name="fundo_abertura">#08C6BF</color>
+    <color name="marca">#04C6BF</color>
+</resources>

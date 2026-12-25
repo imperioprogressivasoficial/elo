@@ -12,6 +12,7 @@ import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { PublicBand } from '@/achados';
 import { guarda, lembra } from '@/cofre';
+import { cadastraAparelho, esqueceAparelho, gpsDoApp, ouveApp } from '@/app-loja';
 import { avisosDoMotorista, semAvisosDoMotorista } from '@/avisos';
 import { AbsentBanner, absentNow, useAbsenceChanges, type Absent } from '@/faltas';
 import { AcheiAlgo, AcheiBotao, Guardados, useGuardados } from '@/esquecido';
@@ -239,6 +240,10 @@ export function DriverPage() {
   // Guarda o veículo neste celular: encostar o celular na pulseira (link /p/CÓDIGO) registra direto nesta van.
   useEffect(() => { if (info && info.trusted !== false) try { localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } }, [info, code]);
 
+  // Aberto pelo app da loja: o cartão do trajeto chega neste celular.
+  const dono = !!info && info.trusted !== false && info.role !== 'helper';
+  useEffect(() => { if (!dono) return; const f = () => void cadastraAparelho(`/api/driver/${code}/aparelho`, readLocal(`elo.chave.${code}`)); f(); return ouveApp(f); }, [dono, code]);
+
   const stopGps = () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
     window.clearInterval(pulso.current); watch.current = null; setSharing(false); setStatus('Localização desligada');
@@ -295,7 +300,8 @@ export function DriverPage() {
     if (atual) void escolheTrajeto(atual); else void trocaSentido(sentido);
     await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
-    void avisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined);
+    void avisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined).then(() => cadastraAparelho(`/api/driver/${code}/aparelho`, readLocal(`elo.chave.${code}`)));
+    gpsDoApp(code, readLocal(`elo.chave.${code}`));
     let visto = 0, enviando = false, ultimo = { lat: 0, lng: 0 }, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null;
     const manda = async (p: NonNullable<typeof ponto>) => {
       const { lat, lng, heading, speed } = p;
@@ -381,7 +387,7 @@ export function DriverPage() {
 
   const [depois, setDepois] = useState(() => { try { return sessionStorage.getItem('elo.acesso.depois') === '1'; } catch { return false; } });
   // Com criança a bordo ninguém sai da conta: antes o app mostra quem falta descer.
-  const sair = async () => { if (onboard > 0) { setCheck({ busy: false }); return; } await saida(async () => { stopGps(); await semAvisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined); if (sharing) await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined); esqueceAcesso(code.toUpperCase()); go('/motorista'); }); };
+  const sair = async () => { if (onboard > 0) { setCheck({ busy: false }); return; } await saida(async () => { stopGps(); await esqueceAparelho(); await semAvisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined); if (sharing) await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined); esqueceAcesso(code.toUpperCase()); go('/motorista'); }); };
   const abreLeitor = () => { setLendo(true); };
   const confere = () => { setCheck({ busy: false }); };
 

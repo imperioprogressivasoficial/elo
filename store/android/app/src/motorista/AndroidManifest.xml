@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <application>
+        <activity android:name="com.google.androidbrowserhelper.locationdelegation.PermissionRequestActivity" />
+        <!-- O site chama aqui quando o motorista toca em Iniciar. Só vale com o segredo que este app entregou ao site. -->
+        <activity android:name=".Trajeto" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Invisivel">
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="elo-motorista" android:host="trajeto" /></intent-filter>
+        </activity>
+        <service android:name=".Percurso" android:exported="false" android:foregroundServiceType="location" />
+    </application>
+</manifest>

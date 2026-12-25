@@ -70,7 +70,7 @@ async function entrega(p: Pessoa, c: Cartao, urgente: boolean, web: boolean) {
   if (!c.fim) for (const a of aparelhos.filter((x) => x.tipo === "ios-inicio" && !abertos.some((b) => b.segredo === x.segredo) && !fechados.has(`${x.token}|${c.id}|${c.viagem}`))) {
     fechados.add(`${a.token}|${c.id}|${c.viagem}`);
     envios.push((async () => {
-      const r = await mandaApple({ token: a.token, bundle: BUNDLE[a.app] ?? BUNDLE.pais, teste: a.teste, tipo: "liveactivity", urgente: true, corpo: { aps: { timestamp: agora, event: "start", "input-push-token": 1, "content-state": naTela, "attributes-type": "ViagemAttributes", attributes: { id: c.id, viagem: c.viagem, para: c.para, destino: c.destino, nome: c.nome, tipo: c.tipo, motorista: c.motorista, placa: c.placa, modelo: c.modelo }, alert: { title: c.titulo, body: c.texto } } } });
+      const r = await mandaApple({ token: a.token, bundle: BUNDLE[a.app] ?? BUNDLE.pais, teste: a.teste, tipo: "liveactivity", urgente: true, corpo: { aps: { timestamp: agora, event: "start", "input-push-token": 1, "content-state": naTela, "attributes-type": "ViagemAttributes", attributes: { id: c.id, viagem: c.viagem, para: c.para, destino: c.destino, nome: c.nome, tipo: c.tipo, motorista: c.motorista, placa: c.placa, modelo: c.modelo, foto: fotoAssinada(c.foto), fotoMotorista: c.fotoMotorista ?? "" }, alert: { title: c.titulo, body: c.texto } } } });
       if (r === "morto") await tira(a.id);
     })());
   }

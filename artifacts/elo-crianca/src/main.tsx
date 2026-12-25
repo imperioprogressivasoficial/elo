@@ -5,8 +5,10 @@ import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
 import './tema.css';
+import { comecaApp } from './app-loja';
 import { prepararSom } from './som';
 
+comecaApp();
 prepararSom();
 
 // iPhone ignora user-scalable=no: bloqueia o pinça-zoom e o toque duplo na página.

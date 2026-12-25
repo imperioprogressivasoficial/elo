@@ -1,0 +1,8 @@
+<resources>
+    <string name="nome">ELO Escola</string>
+    <string name="nome_curto">ELO Escola</string>
+    <color name="fundo_app">#F6F7F8</color>
+    <color name="fundo_app_escuro">#141012</color>
+    <color name="fundo_abertura">#EE3A6B</color>
+    <color name="marca">#EE3A6B</color>
+</resources>

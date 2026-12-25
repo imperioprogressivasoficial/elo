@@ -1,4 +1,6 @@
 /** Notificações neste celular: um só ligar e desligar. Desligadas, também não aparece faixa nem toca som com o app aberto. */
+import { iphonePermitiu, noIphone, pedePermissao } from '@/app-loja';
+
 export type EstadoAvisos = 'on' | 'off' | 'blocked' | 'unsupported' | 'ios-install';
 const KEY = 'elo.avisos';
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -18,6 +20,7 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 }
 
 export async function estadoAvisos(): Promise<EstadoAvisos> {
+  if (noIphone()) return iphonePermitiu() === false ? 'blocked' : iphonePermitiu() && !avisosCalados() && (await call<{ prefs: { push: boolean } }>('/auth/notify-prefs')).prefs.push !== false ? 'on' : 'off';
   if (!temPush()) return isIos() && !isStandalone() ? 'ios-install' : 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
   if (avisosCalados()) return 'off';
@@ -28,6 +31,7 @@ export async function estadoAvisos(): Promise<EstadoAvisos> {
 }
 /** Pede a permissão e inscreve o aparelho. Chamar direto no toque da pessoa: o iPhone recusa fora dele. */
 export async function ligarAvisos(): Promise<EstadoAvisos> {
+  if (noIphone()) { if (!(await pedePermissao())) return 'blocked'; await call('/auth/notify-prefs', 'PUT', { push: true }); guardar(true); return 'on'; }
   if (!temPush()) return estadoAvisos();
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
@@ -41,6 +45,7 @@ export async function ligarAvisos(): Promise<EstadoAvisos> {
   guardar(true); return 'on';
 }
 export async function desligarAvisos(): Promise<EstadoAvisos> {
+  if (noIphone()) { await call('/auth/notify-prefs', 'PUT', { push: false }); guardar(false); return 'off'; }
   const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
   if (sub) { await call('/push/unsubscribe', 'POST', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
   guardar(false); return 'off';

@@ -19,6 +19,7 @@ import { CrachaPage } from '@/equipe';
 import { EmbarquePage, PortariaPage } from '@/embarque';
 import { PlanoPage } from '@/plano';
 import { NovaSenhaPage } from '@/senha';
+import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
 import { avisosCalados } from '@/avisos';
 import { tocar, tocarAvisos, urgente } from '@/som';
 import { ExcluirContaPage } from '@/excluir';
@@ -308,10 +309,12 @@ function Moldura() {
   // Sem sessão, as telas internas levam para o login (e voltam para onde a pessoa estava).
   useEffect(() => { if (semSessao) go(`/login?volta=${encodeURIComponent(location + window.location.search)}`, { replace: true }); }, [semSessao]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (user) pronto(); }, [user]);
+  // Aberto pelo app da loja: o cartão da viagem passa a chegar neste celular.
+  useEffect(() => { if (!user) return; const f = () => void cadastraAparelho(); f(); return ouveApp(f); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!user) return <Carregando aviso={falha && !semSessao ? 'Sem internet. Tentando de novo…' : undefined} />;
   const cuidador = user.role === 'caregiver';
   return <Casca nome={user.name || 'Responsável'} foto={objectUrl((user as { photoUrl?: string | null }).photoUrl)} cuidador={cuidador} avisos={avisos ?? []} semTopo={TELA_CHEIA.test(location)} semMenu={POR_CIMA.test(location)}
-    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); esquecerRecentes(); } })}>
+    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => { void esqueceAparelho().then(() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); esquecerRecentes(); } })); }}>
     <Paginas telas={cuidador ? TELAS_CUIDADOR : TELAS} inteiras={TELA_CHEIA}><Switch>
       <Route path="/">{() => <Redirect to={SO_TRANSPORTE ? '/trajeto' : '/casa'} replace />}</Route>
       <Route path="/trajeto" component={TrajetoView} /><Route path="/rastreio" component={TrajetoView} /><Route path="/ocorrencias">{() => <HistoricoPage recados />}</Route>

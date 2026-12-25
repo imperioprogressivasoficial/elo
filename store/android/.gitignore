@@ -1,20 +1,14 @@
-# Chaves de assinatura NUNCA entram no repositório.
+# Chaves de assinatura e contas NUNCA entram no repositório.
 *.keystore
 *.jks
 keystore.properties
-# Projeto Android gerado pelo Bubblewrap e saídas do build.
-app/
-gradle/
+google-services.json
+# Saídas do build.
 build/
 .gradle/
-gradlew
-gradlew.bat
-build.gradle
-settings.gradle
-gradle.properties
+.kotlin/
 local.properties
-store_icon.png
-manifest-checksum.txt
 *.aab
 *.apk
 *.idsig
+*.idea/

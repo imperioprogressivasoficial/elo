@@ -34,6 +34,16 @@ router.post("/driver/:code/aparelho", async (req, res): Promise<void> => {
   const segredo = await cadastra(req, { vanId: van.id }); if (!segredo) { res.status(400).json({ error: "Aparelho inválido" }); return; }
   res.status(201).json({ segredo });
 });
+/** O Firebase trocou o endereço deste celular com o app fechado: quem prova que é ele é o segredo do cadastro. */
+router.post("/aparelho/troca", async (req, res): Promise<void> => {
+  const segredo = String(req.body?.segredo ?? ""), antigo = String(req.body?.antigo ?? ""), token = String(req.body?.token ?? "");
+  if (!allowed(`cartao:${req.ip}`, 120, 60 * 60_000)) { res.status(429).json({ error: "Aguarde um minuto." }); return; }
+  if (!/^[A-Za-z0-9_-]{32}$/.test(segredo) || !/^[A-Za-z0-9_:.-]{20,4096}$/.test(token)) { res.status(400).json({ error: "Aparelho inválido" }); return; }
+  const [a] = await db.select({ id: aparelhosTable.id }).from(aparelhosTable).where(and(eq(aparelhosTable.segredo, segredo), eq(aparelhosTable.token, antigo), inArray(aparelhosTable.tipo, ["android", "ios", "ios-inicio"]))).limit(1);
+  if (!a) { res.status(404).json({ error: "Aparelho não encontrado" }); return; }
+  await db.delete(aparelhosTable).where(eq(aparelhosTable.token, token)); await db.update(aparelhosTable).set({ token }).where(eq(aparelhosTable.id, a.id));
+  res.json({ ok: true });
+});
 /** Saiu da conta neste celular. */
 router.post("/aparelho/sair", async (req, res): Promise<void> => {
   const tokens = (Array.isArray(req.body?.tokens) ? req.body.tokens as unknown[] : []).map(String).filter((t) => t.length >= 20).slice(0, 5);

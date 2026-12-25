@@ -1,0 +1,5 @@
+<resources>
+    <style name="Tela" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="Abertura" parent="@android:style/Theme.Translucent.NoTitleBar" />
+    <style name="Invisivel" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>

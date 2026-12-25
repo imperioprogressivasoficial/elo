@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Bus, CalendarClock, Check, ChevronDown, ChevronRight, CircleAlert, FileText, House, LogOut, Monitor, ScanLine, ShieldCheck, Smartphone, Tablet, UserRound, UsersRound } from 'lucide-react';
 import { getGetCurrentUserQueryKey, getListChildrenQueryKey, useGetCurrentUser, useListChildren } from '@workspace/api-client-react';
 import { useAtiva } from '@/ativa';
+import { esqueceAparelho } from '@/app-loja';
 import { desligarAvisos, estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
 import { Banners } from '@/banners';
 import { Button, Field, PageHeader } from '@/components/elo-ui';
@@ -53,7 +54,7 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
   </div>;
 }
 
-const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await api('/auth/logout', { method: 'POST', body: '{}' }); go('/login'); qc.clear(); esquecerRecentes(); }).catch(() => window.alert('Sem internet: a conta continua aberta neste aparelho. Tente sair de novo.'));
+const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await esqueceAparelho(); await api('/auth/logout', { method: 'POST', body: '{}' }); go('/login'); qc.clear(); esquecerRecentes(); }).catch(() => window.alert('Sem internet: a conta continua aberta neste aparelho. Tente sair de novo.'));
 
 type Passo = { t: string; ok: boolean; href: string };
 function usePronto() {
