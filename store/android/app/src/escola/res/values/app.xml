@@ -6,4 +6,7 @@
     <color name="fundo_abertura">#EE3A6B</color>
     <color name="marca">#EE3A6B</color>
     <string name="widget">Quantos alunos já chegaram e onde está cada transporte.</string>
+    <color name="widget_a">#DB2A64</color>
+    <color name="widget_b">#B9184B</color>
+    <color name="onda">#99FFFFFF</color>
 </resources>

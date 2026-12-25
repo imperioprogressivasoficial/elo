@@ -6,4 +6,7 @@
     <color name="fundo_abertura">#08C6BF</color>
     <color name="marca">#04C6BF</color>
     <string name="widget">Onde seu filho está e a que horas o transporte chega.</string>
+    <color name="widget_a">#1FD3CB</color>
+    <color name="widget_b">#04B0AA</color>
+    <color name="onda">#8003282B</color>
 </resources>

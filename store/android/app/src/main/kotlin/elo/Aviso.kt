@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -43,7 +44,12 @@ object Aviso {
             .setOnlyAlertOnce(true).setSilent(true).setShowWhen(false).setCategory(NotificationCompat.CATEGORY_NAVIGATION).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setOngoing(!v.fim && Build.VERSION.SDK_INT >= 34).setAutoCancel(v.fim).setTimeoutAfter(if (v.fim) 120_000 else 20 * 60_000)
         if (!v.motorista) Imagens.doSite(v.foto)?.let { b.setLargeIcon(redonda(it, 256)) }
-        if (Build.VERSION.SDK_INT >= 36 && !v.fim) aoVivo(c, b, v) else b.setStyle(NotificationCompat.BigPictureStyle().bigPicture(Desenho.faz(c, v)).setBigContentTitle(v.titulo).setSummaryText(v.texto))
+        if (v.fim) Movimento.apaga(c, numero(v.id))
+        if (Build.VERSION.SDK_INT >= 36 && !v.fim) aoVivo(c, b, v)
+        else {
+            val grande = NotificationCompat.BigPictureStyle().setBigContentTitle(v.titulo).setSummaryText(v.texto); val anda = if (Build.VERSION.SDK_INT >= 31 && !v.fim) Movimento.arquivo(c, v) else null
+            if (Build.VERSION.SDK_INT >= 31 && anda != null) grande.bigPicture(Icon.createWithContentUri(anda)) else grande.bigPicture(Desenho.faz(c, v)); b.setStyle(grande)
+        }
         return b.build()
     }
 
@@ -65,5 +71,5 @@ object Aviso {
 }
 
 class Fechou : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Elo.guarda(c).edit().putString("fechou:${i.getStringExtra("id")}", i.getStringExtra("viagem")).apply() }
+    override fun onReceive(c: Context, i: Intent) { i.getStringExtra("id")?.let { Movimento.apaga(c, Aviso.numero(it)) }; Elo.guarda(c).edit().putString("fechou:${i.getStringExtra("id")}", i.getStringExtra("viagem")).apply() }
 }

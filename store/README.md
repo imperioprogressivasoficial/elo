@@ -34,6 +34,8 @@ O celular pergunta ao servidor (`POST /api/widget`, em `artifacts/api-server/src
 - **iPhone:** pequeno, médio, grande e tela bloqueada (`Cartao/WidgetDoElo.swift`). Quem decide a hora exata de renovar é o iOS, a partir de 5 minutos em viagem.
 - A hora ao lado da setinha diz de quando é o que está escrito. Sem sinal por 20 minutos, a previsão sai e fica o último acontecimento.
 - Imagens da galeria do Android: `previa.webp` em cada app, tiradas do próprio desenho com dados de exemplo.
+- **Movimento no Android:** no widget, o veículo tem as rodas girando (seis fotos, `res/drawable-nodpi`), anda até o ponto novo quando a posição muda e uma onda marca a próxima parada. O que não mudou não pisca. No aviso do Android 12 a 15, `Movimento.kt` monta um WebP animado; o sistema só anima com o aviso aberto. No Android 16 quem anima é a barra do próprio sistema. No navegador o aviso é uma imagem parada, trocada a cada atualização.
+- **Movimento no iPhone:** a Apple só anima a troca de um estado para outro, por até 2 segundos: o veículo anda até o ponto novo e os números giram. Não existe animação contínua em widget nem em cartão da tela bloqueada.
 
 ## Android (`store/android`)
 

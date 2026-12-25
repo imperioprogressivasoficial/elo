@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView android:id="@+id/desenho" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:contentDescription="@string/nome" android:src="@drawable/icone_frente" />
+<!-- Três camadas: o desenho, a onda na próxima parada e o veículo. O que mudou entra com movimento; o que não mudou fica parado (Widget.kt). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/fundo_widget" android:clipChildren="false">
+    <FrameLayout android:id="@+id/parado" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <ViewFlipper android:id="@+id/entra" android:layout_width="match_parent" android:layout_height="match_parent" android:inAnimation="@anim/entra" />
+    <ViewFlipper android:id="@+id/onda" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false" android:visibility="gone" android:autoStart="true" android:flipInterval="2200" android:inAnimation="@anim/onda">
+        <include layout="@layout/onda" />
+        <include layout="@layout/onda" />
+    </ViewFlipper>
+    <FrameLayout android:id="@+id/fica" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false" />
+    <ViewFlipper android:id="@+id/avanca" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false" android:inAnimation="@anim/avanca" />
 </FrameLayout>

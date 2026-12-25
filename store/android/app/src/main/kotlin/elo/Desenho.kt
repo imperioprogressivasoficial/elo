@@ -24,11 +24,20 @@ object Desenho {
     internal fun fundo(x: Canvas, l: Float, a: Float, c: Cores) = x.drawRect(0f, 0f, l, a, Paint().apply { isDither = true; shader = LinearGradient(0f, 0f, l * .2f, a, c.a, c.b, Shader.TileMode.CLAMP) })
     internal fun faltam(n: Int) = if (n > 1) "Faltam $n paradas" else if (n == 1) "Falta 1 parada" else "Próxima parada"
 
-    fun faz(ctx: Context, v: Cartao): Bitmap = Bitmap.createBitmap(L, A, Bitmap.Config.ARGB_8888).also { val x = Canvas(it); fundo(x, L.toFloat(), A.toFloat(), cores.getValue(if (v.motorista) "motorista" else "pais")); em(ctx, x, v, L.toFloat(), A.toFloat()) }
+    fun faz(ctx: Context, v: Cartao, comVeiculo: Boolean = true): Bitmap = Bitmap.createBitmap(L, A, Bitmap.Config.ARGB_8888).also { val x = Canvas(it); fundo(x, L.toFloat(), A.toFloat(), cores.getValue(if (v.motorista) "motorista" else "pais")); em(ctx, x, v, L.toFloat(), A.toFloat(), comVeiculo) }
+
+    /** Onde cada coisa da rua fica: serve para a imagem inteira e para as camadas que se mexem. */
+    internal class Rua(ctx: Context, v: Cartao, larg: Float, alto: Float) {
+        val baixo = alto < 560; val y = alto - (if (baixo) 80 else 112); val vL = (comprimento[v.tipo] ?: 540f) * (if (baixo) .48f else ((alto - 360) / 360).coerceIn(.55f, 1f)); val chegada = larg - M - 52; val fim = chegada - 52
+        val anda = 44 + vL / 2 + (fim - 22 - vL - 44) * (if (v.fim) 100 else v.pct) / 100f; val frente = anda + vL / 2; val n = if (v.fim || fim - frente <= minOf(6, v.antes) * 44) 0 else minOf(6, v.antes)
+        fun parada(i: Int) = if (i > n) chegada else frente + (fim - frente) * i / (n + 1)
+        val foto = Imagens.doApp(ctx, "${v.tipo}.webp"); val lv = vL * 1.08f; val av = foto?.let { lv * it.height / it.width } ?: 0f; val chao = y + 14 + vL * .035f
+        val veiculo = RectF(anda - lv / 2, chao - av, anda + lv / 2, chao); val rostoY = chao - av - 34; val comRosto = !v.motorista && !v.fim && !baixo
+    }
 
     /** Em qualquer largura e altura: a hora fica em cima e a rua embaixo, de ponta a ponta. Quem chama pinta o fundo. */
-    fun em(ctx: Context, x: Canvas, v: Cartao, larg: Float, alto: Float) {
-        val m = v.motorista; val cor = cores.getValue(if (m) "motorista" else "pais"); val estreito = larg < 1300; val baixo = alto < 560
+    fun em(ctx: Context, x: Canvas, v: Cartao, larg: Float, alto: Float, comVeiculo: Boolean = true) {
+        val m = v.motorista; val cor = cores.getValue(if (m) "motorista" else "pais"); val estreito = larg < 1300; val rua = Rua(ctx, v, larg, alto)
         fun escreve(t: String, px: Float, py: Float, peso: Int, tam: Float, tinta: Int, onde: Paint.Align = Paint.Align.LEFT, junto: Float = 0f, maximo: Float = 0f): Float {
             val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = tinta; typeface = letra(ctx, peso); textSize = tam; textAlign = onde; letterSpacing = junto / tam }
             val d = if (maximo > 0) TextUtils.ellipsize(t, p, maximo, TextUtils.TruncateAt.END).toString() else t; x.drawText(d, px, py, p); return p.measureText(d)
@@ -52,15 +61,13 @@ object Desenho {
         }
 
         // A rua: o que já andou, as paradas que faltam e a chegada.
-        val y = alto - (if (baixo) 80 else 112); val vL = (comprimento[v.tipo] ?: 540f) * (if (baixo) .48f else ((alto - 360) / 360).coerceIn(.55f, 1f)); val fim = larg - M - 104; val ini = 44f; val anda = ini + vL / 2 + (fim - 22 - vL - ini) * (if (v.fim) 100 else v.pct) / 100f; val frente = anda + vL / 2
-        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = cor.falta; x.drawRect(anda, y - 5, larg - M - 52, y + 5, p); p.color = cor.feito; x.drawRect(0f, y - 5, anda, y + 5, p)
-        val n = if (v.fim) 0 else minOf(6, v.antes); val vao = fim - frente
-        if (vao > n * 44) for (i in 1..n) { val px = frente + vao * i / (n + 1); p.style = Paint.Style.FILL; p.color = cor.miolo; x.drawCircle(px, y, 13f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 7f; p.color = cor.feito; x.drawCircle(px, y, 13f, p) }
-        p.style = Paint.Style.FILL; p.color = cor.feito; x.drawCircle(larg - M - 52, y, 52f, p); destino(x, larg - M - 52, y + (if (v.escola) 5 else 1), .92f, v.escola, cor.icone)
-        val chao = y + 14 + vL * .035f; val lv = vL * 1.08f; val i = Imagens.doApp(ctx, "${v.tipo}.webp"); val av = i?.let { lv * it.height / it.width } ?: 0f
-        i?.let { x.drawBitmap(it, null, RectF(anda - lv / 2, chao - av, anda + lv / 2, chao), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)) }
+        val y = rua.y; val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = cor.falta; x.drawRect(rua.anda, y - 5, rua.chegada, y + 5, p); p.color = cor.feito; x.drawRect(0f, y - 5, rua.anda, y + 5, p)
+        for (i in 1..rua.n) { val px = rua.parada(i); p.style = Paint.Style.FILL; p.color = cor.miolo; x.drawCircle(px, y, 13f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 7f; p.color = cor.feito; x.drawCircle(px, y, 13f, p) }
+        p.style = Paint.Style.FILL; p.color = cor.feito; x.drawCircle(rua.chegada, y, 52f, p); destino(x, rua.chegada, y + (if (v.escola) 5 else 1), .92f, v.escola, cor.icone)
+        if (!comVeiculo) return
+        rua.foto?.let { x.drawBitmap(it, null, rua.veiculo, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)) }
         // O rosto da criança em cima do veículo, como no mapa.
-        if (!m && !v.fim && !baixo) rosto(ctx, x, Imagens.doSite(v.foto), v.nome, anda, chao - av - 34, 48f, "#EE3A6B")
+        if (rua.comRosto) rosto(ctx, x, Imagens.doSite(v.foto), v.nome, rua.anda, rua.rostoY, 48f, "#EE3A6B")
     }
 
     internal fun rosto(ctx: Context, x: Canvas, foto: Bitmap?, nome: String, cx: Float, cy: Float, r: Float, fundo: String, aro: Float = 6f) {

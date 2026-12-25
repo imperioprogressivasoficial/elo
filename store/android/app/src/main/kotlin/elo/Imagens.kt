@@ -7,7 +7,7 @@ import android.util.LruCache
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Fotos do cartão. Vêm só do servidor do ELO e ficam na memória, nunca no disco. */
+/** Fotos do cartão. Vêm só do servidor do ELO e ficam na memória. No disco, só dentro do cartão animado (Movimento.kt), apagado no fim da viagem. */
 object Imagens {
     private val prontas = LruCache<String, Bitmap>(12)
 

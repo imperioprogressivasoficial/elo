@@ -1,1 +1,1 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android"><files-path name="abertura" path="twa_splash/" /></paths>
+<paths xmlns:android="http://schemas.android.com/apk/res/android"><files-path name="abertura" path="twa_splash/" /><cache-path name="avisos" path="avisos/" /></paths>

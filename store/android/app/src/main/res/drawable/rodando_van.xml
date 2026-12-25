@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As rodas girando: seis fotos do mesmo veículo. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/van_0" android:duration="70" />
+    <item android:drawable="@drawable/van_1" android:duration="70" />
+    <item android:drawable="@drawable/van_2" android:duration="70" />
+    <item android:drawable="@drawable/van_3" android:duration="70" />
+    <item android:drawable="@drawable/van_4" android:duration="70" />
+    <item android:drawable="@drawable/van_5" android:duration="70" />
+</animation-list>

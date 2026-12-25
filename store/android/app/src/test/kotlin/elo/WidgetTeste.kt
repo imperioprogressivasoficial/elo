@@ -65,4 +65,16 @@ class WidgetTeste {
         val r = Widget.monta(c, s, Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 344); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 182) }).apply(c, FrameLayout(c))
         val i = r.findViewById<ImageView>(R.id.desenho); assertEquals(344f / 182, i.drawable.toBitmap().let { it.width.toFloat() / it.height }, .02f); assertTrue(i.contentDescription.startsWith("Lucas: Na escola")); assertTrue(r.findViewById<View>(android.R.id.background).hasOnClickListeners())
     }
+
+    /** As camadas juntas, montadas de verdade: o veículo e o rosto caem no lugar em que o desenho parado os põe. */
+    @Test fun camadasNoLugar() {
+        val filho = hero("Lucas", "Na van", "Embarcou às 11:31", "", "/demo/lucas.jpg", "Lucas").put("viagem", viagem("foto" to "/demo/lucas.jpg", "fotoMotorista" to "/demo/motorista.jpg")); val o = Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 344); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 182) }
+        for ((nome, move) in listOf("parado" to false, "andando" to true)) {
+            val r = Widget.monta(c, s(filho), o, move, move).apply(c, FrameLayout(c)); val d = c.resources.displayMetrics.density; val l = (344 * d).toInt(); val a = (182 * d).toInt()
+            r.measure(View.MeasureSpec.makeMeasureSpec(l, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(a, View.MeasureSpec.EXACTLY)); r.layout(0, 0, l, a)
+            val roda = r.findViewById<View>(R.id.chao); assertEquals(if (move) R.id.avanca else R.id.fica, ((roda.parent as View).parent as View).id); assertEquals(View.VISIBLE, r.findViewById<View>(R.id.onda).visibility)
+            val b = Bitmap.createBitmap(l, a, Bitmap.Config.ARGB_8888); r.draw(android.graphics.Canvas(b)); if (!move) { val cam = DesenhoWidget.Camadas(); DesenhoWidget.faz(c, s(filho), 344, 182, camadas = cam); val v = cam.veiculo!!; assertNotEquals(b.getPixel(6, a / 2), b.getPixel((v.centerX() * d).toInt(), (v.centerY() * d).toInt())); assertNotNull(cam.rosto) }
+            System.getProperty("cartoes")?.takeIf { it.isNotEmpty() }?.let { p -> File(p, "montado-$nome.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        }
+    }
 }

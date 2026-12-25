@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O veículo com as rodas girando e, por cima, o rosto da criança. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+    <FrameLayout android:id="@+id/chao" android:layout_width="match_parent" android:layout_height="match_parent">
+        <ProgressBar android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/rodando_onibus" android:minWidth="0dp" android:maxWidth="2000dp" android:minHeight="0dp" android:maxHeight="2000dp" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <ImageView android:id="@+id/cara" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+</FrameLayout>

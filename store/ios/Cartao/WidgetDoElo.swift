@@ -57,6 +57,12 @@ struct Fonte: TimelineProvider {
     func getTimeline(in c: Context, completion: @escaping (Timeline<Entrada>) -> Void) {
         Task {
             let s = await Self.busca(), agora = Date(); var quando = [Entrada(date: agora, s: s)]
+            // O widget só se mexe quando troca de um momento para outro: começa no ponto em que o veículo estava e anda até o de agora.
+            if let v = s.viagem {
+                let g = Self.guarda, antes = g?.string(forKey: "andou\(c.family.rawValue)")?.components(separatedBy: " ") ?? []
+                if antes.count == 2, antes[0] == v.viagem, let p = Int(antes[1]), p < v.pct { var velho = s; velho.viagem?.pct = p; quando = [Entrada(date: agora, s: velho), Entrada(date: agora.addingTimeInterval(1.5), s: s)] }
+                g?.set("\(v.viagem) \(v.pct)", forKey: "andou\(c.family.rawValue)")
+            }
             // Sem notícia por 20 minutos, a previsão já não vale: fica o último acontecimento, com a hora dele.
             if s.viagem != nil { var velha = s; velha.viagem = nil; quando.append(Entrada(date: agora.addingTimeInterval(20 * 60), s: velha)) }
             completion(Timeline(entries: quando, policy: .after(agora.addingTimeInterval(TimeInterval(max(300, s.voltar))))))
@@ -105,7 +111,7 @@ private struct Quadro: View {
     @ViewBuilder private var conteudo: some View {
         if s.entrar { Entrar() }
         else if tamanho == .systemSmall { Pequeno(s: s) }
-        else if let v = s.viagem { ComViagem(s: s, v: v, alto: tamanho == .systemLarge) }
+        else if let v = s.viagem { ComViagem(s: s, v: v, alto: tamanho == .systemLarge).transition(.push(from: .leading)) }
         else if Marca.app == "pais" { Familia(s: s, cabem: tamanho == .systemLarge ? 5 : 2) }
         else { Lista(s: s, alto: tamanho == .systemLarge) }
     }
@@ -153,7 +159,7 @@ private struct Pequeno: View {
                 Spacer(minLength: 4)
                 if Marca.app == "pais" { Text(s.rotulo).font(.system(size: 13.5, weight: .bold)) }
                 Text(s.grande).font(.system(size: s.grande.count <= 5 ? 42 : 23, weight: .bold)).tracking(-0.5).minimumScaleFactor(0.6)
-                Text(s.texto).font(.system(size: 13)).foregroundStyle(Marca.cores.fraco)
+                Text(s.texto).font(.system(size: 13)).contentTransition(.numericText()).foregroundStyle(Marca.cores.fraco)
                 if !s.depois.isEmpty { Text(s.depois).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Marca.cores.feito) }
             }.lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -223,7 +229,7 @@ private struct Lista: View {
     private var numero: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(s.rotulo).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Marca.cores.fraco)
-            Text(s.grande).font(.system(size: 44, weight: .bold)).monospacedDigit().tracking(-1).foregroundStyle(Marca.cores.feito)
+            Text(s.grande).font(.system(size: 44, weight: .bold)).monospacedDigit().tracking(-1).contentTransition(.numericText()).foregroundStyle(Marca.cores.feito)
             Text(s.texto).font(.system(size: 13.5)); if !s.depois.isEmpty { Text(s.depois).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Marca.cores.fraco) }
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
     }

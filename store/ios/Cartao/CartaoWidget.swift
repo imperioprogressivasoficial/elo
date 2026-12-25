@@ -87,7 +87,7 @@ struct Chegada: View {
                 Text(rotulo).font(.system(size: 13)).foregroundStyle(c.cores.fraco).lineLimit(1).minimumScaleFactor(0.8)
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Text(c.hora).font(.system(size: tamanho, weight: .bold)).monospacedDigit().tracking(-1.6).foregroundStyle(c.cores.texto).contentTransition(.numericText()).fixedSize()
-                    if !c.motorista && !c.ilha { Text(c.faltam).font(.system(size: 13)).foregroundStyle(c.cores.fraco).lineLimit(1).minimumScaleFactor(0.8) }
+                    if !c.motorista && !c.ilha { Text(c.faltam).font(.system(size: 13)).contentTransition(.numericText()).foregroundStyle(c.cores.fraco).lineLimit(1).minimumScaleFactor(0.8) }
                 }
             }
         }
@@ -104,7 +104,7 @@ struct Quem: View {
                 VStack(alignment: .trailing, spacing: -3) {
                     Text("Parada").font(.system(size: 13)).foregroundStyle(c.cores.fraco)
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text(p[0]).font(.system(size: foto * 1.33, weight: .bold)).tracking(-1.6).foregroundStyle(c.cores.feito)
+                        Text(p[0]).font(.system(size: foto * 1.33, weight: .bold)).tracking(-1.6).foregroundStyle(c.cores.feito).contentTransition(.numericText())
                         if p.count > 1 { Text("/" + p[1]).font(.system(size: foto * 0.66, weight: .bold)).foregroundStyle(c.cores.fraco) }
                     }.monospacedDigit().fixedSize()
                 }
@@ -171,12 +171,15 @@ struct Rua: View {
                     ForEach(1...n, id: \.self) { i in Circle().fill(k.miolo).overlay(Circle().stroke(k.feito, lineWidth: 1.8)).frame(width: 6.6, height: 6.6).position(x: de + vao * CGFloat(i) / CGFloat(n + 1), y: y) }
                 }
                 if !pequena {
+                    Circle().stroke(k.feito.opacity(0.35), lineWidth: 1.6).frame(width: 34, height: 34).scaleEffect(c.state.pct % 2 == 0 ? 1 : 0.8).position(x: n > 0 ? de + vao / CGFloat(n + 1) : chegada, y: y)
                     Circle().fill(k.feito).frame(width: 26, height: 26).position(x: chegada, y: y)
                     Image(systemName: c.attributes.destino == "escola" ? "graduationcap.fill" : "house.fill").font(.system(size: 11.5, weight: .bold)).foregroundColor(k.icone).position(x: chegada, y: y)
                 }
                 Image(c.veiculo).resizable().frame(width: largura * 1.08, height: alturaDaFoto).position(x: anda, y: baixo - alturaDaFoto / 2)
                 if !c.motorista && !c.fim && !pequena { Rosto(id: c.attributes.id, quem: "crianca", nome: c.attributes.nome, fundo: Color(0xEE3A6B), aro: 1.6).frame(width: 24, height: 24).position(x: anda, y: baixo - alturaDaFoto - 7) }
             }
+            // O iPhone anima a troca de um estado para o outro (até 2 segundos): o veículo anda até o ponto novo.
+            .animation(.timingCurve(0.25, 0.6, 0.3, 1, duration: 1.9), value: c.state.pct)
         }
     }
 }

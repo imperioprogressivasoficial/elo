@@ -6,4 +6,7 @@
     <color name="fundo_abertura">#0A0A0A</color>
     <color name="marca">#04C6BF</color>
     <string name="widget">Seu próximo trajeto e a parada de agora.</string>
+    <color name="widget_a">#262D2F</color>
+    <color name="widget_b">#0B0E0F</color>
+    <color name="onda">#9919D3CB</color>
 </resources>

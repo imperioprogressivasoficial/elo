@@ -10,13 +10,17 @@ import android.text.TextUtils
 object DesenhoWidget {
     private fun branco(o: Double) = Color.argb((o * 255).toInt(), 255, 255, 255)
 
-    fun faz(ctx: Context, s: Situacao, l: Int, a: Int, app: String = BuildConfig.APP): Bitmap {
+    /** O que se mexe fica fora da imagem parada: o veículo com o rosto e a onda da próxima parada. Tudo em dp. */
+    class Camadas { var veiculo: RectF? = null; var tipo = "van"; var rosto: PointF? = null; var raio = 0f; var onda: PointF? = null; var ondaRaio = 0f }
+
+    /** Com camadas, a imagem sai sem fundo e sem veículo, e as camadas dizem onde cada um entra. */
+    fun faz(ctx: Context, s: Situacao, l: Int, a: Int, app: String = BuildConfig.APP, camadas: Camadas? = null): Bitmap {
         // O Android recusa imagem de widget muito grande: o limite abaixo cabe em todas as telas.
         val k = minOf(ctx.resources.displayMetrics.density, 3f, kotlin.math.sqrt(2_600_000f / (l * a))); val b = Bitmap.createBitmap((l * k).toInt(), (a * k).toInt(), Bitmap.Config.ARGB_8888); val x = Canvas(b); x.scale(k, k)
-        Tela(ctx, x, l.toFloat(), a.toFloat(), app).pinta(s); return b
+        Tela(ctx, x, l.toFloat(), a.toFloat(), app, camadas).pinta(s); return b
     }
 
-    private class Tela(val ctx: Context, val x: Canvas, val l: Float, val a: Float, val app: String) {
+    private class Tela(val ctx: Context, val x: Canvas, val l: Float, val a: Float, val app: String, val camadas: Camadas?) {
         val m = if (l < 150 || a < 130) 14f else 18f; val baixinho = a < 130; val cor = Desenho.cores.getValue(app); val fraco = cor.fraco; val forte = cor.feito; val inicial = if (app == "escola") "#7D0B30" else "#EE3A6B"
         fun letra(cor: Int, peso: Int, px: Float, onde: Paint.Align = Paint.Align.LEFT) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = cor; typeface = Desenho.letra(ctx, peso); textSize = px; textAlign = onde; if (px > 22) letterSpacing = -.035f }
         /** Diminui até caber em uma linha; se nem assim, corta no fim com reticências. */
@@ -25,7 +29,7 @@ object DesenhoWidget {
         fun pinta(s: Situacao) {
             val raio = if (Build.VERSION.SDK_INT >= 31) (ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / ctx.resources.displayMetrics.density).coerceIn(16f, 28f) else 22f
             x.clipPath(Path().apply { addRoundRect(0f, 0f, l, a, raio, raio, Path.Direction.CW) })
-            Desenho.fundo(x, l, a, cor)
+            if (camadas == null) Desenho.fundo(x, l, a, cor)
             val largo = l >= 230
             when {
                 s.entrar -> entrar()
@@ -62,7 +66,8 @@ object DesenhoWidget {
         /** O cartão da viagem, igual ao da tela bloqueada. Sobrou altura: o resto da lista vem embaixo. */
         fun viagem(s: Situacao) {
             val v = s.viagem!!; val resto = if (v.motorista) s.linhas else s.linhas.drop(1); val alto = if (a > l * .72f && resto.isNotEmpty()) (a - resto.size * 62f - m).coerceIn(l * .5f, l * .68f) else a
-            x.save(); val k = maxOf(l / Desenho.L, .236f); x.scale(k, k); Desenho.em(ctx, x, v, l / k, alto / k); x.restore()
+            x.save(); val k = maxOf(l / Desenho.L, .236f); x.scale(k, k); Desenho.em(ctx, x, v, l / k, alto / k, camadas == null); x.restore()
+            camadas?.run { val r = Desenho.Rua(ctx, v, l / k, alto / k); val c = r.veiculo; tipo = v.tipo; veiculo = RectF(c.left * k, c.top * k, c.right * k, c.bottom * k); if (r.comRosto) { rosto = PointF(r.anda * k, r.rostoY * k); raio = 48 * k }; onda = PointF(r.parada(1) * k, r.y * k); ondaRaio = if (r.n == 0) 25f else 13f }
             if (!baixinho) atualizado(s, 0f, alto - 8, m); if (alto < a) linhas(resto, m, alto + 6, l - 2 * m, a - alto - 6 - m, 96f)
         }
 
@@ -107,7 +112,7 @@ object DesenhoWidget {
             todas.take(n).forEachIndexed { i, r ->
                 val y = y0 + h * i; val cy = y + h / 2; if (i > 0) x.drawLine(x0, y, x0 + w, y, Paint().apply { color = cor.falta; strokeWidth = .8f }); var tx = x0 + coluna
                 if (motorista) x.drawText(r.hora, x0, cy + 6 * z, letra(if (r.tom == "ok") branco(.55) else cor.texto, 700, 17f * z))
-                else { val f = minOf(18f * z, h / 2 - 4); Desenho.rosto(ctx, x, Imagens.doSite(r.foto), r.nome, x0 + f + 1.5f, cy, f, inicial, 0f); tx += 2 * f + 12 * z }
+                else { val f = minOf(18f * z, h / 2 - 4); if (r.tom == "van" && camadas != null && camadas.onda == null) { camadas.onda = PointF(x0 + f + 1.5f, cy); camadas.ondaRaio = f * 1.6f }; Desenho.rosto(ctx, x, Imagens.doSite(r.foto), r.nome, x0 + f + 1.5f, cy, f, inicial, 0f); tx += 2 * f + 12 * z }
                 val placa = if (app == "escola" && w > 240) r.hora else ""; val pw = if (placa.isEmpty()) 0f else letra(fraco, 700, 12f * z).measureText(placa) + 10
                 if (placa.isNotEmpty()) x.drawText(placa, x0 + w, cy + 4 * z, letra(fraco, 700, 12f * z, Paint.Align.RIGHT))
                 escreve(r.nome, tx, cy - 2.5f * z, x0 + w - tx - pw, letra(if (motorista && r.tom == "ok") branco(.62) else cor.texto, 700, 14f * z), 11.5f)
@@ -120,7 +125,8 @@ object DesenhoWidget {
         fun rua(v: Cartao, y: Float, comVeiculo: Boolean) {
             val i = if (comVeiculo) Imagens.doApp(ctx, "${v.tipo}.webp") else null; val vl = when (v.tipo) { "onibus" -> 108f; "carro" -> 84f; else -> 92f } * (l / 164f).coerceIn(.8f, 1.1f); val lv = vl * 1.08f; val cx = 10 + vl / 2 + (l - 20 - vl) * v.pct / 100f; val chao = y + 3 + vl * .035f
             val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = cor.falta; x.drawRect(0f, y - 1.3f, l, y + 1.3f, p); p.color = forte; x.drawRect(0f, y - 1.3f, cx, y + 1.3f, p)
-            i?.let { x.drawBitmap(it, null, RectF(cx - lv / 2, chao - lv * it.height / it.width, cx + lv / 2, chao), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)) }
+            val onde = i?.let { RectF(cx - lv / 2, chao - lv * it.height / it.width, cx + lv / 2, chao) } ?: return
+            if (camadas != null) { camadas.tipo = v.tipo; camadas.veiculo = onde } else x.drawBitmap(i, null, onde, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         }
 
         /** De que hora é o que está escrito: sem sinal, a pessoa sabe que pode ter mudado. */
