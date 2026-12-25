@@ -16,14 +16,15 @@ struct WidgetDoElo: Widget {
 private enum Marca {
     #if PAIS
     static let app = "pais", inicio = "/", nome = "ELO Criança", descricao = "Onde seu filho está e a que horas o transporte chega."
-    static let de = Color(0x0A9691), ate = Color(0x044B51), forte = Color.white
+    static let cores = Cores.pais
     #elseif MOTORISTA
     static let app = "motorista", inicio = "/motorista", nome = "ELO Motorista", descricao = "Seu próximo trajeto e a parada de agora."
-    static let de = Color(0x2A3437), ate = Color(0x0B0E0F), forte = Color.tiffany
+    static let cores = Cores.motorista
     #else
     static let app = "escola", inicio = "/painel", nome = "ELO Escola", descricao = "Quantos alunos já chegaram e onde está cada transporte."
-    static let de = Color(0xE63768), ate = Color(0x8E0F38), forte = Color.white
+    static let cores = Cores.escola
     #endif
+    static let inicial = app == "escola" ? Color(0x7D0B30) : Color(0xEE3A6B)
 }
 
 // MARK: o que vem do servidor
@@ -84,7 +85,7 @@ struct Fonte: TimelineProvider {
             if qual.isEmpty { try? FileManager.default.removeItem(at: onde); g.removeObject(forKey: chave); continue }
             if g.string(forKey: chave) == qual, FileManager.default.fileExists(atPath: onde.path) { continue }
             guard caminho.hasPrefix("/"), !caminho.hasPrefix("//"), let url = URL(string: casa + caminho), let (d, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200,
-                  let f = CGImageSourceCreateWithData(d as CFData, nil), let i = CGImageSourceCreateThumbnailAtIndex(f, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 260] as CFDictionary),
+                  let f = CGImageSourceCreateWithData(d as CFData, nil), let i = CGImageSourceCreateThumbnailAtIndex(f, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: id == "widget" ? 900 : 260] as CFDictionary),
                   let saida = CGImageDestinationCreateWithURL(onde as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { continue }
             CGImageDestinationAddImage(saida, i, nil); if CGImageDestinationFinalize(saida) { g.set(qual, forKey: chave) }
         }
@@ -99,7 +100,7 @@ private struct Quadro: View {
     private var s: Situacao { e.s }
     var body: some View {
         if tamanho == .accessoryRectangular { TelaBloqueada(s: s).fundo(Color.clear) }
-        else { conteudo.foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).fundo(Fundo()) }
+        else { conteudo.foregroundStyle(Marca.cores.texto).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).fundo(Marca.cores.fundo) }
     }
     @ViewBuilder private var conteudo: some View {
         if s.entrar { Entrar() }
@@ -110,14 +111,6 @@ private struct Quadro: View {
     }
 }
 
-private struct Fundo: View {
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Marca.de, Marca.ate], startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [(Marca.app == "motorista" ? Color.tiffany : .white).opacity(0.22), .clear], center: .topTrailing, startRadius: 0, endRadius: 220)
-        }
-    }
-}
 private extension View {
     @ViewBuilder func fundo<V: View>(_ v: V) -> some View { if #available(iOS 17.0, *) { containerBackground(for: .widget) { v } } else { background(v) } }
 }
@@ -125,8 +118,8 @@ private extension View {
 private struct Entrar: View {
     var body: some View {
         VStack(spacing: 5) {
-            Image("Simbolo").renderingMode(.template).resizable().scaledToFit().frame(height: 34).padding(.bottom, 6)
-            Text("Entre no app").font(.system(size: 17, weight: .heavy)); Text("para acompanhar aqui").font(.system(size: 13)).opacity(0.86)
+            Image("Simbolo").renderingMode(.template).resizable().scaledToFit().frame(height: 34).foregroundStyle(Marca.cores.feito).padding(.bottom, 6)
+            Text("Entre no app").font(.system(size: 17, weight: .bold)); Text("para acompanhar aqui").font(.system(size: 13)).foregroundStyle(Marca.cores.fraco)
         }.lineLimit(1).minimumScaleFactor(0.8)
     }
 }
@@ -134,35 +127,34 @@ private struct Entrar: View {
 /// De que hora é o que está escrito: sem sinal, a pessoa sabe que pode ter mudado.
 private struct Atualizado: View {
     let hora: String
-    var body: some View { if !hora.isEmpty { HStack(spacing: 3) { Image(systemName: "arrow.clockwise").font(.system(size: 8.5, weight: .semibold)); Text(hora).font(.system(size: 10.5)).monospacedDigit() }.opacity(0.72).fixedSize().accessibilityLabel("Atualizado às \(hora)") } }
+    var body: some View { if !hora.isEmpty { HStack(spacing: 3) { Image(systemName: "arrow.clockwise").font(.system(size: 8.5, weight: .semibold)); Text(hora).font(.system(size: 10.5)).monospacedDigit() }.foregroundStyle(Marca.cores.fraco).fixedSize().accessibilityLabel("Atualizado às \(hora)") } }
 }
 
 private struct Pequeno: View {
     let s: Situacao
     private func falta(_ v: ViagemDoWidget) -> String {
         if v.para == "motorista" { return "Fim às " + Hora.de(v.chegada) }
-        if v.antes == 0 { return v.nome + ", próxima parada" }
-        return "\(v.nome), \(v.antes) " + (v.antes == 1 ? "parada antes" : "paradas antes")
+        return v.contexto.faltam
     }
     var body: some View {
         if let v = s.viagem {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) { Text(v.para == "motorista" ? "Parada" : "Chega às").font(.system(size: 13)).opacity(0.86); Spacer(); Atualizado(hora: s.hora) }
-                Text(v.para == "motorista" ? v.selo.replacingOccurrences(of: " de ", with: "/") : Hora.de(v.chegada)).font(.system(size: 38, weight: .heavy)).monospacedDigit().tracking(-1).foregroundStyle(Marca.forte)
-                Text(falta(v)).font(.system(size: 13)).opacity(0.86)
-                Spacer(minLength: 4); Rua(c: v.contexto, pequena: true).frame(height: 34)
+                HStack(alignment: .top) { Text(v.para == "motorista" ? "Parada" : v.nome + " chega às").font(.system(size: 13)).foregroundStyle(Marca.cores.fraco); Spacer(); Atualizado(hora: s.hora) }
+                Text(v.para == "motorista" ? v.selo.replacingOccurrences(of: " de ", with: "/") : Hora.de(v.chegada)).font(.system(size: 42, weight: .bold)).monospacedDigit().tracking(-1.6).foregroundStyle(Marca.cores.feito)
+                Text(falta(v)).font(.system(size: 13)).foregroundStyle(Marca.cores.fraco)
+                Spacer(minLength: 0); Rua(c: v.contexto, cores: Marca.cores, escala: 0.7, pe: 20, pequena: true).frame(height: 58).padding(.horizontal, -16).padding(.bottom, -16)
             }.lineLimit(1).minimumScaleFactor(0.75)
         } else {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .top) {
-                    if Marca.app == "pais" && !s.nome.isEmpty { Rosto(id: "widget", quem: "crianca", nome: s.nome, fundo: Color(0xEE3A6B)).frame(width: 44, height: 44) } else { Text(s.rotulo).font(.system(size: 13.5)).opacity(0.86) }
+                    if Marca.app == "pais" && !s.nome.isEmpty { Rosto(id: "widget", quem: "crianca", nome: s.nome, fundo: Marca.inicial, aro: 2).frame(width: 46, height: 46) } else { Text(s.rotulo).font(.system(size: 13.5)).foregroundStyle(Marca.cores.fraco) }
                     Spacer(minLength: 4); Atualizado(hora: s.hora)
                 }
                 Spacer(minLength: 4)
                 if Marca.app == "pais" { Text(s.rotulo).font(.system(size: 13.5, weight: .bold)) }
-                Text(s.grande).font(.system(size: s.grande.count <= 5 ? 42 : 23, weight: .heavy)).tracking(-0.5).minimumScaleFactor(0.6)
-                Text(s.texto).font(.system(size: 13)).opacity(0.86)
-                if !s.depois.isEmpty { Text(s.depois).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Marca.forte) }
+                Text(s.grande).font(.system(size: s.grande.count <= 5 ? 42 : 23, weight: .bold)).tracking(-0.5).minimumScaleFactor(0.6)
+                Text(s.texto).font(.system(size: 13)).foregroundStyle(Marca.cores.fraco)
+                if !s.depois.isEmpty { Text(s.depois).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Marca.cores.feito) }
             }.lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -173,10 +165,22 @@ private struct ComViagem: View {
     let s: Situacao; let v: ViagemDoWidget; let alto: Bool
     var body: some View {
         let resto = v.para == "motorista" ? s.linhas : Array(s.linhas.dropFirst())
-        VStack(spacing: 6) {
-            HStack(alignment: .top) { Chegada(c: v.contexto, tamanho: 38); Spacer(minLength: 8); Quem(c: v.contexto, foto: 40) }
-            Rua(c: v.contexto).frame(height: 74)
-            if alto { HStack { Spacer(); Atualizado(hora: s.hora) }; Linhas(linhas: Array(resto.prefix(3)), folga: true); Spacer(minLength: 0) }
+        VStack(spacing: 0) {
+            HStack(alignment: .top) { Chegada(c: v.contexto, tamanho: 40); Spacer(minLength: 8); Quem(c: v.contexto, foto: 30) }
+            Rua(c: v.contexto, cores: Marca.cores, escala: 0.86, pe: 28).frame(height: alto ? 104 : nil).padding(.horizontal, -16).padding(.bottom, alto ? 0 : -16)
+                .overlay(alignment: .bottomLeading) { Atualizado(hora: s.hora).padding(.bottom, alto ? 6 : -10) }
+            if alto { Linhas(linhas: Array(resto.prefix(3)), folga: true); Spacer(minLength: 0) }
+        }
+    }
+}
+
+/// A foto da criança de ponta a ponta. O corte é mais em cima: o sorriso aparece inteiro.
+private struct Retrato: View {
+    let i: UIImage
+    var body: some View {
+        GeometryReader { g in
+            let k: CGFloat = max(g.size.width / max(1, i.size.width), g.size.height / max(1, i.size.height)), l: CGFloat = i.size.width * k, h: CGFloat = i.size.height * k
+            Image(uiImage: i).resizable().frame(width: l, height: h).offset(x: (g.size.width - l) / 2, y: (g.size.height - h) * 0.85).frame(width: g.size.width, height: g.size.height, alignment: .topLeading).clipped()
         }
     }
 }
@@ -184,25 +188,28 @@ private struct ComViagem: View {
 /// Um filho aparece grande; com dois ou mais, um embaixo do outro.
 private struct Familia: View {
     let s: Situacao; let cabem: Int
+    private var foto: UIImage? { s.foto.isEmpty ? nil : Fotos.arquivo("widget", "crianca").flatMap { UIImage(contentsOfFile: $0.path) } }
     var body: some View {
         if s.linhas.count > 1 {
             VStack(alignment: .leading, spacing: 6) {
-                HStack { Text("Meus filhos").font(.system(size: 13.5, weight: .bold)).opacity(0.86); Spacer(); Atualizado(hora: s.hora) }
+                HStack { Text("Meus filhos").font(.system(size: 13.5, weight: .bold)).foregroundStyle(Marca.cores.fraco); Spacer(); Atualizado(hora: s.hora) }
                 Linhas(linhas: Array(s.linhas.prefix(cabem)), folga: cabem > 2); if cabem > 2 { Spacer(minLength: 0) }
             }
         } else if cabem > 2 && !s.nome.isEmpty {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .top) { Rosto(id: "widget", quem: "crianca", nome: s.nome, fundo: Color(0xEE3A6B)).frame(width: 156, height: 156); Spacer(); Atualizado(hora: s.hora) }
-                Spacer(minLength: 6); Text(s.rotulo).font(.system(size: 17, weight: .bold)).opacity(0.86)
-                Text(s.grande).font(.system(size: 36, weight: .heavy)).tracking(-0.8); Text(s.texto).font(.system(size: 16)).opacity(0.86)
-                if !s.depois.isEmpty { Text(s.depois).font(.system(size: 15.5, weight: .bold)).padding(.top, 5) }
+            VStack(alignment: .leading, spacing: 2) {
+                if let f = foto { Retrato(i: f).padding(.horizontal, -16).padding(.top, -16).padding(.bottom, 10) }
+                else { Rosto(id: "widget", quem: "crianca", nome: s.nome, fundo: Marca.inicial).frame(width: 96, height: 96); Spacer(minLength: 6) }
+                HStack { Text(s.rotulo).font(.system(size: 15, weight: .bold)).foregroundStyle(Marca.cores.fraco); Spacer(minLength: 4); Atualizado(hora: s.hora) }
+                Text(s.grande).font(.system(size: 34, weight: .bold)).tracking(-1); Text(s.texto).font(.system(size: 15)).foregroundStyle(Marca.cores.fraco)
+                if !s.depois.isEmpty { Text(s.depois).font(.system(size: 15, weight: .bold)).padding(.top, 2) }
             }.lineLimit(1).minimumScaleFactor(0.7)
         } else {
             HStack(spacing: 16) {
-                if !s.nome.isEmpty { Rosto(id: "widget", quem: "crianca", nome: s.nome, fundo: Color(0xEE3A6B)).frame(width: 82, height: 82) }
+                if let f = foto { Retrato(i: f).frame(width: 128).padding(.vertical, -16).padding(.leading, -16) }
+                else if !s.nome.isEmpty { Rosto(id: "widget", quem: "crianca", nome: s.nome, fundo: Marca.inicial).frame(width: 82, height: 82) }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack { Text(s.rotulo).font(.system(size: 14, weight: .bold)).opacity(0.86); Spacer(minLength: 4); Atualizado(hora: s.hora) }
-                    Text(s.grande).font(.system(size: 26, weight: .heavy)).tracking(-0.5); Text(s.texto).font(.system(size: 13.5)).opacity(0.86)
+                    HStack { Text(s.rotulo).font(.system(size: 14, weight: .bold)).foregroundStyle(Marca.cores.fraco); Spacer(minLength: 4); Atualizado(hora: s.hora) }
+                    Text(s.grande).font(.system(size: 26, weight: .bold)).tracking(-0.8); Text(s.texto).font(.system(size: 13.5)).foregroundStyle(Marca.cores.fraco)
                     if !s.depois.isEmpty { Text(s.depois).font(.system(size: 13, weight: .bold)).padding(.top, 5) }
                 }.lineLimit(1).minimumScaleFactor(0.7)
             }.frame(maxHeight: .infinity)
@@ -215,9 +222,9 @@ private struct Lista: View {
     let s: Situacao; let alto: Bool
     private var numero: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(s.rotulo).font(.system(size: 13.5, weight: .bold)).opacity(0.86)
-            Text(s.grande).font(.system(size: 44, weight: .heavy)).monospacedDigit().tracking(-1).foregroundStyle(Marca.forte)
-            Text(s.texto).font(.system(size: 13.5)); if !s.depois.isEmpty { Text(s.depois).font(.system(size: 12.5, weight: .bold)).opacity(0.86) }
+            Text(s.rotulo).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Marca.cores.fraco)
+            Text(s.grande).font(.system(size: 44, weight: .bold)).monospacedDigit().tracking(-1).foregroundStyle(Marca.cores.feito)
+            Text(s.texto).font(.system(size: 13.5)); if !s.depois.isEmpty { Text(s.depois).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Marca.cores.fraco) }
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
     }
     var body: some View {
@@ -226,7 +233,7 @@ private struct Lista: View {
         } else {
             HStack(spacing: 14) {
                 numero.frame(width: 116)
-                VStack(alignment: .leading, spacing: 4) { HStack { Text(Marca.app == "escola" ? "Transportes" : "Hoje").font(.system(size: 12, weight: .bold)).opacity(0.86); Spacer(); Atualizado(hora: s.hora) }; Linhas(linhas: Array(s.linhas.prefix(3))) }
+                VStack(alignment: .leading, spacing: 4) { HStack { Text(Marca.app == "escola" ? "Transportes" : "Hoje").font(.system(size: 12, weight: .bold)).foregroundStyle(Marca.cores.fraco); Spacer(); Atualizado(hora: s.hora) }; Linhas(linhas: Array(s.linhas.prefix(3))) }
             }
         }
     }
@@ -239,18 +246,18 @@ private struct Linhas: View {
     private var z: CGFloat { folga && linhas.count < 4 ? 1.4 : 1 }
     private func cor(_ tom: String) -> Color {
         switch tom {
-        case "van": return Marca.app == "motorista" ? Color.tiffany : Color(0xFFE08A)
-        case "falta": return Color(0xFFC9A8)
-        default: return Color.white.opacity(0.86)
+        case "van": return Marca.cores.feito
+        case "falta": return Color(Marca.app == "pais" ? 0x7A1233 : Marca.app == "escola" ? 0xFFE08A : 0xFFC9A8)
+        default: return Marca.cores.fraco
         }
     }
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(linhas.enumerated()), id: \.offset) { i, r in
-                if i > 0 { Rectangle().fill(.white.opacity(0.16)).frame(height: 0.7) }
+                if i > 0 { Rectangle().fill(Marca.cores.falta).frame(height: 0.7) }
                 HStack(spacing: 10) {
-                    if Marca.app == "motorista" { Text(r.hora).font(.system(size: 16 * z, weight: .heavy)).monospacedDigit().opacity(r.tom == "ok" ? 0.55 : 1) }
-                    else { Rosto(id: "linha-" + r.id, quem: "crianca", nome: r.nome, fundo: Marca.app == "escola" ? Color(0x5E0A26) : Color(0xEE3A6B)).frame(width: 32 * z, height: 32 * z) }
+                    if Marca.app == "motorista" { Text(r.hora).font(.system(size: 16 * z, weight: .bold)).monospacedDigit().opacity(r.tom == "ok" ? 0.55 : 1) }
+                    else { Rosto(id: "linha-" + r.id, quem: "crianca", nome: r.nome, fundo: Marca.inicial).frame(width: 32 * z, height: 32 * z) }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(r.nome).font(.system(size: 14 * z, weight: .bold)).opacity(Marca.app == "motorista" && r.tom == "ok" ? 0.62 : 1)
                         Text(r.texto).font(.system(size: 12.5 * z, weight: r.tom == "van" ? .bold : .regular)).foregroundStyle(cor(r.tom))
