@@ -106,7 +106,7 @@ export function ContaParte() {
   const { parte } = useParams<{ parte: string }>(), { data } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } }), me = data as User | undefined;
   useEffect(() => { window.scrollTo(0, 0); }, [parte]);
   if (parte === 'inicio') return <Redirect to="/configuracoes" replace />;
-  return <div className="max-w-xl" key={parte}>{parte === 'excluir' ? <Excluir /> : parte === 'notificacoes' ? <Notificacoes /> : !me ? null : parte === 'identidade' && me.role !== 'caregiver' ? <Identidade base="" motorista={false} onMudou={() => undefined} /> : parte === 'seguranca' ? <Seguranca me={me} /> : parte === 'privacidade' ? <Privacidade cuidador={me.role === 'caregiver'} /> : <Dados me={me} />}</div>;
+  return <div className="max-w-xl" key={parte}>{parte === 'excluir' ? <Excluir /> : parte === 'notificacoes' ? <Notificacoes /> : !me ? null : parte === 'identidade' && me.role !== 'caregiver' ? <Identidade /> : parte === 'seguranca' ? <Seguranca me={me} /> : parte === 'privacidade' ? <Privacidade cuidador={me.role === 'caregiver'} /> : <Dados me={me} />}</div>;
 }
 const useMinhaFoto = () => { const qc = useQueryClient(); return async (objectPath: string) => { await api('/auth/profile/photo', { method: 'POST', body: JSON.stringify({ objectPath }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); }; };
 

@@ -165,6 +165,13 @@ export const vansTable = pgTable("elo_vans", {
   trajetoId: integer("trajeto_id"),
   /** Identidade do motorista conferida por uma pessoa do ELO. Some se o nome ou a foto mudarem. */
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  /** Veículo conferido pelo ELO (placa, foto e documento). Some se a placa, o modelo ou o tipo mudarem. */
+  veiculoVerificadoEm: timestamp("veiculo_verificado_em", { withTimezone: true }),
+  /** Foto do veículo conferida: é a que a família e a escola veem. */
+  veiculoFoto: text("veiculo_foto"),
+  cor: text("cor"),
+  ano: integer("ano"),
+  lugares: integer("lugares"),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode), uniqueIndex("elo_vans_login_email").on(t.loginEmail)]);
@@ -407,6 +414,8 @@ export const tripMarksTable = pgTable("elo_trip_marks", {
   userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
   stars: integer("stars"),
+  /** O que a família marcou junto com a nota (ver lib/nota.ts). */
+  motivos: jsonb("motivos").$type<string[]>().notNull().default([]),
   hidden: boolean("hidden").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_trip_marks_who").on(t.routineId, t.userId)]);
@@ -643,12 +652,34 @@ export const identitiesTable = pgTable("elo_identities", {
   front: text("front"),
   back: text("back"),
   selfie: text("selfie"),
+  /** Rosto ao vivo: os movimentos que o servidor sorteou e a foto de cada um. `sozinho` é quando o celular não reconheceu o rosto e a pessoa tocou no botão. */
+  prova: jsonb("prova").$type<{ passos: string[]; fotos: string[]; sozinho: boolean }>(),
   /** analise, aprovado ou recusado. */
   status: text("status").notNull().default("analise"),
   reason: text("reason"),
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("elo_identities_van").on(t.vanId), uniqueIndex("elo_identities_user").on(t.userId)]);
+
+/** Cadastro do veículo que o motorista envia para o ELO conferir. As fotos de documento são apagadas quando sai a decisão. */
+export const vehicleChecksTable = pgTable("elo_vehicle_checks", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").notNull().references(() => vansTable.id, { onDelete: "cascade" }),
+  tipo: text("tipo").$type<"van" | "carro" | "onibus">().notNull(),
+  plate: text("plate").notNull(),
+  model: text("model").notNull(),
+  cor: text("cor").notNull(),
+  ano: integer("ano").notNull(),
+  lugares: integer("lugares").notNull(),
+  foto: text("foto"),
+  documento: text("documento"),
+  autorizacao: text("autorizacao"),
+  /** analise, aprovado ou recusado. */
+  status: text("status").notNull().default("analise"),
+  reason: text("reason"),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("elo_vehicle_checks_van").on(t.vanId)]);
 
 /**
  * Trajeto que o veículo faz: quem vai, em que dias e a hora de cada escola. Um motorista pode ter vários no mesmo dia (manhã,

@@ -2,7 +2,7 @@ import { BotoesMapa } from '@/giro';
 import { TabBar } from '@/components/tab-bar';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { ArrowLeft, Check, ChevronRight, GraduationCap, House, Navigation, Nfc, Route, TriangleAlert, UserRound, UsersRound, Wallet, X, Gift } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, CircleAlert, GraduationCap, House, Navigation, Nfc, Route, TriangleAlert, UserRound, UsersRound, Wallet, X, Gift } from 'lucide-react';
 import jsQR from 'jsqr';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, bahiaToday, Face, photoSrc, semResposta, type Van } from '@/trajeto';
@@ -26,7 +26,8 @@ import { Leitor } from '@/motorista-leitor';
 import { AlunosTela, Anel, ContaTela, ConvidarTela, Peca, SegurancaTela, Titulo } from '@/motorista-telas';
 import { Folha } from '@/folha';
 import { Obj } from '@/objetos';
-import { Identidade } from '@/identidade';
+import { ContaVerificada } from '@/conta-verificada';
+import { MinhaNota } from '@/minha-nota';
 import { Painel } from '@/motorista-painel';
 import { acaoDe, RotaLista } from '@/motorista-rota';
 import { ChamaTrajetos, diaDaSemana, EscolheTrajeto, GerenciaTrajetos, nomeDoDia, type Trajeto } from '@/trajetos';
@@ -43,7 +44,7 @@ const DriverWallet = lazy(() => import('@/motorista-abas').then(m => ({ default:
 const MapaMotorista = lazy(() => import('@/motorista-mapa'));
 const TABS = [['', 'Início', House], ['alunos', 'Alunos', UsersRound], ['carteira', 'Carteira', Wallet], ['conta', 'Conta', UserRound]] as const;
 /** Telas que abrem por cima de uma aba, com o botão de voltar. */
-const DENTRO: Record<string, '' | 'conta'> = { convidar: '', ocorrencias: '', seguranca: '', numeros: 'conta', identidade: 'conta' };
+const DENTRO: Record<string, '' | 'conta'> = { convidar: '', ocorrencias: '', seguranca: '', numeros: 'conta', identidade: 'conta', nota: 'conta' };
 
 const readLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 export type BandEvent = { type: 'board' | 'alight'; time: string } | null;
@@ -134,7 +135,7 @@ export function useQrCamera(onCode: (text: string) => void, lado: 'environment' 
 }
 
 
-export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; van: Van; sentido?: 'ida' | 'volta'; trajetos?: Trajeto[]; trajeto?: number | null; trajetoDia?: string | null; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
+export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; conta?: { rosto: boolean; veiculo: boolean }; van: Van; sentido?: 'ida' | 'volta'; trajetos?: Trajeto[]; trajeto?: number | null; trajetoDia?: string | null; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
 
 export function DriverPage() {
   const { code = '', aba = '' } = useParams<{ code: string; aba?: string }>();
@@ -404,7 +405,8 @@ export function DriverPage() {
   const alertas = <>
     {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[20px] bg-[#fff4dc] px-4 py-3.5 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} /><p className="text-[14.5px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p></div>}
     <AbsentBanner out={out.filter(k => !k.fora)} changes={changes.list} onDismiss={changes.clear} />
-    {!sharing && !helper && onboard > 0 && !check && <button onClick={confere} className="flex w-full items-center gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner"><TriangleAlert size={20} className="shrink-0" /><span className="text-[14.5px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira o transporte.</span></button>}</>;
+    {!sharing && !helper && onboard > 0 && !check && <button onClick={confere} className="flex w-full items-center gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner"><TriangleAlert size={20} className="shrink-0" /><span className="text-[14.5px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira o transporte.</span></button>}
+    {!sharing && !helper && !info.isDemo && info.conta && !info.van.verified && <Link href={`${base}/identidade`} className="dv-nv" data-testid="aviso-nao-verificada"><CircleAlert size={20} /><span><b>Conta não verificada</b><small>{info.conta.rosto ? 'Falta cadastrar o veículo' : info.conta.veiculo ? 'Falta verificar o seu rosto' : 'Verifique seu rosto e seu veículo'}</small></span><ChevronRight size={19} /></Link>}</>;
 
   return <div className={`dr dv text-foreground ${tab ? 'dv-pag' : 'dv-casa'}`}>
     <aside className="app-side"><div className="mb-6 px-2.5"><Logo label="Motorista" href={base} alfa /></div>
@@ -415,7 +417,8 @@ export function DriverPage() {
     {tab === 'convidar' && <ConvidarTela code={info.van.code} />}
     {tab === 'alunos' && <AlunosTela code={info.van.code} trajetos={trajetos} atual={atual} kids={ordered} out={out} onFicha={setDocsOf} onManual={manual} />}
     {tab === 'carteira' && <Suspense fallback={<div className="dv-col larga"><div className="skeleton h-[50dvh] rounded-[28px]" /></div>}><DriverWallet code={code} driverName={info.van.driverName} oculto={oculto} onOculto={trocaOculto} equipe={equipe} /></Suspense>}
-    {tab === 'identidade' && <div className="dv-col"><Identidade base={`/driver/${code}`} motorista onMudou={() => void load()} /></div>}
+    {tab === 'identidade' && <div className="dv-col"><ContaVerificada code={code} foto={photoSrc(info.van.driverPhotoUrl)} onMudou={() => void load()} /></div>}
+    {tab === 'nota' && <MinhaNota code={code} />}
     {tab === 'numeros' && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}><DriverSummary code={code} /></Suspense></div>}
     {tab === 'conta' && <ContaTela code={code} info={info} equipe={equipe} onChanged={() => void load()} onSair={() => void sair()} />}
     {tab === 'seguranca' && <SegurancaTela base={base} tipo={info.van.tipo} kids={kids} sharing={sharing} equipe={equipe} badge={info.badge} onConferir={confere} onFicha={setDocsOf} />}

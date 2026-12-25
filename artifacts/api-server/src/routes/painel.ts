@@ -1,3 +1,4 @@
+import { veiculoMudou } from "../lib/conta";
 import { veiculoDe } from "../lib/veiculo";
 import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -231,7 +232,7 @@ router.patch("/painel/vans/:id", async (req, res): Promise<void> => {
   if (org.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
   const { error, values } = readVan(req.body ?? {});
   if (error || !values) { res.status(400).json({ error }); return; }
-  await db.update(vansTable).set({ ...values, ...(values.driverName !== van.driverName ? { verifiedAt: null } : {}) }).where(eq(vansTable.id, van.id));
+  await db.update(vansTable).set({ ...values, ...(values.driverName !== van.driverName ? { verifiedAt: null } : {}), ...(await veiculoMudou(van, values)) }).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
 });
 

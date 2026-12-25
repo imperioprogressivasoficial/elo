@@ -18,10 +18,11 @@ import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 
-import { Selo } from '@/selo';
+import { SeloConta } from '@/selo';
+import { FichaMotorista, NotaMedia, PedeNota, type NotaPublica } from '@/nota';
 import { QuemLeva, type Veiculo } from '@/veiculo';
 
-export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; plate?: string | null; model?: string | null; verified?: boolean; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
+export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; plate?: string | null; model?: string | null; verified?: boolean; cracha?: string | null; nota?: NotaPublica; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
 export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string };
 export type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
 export type Place = { lat: number; lng: number; label: string };
@@ -551,10 +552,13 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const where = van?.lat != null && van?.lng != null ? `${van.lat},${van.lng}` : '';
   const rota = useRota(childId, !!van && !absent);
   const desenho = useMemo(() => rotaNoMapa(rota), [rota]);
+  const [quemE, setQuemE] = useState('');
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
-  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} modelo={van.model} placa={van.plate}>{van.verified && <Selo />}</QuemLeva>;
+  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} /></span></QuemLeva>;
+  // A última viagem de hoje já terminou: a família pode dar a nota.
+  const desceu = events.findIndex(e => e.title.startsWith('Desembarcou')), subiu = desceu === 0 ? events.find((e, i) => i > 0 && e.title.startsWith('Embarcou')) : undefined;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
     <LiveMap van={van ?? null} kid={kid} places={places} route={absent ? null : desenho ?? route} stops={absent ? undefined : rota?.stops} inset={inset} onAway={setAway} controls={controls} />
 
@@ -591,7 +595,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{kmh ? `${kmh} km/h` : 'parado agora'}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'}</span>}</p>
           </div>
         </div>
-        {/* Antes de a criança subir, a placa e o motorista vêm primeiro. Depois, o caminho. */}{!onboard && quem}
+        {/* Antes de a criança subir, a placa e o motorista vêm primeiro. Depois, o caminho. */}{!onboard && subiu && <PedeNota key={subiu.id} viagem={subiu.id} nome={name} motorista={van.driverName} />}{!onboard && quem}
         {!absent && rota?.stops.length ? <LinhaRota rota={rota} kid={kid} tipo={van.tipo} /> : !absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
         {onboard && quem}
         <div className="mt-3 flex items-center gap-2 overflow-x-auto text-[13.5px] font-semibold [scrollbar-width:none]">
@@ -606,6 +610,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
         </div>}<Timeline events={events} />{places.home && places.school && childId !== null && <div className="border-t border-foreground/10 pt-1"><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}</div>}
       </>}
     </div>
+    {quemE && <FichaMotorista cracha={quemE} onClose={() => setQuemE('')} />}
   </div>;
 }
 

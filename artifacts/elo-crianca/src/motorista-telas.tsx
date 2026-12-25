@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { BadgeCheck, Camera, Check, ChevronRight, Copy, FileText, Gift, IdCard, KeyRound, LogOut, Phone, Search, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react';
+import { BadgeCheck, Camera, Check, ChevronRight, Copy, FileText, Gift, IdCard, KeyRound, LogOut, Phone, Search, ShieldCheck, Star, TriangleAlert, UserRound } from 'lucide-react';
 import { EloSymbol } from '@/components/brand';
 import { Field } from '@/components/elo-ui';
 import type { DriverInfo, DriverKid } from '@/driver';
@@ -11,7 +11,7 @@ import { Folha } from '@/folha';
 import type { Trajeto } from '@/trajetos';
 import { AcessoForm } from '@/motorista-entrar';
 import { Obj, type Objeto } from '@/objetos';
-import { Selo } from '@/selo';
+import { SeloConta } from '@/selo';
 import { EscolheVeiculo, fala, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { api, Face, photoSrc } from '@/trajeto';
@@ -92,13 +92,13 @@ export function ContaTela({ code, info, equipe, onChanged, onSair }: { code: str
   const manda = async (file?: File) => { if (!file) return; setMsg('Enviando a foto…'); try { await enviaFoto(code, file); setMsg(''); onChanged(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="dv-col" data-testid="conta-motorista">
     <section className="cart"><EloSymbol className="cart-m" /><div className="flex items-center gap-4"><label className="dv-foto" aria-label="Trocar minha foto">{foto ? <img src={foto} alt="" /> : <span>{v.driverName.slice(0, 1)}</span>}<i><Camera size={16} /></i>{!demo && <input type="file" accept="image/*" className="sr-only" onChange={e => { void manda(e.target.files?.[0]); e.target.value = ''; }} data-testid="input-driver-photo" />}</label>
-      <div className="min-w-0 flex-1"><h1 className="break-words text-[25px] font-bold leading-[1.08] tracking-[-.04em]">{v.driverName}</h1><p className="mt-1 text-[15px] text-white/85">{[info.model, info.plate].filter(Boolean).join(' · ') || 'Motorista cadastrado no ELO'}</p>{v.verified && <span className="mt-1.5 block"><Selo claro /></span>}</div></div>
+      <div className="min-w-0 flex-1"><h1 className="break-words text-[25px] font-bold leading-[1.08] tracking-[-.04em]">{v.driverName}</h1><p className="mt-1 text-[15px] text-white/85">{[info.model, info.plate].filter(Boolean).join(' · ') || 'Motorista cadastrado no ELO'}</p>{!demo && <Link href={`${base}/identidade`} className="mt-1.5 inline-flex" data-testid="conta-selo"><SeloConta claro ok={v.verified} /></Link>}</div></div>
       <div className="mt-5 flex items-center justify-between gap-3"><span className="min-w-0 text-[14.5px] text-white/85">Código <b className="font-data text-[17px] tracking-[.1em] text-white">{v.code}</b></span>{info.badge && <Link href={`/cracha/${info.badge}`} className="cart-b" data-testid="link-badge">Ver crachá</Link>}</div></section>
     {msg && <p className="dv-nota" role="status">{msg}</p>}
     <div className="dv-pecas"><Peca nome="pessoas" label="Auxiliares" sub={equipe.helpers.length ? equipe.helpers.map(h => h.name).join(', ') : 'Divida a leitura'} onClick={() => setFolha('aux')} test="button-helpers" />
       <Peca nome="chegou" label="Brindes" sub={brinde ? brinde.nome : 'Ganhe com famílias'} onClick={() => setFolha('kit')} test="button-kit" />
       <Peca nome="historico" label="Meus números" sub="Embarques e faltas" href={`${base}/numeros`} test="conta-numeros" /><Peca nome="seguranca" label="Segurança" sub="Alergias e emergência" href={`${base}/seguranca`} test="conta-seguranca" /></div>
-    <div className="dv-menu">{!demo && <Link href={`${base}/identidade`} className="lin" data-testid="conta-identidade"><BadgeCheck /><span>Verificar identidade<small>{v.verified ? 'Verificada' : 'Mostre aos pais que você é você'}</small></span><ChevronRight size={20} className="ir" /></Link>}<button className="lin" onClick={() => setFolha('dados')} data-testid="conta-dados"><UserRound /><span>Meus dados<small>{info.company ? 'Nome e veículo são da empresa' : 'Nome, veículo e placa'}</small></span><ChevronRight size={20} className="ir" /></button>
+    <div className="dv-menu">{!demo && <Link href={`${base}/nota`} className="lin" data-testid="conta-nota"><Star /><span>Minha nota<small>O que as famílias acham da viagem</small></span><ChevronRight size={20} className="ir" /></Link>}{!demo && <Link href={`${base}/identidade`} className="lin" data-testid="conta-identidade"><BadgeCheck /><span>{v.verified ? 'Conta verificada' : 'Verificar minha conta'}<small>{v.verified ? 'Rosto e veículo conferidos' : info.conta?.rosto ? 'Falta o veículo' : info.conta?.veiculo ? 'Falta o seu rosto' : 'Seu rosto e seu veículo'}</small></span><ChevronRight size={20} className="ir" /></Link>}<button className="lin" onClick={() => setFolha('dados')} data-testid="conta-dados"><UserRound /><span>Meus dados<small>{info.company ? 'Nome e veículo são da empresa' : 'Nome, veículo e placa'}</small></span><ChevronRight size={20} className="ir" /></button>
       <button className="lin" onClick={() => setFolha('acesso')} data-testid="conta-acesso"><KeyRound /><span className="min-w-0">E-mail e senha<small className="truncate">{info.loginEmail ?? 'Crie para entrar em qualquer celular'}</small></span><ChevronRight size={20} className="ir" /></button>
       {info.badge && <Link href={`/cracha/${info.badge}`} className="lin"><IdCard /><span>Crachá<small>Para imprimir ou mostrar na escola</small></span><ChevronRight size={20} className="ir" /></Link>}
       <Link href="/privacidade" className="lin"><ShieldCheck /><span>Privacidade<small>Como os dados das crianças são usados</small></span><ChevronRight size={20} className="ir" /></Link></div>
@@ -113,6 +113,6 @@ function Dados({ code, info, onClose, onFeito }: { code: string; info: DriverInf
   const [f, setF] = useState({ driverName: info.van.driverName, model: info.model ?? '', plate: info.plate ?? '' }), [tipo, setTipo] = useState<Veiculo>(info.van.tipo ?? 'van'), [erro, setErro] = useState(''), [busy, setBusy] = useState(false), fixo = !!info.company || !!info.isDemo;
   const campo = (k: keyof typeof f, l: string, max: number) => <Field label={l} value={f[k]} maxLength={max} disabled={fixo} onChange={e => setF({ ...f, [k]: e.target.value })} data-testid={`dados-${k}`} />;
   return <Folha titulo="Meus dados" onClose={onClose} test="folha-dados">{fechar => <form className="space-y-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { await api(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify({ ...f, tipo }) }); tocar('sucesso'); onFeito(); fechar(); } catch (x) { setErro((x as Error).message); setBusy(false); } }}>
-    {campo('driverName', 'Seu nome', 80)}<EscolheVeiculo valor={tipo} onMuda={setTipo} disabled={fixo} />{campo('model', 'Modelo', 60)}{campo('plate', 'Placa', 10)}{erro && <p className="text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
+    {campo('driverName', 'Seu nome', 80)}<EscolheVeiculo valor={tipo} onMuda={setTipo} disabled={fixo} />{campo('model', 'Modelo', 60)}{campo('plate', 'Placa', 10)}{!fixo && info.conta?.veiculo && <p className="dv-nota">Se você mudar o veículo, o selo sai até a nova conferência.</p>}{erro && <p className="text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
     {fixo ? <p className="dv-nota">Quem muda esses dados é a empresa, no painel dela.</p> : <button className="fol-b" disabled={busy} data-testid="dados-salvar">{busy ? 'Salvando…' : 'Salvar'}</button>}</form>}</Folha>;
 }

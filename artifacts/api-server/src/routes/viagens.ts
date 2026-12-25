@@ -4,8 +4,9 @@ import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childDocumentsTable, childrenTable, db, routinesTable, tripMarksTable, tripRequestsTable, usersTable, vanLogTable, vansTable } from "@workspace/db";
 import { getUser } from "../lib/auth";
 import { allowed } from "./achados";
-import { addNotification, brTime, driverPhotoUrl, familyOwnerId, meters, ownedChild, ownerId, vanByCode, withSchool, type DriverAccess } from "./elo";
+import { addNotification, brTime, contaVerificada, driverPhotoUrl, familyOwnerId, meters, ownedChild, ownerId, vanByCode, withSchool, type DriverAccess } from "./elo";
 import { clean, isAdmin } from "./loja";
+import { ELOGIOS, notaDoMotorista, notaPublica, PROBLEMAS } from "../lib/nota";
 import { KINDS } from "./ocorrencias";
 
 /**
@@ -86,9 +87,9 @@ router.get("/viagens/:id", async (req, res): Promise<void> => {
   const read = (r: typeof start) => ({ id: r.id, title: r.title, time: r.time, how: r.description === "Registrado pelo motorista" ? "botao" : "pulseira", byName: r.byName, lat: r.lat, lng: r.lng });
   res.json({
     id: start.id, childId: kid.id, date: start.date, sentido: directions([placed], day)[start.id] ?? (start.time < "12:00" ? "ida" : "volta"), leituras: [read(start), ...(end ? [read(end)] : [])], path: end?.path ?? null,
-    van: same ? { driverName: same.driverName, driverPhotoUrl: driverPhotoUrl(same), model: same.model, plate: same.plate, tipo: same.tipo } : null,
+    van: same ? { driverName: same.driverName, driverPhotoUrl: driverPhotoUrl(same), model: same.model, plate: same.plate, tipo: same.tipo, verified: contaVerificada(same), nota: await notaPublica(same.id) } : null,
     casa: place(placed.homeLat, placed.homeLng, placed.homeLabel, "Casa"), escola: place(placed.schoolLat, placed.schoolLng, placed.schoolLabel, "Escola"),
-    estrelas: mark?.stars ?? null, oculta: mark?.hidden ?? false,
+    estrelas: mark?.stars ?? null, motivos: mark?.motivos ?? [], oculta: mark?.hidden ?? false,
     ocorrencias: logs.filter((l) => l.createdAt <= to).map((l) => ({ id: l.id, label: KINDS[l.kind as keyof typeof KINDS]?.label ?? "Ocorrência", note: l.note, time: brTime(l.createdAt).time })),
     pedidos: asks.filter((p) => p.kind === "objeto" || p.userId === userId).map((p) => ({ id: p.id, kind: p.kind, note: p.note, status: p.status, answeredBy: p.answeredBy })),
     motoristaVe: { conectada: !!kid.vanId, casa: kid.homeLat != null, ficha: kid.fichaTransport, alergias: !!kid.allergies, observacoes: !!kid.notes, telefone: !!kid.fichaPhone, documentos: docs.length },
@@ -99,13 +100,16 @@ router.put("/viagens/:id", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const t = await trip(Number(req.params.id), userId);
   if (!t) { res.status(404).json({ error: "Viagem não encontrada" }); return; }
-  const stars = Number(req.body?.estrelas), set: { stars?: number; hidden?: boolean } = {};
-  if (req.body?.estrelas !== undefined) { if (!Number.isInteger(stars) || stars < 1 || stars > 5) { res.status(400).json({ error: "Escolha de 1 a 5 estrelas" }); return; } set.stars = stars; }
+  const stars = Number(req.body?.estrelas), set: { stars?: number; hidden?: boolean; motivos?: string[] } = {};
+  if (req.body?.estrelas !== undefined) { if (!Number.isInteger(stars) || stars < 1 || stars > 5) { res.status(400).json({ error: "Escolha de 1 a 5 estrelas" }); return; } set.stars = stars; const pode: readonly string[] = stars > 3 ? ELOGIOS : PROBLEMAS; set.motivos = Array.isArray(req.body?.motivos) ? [...new Set((req.body.motivos as unknown[]).filter((m): m is string => typeof m === "string" && pode.includes(m)))] : []; }
   if (typeof req.body?.oculta === "boolean") set.hidden = req.body.oculta;
   const vanId = t.start.vanId ?? t.end?.vanId ?? null;
   const [row] = await db.insert(tripMarksTable).values({ routineId: t.start.id, userId, vanId, ...set }).onConflictDoUpdate({ target: [tripMarksTable.routineId, tripMarksTable.userId], set: { ...set, updatedAt: new Date() } }).returning();
-  res.json({ estrelas: row.stars, oculta: row.hidden });
+  res.json({ estrelas: row.stars, motivos: row.motivos, oculta: row.hidden });
 });
+
+/** Nota do transporte para o próprio motorista. O auxiliar não entra aqui. */
+router.get("/driver/:code/avaliacao", async (req, res): Promise<void> => { res.json(await notaDoMotorista((await vanByCode(req.params.code))!.id)); });
 
 /** Objeto perdido vai para o motorista desta viagem; problema de segurança vai só para o ELO. */
 router.post("/viagens/:id/pedido", async (req, res): Promise<void> => {

@@ -121,6 +121,7 @@ import { emiteMudanca, emitePosicao } from "../lib/vivo";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { apagaIdentidade } from "./identidade";
+import { notaPublica } from "../lib/nota";
 import { comTrajeto, escolaDe, listaTrajetos, mostra, tiraDosTrajetos, vaiAgora, type VanViva } from "../lib/trajetos";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
 
@@ -1433,13 +1434,15 @@ export function parseBandCode(raw: unknown): string | null {
 }
 /** Foto enviada pelo motorista: sai pelo endereço do crachá (só a foto dele). */
 export const driverPhotoUrl = (van: typeof vansTable.$inferSelect) => van.driverPhotoUrl?.startsWith("/objects/") ? (van.badgeCode ? `/api/cracha/${van.badgeCode}/foto?v=${van.driverPhotoUrl.slice(-8)}` : null) : van.driverPhotoUrl;
+/** Conta verificada: o rosto do motorista e o veículo foram conferidos pelo ELO. */
+export const contaVerificada = (van: { verifiedAt: Date | null; veiculoVerificadoEm: Date | null }) => !!van.verifiedAt && !!van.veiculoVerificadoEm;
 function publicVan(van: typeof vansTable.$inferSelect) {
   return {
     code: van.code,
     driverName: van.driverName,
     driverPhotoUrl: driverPhotoUrl(van),
     tipo: van.tipo, plate: van.plate, model: van.model,
-    verified: !!van.verifiedAt,
+    verified: contaVerificada(van), cracha: van.badgeCode,
     lat: van.lat,
     lng: van.lng,
     heading: van.heading,
@@ -1529,7 +1532,7 @@ router.get("/children/:childId/van", async (req, res): Promise<void> => {
     res.json({ van: publicVan(demo.van), places, route: demo.route });
     return;
   }
-  res.json({ van: van ? publicVan(van) : null, places, route: await tripRoute(child, van ?? null, places) });
+  res.json({ van: van ? { ...publicVan(van), nota: await notaPublica(van.id) } : null, places, route: await tripRoute(child, van ?? null, places) });
 });
 
 type Place = { lat: number; lng: number; label: string };
@@ -1793,7 +1796,7 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     : [];
   res.json({
     trajetos, trajeto: van.trajeto?.id ?? null, trajetoDia: van.trajetoDia ?? null,
-    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo, plate: van.plate, model: van.model, company: !!van.orgId,
+    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo, plate: van.plate, model: van.model, company: !!van.orgId, conta: { rosto: !!van.verifiedAt, veiculo: !!van.veiculoVerificadoEm },
     loginEmail: access.role === "driver" ? van.loginEmail : null,
     children: kids.map((kid) => ({
       ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,

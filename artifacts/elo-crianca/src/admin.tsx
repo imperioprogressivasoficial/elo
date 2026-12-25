@@ -38,7 +38,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   const [q, setQ] = useState('');
   useEffect(() => setQ(''), [tab]);
   const [, go] = useLocation();
-  const tabs: Tab[] = [{ id: 'resumo', label: 'Resumo', icon: LayoutDashboard }, { id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'identidade', label: 'Identidade', icon: BadgeCheck }, { id: 'cenarios', label: 'Dinheiro', icon: Wallet }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'negocio', label: 'Negócio', icon: Briefcase }, { id: 'ajustes', label: 'Ajustes', icon: Settings }];
+  const tabs: Tab[] = [{ id: 'resumo', label: 'Resumo', icon: LayoutDashboard }, { id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'criancas', label: 'Crianças', icon: GraduationCap }, { id: 'familias', label: 'Famílias', icon: Users }, { id: 'contas', label: 'Contas', icon: Building2 }, { id: 'identidade', label: 'Verificações', icon: BadgeCheck }, { id: 'cenarios', label: 'Dinheiro', icon: Wallet }, { id: 'brindes', label: 'Brindes', icon: Gift }, { id: 'negocio', label: 'Negócio', icon: Briefcase }, { id: 'ajustes', label: 'Ajustes', icon: Settings }];
   const MONEY: [string, string][] = [['cenarios', 'Cenários'], ['custos', 'Custos'], ['comissao', 'Comissão']];
   const has = (...v: (string | null)[]) => !q || v.some(x => x && norm(x).includes(norm(q)));
   const search = <div className="pn-bar"><input className="pn-in flex-1" placeholder="Buscar" aria-label="Buscar" value={q} onChange={e => setQ(e.target.value)} data-testid="admin-search" /></div>;

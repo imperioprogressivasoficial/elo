@@ -1,10 +1,12 @@
+import { veiculoMudou } from "../lib/conta";
+import { notaPublica } from "../lib/nota";
 import { veiculoDe } from "../lib/veiculo";
 import { Router, type IRouter } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { childrenTable, db, orgsTable, vanHelpersTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { allowed } from "./achados";
-import { brTime, demoLive, destaViagem, driverPhotoUrl, guardaSentido, lastBandEvents, meters, newDriverKey, osrm, ownedChild, ownerId, sentidoDe, vanByCode, withSchool, type Point } from "./elo";
+import { brTime, contaVerificada, demoLive, destaViagem, driverPhotoUrl, guardaSentido, lastBandEvents, meters, newDriverKey, osrm, ownedChild, ownerId, sentidoDe, vanByCode, withSchool, type Point } from "./elo";
 import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
@@ -379,12 +381,13 @@ router.get("/cracha/:badge", async (req, res): Promise<void> => {
   const van = await byBadge(req.params.badge);
   if (!van) { res.status(404).json({ error: "Crachá não encontrado" }); return; }
   const [org] = van.orgId ? await db.select().from(orgsTable).where(eq(orgsTable.id, van.orgId)) : [];
-  res.json({ badge: van.badgeCode, verified: !!van.verifiedAt, driverName: van.driverName, photoUrl: driverPhotoUrl(van), plate: van.plate, model: van.model, tipo: van.tipo, company: org?.name ?? null, since: van.createdAt, active: org ? org.active : true, demo: van.isDemo, url: `${siteOrigin(req)}/cracha/${van.badgeCode}` });
+  res.json({ badge: van.badgeCode, verified: contaVerificada(van), rosto: !!van.verifiedAt, veiculo: !!van.veiculoVerificadoEm, cor: van.cor, ano: van.ano, veiculoFoto: van.veiculoFoto && van.badgeCode ? `/api/cracha/${van.badgeCode}/veiculo?v=${van.veiculoFoto.slice(-8)}` : null, nota: van.isDemo ? null : await notaPublica(van.id), driverName: van.driverName, photoUrl: driverPhotoUrl(van), plate: van.plate, model: van.model, tipo: van.tipo, company: org?.name ?? null, since: van.createdAt, active: org ? org.active : true, demo: van.isDemo, url: `${siteOrigin(req)}/cracha/${van.badgeCode}` });
 });
 router.get("/cracha/:badge/foto", async (req, res): Promise<void> => {
   const van = await byBadge(req.params.badge);
   await sendPhoto(res, van?.driverPhotoUrl?.startsWith("/objects/") ? van.driverPhotoUrl : null);
 });
+router.get("/cracha/:badge/veiculo", async (req, res): Promise<void> => { await sendPhoto(res, (await byBadge(req.params.badge))?.veiculoFoto ?? null); });
 
 /** Horário da escola neste turno: entrada na ida, saída na volta. Serve para dizer até que horas sair. */
 router.put("/driver/:code/horario", async (req, res): Promise<void> => {
@@ -417,6 +420,7 @@ router.put("/driver/:code/dados", async (req, res): Promise<void> => {
     const tipo = veiculoDe(req.body?.tipo); if (tipo) set.tipo = tipo;
   }
   if (muda(van, set)) set.verifiedAt = null;
+  Object.assign(set, await veiculoMudou(van, set));
   if (Object.keys(set).length) await db.update(vansTable).set(set).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
 });

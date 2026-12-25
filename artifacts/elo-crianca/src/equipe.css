@@ -16,3 +16,5 @@
 .cr-act { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
 .cr-act button { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 20px; font-size: 15px; font-weight: 700; background: hsl(var(--foreground) / .08); }
 @media print { @page { margin: 12mm; } .cr-bar, .cr-ok, .cr-act { display: none; } .cr-page { padding: 0; background: #fff; } .cr { width: 86mm; max-width: 86mm; box-shadow: none; border: .3mm solid #cfdedc; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+.cr-ok.nao { color: #8a5a00; } .dark .cr-ok.nao { color: #ffc861; } .cr-nt { margin-top: 6px; text-align: center; font-size: 14.5px; } .cr-vf { display: block; width: min(100%, 340px); height: 200px; margin: 16px auto 0; border-radius: 24px; object-fit: cover; } @media print { .cr-nt, .cr-vf { display: none; } }

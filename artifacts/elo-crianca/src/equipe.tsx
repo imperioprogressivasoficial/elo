@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import QRCode from 'qrcode';
-import { BadgeCheck, Printer, Share2, Trash2, X } from 'lucide-react';
+import { BadgeCheck, CircleAlert, Printer, Share2, Trash2, X } from 'lucide-react';
 import { Card, Logo } from '@/components/elo-ui';
+import { NotaMedia, type NotaPublica } from '@/nota';
 import { shrink } from '@/ocorrencias';
 import { ago, api } from '@/trajeto';
 import './equipe.css';
@@ -68,7 +69,7 @@ export function KitSheet({ code, kit, demo, onChange, onClose }: { code: string;
 /** Página pública do crachá. É o que abre quando alguém aponta a câmera para o crachá do motorista. */
 export function CrachaPage() {
   const { badge = '' } = useParams<{ badge: string }>();
-  type B = { badge: string; driverName: string; photoUrl: string | null; plate: string | null; model: string | null; company: string | null; verified?: boolean; active: boolean; demo: boolean; url: string };
+  type B = { badge: string; driverName: string; photoUrl: string | null; plate: string | null; model: string | null; company: string | null; verified?: boolean; nota?: NotaPublica; veiculoFoto?: string | null; active: boolean; demo: boolean; url: string };
   const [b, setB] = useState<B | null>(null); const [error, setError] = useState(''); const [qr, setQr] = useState('');
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => { document.title = 'Crachá ELO'; api<B>(`/cracha/${badge}`).then(r => { setB(r); QRCode.toDataURL(r.url, { margin: 0, width: 480, color: { dark: '#0b1f1e', light: '#ffffff' } }).then(setQr); }).catch(e => setError((e as Error).message)); }, [badge]);
@@ -82,7 +83,8 @@ export function CrachaPage() {
       <dl>{b.plate && <div><dt>Placa</dt><dd>{b.plate}</dd></div>}{b.model && <div><dt>Veículo</dt><dd>{b.model}</dd></div>}</dl>
       <div className="cr-qr">{qr && <img src={qr} alt="QR Code do crachá" />}<p>Aponte a câmera para conferir</p></div>
     </div>
-    <p className={`cr-ok ${b.active ? '' : 'off'}`}>{b.active ? <><BadgeCheck size={19} />{b.demo ? 'Crachá de demonstração' : b.verified ? 'Identidade verificada pelo ELO' : 'Motorista cadastrado no ELO'}</> : 'Cadastro pausado'}</p>
+    <p className={`cr-ok ${!b.active ? 'off' : b.verified || b.demo ? '' : 'nao'}`}>{b.active ? <>{b.verified || b.demo ? <BadgeCheck size={19} /> : <CircleAlert size={18} />}{b.demo ? 'Crachá de demonstração' : b.verified ? 'Conta verificada pelo ELO' : 'Conta não verificada'}</> : 'Cadastro pausado'}</p>
+    {b.active && !b.demo && <p className="cr-nt"><NotaMedia nota={b.nota} />{b.nota && ` de ${b.nota.familias} famílias`}</p>}{b.veiculoFoto && <img src={b.veiculoFoto} alt="Veículo conferido pelo ELO" className="cr-vf" />}
     <div className="cr-act"><button onClick={() => window.print()}><Printer size={18} />Imprimir</button>{'share' in navigator && <button onClick={() => navigator.share({ title: 'Crachá ELO', url: b.url }).catch(() => undefined)}><Share2 size={18} />Enviar</button>}</div></>}
   </div>;
 }

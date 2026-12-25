@@ -15,13 +15,14 @@ import { Folha, TopoTela } from '@/folha';
 import { meters } from '@/mapa';
 import { fala, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
+import { DarNota, NotaMedia, type NotaPublica } from '@/nota';
 import { useDark } from '@/tema';
 import { api, bahiaToday, kidName, kmText, photoSrc, type Kid, type Place } from '@/trajeto';
 
 export type Marcas = { veiculos?: Record<string, Veiculo>; sentidos: Record<string, 'ida' | 'volta'>; ocultas: number[]; notas: Record<string, number> };
 type Leitura = { id: number; title: string; time: string; how: 'pulseira' | 'botao'; byName: string | null; lat: number | null; lng: number | null };
 type Pedido = { id: number; kind: 'objeto' | 'seguranca'; note: string; status: string; answeredBy: string | null };
-type Info = { id: number; childId: number; date: string; sentido: 'ida' | 'volta'; leituras: Leitura[]; path: [number, number][] | null; van: { driverName: string; driverPhotoUrl: string | null; model: string | null; plate: string | null; tipo?: Veiculo } | null; casa: Place | null; escola: Place | null; estrelas: number | null; oculta: boolean; ocorrencias: { id: number; label: string; note: string; time: string }[]; pedidos: Pedido[]; motoristaVe: { conectada: boolean; casa: boolean; ficha: boolean; alergias: boolean; observacoes: boolean; telefone: boolean; documentos: number } };
+type Info = { id: number; childId: number; date: string; sentido: 'ida' | 'volta'; leituras: Leitura[]; path: [number, number][] | null; van: { driverName: string; driverPhotoUrl: string | null; model: string | null; plate: string | null; tipo?: Veiculo; verified?: boolean; nota?: NotaPublica } | null; casa: Place | null; escola: Place | null; estrelas: number | null; motivos: string[]; oculta: boolean; ocorrencias: { id: number; label: string; note: string; time: string }[]; pedidos: Pedido[]; motoristaVe: { conectada: boolean; casa: boolean; ficha: boolean; alergias: boolean; observacoes: boolean; telefone: boolean; documentos: number } };
 type Ponto = { lat: number; lng: number };
 
 export const nomeViagem = (s: 'ida' | 'volta') => (s === 'ida' ? 'Ida para a escola' : 'Volta para casa');
@@ -86,7 +87,7 @@ export function ViagemPage() {
   const v2 = fala(v.van?.tipo);
   const frase = sobe && desce ? 'Subida e descida registradas.' : sobe ? (agora ? `${nome} está ${v2.no}.` : 'A pulseira não foi lida na descida.') : 'A pulseira não foi lida na subida.';
   const como = v.leituras.every(l => l.how === 'pulseira') ? 'Leituras feitas pela pulseira' : v.leituras.every(l => l.how === 'botao') ? 'Registrada no botão do motorista' : 'Uma leitura pela pulseira e outra no botão';
-  const marcar = async (b: { estrelas?: number; oculta?: boolean }) => { const r = await api<{ estrelas: number | null; oculta: boolean }>(`/viagens/${id}`, { method: 'PUT', body: JSON.stringify(b) }); qc.setQueryData(['viagem', id], (x?: Info) => x && { ...x, ...r }); void qc.invalidateQueries({ queryKey: ['viagens'] }); };
+  const marcar = async (b: { estrelas?: number; motivos?: string[]; oculta?: boolean }) => { const r = await api<{ estrelas: number | null; motivos: string[]; oculta: boolean }>(`/viagens/${id}`, { method: 'PUT', body: JSON.stringify(b) }); qc.setQueryData(['viagem', id], (x?: Info) => x && { ...x, ...r }); void qc.invalidateQueries({ queryKey: ['viagens'] }); };
   const guardar = async () => { try { await marcar({ oculta: !v.oculta }); tocar('toque'); setAviso(v.oculta ? 'mostrada' : 'oculta'); } catch (e) { setAviso((e as Error).message); } };
   const texto = `${nome}: ${nomeViagem(v.sentido).toLowerCase()}, ${dia}. ${sobe ? `Subiu ${v2.no} às ${sobe.time}. ` : ''}${desce ? `Desceu às ${desce.time}.` : ''}`.trim();
   const enviar = async () => { try { if (navigator.share) await navigator.share({ text: texto }); else { await navigator.clipboard.writeText(texto); setAviso('Copiado. Agora é só colar na conversa.'); } } catch { /* a pessoa fechou */ } };
@@ -96,7 +97,7 @@ export function ViagemPage() {
       <Elos kid={kid} parado={!agora} onde={desce ? fim : sobe ? 'van' : null} feito={sobe && desce ? 'tudo' : sobe ? comeco : desce ? fim : ''} falta={!sobe ? comeco : !desce && !agora ? fim : ''} casa={lado('casa')} escola={lado('escola')} />
       <p className={`vf ${sobe && desce ? 'ok' : agora ? 'van' : 'falta'}`} data-testid="viagem-situacao">{sobe && desce ? <Check size={18} strokeWidth={3} /> : <BusFront size={18} />}<span><b>{frase}</b><small>{como}</small></span></p></section>
 
-    {v.van && <section className="elo-c mt-3.5 !p-4"><div className="flex items-center gap-3.5" data-testid="viagem-motorista"><span className="grid h-[58px] w-[58px] shrink-0 place-items-center overflow-hidden rounded-[19px] bg-[#0f8f80]/15 text-[23px] font-bold text-[#0b7568] dark:text-[#6fe0d1]">{v.van.driverPhotoUrl ? <img src={photoSrc(v.van.driverPhotoUrl)} alt="" className="h-full w-full object-cover" /> : v.van.driverName.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><b className="block truncate text-[17px]">{v.van.driverName}</b><small className="block truncate text-[14.5px] text-foreground/70">{[v.van.model, v.van.plate].filter(Boolean).join(' · ') || v2.nome}</small></span>
+    {v.van && <section className="elo-c mt-3.5 !p-4"><div className="flex items-center gap-3.5" data-testid="viagem-motorista"><span className="grid h-[58px] w-[58px] shrink-0 place-items-center overflow-hidden rounded-[19px] bg-[#0f8f80]/15 text-[23px] font-bold text-[#0b7568] dark:text-[#6fe0d1]">{v.van.driverPhotoUrl ? <img src={photoSrc(v.van.driverPhotoUrl)} alt="" className="h-full w-full object-cover" /> : v.van.driverName.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><b className="block truncate text-[17px]">{v.van.driverName}</b><small className="block truncate text-[14.5px] text-foreground/70">{[v.van.model, v.van.plate].filter(Boolean).join(' · ') || v2.nome}</small><span className="mt-0.5 flex flex-wrap items-center gap-x-3">{v.van.nota && <NotaMedia nota={v.van.nota} />}</span></span>
       <button className="flex min-h-[44px] shrink-0 items-center text-[15px] font-bold text-[#0a7568] dark:text-[#6fe0d1]" onClick={() => setFolha('nota')} data-testid="viagem-avaliar">{v.estrelas ? <Estrelas n={v.estrelas} /> : 'Dar nota'}</button></div></section>}
 
     <h2 className="vt">Caminho {v2.do}</h2>
@@ -115,19 +116,11 @@ export function ViagemPage() {
     </div>
     <div className="mt-5 flex justify-center gap-7 text-[15px] font-semibold text-foreground/75"><button className="py-3" onClick={() => void guardar()} data-testid="viagem-ocultar">{v.oculta ? 'Voltar ao histórico' : 'Tirar do histórico'}</button><Link href="/ajuda" className="py-3">Ajuda</Link></div>
 
-    {folha === 'nota' && <Nota atual={v.estrelas} motorista={v.van?.driverName.split(' ')[0]} onSalvar={n => marcar({ estrelas: n })} onClose={() => setFolha(null)} />}
+    {folha === 'nota' && <DarNota atual={v.estrelas} motivos={v.motivos} motorista={v.van?.driverName.split(' ')[0]} onSalvar={(estrelas, motivos) => marcar({ estrelas, motivos })} onClose={() => setFolha(null)} />}
     {(folha === 'objeto' || folha === 'seguranca') && <Pedir kind={folha} id={id} feitos={v.pedidos.filter(p => p.kind === folha)} onFeito={p => qc.setQueryData(['viagem', id], (x?: Info) => x && { ...x, pedidos: [p, ...x.pedidos] })} onClose={() => setFolha(null)} />}
     {folha === 've' && <Folha titulo="O que o motorista vê" onClose={() => setFolha(null)} test="folha-ve"><Ve v={v} nome={nome} onIr={p => { setFolha(null); go(p); }} /></Folha>}
     {aviso && <Avisinho key={aviso} onFim={() => setAviso('')}>{aviso === 'oculta' || aviso === 'mostrada' ? <>{aviso === 'oculta' ? 'Saiu do histórico' : 'Voltou ao histórico'}<button onClick={() => { setAviso(''); void marcar({ oculta: aviso !== 'oculta' }).catch(() => undefined); }} data-testid="desfazer">Desfazer</button></> : aviso}</Avisinho>}
   </div>;
-}
-
-function Nota({ atual, motorista, onSalvar, onClose }: { atual: number | null; motorista?: string; onSalvar: (n: number) => Promise<void>; onClose: () => void }) {
-  const [n, setN] = useState(atual ?? 0), [busy, setBusy] = useState(false), [erro, setErro] = useState('');
-  return <Folha titulo="Que nota você dá?" onClose={onClose} test="folha-nota">{fechar => <><p className="text-[16px] text-foreground/75">{motorista ? `A nota ajuda o ELO a acompanhar o transporte. ${motorista} não vê a sua.` : 'A nota ajuda o ELO a acompanhar o transporte.'}</p>
-    <div className="est" role="radiogroup" aria-label="Nota">{[1, 2, 3, 4, 5].map(i => <button key={i} type="button" role="radio" aria-checked={n === i} aria-label={`${i} ${i === 1 ? 'estrela' : 'estrelas'}`} className={i <= n ? 'on' : ''} onClick={() => { tocar('toque'); setN(i); }} data-testid={`estrela-${i}`}><Star /></button>)}</div>
-    {erro && <p className="mb-3 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
-    <button className="fol-b" disabled={!n || busy} onClick={async () => { setBusy(true); try { await onSalvar(n); tocar('sucesso'); fechar(); } catch (e) { setErro((e as Error).message); setBusy(false); } }} data-testid="nota-salvar">Salvar</button></>}</Folha>;
 }
 
 function Pedir({ kind, id, feitos, onFeito, onClose }: { kind: 'objeto' | 'seguranca'; id: number; feitos: Pedido[]; onFeito: (p: Pedido) => void; onClose: () => void }) {

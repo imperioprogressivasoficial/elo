@@ -24,7 +24,7 @@ export function MotoristaEntrar() {
     e.preventDefault(); setErro(''); setBusy(true);
     try {
       const a = await api<Acesso>(tela === 'criar' ? '/motorista/cadastro' : '/motorista/entrar', { method: 'POST', body: JSON.stringify(tela === 'criar' ? { ...f, tipo, terms: aceito } : { email: f.email, password: f.password }) });
-      guardaAcesso(a); tocar('abertura'); go(`/motorista/${a.code}`, { replace: true });
+      guardaAcesso(a); tocar('abertura'); go(`/motorista/${a.code}${tela === 'criar' ? '/identidade' : ''}`, { replace: true });
     } catch (x) { setErro(x instanceof TypeError ? 'Sem internet. Tente de novo quando a conexão voltar.' : (x as Error).message); setBusy(false); }
   };
   const campo = (k: keyof typeof f, label: string, p: Omit<React.ComponentProps<typeof Field>, 'label'>) => <Field label={label} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} data-testid={`mot-${k}`} {...p} />;

@@ -137,3 +137,5 @@
 .dv-convida { justify-items: center; gap: 10px; padding-top: 6px; text-align: center; } .dv-convida > img { width: 132px; height: 132px; object-fit: contain; } .dv-convida h1 { font-size: 25px; font-weight: 700; letter-spacing: -.04em; } .dv-convida > p { max-width: 32ch; font-size: 15px; line-height: 1.45; color: hsl(var(--foreground) / .72); } .dv-convida .dv-codigo { width: 100%; margin-top: 10px; text-align: left; }
 .dv-vazio .fol-b { gap: 8px; margin-top: 8px; }
 .dv-outro { display: flex; min-height: 44px; align-items: center; gap: 4px; margin: 6px 0 -10px; font-size: 13.5px; font-weight: 600; color: #b9e4de; }
+
+.dv-nv { display: flex; align-items: center; gap: 12px; border-radius: 20px; background: #fff4dc; padding: 11px 14px; color: #6d4300; } .dv-nv span { min-width: 0; flex: 1; } .dv-nv b, .dv-nv small { display: block; } .dv-nv b { font-size: 15px; letter-spacing: -.02em; } .dv-nv small { font-size: 13.5px; } .dark .dv-nv { background: #33270c; color: #ffd68a; }
