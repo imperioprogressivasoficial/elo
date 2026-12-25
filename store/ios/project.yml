@@ -15,18 +15,20 @@ targetTemplates:
     platform: iOS
     sources: [Cartao, Comum]
     settings:
-      base: { PRODUCT_BUNDLE_IDENTIFIER: "${pacote}.cartao", INFOPLIST_FILE: Cartao/Info.plist, CODE_SIGN_ENTITLEMENTS: "Marcas/${marca}/App.entitlements", SKIP_INSTALL: YES }
+      base: { PRODUCT_BUNDLE_IDENTIFIER: "${pacote}.cartao", INFOPLIST_FILE: Cartao/Info.plist, CODE_SIGN_ENTITLEMENTS: "Marcas/${marca}/App.entitlements", SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) ${condicao}", SKIP_INSTALL: YES }
 targets:
   EloPais:
     templates: [App]
     templateAttributes: { marca: pais, pacote: br.com.imperioprogressivas.elo, condicao: PAIS }
     dependencies: [{ target: CartaoPais }]
-  CartaoPais: { templates: [Cartao], templateAttributes: { marca: pais, pacote: br.com.imperioprogressivas.elo } }
+  CartaoPais: { templates: [Cartao], templateAttributes: { marca: pais, pacote: br.com.imperioprogressivas.elo, condicao: PAIS } }
   EloMotorista:
     templates: [App]
     templateAttributes: { marca: motorista, pacote: br.com.imperioprogressivas.elo.motorista, condicao: MOTORISTA }
     dependencies: [{ target: CartaoMotorista }]
-  CartaoMotorista: { templates: [Cartao], templateAttributes: { marca: motorista, pacote: br.com.imperioprogressivas.elo.motorista } }
+  CartaoMotorista: { templates: [Cartao], templateAttributes: { marca: motorista, pacote: br.com.imperioprogressivas.elo.motorista, condicao: MOTORISTA } }
   EloEscola:
     templates: [App]
     templateAttributes: { marca: escola, pacote: br.com.imperioprogressivas.elo.escola, condicao: ESCOLA }
+    dependencies: [{ target: CartaoEscola }]
+  CartaoEscola: { templates: [Cartao], templateAttributes: { marca: escola, pacote: br.com.imperioprogressivas.elo.escola, condicao: ESCOLA } }

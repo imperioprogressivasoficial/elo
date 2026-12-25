@@ -12,21 +12,23 @@ object Desenho {
     private const val M = 72f
     private val comprimento = mapOf("van" to 450f, "carro" to 400f, "onibus" to 540f)
     private val letras = HashMap<Int, Typeface>()
-    private fun letra(c: Context, peso: Int) = synchronized(letras) { letras.getOrPut(peso) { runCatching { Typeface.createFromAsset(c.assets, "fontes/inter-$peso.ttf") }.getOrDefault(if (peso > 400) Typeface.DEFAULT_BOLD else Typeface.DEFAULT) } }
+    internal fun letra(c: Context, peso: Int) = synchronized(letras) { letras.getOrPut(peso) { runCatching { Typeface.createFromAsset(c.assets, "fontes/inter-$peso.ttf") }.getOrDefault(if (peso > 400) Typeface.DEFAULT_BOLD else Typeface.DEFAULT) } }
     private fun branco(opaco: Double) = Color.argb((opaco * 255).toInt(), 255, 255, 255)
 
-    fun faz(ctx: Context, v: Cartao): Bitmap {
-        val saida = Bitmap.createBitmap(L, A, Bitmap.Config.ARGB_8888); val x = Canvas(saida)
+    fun faz(ctx: Context, v: Cartao): Bitmap = Bitmap.createBitmap(L, A, Bitmap.Config.ARGB_8888).also { em(ctx, Canvas(it), v, A.toFloat(), true) }
+
+    /** Em qualquer altura: a hora fica em cima e a rua embaixo. O widget usa sem o fundo, que ele mesmo pinta. */
+    fun em(ctx: Context, x: Canvas, v: Cartao, alto: Float, comFundo: Boolean) {
         fun tinta(cor: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = cor }
         fun texto(cor: Int, peso: Int, px: Float, onde: Paint.Align = Paint.Align.LEFT, junto: Float = 0f) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = cor; typeface = letra(ctx, peso); textSize = px; textAlign = onde; letterSpacing = junto / px }
         fun cabe(t: String, p: TextPaint, largura: Float) = TextUtils.ellipsize(t, p, largura, TextUtils.TruncateAt.END).toString()
 
         val m = v.motorista; val feito = if (m) Color.parseColor("#04C6BF") else Color.WHITE; val fraco = branco(if (m) .72 else .88); val rua = Color.parseColor(if (m) "#050707" else "#04474D")
         val veiculo = Imagens.doApp(ctx, "${v.tipo}.webp"); val vL = comprimento[v.tipo] ?: 450f; val vA = veiculo?.let { vL * it.height / it.width } ?: 180f
-        val y = 588f; val fim = L - M - 118; val ini = M - 8; val anda = ini + vL / 2 + (fim - 26 - vL - ini) * (if (v.fim) 100 else v.pct) / 100f
+        val y = alto - 132; val fim = L - M - 118; val ini = M - 8; val anda = ini + vL / 2 + (fim - 26 - vL - ini) * (if (v.fim) 100 else v.pct) / 100f
 
-        x.drawRect(0f, 0f, L.toFloat(), A.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, L * .5f, A.toFloat(), Color.parseColor(if (m) "#2A3437" else "#0BB3AD"), Color.parseColor(if (m) "#0B0E0F" else "#04666D"), Shader.TileMode.CLAMP); isDither = true })
-        x.drawRect(0f, 0f, L.toFloat(), A.toFloat(), Paint().apply { shader = RadialGradient(anda, y - 90, 520f, if (m) Color.argb(51, 4, 198, 191) else branco(.26), if (m) Color.argb(0, 4, 198, 191) else branco(.0), Shader.TileMode.CLAMP); isDither = true })
+        if (comFundo) x.drawRect(0f, 0f, L.toFloat(), alto, Paint().apply { shader = LinearGradient(0f, 0f, L * .5f, alto, Color.parseColor(if (m) "#2A3437" else "#0BB3AD"), Color.parseColor(if (m) "#0B0E0F" else "#04666D"), Shader.TileMode.CLAMP); isDither = true })
+        x.drawRect(0f, 0f, L.toFloat(), if (comFundo) alto else alto + 600, Paint().apply { shader = RadialGradient(anda, y - 90, 520f, if (m) Color.argb(51, 4, 198, 191) else branco(.26), if (m) Color.argb(0, 4, 198, 191) else branco(.0), Shader.TileMode.CLAMP); isDither = true })
 
         // A hora é o que a pessoa procura primeiro.
         if (v.fim) { val p = texto(Color.WHITE, 800, 96f); x.drawText(cabe(v.titulo, p, L - 2 * M), M, 178f, p) }
@@ -58,8 +60,7 @@ object Desenho {
         x.save(); x.translate(anda, y + 6); x.scale(1f, .09f); x.drawCircle(0f, 0f, vL * .56f, Paint().apply { shader = RadialGradient(0f, 0f, vL * .56f, intArrayOf(0xBF000000.toInt(), 0xBF000000.toInt(), 0x6B000000, 0), floatArrayOf(0f, .18f, .75f, 1f), Shader.TileMode.CLAMP) }); x.restore()
         veiculo?.let { x.drawBitmap(it, null, RectF(anda - vL / 2, y - vA + 14, anda + vL / 2, y + 14), tinta(Color.WHITE)) }
         if (!m && !v.fim) { val r = 50f; val by = y - vA - r - 6; gota(x, anda, by, r + 6, by + r + 24, 16f, 22f); rosto(ctx, x, Imagens.doSite(v.foto), v.nome, anda, by, r, "#EE3A6B") }
-        Imagens.doApp(ctx, "elo.png")?.let { val am = 74f * it.height / it.width; x.drawBitmap(it, null, RectF(M, A - am - 22, M + 74, A - 22f), tinta(Color.WHITE).apply { alpha = 230 }) }
-        return saida
+        Imagens.doApp(ctx, "elo.png")?.let { val am = 74f * it.height / it.width; x.drawBitmap(it, null, RectF(M, alto - am - 22, M + 74, alto - 22f), tinta(Color.WHITE).apply { alpha = 230 }) }
     }
 
     /** Círculo branco com ponta embaixo, usado no rosto e na chegada. */
@@ -68,9 +69,9 @@ object Desenho {
         x.drawPath(f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; if (Build.VERSION.SDK_INT >= 28) setShadowLayer(sombra * .6f, 0f, sombra * .4f, 0x59000000) })
     }
 
-    private fun rosto(ctx: Context, x: Canvas, foto: Bitmap?, nome: String, cx: Float, cy: Float, r: Float, fundo: String) {
-        x.drawCircle(cx, cy, r + 6, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        if (foto != null) { x.drawBitmap(Aviso.redonda(foto, (2 * r).toInt()), cx - r, cy - r, Paint(Paint.FILTER_BITMAP_FLAG)); return }
+    internal fun rosto(ctx: Context, x: Canvas, foto: Bitmap?, nome: String, cx: Float, cy: Float, r: Float, fundo: String, aro: Float = 6f) {
+        x.drawCircle(cx, cy, r + aro, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        if (foto != null) { x.drawBitmap(Aviso.redonda(foto, maxOf(240, (2 * r).toInt())), null, RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)); return }
         x.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(fundo) })
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = letra(ctx, 700); textSize = r; textAlign = Paint.Align.CENTER }; x.drawText(nome.trim().take(1).ifEmpty { "E" }.uppercase(), cx, cy - (p.ascent() + p.descent()) / 2, p)
     }

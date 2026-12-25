@@ -9,6 +9,7 @@ São **3 apps**, todos com o mesmo site por dentro (`https://elo.imperioacademyo
 | Abre em | `/` | `/motorista` | `/painel` |
 | Pacote nas duas lojas | `br.com.imperioprogressivas.elo` | `…elo.motorista` | `…elo.escola` |
 | Cartão da viagem na tela bloqueada | Sim | Sim | Não tem viagem própria |
+| Widget na tela inicial | Onde o filho está; em viagem, a hora e o veículo | Próximo trajeto; em viagem, a parada | Quantos chegaram e os transportes |
 | GPS com a tela apagada | Não usa | Só durante o trajeto | Não usa |
 | Textos da ficha | `ficha-play-store.md` | `ficha-motorista.md` | `ficha-escola.md` |
 | SHA-256 no servidor | `TWA_SHA256` | `TWA_SHA256_MOTORISTA` | `TWA_SHA256_ESCOLA` |
@@ -24,6 +25,15 @@ O servidor (`artifacts/api-server/src/lib/cartao.ts`) manda a mesma situação p
 - **iPhone:** Atividade ao Vivo na tela bloqueada e na Ilha Dinâmica. O servidor abre sozinho a partir do iOS 17.2.
 
 O site conversa com os apps por `artifacts/elo-crianca/src/app-loja.ts`. No Android o app entrega o endereço do cartão depois do `#`; no iPhone, pela ponte `elo`.
+
+## O widget da tela inicial
+
+O celular pergunta ao servidor (`POST /api/widget`, em `artifacts/api-server/src/routes/widget.ts`) e desenha. Não precisa da chave do Firebase nem da Apple: o site liga o celular à conta quando a pessoa entra no app, e o segredo do aparelho prova quem é.
+
+- **Android:** um widget só, que estica de 2 x 2 até a tela toda (`Widget.kt` e `DesenhoWidget.kt`). Renova a cada 3 minutos em viagem e a cada 15 fora dela, só com a tela acesa; com o Firebase ligado, renova também a cada aviso da viagem.
+- **iPhone:** pequeno, médio, grande e tela bloqueada (`Cartao/WidgetDoElo.swift`). Quem decide a hora exata de renovar é o iOS, a partir de 5 minutos em viagem.
+- A hora ao lado da setinha diz de quando é o que está escrito. Sem sinal por 20 minutos, a previsão sai e fica o último acontecimento.
+- Imagens da galeria do Android: `previa.webp` em cada app, tiradas do próprio desenho com dados de exemplo.
 
 ## Android (`store/android`)
 
@@ -46,7 +56,7 @@ Na Play Console, o app **Motorista** declara o serviço em primeiro plano do tip
 
 ## iPhone (`store/ios`)
 
-Projeto Swift com 3 apps e 2 cartões. O Xcode só roda em Mac (próprio, alugado na nuvem ou serviço de compilação).
+Projeto Swift com 3 apps e 3 extensões (widget e cartão da viagem; a da Escola só tem o widget). O Xcode só roda em Mac (próprio, alugado na nuvem ou serviço de compilação).
 
 ```bash
 brew install xcodegen
@@ -54,7 +64,7 @@ cd store/ios && xcodegen && open Elo.xcodeproj
 ```
 
 1. **Conta Apple Developer** da empresa. Colocar o Team ID em `DEVELOPMENT_TEAM` no `project.yml`.
-2. Criar os 3 identificadores e os 2 grupos (`group.br.com.imperioprogressivas.elo` e `….elo.motorista`), com Push Notifications e Associated Domains.
+2. Criar os 3 identificadores e os 3 grupos (`group.br.com.imperioprogressivas.elo`, `….elo.motorista` e `….elo.escola`), com Push Notifications e Associated Domains.
 3. **Chave APNs:** Keys → Apple Push Notifications → baixar o `.p8`. Enviar em `/admin` → Ajustes → Apps das lojas, com o Key ID e o Team ID.
 4. Testar em iPhone de verdade: o simulador não recebe o cartão pela Apple.
 5. Para a revisão, o app tem o que a Apple cobra de um app nativo (diretriz 4.2): cartão na tela bloqueada, avisos e GPS próprio. O **ELO Escola** tem menos recursos nativos e é o que corre mais risco de recusa.
@@ -63,7 +73,7 @@ Quando o login com Google for ligado, ele precisa abrir fora da tela do app no i
 
 ## O que ainda falta testar em aparelho
 
-O cartão nativo foi conferido por teste automático no Android, e o código do iPhone só teve a escrita conferida, sem compilar. Falta: Android 16 e Android mais antigo de verdade, iPhone, envio real pelo Firebase e pela Apple, e GPS com a tela apagada na rua.
+O cartão nativo e o widget foram conferidos por teste automático no Android, e o código do iPhone só teve a escrita conferida, sem compilar. Falta: Android 16 e Android mais antigo de verdade, iPhone, envio real pelo Firebase e pela Apple, e GPS com a tela apagada na rua.
 
 ## Ícones
 

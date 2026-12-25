@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import WidgetKit
 
 struct TelaDoSite: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Site { Site.unico }
@@ -37,12 +38,15 @@ final class Site: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScript
         switch d["tipo"] as? String {
         case "oi": Aparelho.unico.conta()
         case "permissao": Aparelho.unico.pede()
+        case "entrou": WidgetCenter.shared.reloadAllTimelines()
         case "gps": gps.pedido(d)
         #if MOTORISTA
         case "trajeto": Percurso.unico.comeca(codigo: d["codigo"] as? String ?? "", chave: d["chave"] as? String ?? "")
-        case "saiu": Percurso.unico.para(); Viagem.unica.fechaTudo()
+        case "saiu": Percurso.unico.para(); Viagem.unica.fechaTudo(); WidgetCenter.shared.reloadAllTimelines()
         #elseif PAIS
-        case "saiu": Viagem.unica.fechaTudo()
+        case "saiu": Viagem.unica.fechaTudo(); WidgetCenter.shared.reloadAllTimelines()
+        #else
+        case "saiu": WidgetCenter.shared.reloadAllTimelines()
         #endif
         default: break
         }

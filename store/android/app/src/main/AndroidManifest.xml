@@ -40,6 +40,10 @@
         </service>
         <service android:name=".Mensagens" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>
         <receiver android:name=".Fechou" android:exported="false" />
+        <receiver android:name=".Widget" android:exported="false" android:label="@string/nome">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
     </application>
     <queries><intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent></queries>
 </manifest>

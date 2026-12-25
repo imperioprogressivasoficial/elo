@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 @main
 struct EloApp: App {
@@ -12,6 +13,8 @@ final class Entrada: NSObject, UIApplicationDelegate, UNUserNotificationCenterDe
     func application(_ app: UIApplication, didFinishLaunchingWithOptions opcoes: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         Aparelho.unico.confere()
+        // Guardou o app: o widget já mostra o que mudou.
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in WidgetCenter.shared.reloadAllTimelines() }
         #if !ESCOLA
         Viagem.unica.escuta()
         #endif

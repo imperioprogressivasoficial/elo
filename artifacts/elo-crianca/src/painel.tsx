@@ -1,3 +1,4 @@
+import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Map as MapIcon, Nfc, QrCode, Route as RotaIcone, Settings, Wallet, X } from 'lucide-react';
@@ -35,9 +36,11 @@ export default function PainelPage() {
   const [semRede, setSemRede] = useState(0);
   // Só "sem sessão" mostra o login. Sinal fraco ou servidor reiniciando: tenta de novo.
   useEffect(() => { let t = 0; call<{ org: Org }>('/painel/eu').then(r => setOrg(r.org)).catch((e: { status?: number }) => { if (e.status === 401) setOrg(null); else t = window.setTimeout(() => setSemRede(n => n + 1), 4000); }); return () => window.clearTimeout(t); }, [semRede]);
+  // No app da loja, liga este celular à conta: é daqui que o widget da escola sabe o que mostrar.
+  useEffect(() => { if (!org) return; const f = () => void cadastraAparelho('/api/painel/aparelho'); f(); return ouveApp(f); }, [org?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (org === undefined) return <Carregando aviso={semRede ? 'Sem internet. Tentando de novo…' : undefined} />;
   if (!org) return <Gate onIn={o => { setOrg(o); go('/painel'); }} />;
-  const out = () => { call('/painel/sair', { method: 'POST' }).catch(() => undefined).finally(() => { setOrg(null); go('/painel'); }); };
+  const out = () => { void esqueceAparelho(); call('/painel/sair', { method: 'POST' }).catch(() => undefined).finally(() => { setOrg(null); go('/painel'); }); };
   return <Panel org={org} setOrg={setOrg} tab={tab} onLogout={out} />;
 }
 

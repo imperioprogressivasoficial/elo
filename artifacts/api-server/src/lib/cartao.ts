@@ -80,6 +80,10 @@ async function entrega(p: Pessoa, c: Cartao, urgente: boolean, web: boolean) {
 }
 const naTelaDo = (c: Cartao, nativos: Set<string | null>) => (endpoint: string) => !endpoint.includes("push.apple.com") && !nativos.has(endpoint) && !fechados.has(`${endpoint}|${c.id}|${c.viagem}`);
 
+/** Chegou um transporte na escola: o widget dela no Android busca a situação de novo, sem barulho. */
+export async function acordaWidget(orgId: number) {
+  for (const a of await db.select().from(aparelhosTable).where(and(eq(aparelhosTable.orgId, orgId), eq(aparelhosTable.tipo, "android")))) if ((await mandaGoogle(a.token, { widget: "1", id: "widget" })) === "morto") await tira(a.id);
+}
 /** Avisos comuns no iPhone com o app da loja: ali não existe o aviso do navegador. */
 export async function avisaIphone(userId: number, a: { title: string; body: string; url?: string; tag?: string }) {
   const lista = await db.select().from(aparelhosTable).where(and(eq(aparelhosTable.userId, userId), eq(aparelhosTable.tipo, "ios")));

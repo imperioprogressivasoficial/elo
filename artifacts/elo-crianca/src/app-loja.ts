@@ -24,7 +24,8 @@ export function ouveApp(f: () => void) { avisa.push(f); return () => { avisa = a
 export function pedePermissao(): Promise<boolean> {
   return new Promise(ok => { let sai = () => {}; const t = window.setTimeout(() => { sai(); ok(!!dados?.permitiu); }, 60_000); sai = ouveApp(() => { if (dados?.permitiu === undefined) return; clearTimeout(t); sai(); ok(dados.permitiu); }); ponte()?.postMessage({ tipo: 'permissao' }); });
 }
-const enderecos = () => (dados ? ([[dados.ios ? 'ios' : 'android', dados.t], [dados.ios ? 'ios-inicio' : '', dados.inicio]] as const).filter(([tipo, token]) => tipo && token) as [string, string][] : []);
+/** O último da lista não depende da loja nem da permissão de avisos: é o que liga o widget da tela inicial a esta conta. */
+const enderecos = () => (dados ? ([[dados.ios ? 'ios' : 'android', dados.t], [dados.ios ? 'ios-inicio' : '', dados.inicio], ['widget', `widget:${dados.s}`]] as const).filter(([tipo, token]) => tipo && token) as [string, string][] : []);
 let cadastrado = '';
 /** Liga este celular à conta de quem entrou. `rota` muda quando é o motorista. */
 export async function cadastraAparelho(rota = '/api/aparelho', chave: string | null = null) {
@@ -35,12 +36,13 @@ export async function cadastraAparelho(rota = '/api/aparelho', chave: string | n
     const r = await fetch(rota, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(chave ? { 'x-driver-key': chave } : {}) }, body: JSON.stringify({ tipo, token, app: dados.app, segredo: dados.s, teste: dados.teste === true, ...(sub && { endpoint: sub.endpoint }) }) }).catch(() => null);
     if (!r?.ok) cadastrado = '';
   }
+  if (cadastrado) ponte()?.postMessage({ tipo: 'entrou' });
 }
 /** Saiu da conta: este celular para de receber a viagem. */
 export async function esqueceAparelho() {
   cadastrado = ''; const tokens = enderecos().map(([, t]) => t); if (!tokens.length) return;
-  ponte()?.postMessage({ tipo: 'saiu' });
   await fetch('/api/aparelho/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tokens }) }).catch(() => undefined);
+  ponte()?.postMessage({ tipo: 'saiu' });
 }
 /** O motorista iniciou: o app segue mandando a posição com a tela apagada. No navegador, não faz nada. */
 export function gpsDoApp(codigo: string, chave: string | null) {

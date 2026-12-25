@@ -5,4 +5,5 @@
     <color name="fundo_app_escuro">#0A0A0A</color>
     <color name="fundo_abertura">#0A0A0A</color>
     <color name="marca">#04C6BF</color>
+    <string name="widget">Seu próximo trajeto e a parada de agora.</string>
 </resources>

@@ -7,18 +7,20 @@ import { driverAccess, ownerId, vanByCode } from "./elo";
 import { objectStorage } from "./storage";
 import { isAdmin } from "./loja";
 import { chaveDaLoja, guardaChave } from "../lib/chaves";
+import { sessionOrg } from "../lib/painel";
 import { fechouCartao, fotoConfere, tokenDoCartao } from "../lib/cartao";
 
 /** Celulares com o app da loja: cadastro para o cartão da viagem na tela bloqueada. */
 const router: IRouter = Router();
 
-const TIPOS = ["android", "ios", "ios-inicio"], APPS = ["pais", "motorista", "escola"];
-async function cadastra(req: Request, dono: { userId: number } | { vanId: number }) {
+/** "widget" não tem endereço da loja: só liga o celular à conta, para o widget da tela inicial saber o que mostrar. */
+const TIPOS = ["android", "ios", "ios-inicio", "widget"], APPS = ["pais", "motorista", "escola"];
+async function cadastra(req: Request, dono: { userId: number } | { vanId: number } | { orgId: number }) {
   const tipo = String(req.body?.tipo ?? ""), token = String(req.body?.token ?? ""), app = String(req.body?.app ?? "");
   if (!TIPOS.includes(tipo) || !APPS.includes(app) || !/^[A-Za-z0-9_:.-]{20,4096}$/.test(token)) return null;
   const pedido = String(req.body?.segredo ?? ""), segredo = /^[A-Za-z0-9_-]{32}$/.test(pedido) ? pedido : randomBytes(24).toString("base64url");
   const endpoint = typeof req.body?.endpoint === "string" && /^https:\/\/.{5,990}$/.test(req.body.endpoint) ? req.body.endpoint : null;
-  const linha = { userId: null, vanId: null, ...dono, app, tipo, segredo, endpoint, teste: req.body?.teste === true };
+  const linha = { userId: null, vanId: null, orgId: null, ...dono, app, tipo, segredo, endpoint, teste: req.body?.teste === true };
   // O mesmo celular que troca de conta deixa de receber a viagem da conta anterior.
   await db.insert(aparelhosTable).values({ ...linha, token }).onConflictDoUpdate({ target: aparelhosTable.token, set: { ...linha, createdAt: new Date() } });
   return segredo;
@@ -32,6 +34,11 @@ router.post("/driver/:code/aparelho", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code); if (!van) { res.status(404).json({ error: "Van não encontrada" }); return; }
   const a = await driverAccess(req, van); if (!a || a.role === "helper") { res.status(403).json({ error: "Só o motorista recebe este cartão." }); return; }
   const segredo = await cadastra(req, { vanId: van.id }); if (!segredo) { res.status(400).json({ error: "Aparelho inválido" }); return; }
+  res.status(201).json({ segredo });
+});
+router.post("/painel/aparelho", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  const segredo = await cadastra(req, { orgId: org.id }); if (!segredo) { res.status(400).json({ error: "Aparelho inválido" }); return; }
   res.status(201).json({ segredo });
 });
 /** O Firebase trocou o endereço deste celular com o app fechado: quem prova que é ele é o segredo do cadastro. */

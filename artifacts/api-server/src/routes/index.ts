@@ -32,6 +32,7 @@ import veiculoRouter from "./veiculo";
 import trajetosRouter from "./trajetos";
 import pontoRouter from "./ponto";
 import cartaoRouter from "./cartao";
+import widgetRouter from "./widget";
 
 const router: IRouter = Router();
 
@@ -68,6 +69,7 @@ router.use(veiculoRouter);
 router.use(trajetosRouter);
 router.use(pontoRouter);
 router.use(cartaoRouter);
+router.use(widgetRouter);
 router.use(storageRouter);
 
 export default router;

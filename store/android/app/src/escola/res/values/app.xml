@@ -5,4 +5,5 @@
     <color name="fundo_app_escuro">#141012</color>
     <color name="fundo_abertura">#EE3A6B</color>
     <color name="marca">#EE3A6B</color>
+    <string name="widget">Quantos alunos já chegaram e onde está cada transporte.</string>
 </resources>

@@ -50,6 +50,7 @@ export const aparelhosTable = pgTable("elo_aparelhos", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
   vanId: integer("van_id").references((): AnyPgColumn => vansTable.id, { onDelete: "cascade" }),
+  orgId: integer("org_id").references((): AnyPgColumn => orgsTable.id, { onDelete: "cascade" }),
   app: text("app").notNull(),
   tipo: text("tipo").notNull(),
   token: text("token").notNull().unique(),

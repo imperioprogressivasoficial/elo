@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /** O servidor manda a situação da viagem e o cartão se redesenha, com o app aberto ou fechado. */
 class Mensagens : FirebaseMessagingService() {
-    override fun onMessageReceived(m: RemoteMessage) { Cartao.le(m.data)?.let { Aviso.mostra(this, it) } }
+    override fun onMessageReceived(m: RemoteMessage) { Cartao.le(m.data)?.let { Aviso.mostra(this, it) }; Widget.renova(this) }
 
     override fun onNewToken(token: String) {
         val g = Elo.guarda(this); val antigo = g.getString("token", null); g.edit().putString("token", token).apply()

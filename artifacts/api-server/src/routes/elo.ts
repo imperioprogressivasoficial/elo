@@ -1,6 +1,6 @@
 import { falaVeiculo } from "../lib/veiculo";
 import { aprendeChip } from "../lib/porta";
-import { anotaCartao, avisaIphone, cartaoVivo, encerraCartao, soltaCartao, type Pessoa } from "../lib/cartao";
+import { acordaWidget, anotaCartao, avisaIphone, cartaoVivo, encerraCartao, soltaCartao, type Pessoa } from "../lib/cartao";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
@@ -2093,6 +2093,7 @@ async function schoolArrival(van: VanViva, pos: Point, kids: Kid[], date: string
     // Duas idas à mesma escola no dia são duas chegadas.
     const [row] = await db.insert(vanArrivalsTable).values({ vanId: van.id, schoolId: group[0].schoolId, placeKey: van.trajeto ? `${placeKey}#t${van.trajeto.id}` : placeKey, label: group[0].schoolLabel || "Escola", date, period, onboard: onboard.length }).onConflictDoNothing().returning();
     if (!row) continue;
+    if (row.schoolId) void acordaWidget(row.schoolId).catch(() => undefined);
     if (period === "manha") for (const kid of onboard) await addNotification(kid.familyId, `${falaVeiculo(van).O} de ${kid.preferredName || kid.name} chegou na escola`, `${van.driverName} chegou às ${time}. O desembarque aparece quando a pulseira for lida.`, "van", `chegou:${kid.id}:${date}:${van.trajeto ? `t${van.trajeto.id}` : period}`);
   }
 }

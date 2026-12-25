@@ -21,5 +21,10 @@ class Abre : LauncherActivity() {
 
     private fun abre() { if (abriu || isFinishing || isDestroyed) return; abriu = true; launchTwa() }
 
+    override fun launchTwa() { super.launchTwa(); Widget.logoDepoisDeAbrir(this) }
+
+    // Fechou o app: o widget já mostra o que mudou lá dentro.
+    override fun onDestroy() { super.onDestroy(); Widget.renova(this) }
+
     override fun getLaunchingUrl(): Uri = Elo.comEndereco(this, super.getLaunchingUrl())
 }

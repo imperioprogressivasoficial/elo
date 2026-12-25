@@ -12,10 +12,12 @@ final class Aparelho {
     private var permitiu: Bool?
 
     let segredo: String = {
-        if let s = UserDefaults.standard.string(forKey: "segredo") { return s }
+        // Fica na pasta que o app divide com o widget, que pergunta ao servidor por conta própria.
+        let g = UserDefaults(suiteName: Fotos.grupo) ?? .standard
+        if let s = g.string(forKey: "segredo") { return s }
         var b = [UInt8](repeating: 0, count: 24); precondition(SecRandomCopyBytes(kSecRandomDefault, b.count, &b) == errSecSuccess)
         let s = Data(b).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
-        UserDefaults.standard.set(s, forKey: "segredo"); return s
+        g.set(s, forKey: "segredo"); return s
     }()
 
     /// Já respondeu à permissão antes? Então pede o endereço da Apple sem perguntar de novo.
