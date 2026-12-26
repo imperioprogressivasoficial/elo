@@ -8,6 +8,13 @@ import './tema.css';
 import { comecaApp } from './app-loja';
 import { prepararSom } from './som';
 
+// Saiu versão nova com o app aberto: a parte que faltava carregar mudou de nome. Abre a versão nova, uma vez, no mesmo lugar.
+window.addEventListener('vite:preloadError', e => {
+  const k = 'elo.recarregou', antes = Number(sessionStorage.getItem(k)) || 0;
+  if (!navigator.onLine || Date.now() - antes < 20_000) return;
+  e.preventDefault(); sessionStorage.setItem(k, String(Date.now())); window.location.reload();
+});
+
 comecaApp();
 prepararSom();
 

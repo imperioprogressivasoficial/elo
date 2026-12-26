@@ -5,7 +5,7 @@ import { call, Empty, Head, money, monthLabel, useLive } from '@/painel-ui';
 import { PRECO } from '@/precos';
 
 type Serie = 'familias' | 'criancas' | 'motoristas' | 'leituras';
-type Analise = { step: 'dia' | 'semana' | 'mes'; from: string; to: string; series: ({ date: string } & Record<Serie, number>)[]; total: Record<Serie, [number, number]>; people: Record<'familias' | 'responsaveis' | 'criancas' | 'pagantes' | 'motoristas' | 'auxiliares' | 'escolas' | 'empresas' | 'portarias', number>; funnel: { label: string; n: number }[]; hours: { hour: number; leituras: number }[]; how: { pulseira: number; manual: number }; drivers: { id: number; name: string; org: string | null; children: number; paying: number; brought: number; days: number }[]; schools: { id: number; name: string; children: number; paying: number; drivers: number }[]; plans: { ativo: number; sem: number }; commission: { motorista: number; escola: number; pai: number } };
+type Analise = { step: 'dia' | 'semana' | 'mes'; from: string; to: string; series: ({ date: string } & Record<Serie, number>)[]; total: Record<Serie, [number, number]>; people: Record<'familias' | 'responsaveis' | 'criancas' | 'pagantes' | 'motoristas' | 'auxiliares' | 'escolas' | 'empresas' | 'portarias', number>; hours: { hour: number; leituras: number }[]; how: { pulseira: number; manual: number }; drivers: { id: number; name: string; org: string | null; children: number; paying: number; brought: number; days: number }[]; schools: { id: number; name: string; children: number; paying: number; drivers: number }[]; plans: { ativo: number; sem: number }; commission: { motorista: number; escola: number; pai: number } };
 type Receita = { active: { mensal: number; soon: number; expired: number }; monthlyCents: number; months: { month: string; cents: number; orders: number; renewals: number }[]; pending: { orders: number; cents: number }; paymentsOn: boolean };
 const PERIODS: [string, string][] = [['30', '30 dias'], ['90', '3 meses'], ['365', '12 meses']];
 const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -19,6 +19,16 @@ function RelatosCard({ headers, onDenied }: { headers: Record<string, string>; o
   if (!data || (!data.seguranca.length && !data.notas.length)) return null;
   return <div className="pn-grid mb-4">{data.seguranca.length > 0 && <section className="pn-card w7" data-testid="relatos"><h2>Problemas de segurança</h2><p className="sub">Relatados pelas famílias na tela da viagem</p>{data.seguranca.map(r => <div key={r.id} className="border-t border-foreground/10 py-3.5 first-of-type:border-0"><p className="text-[16px] font-semibold">{r.note}</p><p className="mt-1 text-[14px] text-muted-foreground">{r.kid}{r.driver ? ` com ${r.driver}` : ''} • {dm(r.date)} às {r.time}</p><p className="mt-0.5 text-[14px]">{[r.byName, r.phone, r.email].filter(Boolean).join(' • ')}</p><button className="pn-btn alt mt-2.5 !px-3.5 !py-2 !text-[14px]" onClick={async () => { await call(`/admin/relatos/${r.id}`, { method: 'POST', headers, body: '{}' }).catch(() => undefined); reload(); }} data-testid={`relato-ok-${r.id}`}>Marcar como resolvido</button></div>)}</section>}
     {data.notas.length > 0 && <section className="pn-card w5"><h2>Nota dos transportes</h2><p className="sub">Média das estrelas dadas pelas famílias</p><Rows max={5} data={data.notas.map(n => ({ label: n.driver, value: n.media, detail: `${n.n} ${n.n === 1 ? 'nota' : 'notas'}` }))} /></section>}</div>;
+}
+
+type FunilDados = Record<'familias' | 'motoristas', { nome: string; n: number }[]>;
+/** Onde as pessoas param: de quem entrou no período, quantos chegaram a cada passo. */
+function Funil({ headers, days }: { headers: Record<string, string>; days: string }) {
+  const { data, reload } = useLive(() => call<FunilDados>(`/admin/funil?dias=${days}`, { headers }), 60_000);
+  useEffect(() => { reload(); }, [days]);
+  if (!data) return null;
+  const card = (k: keyof FunilDados, titulo: string, quem: string) => { const l = data[k], total = l[0].n; return <section className="pn-card w6" data-testid={`funil-${k}`}><h2>{titulo}</h2><p className="sub">{total ? `De ${total} ${quem} no período, quantos chegaram a cada passo` : 'Ninguém entrou neste período'}</p>{total > 0 && <Rows max={total} data={l.map(f => ({ label: f.nome, value: f.n, detail: `${pct(f.n, total)}%` }))} />}</section>; };
+  return <>{card('familias', 'Famílias: do cadastro ao uso', 'famílias que entraram')}{card('motoristas', 'Motoristas: do cadastro ao uso', 'motoristas que entraram')}</>;
 }
 
 export function ResumoTab({ headers, onDenied }: { headers: Record<string, string>; onDenied: () => void }) {
@@ -41,7 +51,7 @@ export function ResumoTab({ headers, onDenied }: { headers: Record<string, strin
         {m.length > 0 && <Columns name="Recebido por mês" data={m.map(x => ({ label: monthLabel(x.month).slice(0, 3), title: monthLabel(x.month), value: x.cents }))} format={money} height={110} />}
         {!r.paymentsOn && <p className="pn-note mt-3">O pagamento pelo site está desligado. Falta o token da Kiwify em Pedidos.</p>}{r.pending.orders > 0 && <p className="mt-3 text-[14px] text-muted-foreground">{r.pending.orders} {r.pending.orders === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento: {money(r.pending.cents)}</p>}</section>
       {chart('familias', 'Famílias novas')}{chart('criancas', 'Crianças novas')}{chart('motoristas', 'Motoristas novos')}
-      <section className="pn-card w5"><h2>Do cadastro ao uso</h2><p className="sub">Porcentagem das famílias que chegou a cada passo</p><Rows max={p.familias} data={a.funnel.map(f => ({ label: f.label, value: f.n, detail: `${pct(f.n, p.familias)}%` }))} /></section>
+      <Funil headers={headers} days={days} />
       <section className="pn-card w7"><h2>Leituras de embarque e desembarque</h2><p className="sub">{reads ? `${reads} no período · ${pct(a.how.pulseira, reads)}% pela pulseira, ${pct(a.how.manual, reads)}% no botão` : 'Aparece quando os motoristas começam a ler as pulseiras'}</p><Columns name="Leituras" data={points('leituras')} height={170} /></section>
       <section className="pn-card w5"><h2>Horário das leituras</h2><p className="sub">Hora em que os motoristas mais usam o app</p><Columns name="Leituras por hora" data={a.hours.slice(4, 23).map(h => ({ label: `${h.hour}h`, title: `${h.hour}h às ${h.hour + 1}h`, value: h.leituras }))} height={130} /></section>
       <section className="pn-card w7"><h2>Crianças por plano</h2><Split name="Crianças por plano" format={String} total={p.criancas} parts={[{ label: 'Com plano', value: a.plans.ativo, color: 'var(--c1)' }, { label: 'Sem plano ou vencido', value: a.plans.sem, color: 'hsl(var(--muted-foreground) / .38)' }]} />

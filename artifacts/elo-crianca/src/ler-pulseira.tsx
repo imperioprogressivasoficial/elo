@@ -1,6 +1,6 @@
 import { Camera, Nfc, QrCode, X } from 'lucide-react';
 import { useState } from 'react';
-import { useQrCamera } from '@/driver';
+import { useQrCamera } from '@/camera-qr';
 import { nfcSupported, useNfc } from '@/nfc';
 import './motorista.css';
 

@@ -7,10 +7,19 @@ import { existsSync } from "node:fs";
 import { paginaDoConvite } from "./routes/convite";
 import router from "./routes";
 import { handleUpload } from "./routes/storage";
+import { jsonLeve, pagina, pasta } from "./lib/entrega";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  next();
+});
 
 app.use(
   pinoHttp({
@@ -40,7 +49,8 @@ app.put("/api/storage/upload/:id", express.raw({ type: () => true, limit: "16mb"
 app.use(express.json({ verify: (req, _res, buf) => { if (req.url?.startsWith("/api/loja/kiwify")) (req as typeof req & { rawBody?: Buffer }).rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api", router);
+app.use("/api", jsonLeve, router);
+app.use("/api", (_req, res) => { res.status(404).json({ error: "Endereço não encontrado" }); });
 
 // Digital Asset Links: liga o app Android (TWA) a este domínio para abrir em tela cheia.
 // TWA_SHA256 = impressões SHA-256 da chave de assinatura (Play Console → Integridade do app),
@@ -70,6 +80,9 @@ app.get("/.well-known/assetlinks.json", (_req, res) => {
   res.type("application/json").send(JSON.stringify(body));
 });
 
+// Endereços curtos, fáceis de falar e de escrever.
+for (const [curto, destino] of Object.entries({ "/blog": "/vendas/blog/", "/motoristas": "/vendas/empresas", "/escolas": "/vendas/escolas", "/pais": "/vendas/" })) app.get(curto, (_req, res) => { res.redirect(301, destino); });
+
 // Página de vendas (HTML estático) em /vendas.
 const vendasDir = process.env.VENDAS_DIR ? path.resolve(process.env.VENDAS_DIR) : null;
 if (vendasDir && existsSync(vendasDir)) {
@@ -80,31 +93,24 @@ if (vendasDir && existsSync(vendasDir)) {
     if (/^\/+(anterior|previa-|versao-anterior)/i.test(p)) { res.redirect(302, "/vendas/"); return; }
     next();
   });
-  // HTML sempre revalidado, para cada publicação aparecer na hora.
-  app.use("/vendas", express.static(vendasDir, {
-    extensions: ["html"],
-    setHeaders(res, file) {
-      res.setHeader("Cache-Control", file.endsWith(".html") ? "no-cache" : "public, max-age=600");
-    },
-  }));
+  app.use("/vendas", ...pasta(vendasDir, { index: true }));
+  app.use("/vendas", (req, res) => { res.status(404); pagina(req, res, path.join(vendasDir, "404.html")); });
 }
 
 // Em produção na VPS a mesma API serve o app web compilado.
 const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
 if (staticDir && existsSync(staticDir)) {
-  app.use(express.static(staticDir, {
-    index: false,
-    setHeaders(res, file) {
-      // Arquivos com hash no nome nunca mudam; o resto revalida.
-      res.setHeader("Cache-Control", /\/assets\//.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
-      // PWA: tipo correto do manifesto (sw.js já sai como JavaScript e com no-cache acima).
-      if (file.endsWith(".webmanifest")) res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
-    },
-  }));
-  app.get("/convite/:code", (req, res, next) => { paginaDoConvite(req, res, path.join(staticDir, "index.html")).catch(next); });
-  app.get(/^\/(?!api\/).*/, (_req, res) => {
-    res.setHeader("Cache-Control", "no-cache");
-    res.sendFile(path.join(staticDir, "index.html"));
+  const inicio = path.join(staticDir, "index.html");
+  app.use(...pasta(staticDir, { index: false }));
+  app.get("/convite/:code", (req, res, next) => { paginaDoConvite(req, res, inicio).catch(next); });
+  // Telas do app. O resto não existe e responde 404, com a tela de "não encontrado"; arquivo que falta nunca vira página.
+  const TELA = /^\/($|(access|acessos|achado|admin|ajuda|cadastro|casa|chamada|configuracoes|cracha|criancas|d|demonstracao|documentos|embarque|enderecos|esquecido|excluir-conta|indique|login|menu|motorista|notificacoes|nova-senha|ocorrencias|onboarding|p|painel|perfil|pessoas|plano|ponto|portaria|privacidade|pulseira|rastreio|rotina|sons|termos|trajeto)(\/|$))/;
+  app.get(/^\/(?!api\/).*/, (req, res) => {
+    if (/\.[a-z0-9]{2,11}$/i.test(req.path)) { res.status(404).setHeader("Cache-Control", "no-store"); res.type("text").send("Arquivo não encontrado"); return; }
+    // Só o que é público aparece em buscadores.
+    if (!/^\/($|termos$|privacidade$|excluir-conta$)/.test(req.path)) res.setHeader("X-Robots-Tag", "noindex");
+    if (!TELA.test(req.path)) res.status(404);
+    pagina(req, res, inicio);
   });
 }
 

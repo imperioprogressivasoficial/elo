@@ -34,6 +34,7 @@ import pontoRouter from "./ponto";
 import cartaoRouter from "./cartao";
 import widgetRouter from "./widget";
 import conviteRouter from "./convite";
+import passosRouter from "./passos";
 
 const router: IRouter = Router();
 
@@ -63,6 +64,7 @@ router.use(adminRouter);
 router.use(kitRouter);
 router.use(negocioRouter);
 router.use(analiseRouter);
+router.use(passosRouter);
 router.use(desempenhoRouter);
 router.use(vivoRouter);
 router.use(motoristaRouter);

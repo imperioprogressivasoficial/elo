@@ -25,7 +25,7 @@ const AJUDA: [string, string][] = [
   ['Minha pulseira chegou. E agora?', 'Abra Pulseira, toque em "Minha pulseira chegou" e aproxime o celular. No iPhone, encoste a parte de cima do aparelho na pulseira e toque no aviso que aparece. Também dá para ler o QR Code com a câmera.'],
   ['Perdi a pulseira', 'Em Pulseira, escolha a criança e toque em "Perdi a pulseira". A antiga para de funcionar na hora. Se alguém encontrar, pode avisar você pelo QR Code.'],
   ['O mapa está vazio', 'O mapa mostra a van só durante o trajeto, quando o motorista inicia a rota. Se ele está rodando e nada aparece, confira com ele se o app está aberto.'],
-  ['Como conecto a van?', 'Peça ao motorista o código de 6 letras. Depois abra Mapa, escolha a criança e digite o código.'],
+  ['Como conecto a van?', 'Peça o convite ao motorista. Ele manda um link pelo WhatsApp, e ao tocar nele seu filho já fica conectado. Se preferir digitar, abra Mapa, escolha a criança e coloque o código de 6 letras.'],
   ['As notificações não chegam', 'Abra Conta e depois Notificações. No iPhone é preciso adicionar o ELO à Tela de Início e abrir pelo ícone.'],
   ['Hoje ele não vai para a escola', 'No Início, toque em "Hoje não vai". O motorista vê na lista dele e não precisa parar na sua casa.'],
   ['Quero que o pai ou a avó também acompanhe', 'Abra Pessoas e crie um acesso. Cada um entra com o próprio e-mail e senha.'],

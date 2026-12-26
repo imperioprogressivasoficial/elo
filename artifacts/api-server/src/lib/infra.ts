@@ -14,7 +14,7 @@ import { planReminders } from "../routes/plano";
 import { emailConfig, sendEmail } from "./email";
 import { logger } from "./logger";
 import { sendPushVan } from "./push";
-import { deHoje, listaTrajetos, minutos, trajetoDeAgora } from "./trajetos";
+import { deHoje, listaTrajetos, minutos, trajetoDeAgora, type Trajeto } from "./trajetos";
 
 /**
  * Cuidados de rotina do ELO. O n8n chama de fora a cada 2 minutos; se ele parar, o servidor faz sozinho.
@@ -75,6 +75,26 @@ async function limpeza() {
   return `${a.length + b.length + c.length} acessos vencidos apagados`;
 }
 
+/**
+ * A família só recebe o aviso de atraso se este trajeto rodou no último dia marcado. Sem isso, férias, feriado e quem ainda
+ * não usa o app todo dia virariam um aviso falso por manhã.
+ */
+function rodouDaUltimaVez(t: { dias: number[]; feitoEm: string | null }, dia: string) {
+  if (!t.feitoEm) return false;
+  for (let n = 1; n <= 7; n++) { const d = new Date(Date.parse(`${dia}T12:00:00Z`) - n * 24 * HORA); if (t.dias.includes(d.getUTCDay())) return t.feitoEm >= d.toISOString().slice(0, 10); }
+  return false;
+}
+async function avisaFamilias(van: typeof vansTable.$inferSelect, t: Trajeto, emOutro: boolean, dia: string, faltam: { childId: number; period: string }[]) {
+  const vao = t.kids.filter((id) => !faltam.some((f) => f.childId === id && (f.period === "dia" || f.period === t.sentido)));
+  if (!vao.length) return;
+  // Pulseira lida há pouco: ele está rodando, só não tocou em iniciar.
+  const lidas = await db.select({ id: routinesTable.childId }).from(routinesTable).where(and(inArray(routinesTable.childId, vao), eq(routinesTable.vanId, van.id), eq(routinesTable.category, "transport"), gte(routinesTable.createdAt, new Date(Date.now() - 90 * MIN)))).limit(1);
+  if (lidas.length) return;
+  const O = falaVeiculo(van).O, quem = van.driverName.split(" ")[0], quando = t.sentido === "ida" ? "A ida" : "A volta";
+  for (const k of await db.select().from(childrenTable).where(and(inArray(childrenTable.id, vao), eq(childrenTable.vanId, van.id))))
+    await addNotification(k.familyId, `${O} de ${k.preferredName || k.name} ainda não saiu`, `${quando} das ${hhmm(t.hora)} não começou. ${emOutro ? `${quem} está em outro trajeto.` : `O motorista já recebeu o aviso.`} Quando sair, você recebe outro aviso.`, "van", `atraso:${t.id}:${k.id}:${dia}`, "/trajeto");
+}
+
 const hhmm = (h: string) => h.replace(":00", "h").replace(":", "h");
 /** Ajuda no trajeto: lembra a hora de sair, avisa se não saiu e percebe quando a localização parou no caminho. */
 async function trajetos() {
@@ -91,13 +111,15 @@ async function trajetos() {
       if (t.kids.every((id) => faltam.some((f) => f.childId === id && (f.period === "dia" || f.period === t.sentido)))) continue;
       if (rodando && vivo!.t.id === t.id) continue;
       const falta = minutos(t.hora) - min, nome = t.sentido === "ida" ? "Ida para a escola" : "Volta para casa", quantos = `${t.kids.length} ${t.kids.length === 1 ? "criança" : "crianças"}`;
-      const [lembra, atraso] = t.sentido === "ida" ? [60, 20] : [20, -15];
+      // O motorista é avisado antes da família: dá tempo de iniciar e ninguém se assusta à toa.
+      const [lembra, atraso, familia] = t.sentido === "ida" ? [60, 30, 20] : [20, -5, -15];
       if (falta <= lembra && falta > atraso) n += await umaVez(`hora:${t.id}`, () => sendPushVan(van.id, { title: `${nome} às ${hhmm(t.hora)}`, body: `${quantos} neste trajeto. Toque para abrir e iniciar.`, url, tag: "trajeto" }));
       if (falta <= atraso && falta > atraso - 60) n += await umaVez(`atraso:${t.id}`, async () => {
         await sendPushVan(van.id, { title: `${nome} ainda não começou`, body: `Estava marcada para ${hhmm(t.hora)}. Toque para iniciar.`, url, tag: "trajeto" });
         const org = van.orgId ? orgs.get(van.orgId) : null;
         if (org?.active && semDemo(org.email)) await sendEmail(org.email, `${van.driverName}: trajeto das ${hhmm(t.hora)} não começou`, `${nome}, ${quantos}. O motorista ainda não iniciou no aplicativo. Vale ligar para ele.`).catch((err) => logger.warn({ err }, "E-mail de atraso falhou"));
       });
+      if (falta <= familia && falta > familia - 60 && rodouDaUltimaVez(t, dia)) n += await umaVez(`atraso-pais:${t.id}`, () => avisaFamilias(van, t, rodando, dia, faltam));
     }
     // Criança a bordo e a localização parou de chegar: o celular fechou o app ou ficou sem sinal.
     const parado = van.locationAt ? Date.now() - van.locationAt.getTime() : Infinity;

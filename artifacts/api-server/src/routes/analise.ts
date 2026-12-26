@@ -54,13 +54,6 @@ router.get("/admin/analise", async (req, res): Promise<void> => {
     step, from, to: today,
     series, total,
     people: { familias: families.length, responsaveis: users.length, criancas: kids.length, pagantes: paying.size, motoristas: vans.length, auxiliares: helpers.length, escolas: orgs.filter((o) => o.kind === "escola").length, empresas: orgs.filter((o) => o.kind === "empresa").length, portarias: gates.length },
-    funnel: [
-      { label: "Criou a conta", n: families.length },
-      { label: "Cadastrou a criança", n: new Set(kids.map((k) => owner.get(k.familyId))).size },
-      { label: "Conectou ao motorista", n: has((k) => !!k.vanId) },
-      { label: "Pagou o plano", n: has((k) => paying.has(k.id)) },
-      { label: "Usou nos últimos 7 dias", n: has((k) => recent.has(k.id)) },
-    ],
     hours,
     how: { pulseira: inPeriod.filter((r) => BAND_READS.includes(r.how)).length, manual: inPeriod.filter((r) => !BAND_READS.includes(r.how)).length },
     drivers: vans.map((v) => { const mine = kids.filter((k) => k.vanId === v.id), ids = new Set(mine.map((k) => k.id)); return { id: v.id, name: v.driverName, org: v.orgId ? orgName.get(v.orgId) ?? null : null, children: mine.length, paying: mine.filter((k) => paying.has(k.id)).length, brought: brought.get(v.id) ?? 0, days: new Set(inPeriod.filter((r) => ids.has(r.childId)).map((r) => r.date)).size }; }).sort((a, b) => b.children - a.children || a.name.localeCompare(b.name)).slice(0, 50),

@@ -182,10 +182,6 @@ function Privacidade({ cuidador }: { cuidador: boolean }) {
     {!cuidador && <><h2 className="mc-h mb-1 mt-8">Quem vê os dados do seu filho</h2>{l('/pessoas', 'Pessoas da família', 'Quem acompanha junto com você.')}{l('/documentos', 'Documentos', 'O que o motorista e a escola podem abrir.')}</>}
     <h2 className="mc-h mb-1 mt-8">Sua conta</h2><Link href="/configuracoes/excluir" className="lin !py-[17px] !text-[#c4243b] dark:!text-[#ff8b8b]" data-testid="button-open-delete"><span><b className="block text-[17px] font-semibold">Excluir conta</b><small className="!text-[15.5px]">Apaga seus dados. Não dá para desfazer.</small></span><ChevronRight size={20} className="ir" /></Link></>;
 }
-export function Vinculo({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
-  return <div role="radiogroup" aria-label="Você é"><p className="mb-2 text-[13.5px] font-semibold text-foreground/80">Você é</p><div className="flex flex-wrap gap-2">{VINCULOS.map(v => <button key={v} type="button" role="radio" aria-checked={valor === v} onClick={() => onChange(v)} className={`chip ${valor === v ? 'on' : ''}`} data-testid={`vinculo-${v.toLowerCase().replaceAll(/[^a-zã]+/g, '-')}`}>{v}</button>)}</div></div>;
-}
-
 function Notificacoes() {
   const [prefs, setPrefs] = useState<Prefs | null>(null), [estado, setEstado] = useState<EstadoAvisos | null>(null);
   useEffect(() => { api<{ prefs: Prefs }>('/auth/notify-prefs').then(r => setPrefs(r.prefs)).catch(() => undefined); }, []);

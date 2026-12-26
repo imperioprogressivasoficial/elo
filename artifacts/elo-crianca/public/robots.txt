@@ -1,2 +1,7 @@
+# As telas com dados de famílias saem marcadas com "noindex" pelo servidor.
 User-agent: *
 Allow: /
+Allow: /api/parceiros/regras
+Disallow: /api/
+
+Sitemap: https://elo.imperioacademyoficial.com/sitemap.xml

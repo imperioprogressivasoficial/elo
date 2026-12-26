@@ -18,6 +18,7 @@ import { FaltaCard, absentNow, useFaltas } from '@/faltas';
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 
+import { leCodigo } from '@/convite-dados';
 import { SeloConta } from '@/selo';
 import { FichaMotorista, NotaMedia, PedeNota, type NotaPublica } from '@/nota';
 import { QuemLeva, type Veiculo } from '@/veiculo';
@@ -530,16 +531,9 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
 
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
-  const [driver, setDriver] = useState('');
-  const [created, setCreated] = useState<(Van & { driverKey?: string }) | null>(null);
   const link = async () => {
     setError('');
     try { await api(`/children/${childId}/van`, { method: 'PUT', body: JSON.stringify({ code }) }); setCode(''); reload(); } catch (e) { setError((e as Error).message); }
-  };
-  const criando = useRef(false);
-  const createVan = async () => {
-    if (criando.current) return; criando.current = true; setError('');
-    try { setCreated(await api<Van & { driverKey: string }>('/vans', { method: 'POST', body: JSON.stringify({ driverName: driver }) })); } catch (e) { setError((e as Error).message); } finally { criando.current = false; }
   };
 
   const kid = kids?.find(item => item.id === childId) as Kid | undefined;
@@ -576,15 +570,10 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
       {kids && kids.length === 0 && <div className="py-2"><p className="text-[22px] font-bold tracking-[-.02em]">Adicione seu filho</p><p className="mt-1 text-[15px] text-muted-foreground">Crie o perfil da criança para acompanhar a van.</p><Link href="/criancas" className="mt-4 block rounded-2xl bg-foreground py-4 text-center text-[16px] font-semibold text-background" data-testid="link-trajeto-add-child">Adicionar criança</Link></div>}
 
       {van === null && <div className="max-h-[52dvh] space-y-5 overflow-y-auto py-1">
-        <div><p className="text-[22px] font-bold tracking-[-.02em]">Conectar {name ? `${name} ` : ''}ao transporte</p><p className="mt-1 text-[15px] text-muted-foreground">Digite o código de 6 letras que a empresa de transporte enviou.</p></div>
-        <div className="flex gap-2"><input value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} maxLength={6} placeholder="K7M2QX" className="min-w-0 flex-1 rounded-2xl bg-foreground/[.06] px-4 py-3.5 text-center text-[20px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-van-code" /><button onClick={link} disabled={code.length !== 6} className="rounded-2xl bg-foreground px-5 text-[16px] font-semibold text-background disabled:opacity-30" data-testid="button-link-van">Conectar</button></div>
+        <div><p className="text-[22px] font-bold tracking-[-.02em]">Conectar {name ? `${name} ` : ''}ao transporte</p><p className="mt-1 text-[15px] text-muted-foreground">Digite o código de 6 letras do motorista ou cole o link que ele mandou.</p></div>
+        <div className="flex gap-2"><input value={code} onChange={e => setCode(leCodigo(e.target.value))} placeholder="K7M2QX" className="min-w-0 flex-1 rounded-2xl bg-foreground/[.06] px-4 py-3.5 text-center text-[20px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-van-code" /><button onClick={link} disabled={code.length !== 6} className="rounded-2xl bg-foreground px-5 text-[16px] font-semibold text-background disabled:opacity-30" data-testid="button-link-van">Conectar</button></div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         {childId !== null && <div className="rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Casa e escola</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
-        <details className="rounded-2xl bg-foreground/[.04] p-4"><summary className="cursor-pointer text-[15px] font-semibold">Sou da empresa de transporte</summary>
-          <p className="mt-2 text-[14px] text-muted-foreground">Cadastre o veículo (van ou ônibus), passe o link ao motorista e o código aos pais. Tem mais de um veículo? <a href="/painel" className="font-semibold text-foreground underline">Abra o painel da empresa</a>.</p>
-          {!created ? <div className="mt-3 space-y-3"><Field label="Nome do motorista" value={driver} onChange={e => setDriver(e.target.value)} placeholder="Ex.: Seu João" data-testid="input-driver-name" /><Button variant="secondary" onClick={createVan} disabled={!driver.trim()} data-testid="button-create-van">Cadastrar veículo</Button></div>
-            : <div className="mt-3 space-y-2 text-sm"><p>Código do veículo: <b className="text-lg tracking-widest" data-testid="text-van-code">{created.code}</b></p><p className="break-all">Link do motorista:<br /><b>{window.location.origin}{import.meta.env.BASE_URL.replace(/\/$/, '')}/motorista/{created.code}?k={created.driverKey}</b></p><p className="text-muted-foreground">Mande este link só para o motorista. Para os pais, mande o código.</p></div>}
-        </details>
       </div>}
 
       {van && <>

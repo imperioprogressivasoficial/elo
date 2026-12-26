@@ -50,6 +50,7 @@ const REGRAS: [RegExp, Som][] = [
   [/encontrou/i, 'encontrada'],
   [/não embarcou|não vai hoje|não liberou|cobrança|venceu|vence/i, 'nao_embarcou'],
   [/está chegando|próxima parada|chegou na escola|chegou para buscar/i, 'chegando'],
+  [/ainda não saiu/i, 'aviso'],
   [/^(A van|O carro|O ônibus) de .+ saiu/i, 'van_saiu'],
   [/desembarcou|saiu da escola/i, 'desembarcou'],
   [/embarcou/i, 'embarcou'],

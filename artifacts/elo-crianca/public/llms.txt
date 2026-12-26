@@ -1,0 +1,39 @@
+# ELO Criança
+
+> Plataforma brasileira de segurança no transporte escolar. A criança usa uma pulseira com NFC e QR Code. O motorista aproxima o celular da pulseira no embarque e no desembarque, e os pais recebem o aviso e acompanham o trajeto ao vivo no mapa.
+
+O ELO tem três apps ligados à mesma viagem: Pais, Motorista e Escola. Hoje eles funcionam pelo navegador, no celular e no computador. As versões para Google Play e App Store estão em preparação. O produto está em fase alfa.
+
+## Como funciona
+
+- Pais: veem a van no mapa durante o trajeto, recebem aviso de embarque, desembarque e chegada, e avisam quando a criança não vai.
+- Motorista: recebe a rota com as paradas em ordem, guia por voz, faz a chamada pela pulseira e vê alergias e contatos que a família liberou.
+- Escola: vê qual van chegou, quem embarcou e quem não veio, na tela da portaria e da secretaria.
+- A localização só é enviada durante o trajeto. Quando o motorista encerra, ela para.
+- Cada família vê só o próprio filho. Das outras paradas aparecem apenas a rua e o bairro.
+- A pulseira não tem GPS nem bateria: ela é lida por aproximação ou pelo QR Code. O mapa usa o celular do motorista.
+
+## Preços
+
+- Família: R$ 49,00 na primeira cobrança de cada criança, com pulseira e frete incluídos. Depois, R$ 19,90 por mês por criança.
+- Motorista: R$ 49,00 por mês, descontados do que ele ganha. Recebe 30% da mensalidade de cada família que indicar.
+- Escola: não paga.
+
+## Páginas
+
+- [Para pais](https://elo.imperioacademyoficial.com/vendas/)
+- [Para motoristas e empresas de transporte escolar](https://elo.imperioacademyoficial.com/vendas/empresas)
+- [Para escolas](https://elo.imperioacademyoficial.com/vendas/escolas)
+- [Termos de uso](https://elo.imperioacademyoficial.com/termos)
+- [Privacidade](https://elo.imperioacademyoficial.com/privacidade)
+
+## Guias
+
+- [Alergia no transporte escolar](https://elo.imperioacademyoficial.com/vendas/blog/alergia-no-transporte-escolar): O que o motorista precisa saber, quais sinais observar e quando chamar o SAMU.
+- [Van escolar sem celular tocando](https://elo.imperioacademyoficial.com/vendas/blog/celular-ao-volante-na-van-escolar): O que a lei diz sobre segurar o celular dirigindo e cinco combinados que fazem o telefone parar de tocar na rota.
+- [Criança esquecida na van: como evitar](https://elo.imperioacademyoficial.com/vendas/blog/crianca-esquecida-na-van-como-evitar): A conferência que o motorista, a escola e os pais podem fazer todos os dias, em poucos segundos.
+- [Monte a rota da van escolar](https://elo.imperioacademyoficial.com/vendas/blog/ordem-das-paradas-da-van-escolar): Como calcular a hora de sair, onde cortar minutos e o que fazer com faltas, atrasos e mais de uma escola.
+- [Primeiro dia na van: o que combinar](https://elo.imperioacademyoficial.com/vendas/blog/primeiro-dia-na-van): Uma lista curta para acertar com o motorista e com o seu filho antes de as aulas começarem.
+- [Saída da escola sem fila dupla](https://elo.imperioacademyoficial.com/vendas/blog/saida-da-escola-fila-de-vans): Um passo a passo para a portaria e a secretaria saberem qual van chegou, quem embarcou e quem ainda espera.
+- [Transporte escolar: o que a lei exige](https://elo.imperioacademyoficial.com/vendas/blog/transporte-escolar-o-que-a-lei-exige): O que conferir no veículo e no motorista antes de fechar o contrato, segundo o Código de Trânsito.
+- [Van conectada: quem faz o quê](https://elo.imperioacademyoficial.com/vendas/blog/van-escolar-conectada): Um dia de aula do começo ao fim: o que o motorista, os pais, a escola e a portaria do condomínio veem em cada etapa.

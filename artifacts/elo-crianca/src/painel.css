@@ -41,12 +41,6 @@
 .fl-pin::after{content:"";position:absolute;left:50%;bottom:-5.5px;width:10.5px;height:10.5px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
 .fl-pin b{min-width:24.5px;height:24.5px;border-radius:999px;background:#5fd3c4;color:#0b1f1e;display:grid;place-items:center;font-size:13px}
 .fl-pin.on{background:#0f8f80;z-index:3}
-.pn-gate{min-height:100dvh;display:grid;grid-template-columns:1.05fr 1fr}
-.pn-gate .pic{position:relative;background:#0b1f1e;overflow:hidden}.pn-gate .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pn-gate .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,31,30,.1) 40%,rgba(11,31,30,.88))}
-.pn-gate .pic p{position:absolute;z-index:1;left:38.5px;right:38.5px;bottom:38.5px;color:#fff;font-size:25.5px;line-height:1.12;font-weight:700;letter-spacing:-.03em}
-.pn-gate .form{padding:35px clamp(17.5px,5vw,63.5px);display:flex;flex-direction:column;justify-content:center}
-.pn-gate form{display:grid;gap:10.5px;margin-top:19.5px;max-width:430px}.pn-gate .form>*{max-width:430px;width:100%}
 .pn-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:hsl(var(--muted));border-radius:12.5px;padding:4px}
 .pn-seg button{border-radius:9.5px;padding:9px;font-size:14px;font-weight:600;color:hsl(var(--muted-foreground))}.pn-seg button.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 2px 8px rgba(11,31,30,.1)}
 .pn-err{color:#c0261a;font-size:13px;font-weight:600}.dark .pn-err{color:#ffb4aa}

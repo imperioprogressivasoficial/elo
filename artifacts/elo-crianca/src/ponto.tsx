@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import { Check, Nfc, WifiOff } from 'lucide-react';
 import { EloSymbol, EloWordmark } from '@/components/brand';
-import { useQrCamera } from '@/driver';
+import { useQrCamera } from '@/camera-qr';
 import { bandCodeFrom, nfcSupported, useNfc } from '@/nfc';
 import { tocar } from '@/som';
 import { Face } from '@/trajeto';

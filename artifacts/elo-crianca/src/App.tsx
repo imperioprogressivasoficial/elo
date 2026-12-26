@@ -13,33 +13,23 @@ import { ViagemPage } from '@/viagem';
 import { bahiaToday, esquecerViagens, Face, TrajetoView, type Kid } from '@/trajeto';
 import { avisoDaViagem } from '@/mapa3d';
 import { vivoFamilia } from '@/vivo';
-import { BandTapPage, DriverPage } from '@/driver';
-import { MotoristaEntrar } from '@/motorista-entrar';
-import { CrachaPage } from '@/equipe';
 import { EmbarquePage, PortariaPage } from '@/embarque';
 import { PlanoPage } from '@/plano';
 import { NovaSenhaPage } from '@/senha';
 import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
 import { avisosCalados } from '@/avisos';
 import { tocar, tocarAvisos, urgente } from '@/som';
-import { ExcluirContaPage } from '@/excluir';
 import { enviarFoto } from '@/foto';
 import { EloSymbol } from '@/components/brand';
-import { DocCardPage } from '@/docs-card';
 import type { SharedDoc } from '@/documentos';
 import { lazy, Suspense } from 'react';
 import { SchoolExit } from '@/escola';
-import { ChildCardPage } from '@/cartao';
-import { CasaPage } from '@/casa';
-import { IndiquePage } from '@/indique';
 import { FoundReportPage } from '@/achados';
 import { LogBook } from '@/ocorrencias';
 import { IncomingCallWatcher, ParentCallPage } from '@/chamada';
 import { SO_TRANSPORTE, avisoVisivel, doTransporte } from '@/foco';
 import { OnboardingFlow } from '@/onboarding';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { IconBand, IconBell, IconCasa, IconDoc, IconHeart, IconHistory, IconLink, IconPeople, IconShield, IconTrack, IconUser, ReadIcon, readKind, readSentence } from '@/components/icons';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, formatDate, LoadingPage, Logo, PageHeader, SectionTitle, Skeleton, StatCard, TextField } from '@/components/elo-ui';
 import { Casca, Carregando, Paginas } from '@/casca';
@@ -54,7 +44,6 @@ import { ContaPage, ContaParte } from '@/conta';
 import { CriancaPage, CriancasPage, DocumentosPage } from '@/crianca';
 import { PulseiraPage } from '@/pulseira';
 import { CadastroPage, LoginPage } from '@/entrar';
-import { LegalPage } from '@/legal';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000 } } });
@@ -282,6 +271,17 @@ function AccessSection({ title, icon: Icon, children }: { title: string; icon: R
 
 // Painéis (escola, empresa e administrador) carregam só quando alguém abre.
 const PainelPage = lazy(() => import('@/painel'));
+// O que os pais quase nunca abrem também espera: o app deles entra mais leve.
+const DriverPage = lazy(() => import('@/driver').then(m => ({ default: m.DriverPage })));
+const BandTapPage = lazy(() => import('@/driver').then(m => ({ default: m.BandTapPage })));
+const MotoristaEntrar = lazy(() => import('@/motorista-entrar').then(m => ({ default: m.MotoristaEntrar })));
+const CrachaPage = lazy(() => import('@/equipe').then(m => ({ default: m.CrachaPage })));
+const DocCardPage = lazy(() => import('@/docs-card').then(m => ({ default: m.DocCardPage })));
+const CasaPage = lazy(() => import('@/casa').then(m => ({ default: m.CasaPage })));
+const ExcluirContaPage = lazy(() => import('@/excluir').then(m => ({ default: m.ExcluirContaPage })));
+const LegalPage = lazy(() => import('@/legal').then(m => ({ default: m.LegalPage })));
+const ChildCardPage = lazy(() => import('@/cartao').then(m => ({ default: m.ChildCardPage })));
+const IndiquePage = lazy(() => import('@/indique').then(m => ({ default: m.IndiquePage })));
 const PontoPage = lazy(() => import('@/ponto'));
 const SonsPage = lazy(() => import('@/sons'));
 const AdminPage = lazy(() => import('@/admin'));
@@ -322,11 +322,11 @@ function Moldura() {
     <Paginas telas={cuidador ? TELAS_CUIDADOR : TELAS} inteiras={TELA_CHEIA}><Switch>
       <Route path="/">{() => <Redirect to={SO_TRANSPORTE ? '/trajeto' : '/casa'} replace />}</Route>
       <Route path="/trajeto" component={TrajetoView} /><Route path="/rastreio" component={TrajetoView} /><Route path="/ocorrencias">{() => <HistoricoPage recados />}</Route>
-      <Route path="/criancas" component={CriancasPage} /><Route path="/criancas/:id/cartao">{() => <ChildCardPage AppShell={AppShell} />}</Route><Route path="/criancas/:id" component={CriancaPage} />
+      <Route path="/criancas" component={CriancasPage} /><Route path="/criancas/:id/cartao">{() => <Later><ChildCardPage AppShell={AppShell} /></Later>}</Route><Route path="/criancas/:id" component={CriancaPage} />
       <Route path="/documentos" component={DocumentosPage} /><Route path="/pulseira" component={PulseiraPage} /><Route path="/enderecos" component={EnderecosPage} /><Route path="/ajuda" component={AjudaPage} />
-      <Route path="/embarque">{() => <EmbarquePage AppShell={AppShell} />}</Route><Route path="/plano">{() => <PlanoPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <IndiquePage AppShell={AppShell} />}</Route>
+      <Route path="/embarque">{() => <EmbarquePage AppShell={AppShell} />}</Route><Route path="/plano">{() => <PlanoPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <Later><IndiquePage AppShell={AppShell} /></Later>}</Route>
       <Route path="/pessoas" component={CirclePage} /><Route path="/notificacoes" component={NotificationsPage} /><Route path="/rotina/viagem/:id" component={ViagemPage} /><Route path="/esquecido/:id" component={EsquecidoPage} /><Route path="/configuracoes/:parte" component={ContaParte} /><Route path="/perfil">{() => <Redirect to="/configuracoes" replace />}</Route>
-      <Route path="/achado/:id">{() => <FoundReportPage AppShell={AppShell} />}</Route><Route path="/casa">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <CasaPage AppShell={AppShell} />}</Route><Route path="/acessos">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <PeoplePage />}</Route>
+      <Route path="/achado/:id">{() => <FoundReportPage AppShell={AppShell} />}</Route><Route path="/casa">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <Later><CasaPage AppShell={AppShell} /></Later>}</Route><Route path="/acessos">{() => SO_TRANSPORTE ? <Redirect to="/" replace /> : <PeoplePage />}</Route>
       <Route component={NotFound} />
     </Switch></Paginas><AvisoNaTela item={aviso.fresh} saindo={aviso.saindo} onClose={aviso.dismiss} /><IncomingCallWatcher />
   </Casca>;
@@ -338,11 +338,11 @@ function Router() {
   const [location] = useLocation();
   if (DE_DENTRO.test(location)) return <ErrorBoundary resetKey={location}><Moldura /></ErrorBoundary>;
   return <ErrorBoundary resetKey={location}><PorFora><Switch>
-    <Route path="/cracha/:badge" component={CrachaPage} /><Route path="/convite/:code" component={ConvitePage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
-    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/ponto/:code">{() => <Later><PontoPage /></Later>}</Route><Route path="/excluir-conta" component={ExcluirContaPage} /><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista" component={MotoristaEntrar} /><Route path="/motorista/:code/:aba?" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/access/:token" component={AccessPage} />
-    <Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacidade /></Route><Route component={NotFound} />
+    <Route path="/cracha/:badge">{() => <Later><CrachaPage /></Later>}</Route><Route path="/convite/:code" component={ConvitePage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
+    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/ponto/:code">{() => <Later><PontoPage /></Later>}</Route><Route path="/excluir-conta">{() => <Later><ExcluirContaPage /></Later>}</Route><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista">{() => <Later><MotoristaEntrar /></Later>}</Route><Route path="/motorista/:code/:aba?">{() => <Later><DriverPage /></Later>}</Route><Route path="/p/:code">{() => <Later><BandTapPage /></Later>}</Route><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/d/:code">{() => <Later><DocCardPage /></Later>}</Route><Route path="/access/:token" component={AccessPage} />
+    <Route path="/termos"><Later><LegalPage /></Later></Route><Route path="/privacidade"><Later><LegalPage privacidade /></Later></Route><Route component={NotFound} />
   </Switch></PorFora></ErrorBoundary>;
 }
 
-function App() { return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>; }
+function App() { return <QueryClientProvider client={queryClient}><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter></QueryClientProvider>; }
 export default App;

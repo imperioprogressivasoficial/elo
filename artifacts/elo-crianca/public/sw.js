@@ -6,7 +6,10 @@
  */
 importScripts('/cartao.js');
 
-const VERSION = 'v5';
+const VERSION = 'v6';
+// Arquivos antigos saem sozinhos: sem isso o aparelho guardaria todas as versões já publicadas.
+const MAX_ASSETS = 90;
+async function enxuga(cache) { const nomes = await cache.keys(); for (const velho of nomes.slice(0, Math.max(0, nomes.length - MAX_ASSETS))) await cache.delete(velho); }
 const SHELL_CACHE = `elo-shell-${VERSION}`;
 const ASSET_CACHE = `elo-assets-${VERSION}`;
 const SHELL_URL = '/';
@@ -49,7 +52,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (isHtml(response)) {
+          // A página do convite sai do servidor com o nome do motorista no título: não serve de base para o app inteiro.
+          if (isHtml(response) && !url.pathname.startsWith('/convite/')) {
             const copy = response.clone();
             caches.open(SHELL_CACHE).then((cache) => cache.put(SHELL_URL, copy)).catch(() => undefined);
           }
@@ -69,7 +73,7 @@ self.addEventListener('fetch', (event) => {
       caches.open(ASSET_CACHE).then((cache) => cache.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
-          if (response.ok) cache.put(request, response.clone()).catch(() => undefined);
+          if (response.ok && !isHtml(response)) cache.put(request, response.clone()).then(() => enxuga(cache)).catch(() => undefined);
           return response;
         });
       })),

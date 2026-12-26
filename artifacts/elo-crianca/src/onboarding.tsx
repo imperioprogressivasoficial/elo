@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
-import { AvisosRow, Vinculo } from '@/conta';
+import { AvisosRow } from '@/conta';
 import { PulseiraDe } from '@/pulseira';
 import { pronto } from '@/abertura';
 import { ThemeSwitch } from '@/tema';
@@ -11,7 +11,7 @@ import { BoasVindas, jaViu } from '@/inicio';
 import { tocar } from '@/som';
 import { Face, PlacesEditor, type Places } from '@/trajeto';
 import { SO_TRANSPORTE } from '@/foco';
-import { convitePendente, esqueceConvite, useConvite } from '@/convite-dados';
+import { convitePendente, esqueceConvite, leCodigo, useConvite } from '@/convite-dados';
 import { real } from '@/plano';
 import { CaregiverForm, STARTER, createStarterRoutine } from '@/casa';
 
@@ -47,9 +47,6 @@ export function OnboardingFlow() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [routine, setRoutine] = useState(true);
-  // O vínculo não trava o cadastro: aparece aqui, junto da criança.
-  const [vinculo, setVinculo] = useState('');
-  const marcarVinculo = (v: string) => { setVinculo(v); api('/auth/profile', { method: 'PATCH', body: JSON.stringify({ relationship: v }) }).catch(e => setError((e as Error).message)); };
   useEffect(() => { if (kids) pronto(); }, [kids]);
   const [caregiver, setCaregiver] = useState<string | null>(null);
   const [cgOpen, setCgOpen] = useState(false), [re, setRe] = useState(0);
@@ -131,7 +128,6 @@ export function OnboardingFlow() {
           {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="onb-error">{error}</p>}
           <Button className="w-full py-3.5" onClick={() => void addKid()} disabled={busy || foto.busy} data-testid="button-onb-add-kid">{busy ? 'Salvando...' : kids.length ? 'Adicionar' : 'Salvar'}</Button>
         </div> : <button onClick={() => setAdding(true)} className="mt-3 flex items-center gap-2 px-1 py-2 text-[15px] font-semibold text-[#0f9a88]" data-testid="button-onb-another"><Plus size={17} /> Outro filho</button>}
-        {kids.length > 0 && !adding && <div className="mt-6"><Vinculo valor={vinculo} onChange={marcarVinculo} /></div>}
         {!showForm && error && <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => void sairDaCrianca()} disabled={!kids.length || busy} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
@@ -147,11 +143,11 @@ export function OnboardingFlow() {
 
       {step === 2 && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Conecte o transporte</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Digite o código de 6 letras que o motorista ou a empresa de transporte passou.</p>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Digite o código de 6 letras do motorista ou cole aqui o link que ele mandou.</p>
         {kids.some(k => info[k.id]?.van) && <div className="group-ios mt-6">{kids.filter(k => info[k.id]?.van).map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3"><Face kid={k} size={42} /><span className="min-w-0 flex-1"><b className="block truncate text-[16px]">{k.preferredName || k.name}</b><small className="block truncate text-[14px] text-muted-foreground">Vai com {info[k.id].van!.driverName}</small></span><Check size={19} className="text-[#0f9a88]" /></div>)}</div>}
-        {semVan.length > 0 && <div className="mt-6"><input value={code} onChange={e => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError(''); }} maxLength={6} placeholder="K7M2QX" aria-label="Código do transporte" autoCapitalize="characters" autoComplete="off" className="w-full rounded-[20px] bg-foreground/[.06] px-4 py-4 text-center text-[26px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-onb-van" />
+        {semVan.length > 0 && <div className="mt-6"><input value={code} onChange={e => { setCode(leCodigo(e.target.value)); setError(''); }} placeholder="K7M2QX" aria-label="Código do transporte" autoCapitalize="characters" autoComplete="off" className="w-full rounded-[20px] bg-foreground/[.06] px-4 py-4 text-center text-[26px] font-bold tracking-[.3em] outline-none placeholder:text-foreground/25 focus:ring-2 focus:ring-primary/40" data-testid="input-onb-van" />
           <Button className="mt-3 w-full py-3.5 text-[16px]" variant="secondary" disabled={code.length !== 6 || busy} onClick={() => void conectar()} data-testid="button-onb-van">{busy ? 'Conectando…' : 'Conectar'}</Button>
-          <p className="mt-4 text-[14.5px] leading-relaxed text-muted-foreground">Ainda não tem o código? Peça ao motorista. Ele fica no app dele, em Conta.</p></div>}
+          <p className="mt-4 text-[14.5px] leading-relaxed text-muted-foreground">Ainda não tem? Peça o convite ao motorista. Ele manda pelo WhatsApp, no presente do app dele.</p></div>}
         {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" data-testid="onb-van-error">{error}</p>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(3)} data-testid="button-onb-next">{semVan.length ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
       </section>}

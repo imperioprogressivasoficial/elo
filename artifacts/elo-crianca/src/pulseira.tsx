@@ -5,7 +5,7 @@ import { ArrowLeft, Check, ChevronRight, Keyboard, Nfc, QrCode, RefreshCw, Walle
 import { getListChildrenQueryKey, useListChildren } from '@workspace/api-client-react';
 import { LostModeCard } from '@/achados';
 import { Button, EmptyState, PageHeader, Skeleton } from '@/components/elo-ui';
-import { useQrCamera } from '@/driver';
+import { useQrCamera } from '@/camera-qr';
 import { bandCodeFrom, nfcSupported, useNfc } from '@/nfc';
 import { tocar } from '@/som';
 import { api, Face, kidName, type Kid } from '@/trajeto';

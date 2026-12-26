@@ -24,3 +24,6 @@ export function useConvite(code?: string) {
   useEffect(() => { if (code) api<Convite>(`/convite/${code}`).then(setC).catch(() => setC(null)); }, [code]);
   return c;
 }
+
+/** Campo do código: aceita as 6 letras digitadas ou o link inteiro do convite colado. */
+export const leCodigo = (t: string) => (t.match(/\/(?:convite|motorista)\/([a-z0-9]{6})/i)?.[1] ?? t.replace(/^https?:\/\/\S*/i, '')).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);

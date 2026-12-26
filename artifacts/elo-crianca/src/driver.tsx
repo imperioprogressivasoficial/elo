@@ -3,7 +3,7 @@ import { TabBar } from '@/components/tab-bar';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { ArrowLeft, Check, ChevronRight, CircleAlert, GraduationCap, House, Navigation, Nfc, Route, TriangleAlert, UserRound, UsersRound, Wallet, X, Gift } from 'lucide-react';
-import jsQR from 'jsqr';
+import { useQrCamera } from '@/camera-qr';
 import { Card, Logo } from '@/components/elo-ui';
 import { api, bahiaToday, Face, photoSrc, semResposta, type Van } from '@/trajeto';
 import type { SharedDoc } from '@/documentos';
@@ -30,6 +30,7 @@ import { Obj } from '@/objetos';
 import { ContaVerificada } from '@/conta-verificada';
 import { MinhaNota } from '@/minha-nota';
 import { Painel } from '@/motorista-painel';
+import { PrimeiroDia, usePassos } from '@/primeiro-dia';
 import { acaoDe, RotaLista } from '@/motorista-rota';
 import { ChamaTrajetos, diaDaSemana, EscolheTrajeto, GerenciaTrajetos, nomeDoDia, type Trajeto } from '@/trajetos';
 import { BotaoCamadas } from '@/camadas';
@@ -53,87 +54,9 @@ export type DriverKid = { id: number; name: string; photoUrl: string | null; las
 export type ScanResult = { ok: boolean; repeated: boolean; type: 'board' | 'alight'; time: string; childId: number; name: string; photoUrl: string | null };
 export type Flash = { kind: 'ok'; result: ScanResult } | { kind: 'error'; message: string } | { kind: 'saved'; time: string };
 
-type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
-type DetectorCtor = { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
-
 /** Som da leitura: um para certo, outro bem diferente para não reconhecida. */
 const beep = (ok: boolean) => { tocar(ok ? 'leitura_ok' : 'leitura_erro'); };
 
-/** Câmera traseira lendo QR Code: usa o leitor nativo do aparelho quando existe e o jsQR nos demais (iPhone). */
-export function useQrCamera(onCode: (text: string) => void, lado: 'environment' | 'user' = 'environment') {
-  const video = useRef<HTMLVideoElement | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const timer = useRef<number | null>(null);
-  const lastHit = useRef({ text: '', at: 0 });
-  const [on, setOn] = useState(false);
-  const [error, setError] = useState('');
-
-  const vez = useRef(0);
-  const stop = useCallback(() => {
-    vez.current++;
-    if (timer.current !== null) window.clearInterval(timer.current);
-    timer.current = null;
-    stream.current?.getTracks().forEach(track => track.stop());
-    stream.current = null;
-    setOn(false);
-  }, []);
-
-  const start = useCallback(async () => {
-    setError('');
-    if (!navigator.mediaDevices?.getUserMedia) { setError('Este aparelho não libera a câmera pelo navegador'); return; }
-    const minha = ++vez.current;
-    try {
-      const aberta = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: lado }, width: { ideal: 1280 } }, audio: false });
-      // Fechou o leitor enquanto a câmera abria: desliga na hora.
-      if (minha !== vez.current) { aberta.getTracks().forEach(track => track.stop()); return; }
-      stream.current = aberta;
-    } catch {
-      if (minha !== vez.current) return;
-      setError('Permita o uso da câmera para ler as pulseiras');
-      return;
-    }
-    setOn(true);
-    const el = video.current;
-    if (!el) return;
-    el.srcObject = stream.current;
-    await el.play().catch(() => undefined);
-    const Native = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
-    let detector: Detector | null = null;
-    if (Native) {
-      const formats = (await Native.getSupportedFormats?.().catch(() => [])) ?? [];
-      if (formats.includes('qr_code')) detector = new Native({ formats: ['qr_code'] });
-    }
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    let busy = false;
-    timer.current = window.setInterval(async () => {
-      if (busy || !el.videoWidth) return;
-      busy = true;
-      try {
-        let text = '';
-        if (detector) {
-          text = (await detector.detect(el))[0]?.rawValue ?? '';
-        } else if (ctx) {
-          const w = 480;
-          const h = Math.round((el.videoHeight / el.videoWidth) * w);
-          canvas.width = w;
-          canvas.height = h;
-          ctx.drawImage(el, 0, 0, w, h);
-          text = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? '';
-        }
-        // A mesma pulseira na frente da câmera não conta duas vezes seguidas.
-        if (text && (text !== lastHit.current.text || Date.now() - lastHit.current.at > 4000)) {
-          lastHit.current = { text, at: Date.now() };
-          onCode(text);
-        }
-      } catch { /* quadro ilegível */ }
-      busy = false;
-    }, 220);
-  }, [onCode, lado]);
-
-  useEffect(() => stop, [stop]);
-  return { video, on, error, start, stop };
-}
 
 
 export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; conta?: { rosto: boolean; veiculo: boolean }; van: Van; sentido?: 'ida' | 'volta'; trajetos?: Trajeto[]; trajeto?: number | null; trajetoDia?: string | null; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
@@ -383,6 +306,7 @@ export function DriverPage() {
   // Antes de iniciar, só pergunta a localização se o motorista pedir a rota de onde ele está.
   const usaLocal = () => navigator.geolocation?.getCurrentPosition(({ coords: c }) => { setFix({ lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }); setFixado(true); }, () => show({ kind: 'error', message: 'Libere a localização do ELO nos ajustes do celular.' }), { enableHighAccuracy: true, timeout: 12_000 });
   const guardados = useGuardados(code, dentro);
+  const passos = usePassos(code, full && !info?.isDemo, `${tab}|${kids.length}|${trajetos.length}|${onboard}`);
   // Pedidos de objeto esquecido aparecem como número em Ocorrências.
   const [achados, setAchados] = useState(0);
   useEffect(() => { if (!dentro || tab) return; const v = () => { api<{ items: unknown[] }>(`/driver/${code}/pedidos`).then(r => setAchados(r.items.length)).catch(() => undefined); }; v(); const t = window.setInterval(v, 60_000); return () => window.clearInterval(t); }, [dentro, tab, code]);
@@ -403,11 +327,14 @@ export function DriverPage() {
   const van = fix ?? (sharing && info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : plan?.start ?? (info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : null));
   const acao = prox ? acaoDe(prox) : '';
   const prazo = prazoDaRota(plan, sharing);
+  // Enquanto falta preparar algo, a lista do primeiro dia vem na frente; quando só falta rodar, a escolha do trajeto é que manda.
+  const preparando = !!passos && passos.passos.some(p => p.id !== 'viagem' && (p.estado === 'falta' || p.estado === 'refazer'));
+  const guia = passos && !sharing ? <PrimeiroDia p={passos} base={base} onTrajeto={() => setMontando('novo')} /> : null;
   const alertas = <>
     {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[20px] bg-[#fff4dc] px-4 py-3.5 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} /><p className="text-[14.5px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p></div>}
     <AbsentBanner out={out.filter(k => !k.fora)} changes={changes.list} onDismiss={changes.clear} />
     {!sharing && !helper && onboard > 0 && !check && <button onClick={confere} className="flex w-full items-center gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner"><TriangleAlert size={20} className="shrink-0" /><span className="text-[14.5px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira o transporte.</span></button>}
-    {!sharing && !helper && !info.isDemo && info.conta && !info.van.verified && <Link href={`${base}/identidade`} className="dv-nv" data-testid="aviso-nao-verificada"><CircleAlert size={20} /><span><b>Conta não verificada</b><small>{info.conta.rosto ? 'Falta cadastrar o veículo' : info.conta.veiculo ? 'Falta verificar o seu rosto' : 'Verifique seu rosto e seu veículo'}</small></span><ChevronRight size={19} /></Link>}</>;
+    {!sharing && !helper && !info.isDemo && info.conta && !info.van.verified && !passos && <Link href={`${base}/identidade`} className="dv-nv" data-testid="aviso-nao-verificada"><CircleAlert size={20} /><span><b>Conta não verificada</b><small>{info.conta.rosto ? 'Falta cadastrar o veículo' : info.conta.veiculo ? 'Falta verificar o seu rosto' : 'Verifique seu rosto e seu veículo'}</small></span><ChevronRight size={19} /></Link>}</>;
 
   return <div className={`dr dv text-foreground ${tab ? 'dv-pag' : 'dv-casa'}`}>
     <aside className="app-side"><div className="mb-6 px-2.5"><Logo label="Motorista" href={base} alfa /></div>
@@ -431,6 +358,7 @@ export function DriverPage() {
         resumo={<><div className="min-w-0 flex-1"><b>{prox ? prox.label : !kids.length ? 'Conecte a primeira criança' : comTrajeto ? 'Sem paradas agora' : 'Escolha o trajeto'}</b><small>{prox ? [prox.seconds && mins(prox.seconds), plan?.trafego && plan.trafego.atraso >= 60 ? `trânsito +${mins(plan.trafego.atraso)}` : acao].filter(Boolean).join(' · ') : sharing ? status : 'Puxe para cima e veja o painel'}</small></div>
           {!!prox && (sharing || helper ? <button onClick={openRoute} data-testid="mini-rota"><Route size={19} />Rota</button> : <button onClick={startTrip} data-testid="mini-iniciar"><Navigation size={19} />Iniciar</button>)}</>}>
         {kids.length > 0 ? <>
+          {preparando && guia}
           {!comTrajeto ? <EscolheTrajeto lista={doDia} dia={diaTrajeto > hoje ? nomeDoDia(diaTrajeto, hoje) : ''} kids={kids} montados={trajetos.length > 0} onEscolhe={t => void escolheTrajeto(t)} onSentido={s => { tocar('toque'); setPlan(null); void trocaSentido(s); setEscolheu(true); }} onEditar={full ? () => setMontando('lista') : undefined} /> :
           <section className={`dv-viagem ${sharing ? 'on' : ''}`} data-testid="dv-viagem">
             <p className="dv-st" role="status">{sharing ? <><i /><span>{status}</span></> : helper ? `Auxiliar de ${info.van.driverName}` : status === 'Localização desligada' ? (atual ? `${diaTrajeto > hoje ? `${nomeDoDia(diaTrajeto, hoje)} · ` : ''}${sentido === 'ida' ? 'Ida' : 'Volta'} das ${atual.hora}` : sentido === 'ida' ? 'Ida à escola' : 'Volta para casa') : status}{prazo && <span className={`dv-prazo ${prazo.mau ? 'mau' : ''}`} data-testid="dv-prazo">{prazo.t}</span>}</p>
@@ -443,10 +371,11 @@ export function DriverPage() {
             {plan?.route && plan.stops.length > 0 && <dl><div><dt>{plan.stops.length === 1 ? 'parada' : 'paradas'}</dt><dd>{plan.stops.length}</dd></div><div><dt>de percurso</dt><dd>{km(plan.route.distance)}</dd></div><div><dt>até a última</dt><dd>{mins(plan.stops.at(-1)!.seconds ?? plan.route.duration)}</dd></div></dl>}
           </section>}
           {alertas}
-          {full && !info.isDemo && !trajetos.length && kids.length > 1 && !sharing && <ChamaTrajetos onClick={() => setMontando('novo')} />}
+          {!preparando && guia}
+          {full && !passos && !info.isDemo && !trajetos.length && kids.length > 1 && !sharing && <ChamaTrajetos onClick={() => setMontando('novo')} />}
           {plan && plan.stops.length > 0 && !info.isDemo && <RotaLista code={code} plan={plan} aqui={!!fix || sharing} andando={sharing} auxiliar={helper} onLocal={usaLocal} onMudou={() => setRefaz(n => n + 1)} onTrajeto={atual ? () => setMontando(atual.id) : undefined} onParada={key => setFoco(f => ({ key, n: (f?.n ?? 0) + 1 }))} />}
           {comTrajeto && <Link href={`${base}/alunos`} className="dv-turma toca" data-testid="dv-turma"><Anel parte={onboard} de={going} size={52} /><div className="min-w-0 flex-1"><b>{onboard === 0 ? 'Ninguém a bordo' : onboard === going ? 'Todos a bordo' : `${onboard} de ${going} a bordo`}</b><span className="dv-caras">{ordered.filter(k => !k.fora).slice(0, 6).map(k => <i key={k.id} className={k.last?.type === 'board' ? 'on' : ''}><Face kid={k} size={28} /></i>)}{turma.length > 6 && <em>+{turma.length - 6}</em>}</span></div><ChevronRight size={19} className="shrink-0 opacity-45" /></Link>}
-        </> : <>{alertas}<div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Conecte a primeira criança</h2><p>A rota aparece aqui quando a família cadastrar casa e escola.</p><Link href={`${base}/convidar`} className="fol-b"><Gift size={18} />Convidar famílias</Link></div></>}
+        </> : <>{alertas}{guia ?? <div className="dv-vazio"><img src="/home/mochila.webp" alt="" /><h2>Conecte a primeira criança</h2><p>A rota aparece aqui quando a família cadastrar casa e escola.</p><Link href={`${base}/convidar`} className="fol-b"><Gift size={18} />Convidar famílias</Link></div>}</>}
         <div className="dv-pecas quatro"><Peca nome="pulseira" label="Ler pulseira" onClick={abreLeitor} test="abrir-leitor" /><Peca nome="criancas" label="Alunos" href={`${base}/alunos`} test="ir-alunos" /><Peca nome="documentos" label="Ocorrências" href={`${base}/ocorrencias`} test="ir-ocorrencias" conta={achados + guardados.itens.filter(i => i.wish).length} />{full && <Peca nome="seguranca" label="Segurança" href={`${base}/seguranca`} test="ir-seguranca" />}</div>
         {kids.length > 0 && <AcheiBotao onClick={() => setAchei(true)} test="achei-inicio" />}
       </Painel></>}

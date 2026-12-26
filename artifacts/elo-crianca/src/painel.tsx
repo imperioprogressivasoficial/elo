@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Map as MapIcon, Nfc, QrCode, Route as RotaIcone, Settings, Wallet, X } from 'lucide-react';
 import QRCode from 'qrcode';
-import { Logo } from '@/components/elo-ui';
+import { Button, Field, Logo } from '@/components/elo-ui';
+import { Erro, Quadro } from '@/entrar';
 import { FichaBody, fmtPhone, telHref, type Ficha } from '@/ficha';
 import { LerPulseira } from '@/ler-pulseira';
 import './motorista.css';
@@ -59,27 +60,24 @@ function Gate({ onIn }: { onIn: (o: Org) => void }) {
     try { onIn((await call<{ org: Org }>(mode === 'entrar' ? '/painel/login' : '/painel/cadastro', { method: 'POST', body: JSON.stringify(mode === 'entrar' ? { email: f.email, password: f.password } : { ...f, kind }) })).org); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
-  const input = (k: 'name' | 'contactName' | 'email' | 'phone' | 'city' | 'password' | 'escola', label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" value={f[k]} onChange={set(k)} data-testid={`gate-${k}`} {...props} /></label>;
-  return <div className="pn pn-gate">
-    <div className="pic"><img src="/vendas/img/motorista2.jpg" alt="" /><p>Quem embarcou, quem chegou e onde cada van está.</p></div>
-    <div className="form"><Logo label="Escola" href="/painel" />
-      <h1 className="mt-8 text-[30px] font-bold leading-tight tracking-[-.03em]">{forgot ? 'Esqueci minha senha' : mode === 'entrar' ? 'Entrar no painel' : 'Criar conta'}</h1>
-      {forgot ? <Forgot kind="painel" email={f.email} onBack={() => setForgot(false)} /> : <>
-      <form onSubmit={send}>
-        {mode === 'criar' && <><div className="pn-seg"><button type="button" className={kind === 'empresa' ? 'on' : ''} onClick={() => setKind('empresa')} data-testid="gate-empresa">Transporte</button><button type="button" className={kind === 'escola' ? 'on' : ''} onClick={() => setKind('escola')} data-testid="gate-escola">Escola</button></div>
+  const input = (k: 'name' | 'contactName' | 'email' | 'phone' | 'city' | 'password' | 'escola', label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={label} value={f[k]} onChange={set(k)} data-testid={`gate-${k}`} {...props} />;
+  const titulo = forgot ? 'Senha nova' : mode === 'entrar' ? 'Entre no painel' : 'Crie sua conta';
+  return <Quadro selo="Escola" foto="/inicio/foto-escola.webp" frase="A saída, sem correria." titulo={titulo} texto={forgot ? 'Diga o e-mail da conta para criar outra senha.' : mode === 'entrar' ? 'Quem embarcou, quem chegou e onde cada van está.' : 'Leva um minuto. Depois é só conectar os motoristas.'}>
+    {forgot ? <div className="mt-7"><Forgot kind="painel" email={f.email} onBack={() => setForgot(false)} /></div> : <>
+      <form className="mt-7 space-y-4" onSubmit={send}>
+        {mode === 'criar' && <><div className="pn-seg"><button type="button" className={kind === 'escola' ? 'on' : ''} aria-pressed={kind === 'escola'} onClick={() => setKind('escola')} data-testid="gate-escola">Escola</button><button type="button" className={kind === 'empresa' ? 'on' : ''} aria-pressed={kind === 'empresa'} onClick={() => setKind('empresa')} data-testid="gate-empresa">Transporte</button></div>
           {input('name', kind === 'escola' ? 'Nome da escola' : 'Nome da empresa ou do transporte', { required: true })}{input('contactName', 'Seu nome e sobrenome', { required: true, autoComplete: 'name' })}
-          <div className="grid grid-cols-2 gap-3">{input('phone', 'Celular com DDD', { type: 'tel', required: true, autoComplete: 'tel' })}{input('city', 'Cidade')}</div></>}
-        {input('email', 'E-mail', { type: 'email', required: true, autoComplete: 'username' })}
-        {input('password', 'Senha', { type: 'password', required: true, minLength: mode === 'criar' ? 8 : undefined, autoComplete: mode === 'criar' ? 'new-password' : 'current-password' })}
+          <div className="grid grid-cols-2 gap-3">{input('phone', 'Celular', { type: 'tel', inputMode: 'tel', placeholder: '(71) 90000-0000', required: true, autoComplete: 'tel' })}{input('city', 'Cidade', { autoComplete: 'address-level2' })}</div></>}
+        {input('email', 'E-mail', { type: 'email', required: true, autoComplete: 'username', placeholder: 'voce@exemplo.com' })}
+        {input('password', 'Senha', { type: 'password', required: true, minLength: mode === 'criar' ? 8 : undefined, placeholder: mode === 'criar' ? '8 caracteres ou mais' : 'Sua senha', autoComplete: mode === 'criar' ? 'new-password' : 'current-password' })}
         {mode === 'criar' && kind === 'empresa' && input('escola', 'Código da escola que indicou (opcional)', { maxLength: 6 })}
-        {mode === 'criar' && <label className="flex items-start gap-2.5 text-[14px]"><input type="checkbox" className="mt-1 h-4 w-4 accent-[#0f8f80]" checked={f.termsAccepted} onChange={e => setF(v => ({ ...v, termsAccepted: e.target.checked }))} data-testid="gate-terms" /><span>Li e aceito os <a href="/termos" target="_blank" className="font-semibold underline">termos</a> e a <a href="/privacidade" target="_blank" className="font-semibold underline">política de privacidade</a>.</span></label>}
-        {error && <p className="pn-err" role="alert">{error}</p>}
-        <button className="pn-btn !py-3.5" disabled={busy} data-testid="gate-submit">{busy ? 'Aguarde…' : mode === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
+        {mode === 'criar' && <label className="flex items-start gap-3 pt-1 text-[15px] leading-relaxed text-foreground/80"><input type="checkbox" className="mt-0.5 h-[21px] w-[21px] shrink-0 accent-[#ee3a6b]" checked={f.termsAccepted} onChange={e => setF(v => ({ ...v, termsAccepted: e.target.checked }))} data-testid="gate-terms" /><span>Li e aceito os <a href="/termos" target="_blank" className="font-semibold text-foreground underline underline-offset-4">termos de uso</a> e a <a href="/privacidade" target="_blank" className="font-semibold text-foreground underline underline-offset-4">política de privacidade</a>.</span></label>}
+        {error && <Erro test="gate-erro">{error}</Erro>}
+        <Button className="w-full !rounded-[14px] !bg-[#d91f55] !py-4 !text-[17px] !text-white" type="submit" disabled={busy} data-testid="gate-submit">{busy ? 'Aguarde…' : mode === 'entrar' ? 'Entrar' : 'Criar conta'}</Button>
+        {mode === 'entrar' && <button type="button" className="w-full py-1.5 text-[15.5px] font-semibold" onClick={() => setForgot(true)} data-testid="gate-forgot">Esqueci minha senha</button>}
       </form>
-      <p className="mt-5 text-[14.5px] text-muted-foreground">{mode === 'entrar' ? 'Ainda não tem conta? ' : 'Já tem conta? '}<button className="font-semibold text-foreground underline" onClick={() => { setMode(mode === 'entrar' ? 'criar' : 'entrar'); setError(''); }} data-testid="gate-switch">{mode === 'entrar' ? 'Criar conta' : 'Entrar'}</button></p>
-      {mode === 'entrar' && <button className="mt-2 text-[14.5px] font-semibold text-foreground underline" onClick={() => setForgot(true)} data-testid="gate-forgot">Esqueci minha senha</button>}</>}
-    </div>
-  </div>;
+      <p className="mt-8 text-center text-[15.5px] text-foreground/75">{mode === 'entrar' ? 'Ainda não tem conta? ' : 'Já tem conta? '}<button className="font-semibold text-foreground underline underline-offset-4" onClick={() => { setMode(mode === 'entrar' ? 'criar' : 'entrar'); setError(''); }} data-testid="gate-switch">{mode === 'entrar' ? 'Criar conta' : 'Entrar'}</button></p></>}
+  </Quadro>;
 }
 
 function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | null) => void; tab: string; onLogout: () => void }) {
