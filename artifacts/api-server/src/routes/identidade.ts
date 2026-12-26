@@ -1,12 +1,13 @@
 import { Router, type IRouter, type Response } from "express";
 import { and, desc, eq, ne } from "drizzle-orm";
-import { db, identitiesTable, notificationsTable, usersTable, vansTable } from "@workspace/db";
+import { childrenTable, db, identitiesTable, notificationsTable, usersTable, vansTable } from "@workspace/db";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendPush, sendPushVan } from "../lib/push";
 import { randomInt } from "node:crypto";
+import { liberacao, liberaMotorista, oQueFalta, prazoDe } from "../lib/liberado";
 import { salvaTrafego, trafego, trafegoChave, trafegoUso } from "../lib/trafego";
 import { allowed } from "./achados";
-import { ownerId, vanByCode } from "./elo";
+import { familyOwnerId, ownerId, vanByCode } from "./elo";
 import { getUser } from "../lib/auth";
 import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
@@ -31,7 +32,7 @@ export async function apagaIdentidade(d: Dono) { const r = await rascunho(d); if
 
 const estado = (r: Row | undefined, verificadoEm: Date | null) => ({
   status: verificadoEm ? "aprovado" : r?.status === "aprovado" ? "nova" : r?.status ?? "nova",
-  desde: verificadoEm, motivo: r?.status === "recusado" ? r.reason : null, enviadoEm: r?.sentAt ?? null,
+  desde: verificadoEm, motivo: r?.status === "recusado" ? r.reason : null, enviadoEm: r?.sentAt ?? null, prazo: !verificadoEm && r?.status === "analise" ? prazoDe(r.sentAt) : null,
 });
 
 /**
@@ -101,6 +102,13 @@ router.post("/identidade", async (req, res): Promise<void> => {
   await envia({ userId }, req.body ?? {}, res);
 });
 
+/** O que falta para a família acompanhar ao vivo: identidade conferida e pulseira paga, criança por criança. */
+router.get("/liberacao", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const rootId = await familyOwnerId(userId), kids = await db.select().from(childrenTable).where(eq(childrenTable.familyId, rootId)).orderBy(childrenTable.id), l = await liberacao(rootId, kids);
+  res.json({ exige: l.exige, identidade: l.identidade, prazo: l.prazo, motivo: l.motivo, aCaminho: l.pulseirasACaminho, criancas: kids.map((k) => ({ id: k.id, nome: k.preferredName || k.name, falta: oQueFalta(l, k.id), paga: l.paga.has(k.id) })) });
+});
+
 /* ---------- Administrador (a chave é conferida em senha.ts, que vem antes) ---------- */
 router.get("/admin/identidades", async (_req, res): Promise<void> => {
   const base = db.select({ i: identitiesTable, van: vansTable, user: usersTable }).from(identitiesTable).leftJoin(vansTable, eq(vansTable.id, identitiesTable.vanId)).leftJoin(usersTable, eq(usersTable.id, identitiesTable.userId));
@@ -125,6 +133,7 @@ router.post("/admin/identidades/:id", async (req, res): Promise<void> => {
   const agora = new Date();
   await db.update(identitiesTable).set({ status: ok ? "aprovado" : "recusado", reason: ok ? null : reason, front: null, back: null, selfie: null, prova: null, decidedAt: agora }).where(eq(identitiesTable.id, r.id));
   if (ok && r.vanId) await db.update(vansTable).set({ verifiedAt: agora }).where(eq(vansTable.id, r.vanId));
+  if (ok && r.vanId) await liberaMotorista(r.vanId);
   if (ok && r.userId) await db.update(usersTable).set({ verifiedAt: agora }).where(eq(usersTable.id, r.userId));
   await apaga(r);
   if (r.vanId) {

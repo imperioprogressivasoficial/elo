@@ -5,7 +5,7 @@ import { Folha } from '@/folha';
 import { SeloConta } from '@/selo';
 import { tocar } from '@/som';
 import { api, photoSrc } from '@/trajeto';
-import { fala, type Veiculo } from '@/veiculo';
+import { fala, pintado, type Veiculo } from '@/veiculo';
 import '@/nota.css';
 
 export type NotaPublica = { media: number; familias: number } | null;
@@ -49,6 +49,6 @@ export function FichaMotorista({ cracha, onClose }: { cracha: string; onClose: (
   const t = fala(b?.tipo), linha = (ok: boolean, sim: string, nao: string) => <li className={ok ? 'on' : ''}><i aria-hidden="true" /><span>{ok ? sim : nao}</span></li>;
   return <Folha titulo="Quem leva" onClose={onClose} test="ficha-motorista">{!b ? (erro ? <p className="pb-4 text-[15px]">{erro}</p> : <div className="skeleton mb-4 h-64 rounded-[24px]" />) : <div className="fm">
     <div className="fm-q">{b.photoUrl ? <img src={photoSrc(b.photoUrl)} alt={`Foto de ${b.driverName}`} /> : <span>{b.driverName.slice(0, 1)}</span>}<div><b>{b.driverName}</b>{b.company && <small>{b.company}</small>}<NotaMedia nota={b.nota} />{b.nota && <small>{b.nota.familias} famílias avaliaram</small>}</div></div>
-    <div className="fm-v"><img src={b.veiculoFoto ?? `/avisos/${b.tipo ?? 'van'}.webp`} alt={t.nome} className={b.veiculoFoto ? 'foto' : ''} /><div><b>{b.model || t.nome}</b><small>{[b.cor, b.ano].filter(Boolean).join(' · ')}</small></div>{b.plate && <span className="placa">{b.plate}</span>}</div>
+    <div className="fm-v"><img src={b.veiculoFoto ?? `/avisos/${pintado(b.tipo, b.cor)}.webp`} alt={t.nome} className={b.veiculoFoto ? 'foto' : ''} /><div><b>{b.model || t.nome}</b><small>{[b.cor, b.ano].filter(Boolean).join(' · ')}</small></div>{b.plate && <span className="placa">{b.plate}</span>}</div>
     <SeloConta ok={b.verified} /><ul className="fm-l">{linha(b.rosto, 'Rosto e CNH conferidos pelo ELO', 'Rosto e CNH ainda não conferidos')}{linha(b.veiculo, 'Veículo e documento conferidos pelo ELO', 'Veículo ainda não conferido')}</ul></div>}</Folha>;
 }

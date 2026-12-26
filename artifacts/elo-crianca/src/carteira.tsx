@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Columns, Rows } from '@/graficos';
 import { money, monthLabel } from '@/painel-ui';
+import { Comprovante, type Pago } from '@/receber';
 
 /** Carteira: o que já rendeu, o que falta liberar e o que já foi pago. Só dinheiro de pagamento confirmado. */
-type Month = { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number };
+type Month = { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number; pago?: Pago | null };
 export type Statement = {
   balanceCents: number; perChildCents: number; children: number; families: number; activeThisMonth: number; driverSharePct: number | null;
   partner: { sharePct: number; monthlyFeeCents: number }; thisMonth: { month: string; runningCents: number; feeCents: number };
@@ -25,17 +26,8 @@ export function joinMonths(list: Statement[]): Month[] {
   return [...all.values()].sort((a, b) => b.month.localeCompare(a.month));
 }
 
-export function Pix({ value, onSave, note }: { value: string | null; onSave?: (v: string) => Promise<void>; note?: string }) {
-  const [edit, setEdit] = useState(false), [v, setV] = useState(value ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const save = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setErr(''); try { await onSave?.(v.trim()); setEdit(false); } catch (x) { setErr((x as Error).message); } setBusy(false); };
-  return <div><h2>Chave Pix</h2>
-    {edit ? <form onSubmit={save} className="mt-3 flex gap-2"><input className="pn-in min-w-0 flex-1" value={v} onChange={e => setV(e.target.value)} aria-label="Chave Pix para receber" placeholder="CPF, celular, e-mail ou aleatória" autoFocus data-testid="pix-in" /><button className="pn-btn" disabled={busy || v.trim().length < 5} data-testid="pix-save">Salvar</button></form>
-      : <div className="mt-2 flex items-center gap-3"><b className="min-w-0 flex-1 truncate text-[16px]" data-testid="pix-now">{value || 'Nenhuma chave ainda'}</b>{onSave && <button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => { setV(value ?? ''); setEdit(true); }} data-testid="pix-edit">{value ? 'Trocar' : 'Cadastrar'}</button>}</div>}
-    {note && <p className="mt-2 text-[14px] text-muted-foreground">{note}</p>}{err && <p className="pn-err mt-2" role="alert">{err}</p>}</div>;
-}
-
 export function Carteira({ list, kind, pix, due, children }: { list: Statement[]; kind: 'motorista' | 'escola' | 'empresa'; pix: React.ReactNode; due?: Due | null; children?: React.ReactNode }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), [prova, setProva] = useState<Month | null>(null);
   const months = joinMonths(list), balance = sum(list, s => s.balanceCents), running = sum(list, s => s.thisMonth.runningCents);
   const waiting = sum(months, m => m.waitingCents), got = sum(list.flatMap(s => s.months), m => Math.max(0, m.settledCents ?? 0));
   const fee = kind === 'escola' ? 0 : sum(list, s => s.partner.monthlyFeeCents), one = list[0]?.perChildCents ?? 0;
@@ -60,7 +52,8 @@ export function Carteira({ list, kind, pix, due, children }: { list: Statement[]
         {people.length > 5 && <button className="pt-3 text-[14.5px] font-semibold text-primary" onClick={() => setAll(!all)} data-testid="all-people">{all ? 'Mostrar menos' : `Ver todas as ${people.length} crianças`}</button>}</div>
         : <p className="mt-2 text-[14.5px] text-muted-foreground">{kind === 'escola' ? 'Nenhum motorista ou família entrou pelo seu código ainda.' : 'Nenhuma família entrou pelo seu código ainda.'}</p>}</section>
     <section className="pn-card"><h2>Extrato</h2><div className="pn-scroll mt-2"><table className="pn-tb pn-stack"><thead><tr><th>Mês</th><th>Ganhos</th>{fee > 0 && <><th>Não rendeu</th><th>Mensalidade</th></>}<th>Resultado</th><th>Situação</th></tr></thead>
-      <tbody>{months.filter((m, i) => !i || m.earnedCents || m.waitingCents || m.lostCents || m.feeCents || m.settledCents).slice(0, 24).map(m => { const gross = m.earnedCents + m.waitingCents + m.runningCents; return <tr key={m.month}><th scope="row">{monthLabel(m.month)}</th><td data-l="Ganhos">{money(gross)}</td>{fee > 0 && <><td data-l="Não rendeu">{money(m.lostCents)}</td><td data-l="Mensalidade">{m.feeCents ? `− ${money(m.feeCents)}` : money(0)}</td></>}<td data-l="Resultado"><b className={gross < m.feeCents ? 'text-destructive' : ''}>{signed(gross - m.feeCents)}</b></td><td data-l="Situação">{state(m)}</td></tr>; })}</tbody></table></div>
+      <tbody>{months.filter((m, i) => !i || m.earnedCents || m.waitingCents || m.lostCents || m.feeCents || m.settledCents).slice(0, 24).map(m => { const gross = m.earnedCents + m.waitingCents + m.runningCents; return <tr key={m.month}><th scope="row">{monthLabel(m.month)}</th><td data-l="Ganhos">{money(gross)}</td>{fee > 0 && <><td data-l="Não rendeu">{money(m.lostCents)}</td><td data-l="Mensalidade">{m.feeCents ? `− ${money(m.feeCents)}` : money(0)}</td></>}<td data-l="Resultado"><b className={gross < m.feeCents ? 'text-destructive' : ''}>{signed(gross - m.feeCents)}</b></td><td data-l="Situação">{m.pago && (m.settledCents ?? 0) > 0 ? <button type="button" className="font-semibold underline underline-offset-4" onClick={() => setProva(m)} data-testid={`prova-${m.month}`}>{state(m)}</button> : state(m)}</td></tr>; })}</tbody></table></div>
       {fee > 0 && <p className="mt-3 text-[14px] text-muted-foreground">“Não rendeu” é o mês em que a criança não embarcou com a pulseira no seu veículo.</p>}</section>
+    {prova?.pago && <Comprovante mes={prova.month} cents={prova.settledCents ?? 0} pago={prova.pago} onClose={() => setProva(null)} />}
   </div>;
 }

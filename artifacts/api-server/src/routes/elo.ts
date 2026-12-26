@@ -1,4 +1,5 @@
-import { falaVeiculo } from "../lib/veiculo";
+import { liberacaoRapida, motoristaPreso, oQueFalta } from "../lib/liberado";
+import { falaVeiculo, pintura } from "../lib/veiculo";
 import { logger } from "../lib/logger";
 import { aprendeChip } from "../lib/porta";
 import { acordaWidget, anotaCartao, avisaIphone, cartaoVivo, encerraCartao, soltaCartao, type Pessoa } from "../lib/cartao";
@@ -126,6 +127,7 @@ import { emiteMudanca, emitePosicao } from "../lib/vivo";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { apagaIdentidade } from "./identidade";
+import { naGaragem, ruaDe, saida } from "../lib/garagem";
 import { vanDoConvite } from "./convite";
 import { guardaEmbarques } from "./parceiros";
 import { notaPublica } from "../lib/nota";
@@ -233,7 +235,7 @@ const quemAcompanha = (familyId: number) => async (): Promise<Pessoa[]> => {
   return people.filter((p) => p.prefs?.van !== false && p.prefs?.push !== false).map((p) => ({ userId: p.id }));
 };
 /** Quem dirige e em qual veículo: o pai confere a placa antes de a criança subir. */
-const quemLeva = (van: typeof vansTable.$inferSelect) => ({ tipo: van.tipo, motorista: van.driverName, fotoMotorista: driverPhotoUrl(van), placa: van.plate ?? "", modelo: van.model ?? "" });
+const quemLeva = (van: typeof vansTable.$inferSelect) => ({ tipo: van.tipo, pintura: pintura(van), motorista: van.driverName, fotoMotorista: driverPhotoUrl(van), placa: van.plate ?? "", modelo: van.model ?? "" });
 const cartaoDaVan = (vanId: number) => `viagem-van:${vanId}`;
 
 async function withResponsibleName<T extends { responsibleUserId?: number | null; path?: unknown; lat?: unknown; lng?: unknown }>(all: T[]) {
@@ -1459,13 +1461,13 @@ export const driverPhotoUrl = (van: typeof vansTable.$inferSelect) => van.driver
 /** Conta verificada: o rosto do motorista e o veículo foram conferidos pelo ELO. */
 export const contaVerificada = (van: { verifiedAt: Date | null; veiculoVerificadoEm: Date | null }) => !!van.verifiedAt && !!van.veiculoVerificadoEm;
 /** O veículo sem dizer onde está nem por onde passou. */
-const semLugar = <T extends typeof vansTable.$inferSelect>(van: T): T => ({ ...van, lat: null, lng: null, heading: null, speed: null, locationAt: null, trail: [] });
+export const semLugar = <T extends typeof vansTable.$inferSelect>(van: T): T => ({ ...van, lat: null, lng: null, heading: null, speed: null, locationAt: null, trail: [] });
 function publicVan(van: typeof vansTable.$inferSelect) {
   return {
     code: van.code,
     driverName: van.driverName,
     driverPhotoUrl: driverPhotoUrl(van),
-    tipo: van.tipo, plate: van.plate, model: van.model,
+    tipo: van.tipo, cor: van.cor, plate: van.plate, model: van.model,
     verified: contaVerificada(van), cracha: van.badgeCode,
     lat: van.lat,
     lng: van.lng,
@@ -1473,8 +1475,12 @@ function publicVan(van: typeof vansTable.$inferSelect) {
     speed: van.speed,
     locationAt: van.locationAt,
     trail: Array.isArray(van.trail) ? van.trail : [],
+    /** Trajeto ligado e ainda na garagem: a família sabe disso, sem o lugar. */
+    naGaragem: naGaragem(van), saiuEm: van.locationAt && !naGaragem(van) ? van.saiuEm : null,
   };
 }
+/** Como a família vê o veículo: na garagem, a posição fica de fora (é a casa do motorista) e a hora do sinal continua. */
+export const paraFamilia = <T extends typeof vansTable.$inferSelect>(van: T): T => (naGaragem(van) ? { ...semLugar(van), locationAt: van.locationAt } : van);
 export function brTime(date = new Date()): { date: string; time: string } {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
@@ -1554,12 +1560,18 @@ router.get("/children/:childId/van", async (req, res): Promise<void> => {
   if (van && !van.isDemo) van.trail = comEla && Array.isArray(van.trail) ? desdeAli(van.trail as Point[], leitura!) : [];
   const [placed] = await withSchool([child]);
   const places = childPlaces(placed);
+  if (van && naGaragem(van)) Object.assign(van, paraFamilia(van));
+  // Conta nova: sem identidade conferida e pulseira paga, a família vê quem é o motorista, mas não onde ele está.
+  const falta = van && !van.isDemo ? oQueFalta(await liberacaoRapida(child.familyId, [child]), child.id) : null;
+  if (van && falta) Object.assign(van, semLugar(van));
   if (van?.isDemo) {
     const demo = demoLive(van);
     res.json({ van: publicVan(demo.van), places, route: demo.route });
     return;
   }
-  res.json({ van: van ? { ...publicVan(van), nota: await notaPublica(van.id) } : null, places, route: await tripRoute(child, van ?? null, places) });
+  // Trajeto aberto e nenhuma posição há mais de um minuto: a internet dele caiu. Mostra a rua do último sinal.
+  const calado = !!van?.locationAt && van.lat != null && van.lng != null && Date.now() - van.locationAt.getTime() > 60_000;
+  res.json({ van: van ? { ...publicVan(van), ultimaRua: calado ? await ruaDe(van.lat!, van.lng!) : null, nota: await notaPublica(van.id) } : null, falta, places, route: falta ? null : await tripRoute(child, van ?? null, places) });
 });
 
 /** O trecho do caminho a partir do embarque. Sem o lugar da leitura, não mostra nada. */
@@ -1807,6 +1819,8 @@ async function recordBandEvent(child: Kid, type: "board" | "alight", source: "ba
   const label = child.preferredName || child.name;
   const title = type === "board" ? "Embarcou no transporte" : "Desembarcou do transporte";
   await db.insert(routinesTable).values({ childId: child.id, title, description: source === "band" ? BAND_READ : "Registrado pelo motorista", date, time, category: "transport", status: "confirmed", place: "Transporte escolar", byName, vanId: van.id, ...here, path, createdAt: at ?? new Date() });
+  // Embarcou alguém: ele já não está mais parado na garagem, mesmo que ela fique na mesma rua.
+  if (type === "board" && !at && naGaragem(van)) { van.saiuEm = new Date(); await db.update(vansTable).set({ saiuEm: van.saiuEm }).where(eq(vansTable.id, van.id)); }
   mudouTurma(van.id);
   if (type === "alight") encerraCartao(`viagem:${child.id}`, quemAcompanha(child.familyId), `${label} desembarcou`, `Às ${time}, com ${van.driverName}.`, false).catch(() => {});
   await addNotification(child.familyId, `${label} ${type === "board" ? "embarcou no transporte" : "desembarcou do transporte"}`, `Registrado às ${time}.`, "trip");
@@ -1872,7 +1886,8 @@ router.get("/driver/:code", async (req, res): Promise<void> => {
     : [];
   res.json({
     trajetos, trajeto: van.trajeto?.id ?? null, trajetoDia: van.trajetoDia ?? null,
-    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo, plate: van.plate, model: van.model, company: !!van.orgId, conta: { rosto: !!van.verifiedAt, veiculo: !!van.veiculoVerificadoEm },
+    van: publicVan(van), sentido: sentidoDe(van).ida ? "ida" : "volta", trusted, role: access.role, name: access.name, badge: van.badgeCode, isDemo: van.isDemo, plate: van.plate, model: van.model, company: !!van.orgId, preso: motoristaPreso(van), conta: { rosto: !!van.verifiedAt, veiculo: !!van.veiculoVerificadoEm },
+    garagem: access.role === "driver" && van.garagemLat != null ? { lat: van.garagemLat, lng: van.garagemLng, label: van.garagemLabel ?? "Garagem" } : null,
     loginEmail: access.role === "driver" ? van.loginEmail : null,
     children: kids.map((kid) => ({
       ficha: trusted && kid.fichaTransport ? { allergies: kid.allergies, notes: kid.notes, phone: kid.fichaPhone } : null,
@@ -2006,6 +2021,13 @@ const pesado = new Map<number, number>();
 
 /** Quando cada van encerrou o último trajeto. */
 const encerrou = new Map<number, number>();
+/** Pontos guardados no celular enquanto não havia internet. */
+const lePontos = (v: unknown): Point[] => (Array.isArray(v) ? v.slice(-400) : []).filter((p): p is Point => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180).map((p) => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]);
+/** O app aberto das famílias deste veículo busca de novo agora. */
+async function avisaTurma(vanId: number) {
+  const donas = await db.selectDistinct({ f: childrenTable.familyId }).from(childrenTable).where(eq(childrenTable.vanId, vanId));
+  for (const { f } of donas) for (const p of await quemAcompanha(f)()) if ("userId" in p) emiteMudanca(p.userId);
+}
 router.post("/driver/:code/location", async (req, res): Promise<void> => {
   const van = await vanByCode(req.params.code);
   if (!van) {
@@ -2028,20 +2050,28 @@ router.post("/driver/:code/location", async (req, res): Promise<void> => {
   // Cada trecho novo é encaixado nas ruas (OSRM) para a linha seguir a rota real, sem cortar quarteirões.
   const stale = !van.locationAt || Date.now() - van.locationAt.getTime() > 30 * 60 * 1000;
   const heading = num(req.body?.heading), speed = num(req.body?.speed), locationAt = new Date();
-  emitePosicao({ vanId: van.id, code: van.code, lat, lng, heading, speed, locationAt: locationAt.toISOString() });
-  await db.update(vansTable).set({ lat, lng, heading, speed, locationAt, ...(stale && { trail: [] }) }).where(eq(vansTable.id, van.id));
+  if (stale && motoristaPreso(van)) { res.status(403).json({ error: "Sua conta ainda não foi liberada. O ELO confere seu rosto e seu veículo em até 2 dias.", motivo: "verificacao" }); return; }
+  const saiuEm = saida(van, lat, lng, stale, locationAt), partiu = !!saiuEm && (stale || !van.saiuEm);
+  emitePosicao({ vanId: van.id, code: van.code, lat, lng, heading, speed, locationAt: locationAt.toISOString(), garagem: !saiuEm });
+  await db.update(vansTable).set({ lat, lng, heading, speed, locationAt, saiuEm, ...(stale && { trail: [] }) }).where(eq(vansTable.id, van.id));
+  // As famílias veem na hora que o trajeto começou e que o veículo saiu, sem esperar a próxima consulta.
+  if (stale || partiu) avisaTurma(van.id).catch(() => undefined);
   res.json({ ok: true, ...(doApp && { cartao: cartaoVivo(cartaoDaVan(van.id)) }) });
   // A posição chega a cada segundo. O traçado nas ruas e os avisos, que consultam mais coisas, andam a cada 4 s.
   const antes = pesado.get(van.id) ?? 0;
-  if (!stale && Date.now() - antes < 4000) return;
+  const guardados = lePontos(req.body?.guardados);
+  if (!stale && !partiu && !guardados.length && Date.now() - antes < 4000) return;
   pesado.set(van.id, Date.now());
-  try {
-    const previous = stale || !Array.isArray(van.trail) ? [] : van.trail;
+  // O caminho feito começa na rua: dentro da garagem não se desenha nada.
+  if (saiuEm) try {
+    let previous = stale || !Array.isArray(van.trail) ? [] : van.trail;
+    // O celular guardou por onde passou enquanto a internet estava fora: o caminho é completado sem buraco.
+    if (guardados.length) previous = [...previous, ...guardados.filter((g) => !van.garagemLat || meters([van.garagemLat, van.garagemLng!], g) > 220)];
     const trecho = await roadSegment(previous.at(-1) ?? null, [lat, lng]);
-    if (trecho.length) await db.update(vansTable).set({ trail: [...previous, ...trecho].slice(-TRAIL_MAX) }).where(eq(vansTable.id, van.id));
+    if (trecho.length || guardados.length) await db.update(vansTable).set({ trail: [...previous, ...trecho].slice(-TRAIL_MAX) }).where(eq(vansTable.id, van.id));
   } catch (error) { req.log.warn({ err: error }, "Traçado da van falhou"); }
-  gateNear(van, [lat, lng]).catch((error) => req.log.warn({ err: error }, "Aviso da portaria falhou"));
-  tripAlerts({ ...van, lat, lng, locationAt }, [lat, lng], speed, stale).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
+  if (saiuEm) gateNear(van, [lat, lng]).catch((error) => req.log.warn({ err: error }, "Aviso da portaria falhou"));
+  tripAlerts({ ...van, lat, lng, locationAt, saiuEm }, [lat, lng], speed, stale || partiu).catch((error) => req.log.warn({ err: error }, "Avisos do trajeto falharam"));
 });
 
 router.post("/leads", async (req, res): Promise<void> => {
@@ -2215,6 +2245,8 @@ async function avisosDaViagem(van: VanViva, pos: Point, speed: number | null, ne
   const leituras = van.trajeto ? await lastBandEvents(todos.map((kid) => kid.id)) : null, kids = leituras ? todos.filter((kid) => vaiAgora(van, kid.id, aBordoAgora(leituras.get(kid.id)))) : todos;
   if (!kids.length) return;
   const vez = van.trajeto ? `t${van.trajeto.id}` : period;
+  // Ainda na garagem: ninguém é avisado de que saiu, nem recebe previsão. O aviso sai na hora em que ele passa do portão.
+  if (naGaragem(van)) return;
   if (van.trajeto) { const k = `${van.id}:${date}:${vez}`; if (!saiu.has(k)) { newTrip = true; if (saiu.size > 5000) saiu.clear(); saiu.add(k); } }
   await schoolArrival(van, pos, speed, kids, date, period, time);
   for (const [key, at] of naFila) if (Date.now() - at > 6 * 3600_000) naFila.delete(key);

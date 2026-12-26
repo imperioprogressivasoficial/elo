@@ -7,6 +7,7 @@ import { Card, ErrorState, LoadingPage } from '@/components/elo-ui';
 import { ReadIcon, readSentence } from '@/components/icons';
 import { FaltaCard, useFaltas } from '@/faltas';
 import { FamilyMap, useFamilyLive } from '@/familia-mapa';
+import { FaltaLiberar, useLiberacao } from '@/libera';
 import { Face, kidName, kmText, LiveMap, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
 import { resumoRota, rotaNoMapa, useRota } from '@/rota-pai';
 import { iphonePermitiu, noIphone, ouveApp } from '@/app-loja';
@@ -61,7 +62,7 @@ export function HomePage() {
   const route = useMemo(() => rotaNoMapa(rota) ?? direta, [rota, direta]);
   const family = useFamilyLive(kids, kids.length > 1);
   const now = useNow(5000);
-  const faltas = useFaltas(activeId);
+  const faltas = useFaltas(activeId), { l: libera } = useLiberacao();
   useEffect(() => { if (activeId) guarda('elo.kid', String(activeId), 'sessao'); }, [activeId]);
   if (isLoading) return <LoadingPage />;
   if (!data) return <ErrorState onRetry={() => refetch()} />;
@@ -84,6 +85,7 @@ export function HomePage() {
         <div className="mt-2 divide-y divide-foreground/10">{([['home', 'Casa', places.home], ['school', 'Escola', places.school]] as const).map(([key, title, place]) => { const dest = !falta && route?.to === key ? route : null; return <Link key={key} href={place ? '/trajeto' : '/enderecos'} onClick={() => sessionStorage.setItem('elo.trajeto', String(kid.id))} className="flex items-center gap-3.5 py-3" data-testid={`row-place-${key}`}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-foreground/[.06]">{key === 'home' ? <Casinha /> : <Escolinha />}</span><span className="min-w-0 flex-1"><b className="block text-[15.5px] font-semibold">{title}</b><small className="block truncate text-[14px] text-muted-foreground">{place?.label ?? 'Colocar o endereço'}</small></span>{dest ? <span className="shrink-0 text-[14px] font-semibold text-muted-foreground">{dest.kind === 'live' ? `faltam ${kmText(dest.distance)}` : kmText(dest.distance)}</span> : <ChevronRight size={18} className="text-foreground/30" />}</Link>; })}</div>
       </div>
       {van && !trip.onboard && <FaltaCard childId={kid.id} name={name} faltas={faltas} />}
+      <FaltaLiberar l={libera} />
       <ConviteAvisos />
       <section><h2 className="mb-3 text-[19px] font-bold tracking-[-.025em]">Para você</h2>
         <div className="objs"><ObjLink nome="mapa" href="/trajeto" label="Mapa" redondo test="foryou-mapa" /><ObjLink nome="historico" href="/rotina" label="Histórico" redondo test="foryou-historico" /><ObjLink nome="documentos" href={`/criancas/${kid.id}?aba=documentos`} label="Documentos" redondo test="foryou-documentos" /><ObjLink nome="pulseira" href="/pulseira" label="Pulseira" redondo test="foryou-pulseira" /></div>

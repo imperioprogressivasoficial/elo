@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { childrenTable, db, gatesTable, gateVisitsTable, orgsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { allowed, ipOf } from "./achados";
-import { addNotification, brTime, driverPhotoUrl, meters, ownedChild, ownerId, type Point } from "./elo";
+import { addNotification, brTime, driverPhotoUrl, meters, ownedChild, ownerId, paraFamilia, type Point } from "./elo";
 import { clean } from "./loja";
 import { siteOrigin } from "./parceiros";
 
@@ -126,7 +126,7 @@ router.get("/portaria/:code", async (req, res): Promise<void> => {
   const RANK: Record<string, number> = { chegando: 0, esperado: 1, liberado: 2, negado: 3 };
   res.json({
     name: g.name, time, period,
-    vans: vans.map((v) => {
+    vans: vans.map(paraFamilia).map((v) => {
       const visit = row.find((x) => x.vanId === v.id);
       const live = !!v.locationAt && Date.now() - v.locationAt.getTime() < 3 * 60_000;
       const at: Point | null = g.lat != null && g.lng != null ? [g.lat, g.lng] : null;

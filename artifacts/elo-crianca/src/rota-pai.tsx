@@ -6,7 +6,9 @@ import { useAtiva } from '@/ativa';
 import '@/rota-pai.css';
 
 export type Parada = { mine: boolean; /** Número da parada na viagem inteira. */ n: number; kind: 'casa' | 'ponto' | 'escola' | 'parada'; label: string | null; lat: number | null; lng: number | null; meters: number | null; seconds: number | null };
-export type Rota = { live: boolean; /** Rua em que a van está agora. */ rua: string | null; reason: string | null; sentido: 'ida' | 'volta' | null; onboard: boolean; before: number; /** Número da parada da criança nesta viagem. */ vez: number; /** Paradas que a van já fez. */ feitas: number; target: Parada['kind'] | null; seconds: number | null; meters: number | null; stops: Parada[]; coords: [number, number][]; lento?: [number, number][][] };
+/** Horas previstas antes de sair, contadas do horário da escola. */
+type Previsto = { sai: string; passa: string; chega: string; dia: string };
+export type Rota = { live: boolean; garagem?: boolean; saiuAs?: string | null; comGaragem?: boolean; previsto?: Previsto | null; /** Hora do último sinal, quando ele parou de chegar. */ sinalAs?: string | null; /** Rua em que a van está agora. */ rua: string | null; reason: string | null; sentido: 'ida' | 'volta' | null; onboard: boolean; before: number; /** Número da parada da criança nesta viagem. */ vez: number; /** Paradas que a van já fez. */ feitas: number; target: Parada['kind'] | null; seconds: number | null; meters: number | null; stops: Parada[]; coords: [number, number][]; lento?: [number, number][][] };
 
 /** O caminho da van até a criança, com as paradas antes dela. Ao vivo atualiza a cada 5 s. */
 export function useRota(childId: number | null, on: boolean) {
@@ -33,9 +35,9 @@ const paradas = (n: number) => `${n} ${n === 1 ? 'parada' : 'paradas'}`;
 export function fraseRota(r: Rota, name: string) {
   const eta = r.live && r.seconds != null ? `chega às ${chegaAs(r.seconds)}` : '';
   if (!r.live) {
-    const a = r.stops.findIndex(s => s.mine), b = r.stops.findLastIndex(s => s.mine), mid = Math.max(0, b - a - 1);
-    if (r.sentido === 'ida') return { title: r.before ? `${paradas(r.before)} antes de ${name}` : `${name} é a primeira parada`, side: 'previsto' };
-    return { title: mid ? `${paradas(mid)} entre a escola e a casa` : 'Da escola direto para casa', side: 'previsto' };
+    const lado = r.previsto ? `previsto ${r.previsto.passa}` : 'previsto', a = r.stops.findIndex(s => s.mine), b = r.stops.findLastIndex(s => s.mine), mid = Math.max(0, b - a - 1);
+    if (r.sentido === 'ida') return { title: r.before ? `${paradas(r.before)} antes de ${name}` : `${name} é a primeira parada`, side: lado };
+    return { title: mid ? `${paradas(mid)} entre a escola e a casa` : 'Da escola direto para casa', side: lado };
   }
   if (!r.before) return { title: r.onboard ? (r.target === 'escola' ? 'Próxima parada: escola' : 'Próxima parada: casa') : `${name} é a próxima parada`, side: eta };
   return { title: r.onboard ? `${paradas(r.before)} até ${r.target === 'escola' ? 'a escola' : 'a casa'}` : `${paradas(r.before)} antes de ${name}`, side: eta };
@@ -47,7 +49,9 @@ export function LinhaRota({ rota, kid, tipo }: { rota: Rota; kid?: Kid; tipo?: V
   const name = kidName(kid), f = fraseRota(rota, name), [aberta, setTodas] = useState(() => window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches);
   const cabe = rota.stops.length <= 3, todas = aberta || cabe;
   const linhas: Linha[] = [], dela = rota.stops.map((s, i) => (s.mine ? i : -1)).filter(i => i >= 0), alvo = rota.sentido === 'volta' ? dela.at(-1) ?? 0 : dela[0] ?? 0;
+  if (rota.live && rota.saiuAs && todas) linhas.push({ key: 'saiu', tipo: 'feita', icone: <Check size={14} strokeWidth={3} />, t: `Saiu da garagem às ${rota.saiuAs}` });
   if (rota.live && rota.feitas > 0 && todas) linhas.push({ key: 'feitas', tipo: 'feita', icone: <Check size={14} strokeWidth={3} />, t: `${paradas(rota.feitas)} já ${rota.feitas === 1 ? 'feita' : 'feitas'}` });
+  if (rota.garagem) linhas.push({ key: 'garagem', tipo: 'van', icone: <VanIcon />, t: `${fala(tipo).O} ainda está na garagem`, s: 'Avisamos quando sair' });
   if (rota.live) linhas.push({ key: 'van', tipo: 'van', icone: rota.onboard ? <Face kid={kid} size={26} /> : <VanIcon />, t: rota.onboard ? `${name} está ${fala(tipo).no}` : `${fala(tipo).O} está aqui`, s: [rota.rua, rota.meters ? `a ${kmText(rota.meters)} ${rota.target === 'escola' ? 'da escola' : 'de casa'}` : ''].filter(Boolean).join(', ').replace(/^a /, 'A ') });
   const mostra = (s: Parada, i: number) => linhas.push(s.mine
     ? { key: `m${i}`, tipo: 'mine', icone: s.kind === 'escola' ? <GraduationCap size={15} /> : s.kind === 'ponto' ? <MapPin size={14} /> : <House size={14} />, t: s.kind === 'escola' ? 'Escola' : s.kind === 'ponto' ? 'Ponto de encontro' : 'Sua casa', s: s.label, seg: s.seconds }

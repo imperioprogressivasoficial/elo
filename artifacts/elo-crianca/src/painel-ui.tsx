@@ -13,11 +13,11 @@ export const money = (cents: number) => `R$\u00a0${(cents / 100).toFixed(2).repl
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const monthLabel = (m: string) => { const [y, n] = m.split('-').map(Number); return `${MES[n - 1]}/${String(y).slice(2)}`; };
 
-export class HttpError extends Error { constructor(message: string, public status: number) { super(message); } }
+export class HttpError extends Error { constructor(message: string, public status: number, public campo?: string) { super(message); } }
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new HttpError((data as { error?: string }).error || 'Não foi possível concluir', r.status);
+  if (!r.ok) throw new HttpError((data as { error?: string }).error || 'Não foi possível concluir', r.status, (data as { campo?: string }).campo);
   return data as T;
 }
 

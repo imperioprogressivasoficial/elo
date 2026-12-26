@@ -4,7 +4,7 @@ import { api } from '@/trajeto';
 import type { Veiculo } from '@/veiculo';
 
 /** O que a família vê de quem convidou. */
-export type Convite = { code: string; ref: string | null; motorista: string; foto: string | null; tipo: Veiculo; modelo: string | null; placa: string | null; empresa: string | null; verificado: boolean; nota: NotaPublica; precos: { primeiro: number; mensal: number } };
+export type Convite = { code: string; ref: string | null; motorista: string; foto: string | null; tipo: Veiculo; cor?: string | null; modelo: string | null; placa: string | null; empresa: string | null; verificado: boolean; nota: NotaPublica; precos: { primeiro: number; mensal: number } };
 /** Fica no aparelho até a família terminar: criar a conta no meio do caminho não perde o convite. */
 type Guardado = { code: string; motorista: string; segue?: boolean; em: number };
 const KEY = 'elo.convite', VALE = 30 * 86_400_000;

@@ -36,7 +36,7 @@ self.eloCartao = (() => {
   const TAM = { van: 540, carro: 490, onibus: 640 };
   async function desenha(c, tela) {
     const x = tela.getContext('2d'), motorista = c.para === 'motorista', tipo = TAM[c.tipo] ? c.tipo : 'van', M = 76, cor = CORES[motorista ? 'motorista' : 'pais'];
-    const [van, filho, dirige] = await Promise.all([imagem(`/avisos/${tipo}.webp`), motorista ? null : imagem(c.foto), motorista ? null : imagem(c.fotoMotorista)]);
+    const [van, filho, dirige] = await Promise.all([imagem(`/avisos/${/^(van|carro|onibus)(-[a-z]+)?$/.test(c.pintura ?? '') ? c.pintura : tipo}.webp`), motorista ? null : imagem(c.foto), motorista ? null : imagem(c.fotoMotorista)]);
     x.imageSmoothingQuality = 'high'; const g = x.createLinearGradient(0, 0, L * 0.2, A); g.addColorStop(0, cor.a); g.addColorStop(1, cor.b); x.fillStyle = g; x.fillRect(0, 0, L, A);
     const escreve = (t, px, py, peso, tam, tinta, onde = 'left', junto = 0, larg = 0) => { x.font = F(peso, tam); x.letterSpacing = `${junto}px`; x.fillStyle = tinta; x.textAlign = onde; x.textBaseline = 'alphabetic'; const d = larg ? cabe(x, t, larg) : t; x.fillText(d, px, py); const w = x.measureText(d).width; x.letterSpacing = '0px'; return w; };
 

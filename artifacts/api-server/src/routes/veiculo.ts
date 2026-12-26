@@ -3,7 +3,8 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import { db, vansTable, vehicleChecksTable } from "@workspace/db";
 import { apagaFotos, veiculoMudou } from "../lib/conta";
 import { sendPushVan } from "../lib/push";
-import { veiculoDe } from "../lib/veiculo";
+import { liberaMotorista, prazoDe } from "../lib/liberado";
+import { CORES, veiculoDe } from "../lib/veiculo";
 import { brTime, vanByCode } from "./elo";
 import { clean } from "./loja";
 import { sendPhoto, takeUpload } from "./ocorrencias";
@@ -22,7 +23,7 @@ async function estado(code: string) {
   const van = (await vanByCode(code))!, r = await pedido(van.id), espera = r?.status === "analise";
   const d = r && (espera || r.status === "recusado") ? r : van;
   return {
-    status: van.veiculoVerificadoEm ? "aprovado" : r && r.status !== "aprovado" ? r.status : "nova", desde: van.veiculoVerificadoEm, motivo: r?.status === "recusado" ? r.reason : null, empresa: !!van.orgId,
+    status: van.veiculoVerificadoEm ? "aprovado" : r && r.status !== "aprovado" ? r.status : "nova", desde: van.veiculoVerificadoEm, motivo: r?.status === "recusado" ? r.reason : null, empresa: !!van.orgId, prazo: espera ? prazoDe(r!.sentAt) : null,
     dados: { tipo: d.tipo, plate: d.plate ?? "", model: d.model ?? "", cor: d.cor ?? "", ano: d.ano, lugares: d.lugares }, foto: van.veiculoFoto && van.badgeCode ? `/api/cracha/${van.badgeCode}/veiculo?v=${van.veiculoFoto.slice(-8)}` : null,
   };
 }
@@ -37,7 +38,7 @@ router.post("/driver/:code/veiculo", async (req, res): Promise<void> => {
   const tipo = van.orgId ? van.tipo : veiculoDe(b.tipo), plate = (van.orgId ? van.plate ?? "" : clean(b.plate, 12)).toUpperCase().replace(/[^A-Z0-9]/g, ""), model = van.orgId ? van.model ?? "" : clean(b.model, 60);
   const cor = clean(b.cor, 24), ano = Number(b.ano), lugares = Number(b.lugares), esteAno = Number(brTime().date.slice(0, 4));
   const erro = !tipo ? "Escolha se é van, carro ou ônibus." : model.length < 2 ? (van.orgId ? "A empresa ainda não cadastrou o modelo deste veículo." : "Escreva a marca e o modelo.") : !PLACA.test(plate) ? (van.orgId ? "A placa cadastrada pela empresa está incompleta. Peça para ela corrigir no painel." : "Confira a placa. Ela tem 3 letras e 4 números, ou o padrão Mercosul.")
-    : !Number.isInteger(ano) || ano < 1980 || ano > esteAno + 1 ? "Confira o ano do veículo." : cor.length < 3 ? "Escolha a cor." : !Number.isInteger(lugares) || lugares < 2 || lugares > 90 ? "Diga quantos lugares o veículo tem." : b.aceite !== true ? "Marque que os dados são verdadeiros." : "";
+    : !Number.isInteger(ano) || ano < 1980 || ano > esteAno + 1 ? "Confira o ano do veículo." : !CORES.includes(cor) ? "Escolha a cor." : !Number.isInteger(lugares) || lugares < 2 || lugares > 90 ? "Diga quantos lugares o veículo tem." : b.aceite !== true ? "Marque que os dados são verdadeiros." : "";
   if (erro) { res.status(400).json({ error: erro }); return; }
   const foto = await takeUpload(b.foto, van.id), documento = await takeUpload(b.documento, van.id), autorizacao = b.autorizacao ? await takeUpload(b.autorizacao, van.id) : null;
   if (!foto || !documento || (b.autorizacao && !autorizacao)) { await apagaFotos([foto, documento, autorizacao]); res.status(400).json({ error: "Uma das fotos não chegou. Tire de novo." }); return; }
@@ -70,6 +71,7 @@ router.post("/admin/veiculos/:id", async (req, res): Promise<void> => {
   const [van] = await db.select().from(vansTable).where(eq(vansTable.id, r.vanId));
   await apagaFotos([r.documento, r.autorizacao, ok ? null : r.foto, ok && van.veiculoFoto !== r.foto ? van.veiculoFoto : null]);
   if (ok) await db.update(vansTable).set({ veiculoVerificadoEm: agora, veiculoFoto: r.foto, tipo: r.tipo, plate: r.plate, model: r.model, cor: r.cor, ano: r.ano, lugares: r.lugares }).where(eq(vansTable.id, r.vanId));
+  if (ok) await liberaMotorista(r.vanId);
   sendPushVan(r.vanId, { title: ok ? (van.verifiedAt ? "Conta verificada" : "Veículo verificado") : "Refaça o cadastro do veículo", body: ok ? (van.verifiedAt ? "O selo já aparece para os pais." : "Agora falta verificar o seu rosto.") : reason, url: `/motorista/${van.code}/identidade`, tag: "identidade" }).catch(() => undefined);
   res.json({ ok: true });
 });

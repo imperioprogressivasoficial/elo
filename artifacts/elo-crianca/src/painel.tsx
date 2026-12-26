@@ -13,7 +13,11 @@ import { EscolheVeiculo, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { Forgot } from '@/senha';
 import { Frota, TrocaVan } from '@/frota-trajetos';
-import { Carteira, Pix, type Due, type Statement } from '@/carteira';
+import { BuscaEndereco } from '@/endereco';
+import type { Garagem } from '@/garagem';
+import { CadastroReceber, CartaoConta, useConta } from '@/receber';
+import { Cores } from '@/veiculo-conta';
+import { Carteira, type Due, type Statement } from '@/carteira';
 import { Desempenho } from '@/desempenho';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { bahiaToday, Face } from '@/trajeto';
@@ -23,7 +27,7 @@ import { Carregando } from '@/casca';
 /** Painel da escola e da empresa de transporte. O mesmo endereço funciona no computador e no celular. */
 type Org = { id: number; kind: 'escola' | 'empresa'; code: string; name: string; contactName: string; email: string; phone: string; city: string; pixKey: string | null; isDemo: boolean; place?: Place | null };
 type Place = { lat: number; lng: number; label: string | null };
-type VanRow = FleetVan & { code: string; driverPhone: string | null; model: string | null; speed: number | null; children: number; arrivedAt?: string | null; arrivedLabel?: string | null };
+type VanRow = FleetVan & { code: string; driverPhone: string | null; model: string | null; speed: number | null; children: number; arrivedAt?: string | null; arrivedLabel?: string | null; naGaragem?: boolean; saiuAs?: string | null };
 /** Chegada marcada pelo GPS do motorista. */
 const arrival = (v: VanRow, school: boolean) => (v.arrivedAt ? `Chegou${school ? '' : ` em ${v.arrivedLabel ?? 'escola'}`} às ${v.arrivedAt}` : null);
 type KidRow = { id: number; name: string; shortName: string; photoUrl: string | null; vanId: number | null; school: string | null; status: string; last: { type: string; time: string } | null; absent: { period: string; note: string | null } | null; ficha: Ficha | null; documents: { id: number; name: string; url: string }[] };
@@ -90,7 +94,7 @@ function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | nul
   const open = data?.children.find(k => k.id === kid);
   return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} marca={school ? 'Escola' : 'Empresa'} onLogout={onLogout}>
     {offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}
-    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'trajetos' && !school ? <Frota data={data} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} setOrg={setOrg} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
+    {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'trajetos' && !school ? <Frota data={data} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
     {open && data && <Drawer label={open.name} onClose={() => setKid(null)}>
       <div className="mb-5 flex items-center gap-3.5"><Face kid={open} size={60} /><div className="min-w-0 flex-1"><h2 className="text-[22px] font-bold leading-tight">{open.name}</h2><span className={`pn-st mt-1.5 inline-block ${open.status}`}>{STATUS[open.status]}</span></div><button onClick={() => setKid(null)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted" aria-label="Fechar"><X size={18} /></button></div>
       <dl className="mb-4 grid gap-2.5 text-[15px]">{[['Hoje', lastText(open)], ['Veículo', (() => { const v = data.vans.find(x => x.id === open.vanId); return v ? `${v.driverName}${v.plate ? ` · ${v.plate}` : ''}` : 'Sem transporte conectado'; })()], ...(open.school ? [['Escola', open.school]] : [])].map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-border pb-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
@@ -175,24 +179,26 @@ function Students({ data, onOpen }: { data: Board; onOpen: (id: number) => void 
 
 function Vehicles({ data, reload }: { data: Board; reload: () => void }) {
   const mine = data.org.kind === 'empresa';
-  const [form, setForm] = useState<{ id?: number; driverName: string; driverPhone: string; plate: string; model: string; tipo: Veiculo; link?: string } | null>(null);
+  const [form, setForm] = useState<{ id?: number; driverName: string; driverPhone: string; plate: string; model: string; tipo: Veiculo; cor?: string; link?: string } | null>(null);
   const [access, setAccess] = useState<VanRow | null>(null);
   const [error, setError] = useState('');
-  const [salvando, setSalvando] = useState(false);
+  const [salvando, setSalvando] = useState(false), [garagem, setGaragem] = useState<{ v: VanRow; lugar: Garagem } | null>(null);
+  const abreGaragem = (v: VanRow) => call<{ garagem: Garagem }>(`/painel/vans/${v.id}/garagem`).then(r => setGaragem({ v, lugar: r.garagem })).catch(e => alert((e as Error).message));
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); if (!form || salvando) return; setError(''); setSalvando(true);
     try { await call(form.id ? `/painel/vans/${form.id}` : '/painel/vans', { method: form.id ? 'PATCH' : 'POST', body: JSON.stringify(form) }); setForm(null); reload(); } catch (err) { setError((err as Error).message); } finally { setSalvando(false); }
   };
   const blank = { driverName: '', driverPhone: '', plate: '', model: '', tipo: 'van' as Veiculo };
   return <><Head title="Veículos" text={mine ? 'Cada motorista entra no celular dele pelo QR Code.' : 'Os transportes que levam os seus alunos.'}>{mine && <button className="pn-btn" onClick={() => { setError(''); setForm(blank); }} data-testid="button-new-van">Cadastrar veículo</button>}</Head>
-    <div className="pn-list">{data.vans.map(v => <div key={v.id} className="pn-row flex-wrap" data-testid={`van-${v.id}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${v.live ? 'bg-[#1fbfa9] text-white' : 'bg-muted text-muted-foreground'}`}><Bus size={20} /></span><span className="tx"><b>{v.driverName}</b><small>{[arrival(v, !mine), v.plate, v.model, `${v.children} ${v.children === 1 ? 'aluno' : 'alunos'}`].filter(Boolean).join(' · ')}</small></span><span className={`pn-st ${v.live ? 'van' : ''}`}>{v.live ? `Em rota · ${v.onboard} a bordo` : 'Parado'}</span>
-      <span className="flex gap-2 max-sm:w-full">{v.driverPhone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" href={telHref(v.driverPhone)}>Ligar</a>}{mine && <><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => { setError(''); setForm({ id: v.id, driverName: v.driverName, driverPhone: v.driverPhone ?? '', plate: v.plate ?? '', model: v.model ?? '', tipo: v.tipo ?? 'van' }); }}>Editar</button><button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => setAccess(v)} data-testid={`access-${v.id}`}>QR Code</button></>}</span></div>)}
+    <div className="pn-list">{data.vans.map(v => <div key={v.id} className="pn-row flex-wrap" data-testid={`van-${v.id}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${v.live ? 'bg-[#1fbfa9] text-white' : 'bg-muted text-muted-foreground'}`}><Bus size={20} /></span><span className="tx"><b>{v.driverName}</b><small>{[arrival(v, !mine), v.plate, v.model, `${v.children} ${v.children === 1 ? 'aluno' : 'alunos'}`].filter(Boolean).join(' · ')}</small></span><span className={`pn-st ${v.live ? 'van' : ''}`}>{v.naGaragem ? 'Na garagem' : v.live ? `Em rota · ${v.onboard} a bordo` : 'Parado'}</span>
+      <span className="flex gap-2 max-sm:w-full">{v.driverPhone && <a className="pn-btn alt !px-3.5 !py-2 !text-[14px]" href={telHref(v.driverPhone)}>Ligar</a>}{mine && <><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => { setError(''); setForm({ id: v.id, driverName: v.driverName, driverPhone: v.driverPhone ?? '', plate: v.plate ?? '', model: v.model ?? '', tipo: v.tipo ?? 'van', cor: v.cor ?? undefined }); }}>Editar</button><button className="pn-btn alt !px-3.5 !py-2 !text-[14px]" onClick={() => void abreGaragem(v)} data-testid={`garagem-${v.id}`}>Garagem</button><button className="pn-btn !px-3.5 !py-2 !text-[14px]" onClick={() => setAccess(v)} data-testid={`access-${v.id}`}>QR Code</button></>}</span></div>)}
       {!data.vans.length && <Empty title={mine ? 'Nenhum veículo ainda' : 'Nenhum transporte ainda'} text={mine ? 'Cadastre a van ou o ônibus para gerar o acesso do motorista.' : 'Os veículos aparecem quando os alunos conectados usam um transporte com ELO.'} />}</div>
     {form && <Drawer label="Veículo" onClose={() => setForm(null)}><h2 className="mb-4 text-[22px] font-bold">{form.id ? 'Editar veículo' : 'Cadastrar veículo'}</h2><form className="grid gap-3" onSubmit={save}>
       {([['driverName', 'Nome do motorista', true], ['driverPhone', 'Celular do motorista', false], ['plate', 'Placa', false], ['model', 'Modelo', false]] as const).map(([k, label, req]) => <label key={k}><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" required={req && !form.link} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} data-testid={`van-${k}`} /></label>)}
-      <EscolheVeiculo valor={form.tipo} onMuda={tipo => setForm({ ...form, tipo })} />
+      <EscolheVeiculo valor={form.tipo} cor={form.cor} onMuda={tipo => setForm({ ...form, tipo })} /><Cores valor={form.cor ?? ''} onMuda={cor => setForm({ ...form, cor })} />
       {!form.id && <details className="text-[14.5px]"><summary className="cursor-pointer font-semibold">O veículo já usa o ELO</summary><label className="mt-3 block"><span className="mb-1.5 block text-[13.5px] text-muted-foreground">Cole o link do motorista. As crianças continuam conectadas.</span><input className="pn-in w-full" value={form.link ?? ''} onChange={e => setForm({ ...form, link: e.target.value })} data-testid="van-link" /></label></details>}
       {error && <p className="pn-err" role="alert">{error}</p>}<div className="mt-2 flex gap-2"><button className="pn-btn flex-1" disabled={salvando} data-testid="van-save">{salvando ? 'Salvando…' : 'Salvar'}</button><button type="button" className="pn-btn alt" onClick={() => setForm(null)}>Cancelar</button></div></form></Drawer>}
+    {garagem && <BuscaEndereco base="/painel" titulo={garagem.lugar ? `Garagem: ${garagem.lugar.label}` : `Garagem de ${garagem.v.driverName}`} dica="Rua e número" aqui perto={garagem.lugar} onClose={() => setGaragem(null)} onPick={async lugar => { await call(`/painel/vans/${garagem.v.id}/garagem`, { method: 'PUT', body: JSON.stringify({ lugar }) }); setGaragem(null); reload(); }} />}
     {access && <Access van={access} onClose={() => setAccess(null)} />}</>;
 }
 
@@ -230,12 +236,13 @@ function History() {
 }
 
 type Gains = { kind: 'escola'; statement: Statement | null; links: { shareUrl: string; driverUrl: string } | null } | { kind: 'empresa'; vans: { vanId: number; driverName: string; plate: string | null; statement: Statement | null; links: { shareUrl: string } | null }[] };
-function Earnings({ org, setOrg }: { org: Org; setOrg: (o: Org) => void }) {
+function Earnings({ org }: { org: Org }) {
+  const conta = useConta(call, '/painel', !org.isDemo), [faz, setFaz] = useState(false);
   const { data, reload } = useLive(() => call<Gains>('/painel/ganhos'), 60_000);
   const { data: due } = useLive(() => call<Due>('/painel/mensalidade'), 60_000);
   const [error, setError] = useState('');
   if (!data) return <><Head title="Carteira" /><div className="skeleton h-72 rounded-[22px]" /></>;
-  const pix = <Pix value={org.pixKey} note={org.pixKey ? undefined : 'Cadastre para receber.'} onSave={async pixKey => { setOrg((await call<{ org: Org }>('/painel/conta', { method: 'PATCH', body: JSON.stringify({ pixKey }) })).org); }} />;
+  const pix = <div><h2 className="mb-3">Conta para receber</h2><CartaoConta c={conta.c} onAbre={() => setFaz(true)} />{faz && conta.c && <CadastroReceber pede={call} base="/painel" c={conta.c} onClose={() => setFaz(false)} onFeito={r => { conta.setC(r); setFaz(false); }} />}</div>;
   if (data.kind === 'escola') {
     const s = data.statement;
     return <><Head title="Carteira" text="A escola ganha por motorista ativo e por família que entrar com o código dela." />
@@ -264,10 +271,10 @@ function SchoolPlace({ org, setOrg }: { org: Org; setOrg: (o: Org) => void }) {
     {msg && <p className="mt-2 text-[14px] font-semibold text-destructive" role="alert">{msg}</p>}</div>;
 }
 function Account({ org, setOrg }: { org: Org; setOrg: (o: Org) => void }) {
-  const [f, setF] = useState({ contactName: org.contactName, phone: fmtPhone(org.phone), city: org.city, pixKey: org.pixKey ?? '', password: '', newPassword: '' });
+  const [f, setF] = useState({ contactName: org.contactName, phone: fmtPhone(org.phone), city: org.city, password: '', newPassword: '' });
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const save = async (e: React.FormEvent) => { e.preventDefault(); setMsg(''); setError(''); try { setOrg((await call<{ org: Org }>('/painel/conta', { method: 'PATCH', body: JSON.stringify({ ...f, newPassword: f.newPassword || undefined }) })).org); setF(v => ({ ...v, password: '', newPassword: '' })); setMsg('Dados salvos.'); } catch (err) { setError(err instanceof HttpError ? err.message : 'Sem conexão. Tente de novo.'); } };
   const row = (k: keyof typeof f, label: string, type = 'text', auto?: string) => <label><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" type={type} autoComplete={auto} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} data-testid={`acc-${k}`} /></label>;
-  return <><Head title="Conta" text={org.email} /><div className="grid items-start gap-4 lg:grid-cols-2"><form className="pn-card grid gap-3" onSubmit={save}>{row('contactName', 'Responsável')}{row('phone', 'Celular', 'tel')}{row('city', 'Cidade')}{row('pixKey', 'Chave Pix para receber')}<details><summary className="cursor-pointer text-[14.5px] font-semibold">Trocar a senha</summary><div className="mt-3 grid gap-3">{row('password', 'Senha atual', 'password', 'current-password')}{row('newPassword', 'Senha nova', 'password', 'new-password')}</div></details>{error && <p className="pn-err" role="alert">{error}</p>}{msg && <p className="text-[14.5px] font-semibold text-primary" role="status">{msg}</p>}<button className="pn-btn" data-testid="acc-save">Salvar</button></form>
+  return <><Head title="Conta" text={org.email} /><div className="grid items-start gap-4 lg:grid-cols-2"><form className="pn-card grid gap-3" onSubmit={save}>{row('contactName', 'Responsável')}{row('phone', 'Celular', 'tel')}{row('city', 'Cidade')}<details><summary className="cursor-pointer text-[14.5px] font-semibold">Trocar a senha</summary><div className="mt-3 grid gap-3">{row('password', 'Senha atual', 'password', 'current-password')}{row('newPassword', 'Senha nova', 'password', 'new-password')}</div></details>{error && <p className="pn-err" role="alert">{error}</p>}{msg && <p className="text-[14.5px] font-semibold text-primary" role="status">{msg}</p>}<button className="pn-btn" data-testid="acc-save">Salvar</button></form>
     {org.kind === 'escola' && <div className="grid gap-4"><SchoolPlace org={org} setOrg={setOrg} /><div className="pn-card"><h2>Código da escola</h2><p className="mt-1.5 text-[14.5px] text-muted-foreground">Os pais digitam no app para conectar o aluno. Só aparece aqui quem os pais conectarem.</p><p className="pn-code mt-3">{org.code}</p></div></div>}</div></>;
 }

@@ -9,7 +9,7 @@ import { ligaGiro } from '@/giro';
 import { ligaRelevo } from '@/relevo';
 
 type Ponto = { lat: number; lng: number; heading?: number | null };
-type Props = { plan: Plan | null; van: Ponto | null; tipo?: Veiculo; rostos: string; foco: { key: string; n: number } | null; /** Quanto do mapa o painel cobre embaixo. */ fundo: number; /** Muda a cada toque em centralizar. */ centro: number; onMexeu: () => void };
+type Props = { plan: Plan | null; van: Ponto | null; tipo?: Veiculo; cor?: string | null; rostos: string; foco: { key: string; n: number } | null; /** Quanto do mapa o painel cobre embaixo. */ fundo: number; /** Muda a cada toque em centralizar. */ centro: number; onMexeu: () => void };
 /** Mapa do Início do motorista: as paradas de hoje em ordem, o tempo até a próxima e a van. Mexer nele abaixa o painel. */
 export default function MapaMotorista(p: Props) { const dark = useDark(); return <Dentro key={dark ? 'e' : 'c'} dark={dark} {...p} />; }
 
@@ -21,14 +21,14 @@ function trechos(c: [number, number][], prox?: { lat: number; lng: number }) {
   return { type: 'FeatureCollection', features: [c.slice(k), c.slice(0, k + 1)].map((x, i) => f(x, i)).filter(x => x.geometry.coordinates.length > 1) };
 }
 
-function Dentro({ plan, van, tipo, rostos, dark, foco, fundo, centro, onMexeu }: Props & { dark: boolean }) {
+function Dentro({ plan, van, tipo, cor, rostos, dark, foco, fundo, centro, onMexeu }: Props & { dark: boolean }) {
   const camadas = useRef<ReturnType<typeof ligaCamadas> | null>(null), relevo = useRef<(() => void) | null>(null), box = useRef<HTMLDivElement>(null), map = useRef<MlMap | null>(null), lib = useRef<typeof import('maplibre-gl') | null>(null);
   const car = useRef<Marker | null>(null), pins = useRef<Marker[]>([]), pronto = useRef(false), vista = useRef(''), solto = useRef(false), base = useRef(-1);
-  const agora = useRef({ plan, van, tipo, rostos, fundo, onMexeu }); agora.current = { plan, van, tipo, rostos, fundo, onMexeu };
+  const agora = useRef({ plan, van, tipo, cor, rostos, fundo, onMexeu }); agora.current = { plan, van, tipo, cor, rostos, fundo, onMexeu };
 
   const pinta = () => {
     const m = map.current, ml = lib.current; if (!m || !ml || !pronto.current) return;
-    const { plan: pl, van: v, tipo, rostos: r, fundo: f } = agora.current, stops = pl?.stops ?? [], coords = (pl?.route?.coords ?? []).map(([y, x]) => [x, y] as [number, number]);
+    const { plan: pl, van: v, tipo, cor, rostos: r, fundo: f } = agora.current, stops = pl?.stops ?? [], coords = (pl?.route?.coords ?? []).map(([y, x]) => [x, y] as [number, number]);
     (m.getSource('rota') as unknown as { setData: (d: unknown) => void })?.setData(trechos(coords, stops[0]));
     (m.getSource('lento') as unknown as { setData: (d: unknown) => void })?.setData({ type: 'FeatureCollection', features: (pl?.trafego?.trechos ?? []).map(t => ({ type: 'Feature', properties: { forte: t.forte ? 1 : 0 }, geometry: { type: 'LineString', coordinates: fatia(pl?.route?.coords ?? [], t.de, t.ate).map(([y, x]) => [x, y]) } })).filter(f => f.geometry.coordinates.length > 1) });
     const chave = `${stops.map(s => `${s.key}${s.lat}${s.lng}`).join()}|${coords.length}|${stops[0]?.seconds ?? ''}`, onde = v ?? pl?.start ?? null;
@@ -38,7 +38,7 @@ function Dentro({ plan, van, tipo, rostos, dark, foco, fundo, centro, onMexeu }:
     }
     if (onde) {
       if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; car.current = new ml.Marker({ element: el }).setLngLat([onde.lng, onde.lat]).addTo(m); }
-      const el = car.current.getElement(); if (el.dataset.r !== r + tipo) { el.dataset.r = r + tipo; el.innerHTML = van3d(tipo) + r; }
+      const el = car.current.getElement(); if (el.dataset.r !== r + tipo + cor) { el.dataset.r = r + tipo + cor; el.innerHTML = van3d(tipo, cor) + r; }
       desliza(car.current, [onde.lng, onde.lat], v?.heading ?? NaN);
     }
     // Enquadra as paradas e a van. Reenquadra quando a rota muda ou a van sai da parte visível.

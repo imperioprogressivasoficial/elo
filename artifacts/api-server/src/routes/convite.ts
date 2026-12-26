@@ -35,7 +35,7 @@ router.get("/convite/:code", async (req, res): Promise<void> => {
   if (!van || (org && !org.active)) { res.status(404).json({ error: "Convite não encontrado" }); return; }
   const [p] = await db.select({ code: partnersTable.code }).from(partnersTable).where(and(eq(partnersTable.vanId, van.id), eq(partnersTable.active, true)));
   res.json({
-    code: van.code, ref: p?.code ?? null, motorista: van.driverName, foto: driverPhotoUrl(van), tipo: van.tipo, modelo: van.model, placa: van.plate, empresa: org?.name ?? null,
+    code: van.code, ref: p?.code ?? null, motorista: van.driverName, foto: driverPhotoUrl(van), tipo: van.tipo, cor: van.cor, modelo: van.model, placa: van.plate, empresa: org?.name ?? null,
     verificado: contaVerificada(van), nota: van.isDemo ? null : await notaPublica(van.id), precos: { primeiro: FIRST_CENTS, mensal: MONTHLY_CENTS },
   });
 });

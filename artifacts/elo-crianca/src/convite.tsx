@@ -11,7 +11,7 @@ import { real } from '@/plano';
 import { SeloConta } from '@/selo';
 import { tocar } from '@/som';
 import { api, esquecerViagens, Face, kidName, type Kid } from '@/trajeto';
-import { fala } from '@/veiculo';
+import { fala, pintado } from '@/veiculo';
 import '@/convite.css';
 
 type Ligado = Record<number, { code: string; driverName: string } | null>;
@@ -52,7 +52,7 @@ export function ConvitePage() {
 
   return <div className="cv" data-testid="convite">
     <header className="cv-topo"><div className="cv-marca"><Logo semLink light /></div>
-      <div className="cv-cena" aria-hidden="true"><span className="cv-rua" /><img className="cv-veic" data-tipo={c.tipo} src={`/avisos/${c.tipo}.webp`} alt="" /></div></header>
+      <div className="cv-cena" aria-hidden="true"><span className="cv-rua" /><img className="cv-veic" data-tipo={c.tipo} src={`/avisos/${pintado(c.tipo, c.cor)}.webp`} alt="" /></div></header>
     <main className="cv-corpo">
       <div className="cv-quem"><span className="cv-rosto">{c.foto ? <img src={c.foto} alt={`Foto de ${c.motorista}`} /> : nome.slice(0, 1)}</span>
         <div className="min-w-0"><b>{c.motorista}</b><small>{[c.empresa, c.modelo || fala(c.tipo).nome].filter(Boolean).join(' · ')}</small></div>{c.placa && <span className="placa">{c.placa}</span>}</div>

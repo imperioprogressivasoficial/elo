@@ -1,12 +1,15 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { and, asc, desc, eq, inArray, like, ne, sql } from "drizzle-orm";
-import { childrenTable, db, embarquesPagosTable, ordersTable, orgsTable, partnerPayoutsTable, partnersTable, routinesTable, usersTable, vansTable } from "@workspace/db";
+import { childrenTable, db, embarquesPagosTable, ordersTable, orgsTable, partnerPayoutsTable, partnersTable, payeesTable, routinesTable, usersTable, vansTable } from "@workspace/db";
 import { BAND_READS, brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
 import { commissionRules } from "../lib/comissao";
+import { pixMascara } from "../lib/documento";
+import { sendPushVan } from "../lib/push";
 import { covers, paidOrders, plusMonths } from "../lib/plano";
 import { DRIVER_FEE_CENTS, LEGACY_CENTS, MONTHLY_CENTS } from "../lib/precos";
 import { clean, isAdmin, type Plan } from "./loja";
+import { contaDoParceiro } from "./recebedor";
 
 /**
  * Indique e Ganhe. Quem indica (motorista, escola ou pai) fica com sharePct% da mensalidade das famílias que entraram pelo
@@ -107,6 +110,9 @@ export async function guardaEmbarques(childIds: number[]) {
 }
 const comPulseira = (ids: number[]) => and(inArray(routinesTable.childId, ids), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), inArray(routinesTable.description, BAND_READS));
 
+/** Comprovante de um mês acertado. */
+const recibo = (x: typeof partnerPayoutsTable.$inferSelect) => ({ em: x.createdAt, pixId: x.pixId, para: x.pixPara, chave: x.pixChave });
+
 /** Extrato do parceiro: só pagamentos que já entraram, nada de previsão. */
 export async function statement(p: Partner, now = new Date()) {
   const current = monthOf(now);
@@ -188,7 +194,7 @@ export async function statement(p: Partner, now = new Date()) {
   const payouts = await db.select().from(partnerPayoutsTable).where(eq(partnerPayoutsTable.partnerId, p.id));
   const paidBy = new Map(payouts.map((x) => [x.month, x]));
   const first = [monthOf(p.createdAt), ...people.map((x) => x.since), ...drivers.map((x) => x.since)].sort()[0];
-  const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number }[] = [];
+  const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number; pago: ReturnType<typeof recibo> | null }[] = [];
   const paga = pagaDesde(p);
   for (let m = current; m >= first; m = addMonths(m, -1)) {
     const all = [...people, ...drivers].flatMap((x) => x.entries.filter((e) => e.month === m));
@@ -198,7 +204,7 @@ export async function statement(p: Partner, now = new Date()) {
     // Com valor ainda nos 30 dias de espera, o mês não fecha: acertar antes perderia essa parte.
     const closed = m < current && !people.some((x) => x.entries.some((e) => e.month === m && e.status === "aguardando"));
     const netCents = earnedCents - feeCents, settledCents = paidBy.get(m)?.cents ?? null;
-    months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents, closed, settledCents, pendingCents: closed ? netCents - (settledCents ?? 0) : 0 });
+    months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents, closed, settledCents, pendingCents: closed ? netCents - (settledCents ?? 0) : 0, pago: paidBy.has(m) ? recibo(paidBy.get(m)!) : null });
   }
   // O que falta acertar nos meses fechados, já com os ajustes (devolução, pagamento que entrou depois). Positivo: o ELO paga
   // (ou vira crédito do pai). Negativo: a mensalidade passou dos ganhos.
@@ -319,8 +325,8 @@ router.post("/driver/:code/parceiro", async (req, res): Promise<void> => {
   const pixKey = clean(req.body?.pixKey, 120);
   if (name.split(" ").filter(Boolean).length < 2) { res.status(400).json({ error: "Informe nome e sobrenome." }); return; }
   if (phone.replace(/\D/g, "").length < 10) { res.status(400).json({ error: "Informe o celular com DDD." }); return; }
-  if (pixKey.length < 5) { res.status(400).json({ error: "Informe a chave Pix para receber." }); return; }
-  const p = await createPartner({ kind: "motorista", name, phone, pixKey, vanId: van.id, company: clean(req.body?.company, 80) || null, referredById: (await schoolPartner(req.body?.escola))?.id });
+  // A chave Pix entra na conta para receber, antes do primeiro pagamento: não segura quem quer começar a convidar.
+  const p = await createPartner({ kind: "motorista", name, phone, pixKey: pixKey || (await db.select({ k: payeesTable.pixKey }).from(payeesTable).where(eq(payeesTable.vanId, van.id)))[0]?.k || null, vanId: van.id, company: clean(req.body?.company, 80) || null, referredById: (await schoolPartner(req.body?.escola))?.id });
   res.status(201).json({ ...(await statement(p)), ...links(req, p) });
 });
 
@@ -330,7 +336,6 @@ export async function parceiroDaEmpresa(van: typeof vansTable.$inferSelect): Pro
   if (!org) return null;
   const [existing] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id));
   if (existing) return existing;
-  if (!org.pixKey) return { error: `Falta a chave Pix de ${org.name}. A empresa cadastra em Conta, no painel dela.` };
   return createPartner({ kind: "motorista", name: van.driverName, company: org.name, phone: van.driverPhone || org.phone, pixKey: org.pixKey, vanId: van.id, referredById: org.referredById });
 }
 
@@ -378,11 +383,14 @@ router.put("/loja/admin/parceiros/:id/acerto", async (req, res): Promise<void> =
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
   const [p] = await db.select().from(partnersTable).where(eq(partnersTable.id, Number(req.params.id)));
   if (!p) { res.status(404).json({ error: "Parceiro não encontrado." }); return; }
-  const month = String(req.body?.month ?? ""), esperado = req.body?.cents;
+  const month = String(req.body?.month ?? ""), esperado = req.body?.cents, pixId = clean(req.body?.pixId, 40).toUpperCase();
+  if (pixId && !/^[A-Z0-9]{8,40}$/.test(pixId)) { res.status(400).json({ error: "Confira o código da transação. Ele tem só letras e números." }); return; }
   if (!/^\d{4}-\d{2}$/.test(month) || month >= monthOf(new Date())) { res.status(400).json({ error: "Só dá para acertar mês já fechado." }); return; }
   if (req.body?.undo === true) {
     await db.delete(partnerPayoutsTable).where(and(eq(partnerPayoutsTable.partnerId, p.id), eq(partnerPayoutsTable.month, month)));
   } else {
+    const { precisa, conta } = await contaDoParceiro(p);
+    let enviado = 0;
     const erro = await db.transaction(async (tx) => {
       // Um acerto por vez: dois toques no botão não registram dois Pix.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`acerto:${p.id}`}))`);
@@ -390,12 +398,20 @@ router.put("/loja/admin/parceiros/:id/acerto", async (req, res): Promise<void> =
       if (!m) return [400, "Mês fora do extrato."] as const;
       if (!m.closed) return [409, "Este mês ainda tem valores nos 30 dias de espera."] as const;
       if ((!m.pendingCents && m.settledCents !== null) || (esperado !== undefined && Number(esperado) !== m.pendingCents)) return [409, "O valor deste mês mudou. Confira de novo antes de pagar."] as const;
+      // Sai dinheiro: só para uma conta conferida.
+      if (m.pendingCents > 0 && precisa && conta?.status !== "aprovado") return [409, conta ? "A conta para receber ainda não foi conferida. Veja em Verificações." : "Esta pessoa ainda não cadastrou a conta para receber."] as const;
+      enviado = m.pendingCents;
+      const prova = m.pendingCents > 0 ? { pixId: pixId || null, pixPara: conta?.nome ?? p.name, pixChave: conta ? pixMascara(conta.pixKey) : p.pixKey ? pixMascara(p.pixKey) : null } : {};
       const escolaPct = p.kind === "motorista" ? (await commissionRules()).escolaMotorista : null;
-      await tx.insert(partnerPayoutsTable).values({ partnerId: p.id, month, cents: m.netCents, note: clean(req.body?.note, 200), escolaPct })
-        .onConflictDoUpdate({ target: [partnerPayoutsTable.partnerId, partnerPayoutsTable.month], set: { cents: m.netCents } });
+      await tx.insert(partnerPayoutsTable).values({ partnerId: p.id, month, cents: m.netCents, note: clean(req.body?.note, 200), escolaPct, ...prova })
+        .onConflictDoUpdate({ target: [partnerPayoutsTable.partnerId, partnerPayoutsTable.month], set: { cents: m.netCents, ...prova } });
       return null;
     });
     if (erro) { res.status(erro[0]).json({ error: erro[1] }); return; }
+    if (enviado > 0 && p.kind === "motorista" && p.vanId) {
+      const [van] = await db.select({ code: vansTable.code, orgId: vansTable.orgId }).from(vansTable).where(eq(vansTable.id, p.vanId));
+      if (van && !van.orgId) sendPushVan(p.vanId, { title: `Pix de R$ ${(enviado / 100).toFixed(2).replace(".", ",")} enviado`, body: "Toque para ver o comprovante.", url: `/motorista/${van.code}/carteira`, tag: `pix-${month}` }).catch(() => undefined);
+    }
   }
   res.json(await statement(p));
 });

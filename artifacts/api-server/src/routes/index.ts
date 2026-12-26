@@ -35,6 +35,7 @@ import cartaoRouter from "./cartao";
 import widgetRouter from "./widget";
 import conviteRouter from "./convite";
 import passosRouter from "./passos";
+import recebedorRouter from "./recebedor";
 
 const router: IRouter = Router();
 
@@ -70,6 +71,7 @@ router.use(vivoRouter);
 router.use(motoristaRouter);
 router.use(identidadeRouter);
 router.use(veiculoRouter);
+router.use(recebedorRouter);
 router.use(trajetosRouter);
 router.use(pontoRouter);
 router.use(cartaoRouter);

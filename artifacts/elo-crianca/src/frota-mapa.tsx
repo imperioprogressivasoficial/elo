@@ -7,7 +7,7 @@ import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { isDark } from '@/trajeto';
 import { useDark } from '@/tema';
 
-export type FleetVan = { id: number; driverName: string; plate: string | null; live: boolean; lat: number | null; lng: number | null; heading?: number | null; onboard: number; tipo?: Veiculo };
+export type FleetVan = { id: number; driverName: string; plate: string | null; live: boolean; lat: number | null; lng: number | null; heading?: number | null; onboard: number; tipo?: Veiculo; cor?: string | null };
 const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 
 /** Todos os veículos em rota no mesmo mapa. O marcador mostra quantas crianças estão a bordo. */
@@ -36,7 +36,7 @@ function Inner({ vans, selected, onSelect }: Props) {
       }
       x.el.classList.add('fl-van');
       x.el.setAttribute('aria-label', `${v.driverName}, ${v.onboard} a bordo`);
-      const html = `<span class="fl-pin ${state.current.selected === v.id ? 'on' : ''}"><b>${v.onboard}</b><span>${esc(v.driverName)}</span></span>${van3d(v.tipo)}`;
+      const html = `<span class="fl-pin ${state.current.selected === v.id ? 'on' : ''}"><b>${v.onboard}</b><span>${esc(v.driverName)}</span></span>${van3d(v.tipo, v.cor)}`;
       if (x.el.dataset.h !== html) { x.el.dataset.h = html; x.el.innerHTML = html; }
       const onde = `${v.lng},${v.lat}`; if (x.el.dataset.p !== onde) { x.el.dataset.p = onde; desliza(x.marker, [v.lng!, v.lat!], v.heading ?? NaN); }
     }

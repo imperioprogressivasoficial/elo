@@ -72,18 +72,8 @@ router.get("/driver/:code/analise", async (req, res): Promise<void> => {
 /** Quem recebe os ganhos desta van: o próprio motorista ou a empresa dona do veículo. */
 router.get("/driver/:code/recebimento", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
-  const [p] = await db.select({ pixKey: partnersTable.pixKey }).from(partnersTable).where(eq(partnersTable.vanId, van.id));
   const [org] = van.orgId ? await db.select({ name: orgsTable.name }).from(orgsTable).where(eq(orgsTable.id, van.orgId)) : [];
-  res.json({ company: org?.name ?? null, pixKey: org ? null : p?.pixKey ?? null });
-});
-router.put("/driver/:code/recebimento", async (req, res): Promise<void> => {
-  const van = (await vanByCode(req.params.code))!;
-  if (van.orgId) { res.status(403).json({ error: "A chave Pix deste veículo é da empresa." }); return; }
-  const pixKey = clean(req.body?.pixKey, 120);
-  if (pixKey.length < 5) { res.status(400).json({ error: "Informe a chave Pix para receber." }); return; }
-  const [p] = await db.update(partnersTable).set({ pixKey }).where(eq(partnersTable.vanId, van.id)).returning({ pixKey: partnersTable.pixKey });
-  if (!p) { res.status(404).json({ error: "Gere o seu código primeiro." }); return; }
-  res.json({ company: null, pixKey: p.pixKey });
+  res.json({ company: org?.name ?? null });
 });
 
 export default router;

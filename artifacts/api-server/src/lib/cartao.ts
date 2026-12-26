@@ -16,7 +16,7 @@ export type Cartao = {
   id: string; viagem: string; para: "pais" | "motorista"; titulo: string; texto: string; selo: string;
   /** Quanto da perna atual já foi, de 0 a 100. */ pct: number; /** Chegada prevista, em segundos. */ chegada: number;
   destino: "casa" | "escola"; nome: string; foto: string | null; url: string; fim?: boolean;
-  /** Paradas que ainda vêm antes. */ antes: number; tipo: Veiculo; motorista: string; fotoMotorista: string | null; placa: string; modelo: string;
+  /** Paradas que ainda vêm antes. */ antes: number; tipo: Veiculo; /** Desenho do veículo na cor cadastrada: /avisos/<pintura>.webp. */ pintura: string; motorista: string; fotoMotorista: string | null; placa: string; modelo: string;
 };
 export type Pessoa = { userId: number } | { vanId: number };
 type Guardado = { cartao: Cartao; inicio: number; perna: string; at: number; enviado: Cartao | null; enviadoEm: number };

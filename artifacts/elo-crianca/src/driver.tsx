@@ -1,3 +1,5 @@
+import { GaragemTela } from '@/garagem';
+import { ReceberTela } from '@/motorista-receber';
 import { BotoesMapa } from '@/giro';
 import { TabBar } from '@/components/tab-bar';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -47,7 +49,7 @@ const DriverWallet = lazy(() => import('@/motorista-abas').then(m => ({ default:
 const MapaMotorista = lazy(() => import('@/motorista-mapa'));
 const TABS = [['', 'Início', House], ['alunos', 'Alunos', UsersRound], ['carteira', 'Carteira', Wallet], ['conta', 'Conta', UserRound]] as const;
 /** Telas que abrem por cima de uma aba, com o botão de voltar. */
-const DENTRO: Record<string, '' | 'conta'> = { convidar: '', ocorrencias: '', seguranca: '', numeros: 'conta', identidade: 'conta', nota: 'conta' };
+const DENTRO: Record<string, '' | 'conta' | 'carteira'> = { convidar: '', ocorrencias: '', seguranca: '', numeros: 'conta', identidade: 'conta', nota: 'conta', garagem: 'conta', receber: 'carteira' };
 
 const readLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 export type BandEvent = { type: 'board' | 'alight'; time: string } | null;
@@ -60,7 +62,7 @@ const beep = (ok: boolean) => { tocar(ok ? 'leitura_ok' : 'leitura_erro'); };
 
 
 
-export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; conta?: { rosto: boolean; veiculo: boolean }; van: Van; sentido?: 'ida' | 'volta'; trajetos?: Trajeto[]; trajeto?: number | null; trajetoDia?: string | null; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
+export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; /** Conta nova que ainda não foi aprovada: prepara tudo, mas não inicia. */ preso?: boolean; conta?: { rosto: boolean; veiculo: boolean }; van: Van; /** Onde o veículo dorme. Só o motorista vê. */ garagem?: { lat: number; lng: number; label: string } | null; sentido?: 'ida' | 'volta'; trajetos?: Trajeto[]; trajeto?: number | null; trajetoDia?: string | null; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
 
 /** A fila de leituras deste veículo: a mesma para o leitor do app e para a página da pulseira (/p/CÓDIGO). */
 type Lida = { code?: string; chip?: string; childId?: number; type?: 'board' | 'alight' };
@@ -228,13 +230,18 @@ export function DriverPage() {
   const abrindo = useRef(false);
   const startTrip = async () => {
     if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
-    if (watch.current !== null || abrindo.current) return; abrindo.current = true; esquece(encerrar);
+    if (watch.current !== null || abrindo.current) return;
+    if (info?.preso) { go(`/motorista/${code}/identidade`); return; }
+    abrindo.current = true; esquece(encerrar);
     if (atual) void escolheTrajeto(atual); else void trocaSentido(sentido);
     await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
     void avisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined).then(() => cadastraAparelho(`/api/driver/${code}/aparelho`, readLocal(`elo.chave.${code}`)));
     gpsDoApp(code, readLocal(`elo.chave.${code}`));
-    let visto = 0, enviando = false, ultimo = { lat: 0, lng: 0 }, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null;
+    let visto = 0, enviando = false, ultimo = { lat: 0, lng: 0 }, ponto: { lat: number; lng: number; heading: number | null; speed: number | null } | null = null, bom = 0;
+    // Sem internet, o caminho fica guardado aqui e vai junto na próxima vez que der certo: os pais veem o trajeto sem buraco.
+    let guardou: [number, number][] = [];
+    const guarda = (lat: number, lng: number) => { const u = guardou.at(-1); if (u && Math.hypot(lat - u[0], lng - u[1]) * 111_320 < 25) return; guardou.push([+lat.toFixed(6), +lng.toFixed(6)]); if (guardou.length > 400) guardou = guardou.filter((_, i) => i % 2 === 0); };
     const manda = async (p: NonNullable<typeof ponto>) => {
       const { lat, lng, heading, speed } = p;
       // Andando, manda a cada segundo. Parado, a cada 5 s basta para os pais seguirem vendo ao vivo.
@@ -242,11 +249,14 @@ export function DriverPage() {
       if (watch.current === null || enviando || Date.now() - last.current < (andou ? 900 : 5000)) return;
       last.current = Date.now(); enviando = true; ultimo = { lat, lng };
       try {
-        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat, lng, heading, speed }), signal: AbortSignal.timeout?.(7000) });
+        await api(`/driver/${code}/location`, { method: 'POST', body: JSON.stringify({ lat, lng, heading, speed, ...(guardou.length && { guardados: guardou }) }), signal: AbortSignal.timeout?.(7000) }); guardou = [];
         setStatus(`Pais acompanhando · ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
-      } catch { setStatus('Sem conexão. Tentando de novo…'); } finally { enviando = false; }
+      } catch (e) { if ((e as { motivo?: string }).motivo === 'verificacao') { stopGps(); show({ kind: 'error', message: (e as Error).message }); return; } guarda(lat, lng); setStatus('Sem internet. O caminho está sendo guardado'); } finally { enviando = false; }
     };
-    const envia = ({ coords: c }: GeolocationPosition) => { visto = Date.now(); ponto = { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }; setFix(ponto); void manda(ponto); };
+    const envia = ({ coords: c }: GeolocationPosition) => {
+      // Leitura ruim (torre de celular, prédio alto) logo depois de uma boa joga a van para outra rua: fica a boa.
+      const ruim = c.accuracy > 80; if (ruim && ponto && Date.now() - bom < 15_000) return; if (!ruim) bom = Date.now();
+      visto = Date.now(); ponto = { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }; setFix(ponto); void manda(ponto); };
     // Só para quando o motorista nega a localização. Demora ou falta de sinal (garagem, túnel, van parada) não encerra o trajeto.
     const falha = (e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) { stopGps(); setStatus('Permita o acesso à localização para iniciar'); } else if (ponto && Date.now() - visto < 120_000) void manda({ ...ponto, speed: 0 }); else setStatus('Procurando sinal de GPS…'); };
     const gps = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
@@ -353,13 +363,15 @@ export function DriverPage() {
     {tab === 'carteira' && <Suspense fallback={<div className="dv-col larga"><div className="skeleton h-[50dvh] rounded-[28px]" /></div>}><DriverWallet code={code} driverName={info.van.driverName} oculto={oculto} onOculto={trocaOculto} equipe={equipe} /></Suspense>}
     {tab === 'identidade' && <div className="dv-col"><ContaVerificada code={code} foto={photoSrc(info.van.driverPhotoUrl)} onMudou={() => void load()} /></div>}
     {tab === 'nota' && <MinhaNota code={code} />}
+    {tab === 'garagem' && <GaragemTela code={code} tipo={info.van.tipo} garagem={info.garagem ?? null} empresa={!!info.company} trajetos={trajetos} kids={kids} onMudou={() => { setPlan(null); void load(); }} onEditar={() => setMontando(trajetos.length ? 'lista' : 'novo')} />}
+    {tab === 'receber' && <ReceberTela code={code} />}
     {tab === 'numeros' && <div className="pn dr-wide !min-h-0"><Suspense fallback={<div className="skeleton h-[50dvh] rounded-[22px]" />}><DriverSummary code={code} /></Suspense></div>}
     {tab === 'conta' && <ContaTela code={code} info={info} equipe={equipe} onChanged={() => void load()} onSair={() => void sair()} />}
     {tab === 'seguranca' && <SegurancaTela base={base} tipo={info.van.tipo} kids={kids} sharing={sharing} equipe={equipe} badge={info.badge} onConferir={confere} onFicha={setDocsOf} />}
     {tab === 'ocorrencias' && <div className="dv-col"><Titulo t="Ocorrências" s="O que aconteceu no caminho, com hora e local." />{kids.length > 0 && <AcheiBotao onClick={() => setAchei(true)} test="achei-ocorrencias" />}<Guardados code={code} {...guardados} /><PedidosObjetos code={code} onAchou={guardados.recarrega} /><DriverLog code={code} kids={kids} onObjeto={() => setAchei(true)} /></div>}
 
     {!tab && <>
-      <Painel botao={<><BotoesMapa mapa="motorista" className="dv-giro" /><BotaoCamadas className="dv-mira dv-cam" transito={!!plan?.trafego} /></>} verMapa={foco?.n ?? 0} mapa={o => <Suspense fallback={null}><MapaMotorista {...o} foco={foco} plan={plan} van={van} tipo={info?.van.tipo} rostos={rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })))} /></Suspense>}
+      <Painel botao={<><BotoesMapa mapa="motorista" className="dv-giro" /><BotaoCamadas className="dv-mira dv-cam" transito={!!plan?.trafego} /></>} verMapa={foco?.n ?? 0} mapa={o => <Suspense fallback={null}><MapaMotorista {...o} foco={foco} plan={plan} van={van} tipo={info?.van.tipo} cor={info?.van.cor} rostos={rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })))} /></Suspense>}
         topo={<div className="dv-cima"><Link href={full ? `${base}/conta` : `${base}/alunos`} className="dv-eu" data-testid="dv-eu">{driverPhoto ? <img src={driverPhoto} alt="" /> : <span>{nome.slice(0, 1)}</span>}<div><b><small>{oi}</small>{nome}</b></div></Link><Link href={`${base}/convidar`} className="dv-pres mapa" aria-label="Convidar famílias" data-testid="abrir-convite"><Gift size={20} /></Link></div>}
         resumo={<><div className="min-w-0 flex-1"><b>{prox ? prox.label : !kids.length ? 'Conecte a primeira criança' : comTrajeto ? 'Sem paradas agora' : 'Escolha o trajeto'}</b><small>{prox ? [prox.seconds && mins(prox.seconds), plan?.trafego && plan.trafego.atraso >= 60 ? `trânsito +${mins(plan.trafego.atraso)}` : acao].filter(Boolean).join(' · ') : sharing ? status : 'Puxe para cima e veja o painel'}</small></div>
           {!!prox && (sharing || helper ? <button onClick={openRoute} data-testid="mini-rota"><Route size={19} />Rota</button> : <button onClick={startTrip} data-testid="mini-iniciar"><Navigation size={19} />Iniciar</button>)}</>}>
@@ -414,7 +426,7 @@ export function DriverPage() {
             </>}
           </div>
         </div>}
-        {nav && <Suspense fallback={null}><RotaPage key={atual?.id ?? 'todos'} trajeto={atual ? { id: atual.id, texto: `${sentido === 'ida' ? 'Ida' : 'Volta'} das ${atual.hora}` } : null} badge={info.badge} code={code} tipo={info.van.tipo} way={sentido} onWay={trocaSentido} fix={fix} kids={turma} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async (id, type) => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid, type); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); abreLeitor(); }} /></Suspense>}
+        {nav && <Suspense fallback={null}><RotaPage key={atual?.id ?? 'todos'} trajeto={atual ? { id: atual.id, texto: `${sentido === 'ida' ? 'Ida' : 'Volta'} das ${atual.hora}` } : null} badge={info.badge} code={code} tipo={info.van.tipo} cor={info.van.cor} way={sentido} onWay={trocaSentido} fix={fix} kids={turma} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async (id, type) => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid, type); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); abreLeitor(); }} /></Suspense>}
         {docsOf && <KidSheet kid={docsOf} onClose={() => setDocsOf(null)} />}
   </div>;
 }

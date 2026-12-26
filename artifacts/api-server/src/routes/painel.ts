@@ -1,5 +1,5 @@
 import { veiculoMudou } from "../lib/conta";
-import { veiculoDe } from "../lib/veiculo";
+import { CORES, veiculoDe } from "../lib/veiculo";
 import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
@@ -11,6 +11,7 @@ import { createOrgSession, dayBoard, destroyOrgSession, orgScope, orgSessionIdOf
 import { allowed, cheio, ipOf } from "./achados";
 import { cortaAvisos } from "../lib/acessos";
 import { addNotification, BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, parseBandCode, sendDocument, umaPorVez, vanByCode } from "./elo";
+import { garagemDe, guardaGaragem, pontoNoMapa } from "./rota";
 import { registraPorta } from "../lib/porta";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
@@ -79,7 +80,6 @@ router.patch("/painel/conta", async (req, res): Promise<void> => {
   if (b.contactName !== undefined) set.contactName = clean(b.contactName, 80) || org.contactName;
   if (b.phone !== undefined) { const phone = digits(b.phone); if (phone.length < 10) { res.status(400).json({ error: "Informe o celular com DDD." }); return; } set.phone = phone; }
   if (b.city !== undefined) set.city = clean(b.city, 80);
-  if (b.pixKey !== undefined) set.pixKey = clean(b.pixKey, 120) || null;
   if (b.place !== undefined) {
     const p = b.place;
     if (p !== null && (typeof p?.lat !== "number" || typeof p?.lng !== "number" || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180)) { res.status(400).json({ error: "Escolha o endereço na lista." }); return; }
@@ -92,19 +92,13 @@ router.patch("/painel/conta", async (req, res): Promise<void> => {
   }
   const [updated] = Object.keys(set).length ? await db.update(orgsTable).set(set).where(eq(orgsTable.id, org.id)).returning() : [org];
   if (set.passwordHash) await db.delete(orgSessionsTable).where(and(eq(orgSessionsTable.orgId, org.id), ne(orgSessionsTable.id, orgSessionIdOf(req))));
-  if (set.pixKey !== undefined) {
-    if (org.partnerId) await db.update(partnersTable).set({ pixKey: set.pixKey }).where(eq(partnersTable.id, org.partnerId));
-    if (org.kind === "empresa") {
-      const vans = await db.select({ id: vansTable.id }).from(vansTable).where(eq(vansTable.orgId, org.id));
-      if (vans.length) await db.update(partnersTable).set({ pixKey: set.pixKey }).where(inArray(partnersTable.vanId, vans.map((v) => v.id)));
-    }
-  }
   res.json({ org: publicOrg(updated) });
 });
 
 router.get("/painel/endereco", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;
   if (!allowed(`painel-geo:${org.id}`, 60, 60 * 60_000)) { res.status(429).json({ error: "Muitas buscas seguidas. Aguarde alguns minutos." }); return; }
+  if (req.query.lat !== undefined) { await pontoNoMapa(req, res); return; }
   await geocode(req, res);
 });
 
@@ -113,7 +107,7 @@ router.get("/painel/endereco", async (req, res): Promise<void> => {
 /** Escola e empresa: as vans andando no mapa em tempo real. */
 router.get("/painel/vivo", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;
-  await abreVivo(req, res, async () => (await orgScope(org)).vans.map((v) => v.id));
+  await abreVivo(req, res, async () => (await orgScope(org)).vans.map((v) => v.id), undefined, org.kind === "empresa");
 });
 
 router.get("/painel/resumo", async (req, res): Promise<void> => {
@@ -202,7 +196,7 @@ function readVan(b: Record<string, unknown>) {
   const driverName = clean(b.driverName, 80), driverPhone = digits(b.driverPhone);
   if (driverName.length < 3) return { error: "Informe o nome do motorista." };
   if (driverPhone && driverPhone.length < 10) return { error: "Informe o celular do motorista com DDD." };
-  return { values: { driverName, driverPhone: driverPhone || null, plate: clean(b.plate, 10).toUpperCase() || null, model: clean(b.model, 60) || null, ...(veiculoDe(b.tipo) && { tipo: veiculoDe(b.tipo) }) } };
+  return { values: { driverName, driverPhone: driverPhone || null, plate: clean(b.plate, 10).toUpperCase() || null, model: clean(b.model, 60) || null, ...(CORES.includes(String(b.cor)) && { cor: String(b.cor) }), ...(veiculoDe(b.tipo) && { tipo: veiculoDe(b.tipo) }) } };
 }
 
 router.post("/painel/vans", async (req, res): Promise<void> => {
@@ -235,6 +229,20 @@ router.patch("/painel/vans/:id", async (req, res): Promise<void> => {
   if (error || !values) { res.status(400).json({ error }); return; }
   await db.update(vansTable).set({ ...values, ...(values.driverName !== van.driverName ? { verifiedAt: null } : {}), ...(await veiculoMudou(van, values)) }).where(eq(vansTable.id, van.id));
   res.json({ ok: true });
+});
+
+/** Garagem de um veículo da empresa. */
+router.get("/painel/vans/:id/garagem", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  const van = org.kind === "empresa" ? await ownVan(org, req.params.id) : undefined; if (!van) { res.status(404).json({ error: "Veículo não encontrado" }); return; }
+  res.json({ garagem: garagemDe(van) });
+});
+router.put("/painel/vans/:id/garagem", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  const van = org.kind === "empresa" ? await ownVan(org, req.params.id) : undefined; if (!van) { res.status(404).json({ error: "Veículo não encontrado" }); return; }
+  if (org.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
+  const v = await guardaGaragem(van, req.body?.lugar); if (!v) { res.status(400).json({ error: "Escolha o endereço na lista." }); return; }
+  res.json({ garagem: garagemDe(v) });
 });
 
 /** Link e QR Code para o motorista entrar no celular dele. `nova: true` troca a chave (celular perdido ou motorista que saiu). */

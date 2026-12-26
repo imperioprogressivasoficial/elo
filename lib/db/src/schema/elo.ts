@@ -171,11 +171,19 @@ export const vansTable = pgTable("elo_vans", {
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   /** Veículo conferido pelo ELO (placa, foto e documento). Some se a placa, o modelo ou o tipo mudarem. */
   veiculoVerificadoEm: timestamp("veiculo_verificado_em", { withTimezone: true }),
+  /** Primeira vez em que rosto e veículo ficaram aprovados: daí em diante ele pode rodar, mesmo quando troca de veículo e espera outra conferência. */
+  liberadoEm: timestamp("liberado_em", { withTimezone: true }),
   /** Foto do veículo conferida: é a que a família e a escola veem. */
   veiculoFoto: text("veiculo_foto"),
   cor: text("cor"),
   ano: integer("ano"),
   lugares: integer("lugares"),
+  /** Onde o veículo dorme. Costuma ser a casa do motorista: as famílias e a escola nunca recebem este endereço, só se ele já saiu. */
+  garagemLat: doublePrecision("garagem_lat"),
+  garagemLng: doublePrecision("garagem_lng"),
+  garagemLabel: text("garagem_label"),
+  /** Hora em que saiu da garagem neste trajeto (ou em que começou, sem garagem). Vazio com o trajeto ligado: ainda não saiu. */
+  saiuEm: timestamp("saiu_em", { withTimezone: true }),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode), uniqueIndex("elo_vans_login_email").on(t.loginEmail)]);
@@ -636,8 +644,42 @@ export const partnerPayoutsTable = pgTable("elo_partner_payouts", {
   note: text("note").notNull().default(""),
   /** Parte da escola sobre esta mensalidade no dia do acerto: mudar a regra depois não mexe no que já foi pago. */
   escolaPct: integer("escola_pct"),
+  /** Comprovante: código da transação Pix e para quem foi, como estava no dia. A chave fica mascarada. */
+  pixId: text("pix_id"),
+  pixPara: text("pix_para"),
+  pixChave: text("pix_chave"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_partner_payouts_month").on(t.partnerId, t.month)]);
+
+/**
+ * Conta para receber do motorista (vanId), da escola ou da empresa (orgId): pessoa física ou CNPJ, endereço e chave Pix no mesmo
+ * nome. Uma pessoa do ELO confere antes do primeiro Pix. Mudou o documento ou a chave, confere de novo.
+ */
+export const payeesTable = pgTable("elo_payees", {
+  id: serial("id").primaryKey(),
+  vanId: integer("van_id").unique().references(() => vansTable.id, { onDelete: "cascade" }),
+  orgId: integer("org_id").unique().references(() => orgsTable.id, { onDelete: "cascade" }),
+  tipo: text("tipo").$type<"pf" | "pj">().notNull(),
+  doc: text("doc").notNull(),
+  /** Nome completo ou razão social. */
+  nome: text("nome").notNull(),
+  fantasia: text("fantasia"),
+  cep: text("cep").notNull(),
+  rua: text("rua").notNull(),
+  numero: text("numero").notNull(),
+  complemento: text("complemento").notNull().default(""),
+  bairro: text("bairro").notNull(),
+  cidade: text("cidade").notNull(),
+  uf: text("uf").notNull(),
+  pixTipo: text("pix_tipo").$type<"doc" | "celular" | "email" | "aleatoria">().notNull(),
+  pixKey: text("pix_key").notNull(),
+  /** O que o cadastro público do CNPJ dizia no dia do envio, para quem confere. */
+  receita: jsonb("receita").$type<{ situacao: string; nome: string; socios: string[] } | null>(),
+  status: text("status").notNull().default("analise"),
+  reason: text("reason"),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});
 
 /**
  * Dias em que uma pulseira paga embarcou em cada veículo, guardados quando o perfil da criança é apagado. Sem nome nem foto:

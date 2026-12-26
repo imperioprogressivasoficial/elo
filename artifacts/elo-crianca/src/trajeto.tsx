@@ -7,6 +7,8 @@ import { IconBand, ReadIcon, readSentence } from '@/components/icons';
 import { useDark } from '@/tema';
 import { useAtiva } from '@/ativa';
 import { BuscaEndereco } from '@/endereco';
+import { FaltaLiberar, useLiberacao } from '@/libera';
+import { Protecao } from '@/protecao';
 import { useVoltar } from '@/casca';
 import { LinhaRota, NotaParadas, rotaNoMapa, useRota, type Parada } from '@/rota-pai';
 import { FamilyMap, FamilyRows, useFamilyLive } from '@/familia-mapa';
@@ -21,9 +23,9 @@ import { Badge, Button, Card, Field, Logo } from '@/components/elo-ui';
 import { leCodigo } from '@/convite-dados';
 import { SeloConta } from '@/selo';
 import { FichaMotorista, NotaMedia, PedeNota, type NotaPublica } from '@/nota';
-import { QuemLeva, type Veiculo } from '@/veiculo';
+import { fala, QuemLeva, type Veiculo } from '@/veiculo';
 
-export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; plate?: string | null; model?: string | null; verified?: boolean; cracha?: string | null; nota?: NotaPublica; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
+export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; cor?: string | null; /** Trajeto ligado, ainda na garagem. */ naGaragem?: boolean; saiuEm?: string | null; /** Rua do último sinal, quando a internet do motorista caiu. */ ultimaRua?: string | null; plate?: string | null; model?: string | null; verified?: boolean; cracha?: string | null; nota?: NotaPublica; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
 export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string };
 export type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
 export type Place = { lat: number; lng: number; label: string };
@@ -50,7 +52,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const key = van ? driverKey(van) : null;
   const response = await fetch(`/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json', ...(key ? { 'x-driver-key': key } : {}) }, ...init }).catch(() => { throw new TypeError('Sem internet. Tente de novo.'); });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error((data as { error?: string }).error || SEM_TEXTO), { status: response.status, motivo: (data as { motivo?: string }).motivo });
+  if (!response.ok) throw Object.assign(new Error((data as { error?: string }).error || SEM_TEXTO), { status: response.status, motivo: (data as { motivo?: string }).motivo, campo: (data as { campo?: string }).campo });
   return data as T;
 }
 
@@ -118,12 +120,13 @@ export function useNow(step = 1000) {
   return now;
 }
 
+const brHora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }).format(new Date(iso));
 export function tripStatus(van: Van | null | undefined, events: Routine[], kid: Kid | undefined, now: number) {
   const name = kidName(kid);
-  const live = van?.locationAt ? now - new Date(van.locationAt).getTime() < 60_000 : false;
+  const sinal = van?.locationAt ? new Date(van.locationAt).getTime() : 0, live = !!sinal && !van?.naGaragem && now - sinal < 60_000, v = fala(van?.tipo);
   const last = events[0];
   const onboard = !!last?.title.startsWith('Embarcou');
-  const headline = last ? (onboard ? `${name} está a bordo` : `${readSentence(name, last.title)} às ${last.time}`) : live ? 'O transporte está a caminho' : van?.locationAt ? 'Sem sinal do transporte agora' : 'O transporte ainda não saiu';
+  const headline = last ? (onboard ? `${name} está a bordo` : `${readSentence(name, last.title)} às ${last.time}`) : van?.naGaragem ? `${v.O} ainda está na garagem` : live ? `${v.O} está a caminho` : sinal ? `Sem sinal ${v.do} desde ${brHora(van!.locationAt!)}` : `${v.O} ainda não saiu`;
   const kmh = van?.speed != null && van.speed > 0.5 ? Math.round(van.speed * 3.6) : 0;
   return { live, onboard, headline, kmh, last };
 }
@@ -365,7 +368,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
       if (agora && (!coords.length || meters(coords[coords.length - 1], agora) > 4)) coords.push(agora);
       if (!coords.length) { if (first) { view(0); first = false; } else if (follow) view(1200); return; }
       const end = coords[coords.length - 1];
-      const face = `${van3d(van?.tipo)}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
+      const face = `${van3d(van?.tipo, van?.cor)}${next?.pickup ? '' : rostos3d([{ name: kidName(kid), src: photoSrc(kid?.photoUrl) }])}`;
       if (face !== html) { node.innerHTML = face; html = face; if (!Number.isFinite(graus)) graus = rumoFinal(coords) ?? van?.heading ?? 90; viraJa(); }
       falta.textContent = next?.perto ? (next.perto < 1000 ? `${Math.max(10, Math.round(next.perto / 10) * 10)} m` : kmText(next.perto)) : ''; if (falta.parentNode !== node) node.appendChild(falta);
       if (!added) { draw(coords); marker.setLngLat(end).addTo(map); added = true; cur = end; view(0); first = false; return; }
@@ -550,7 +553,8 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const controls = useRef<{ recenter: () => void } | null>(null);
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
-  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} /></span></QuemLeva>;
+  const { l: libera } = useLiberacao(!!childId), preso = !!libera?.criancas.find(c => c.id === childId)?.falta;
+  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} cor={van.cor} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} /></span></QuemLeva>;
   // A última viagem de hoje já terminou: a família pode dar a nota.
   const desceu = events.findIndex(e => e.title.startsWith('Desembarcou')), subiu = desceu === 0 ? events.find((e, i) => i > 0 && e.title.startsWith('Embarcou')) : undefined;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
@@ -576,17 +580,19 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
         {childId !== null && <div className="rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Casa e escola</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
       </div>}
 
-      {van && <>
+      {van && preso && <div className="space-y-3 pb-1">{quem}<FaltaLiberar l={libera} /></div>}
+      {van && !preso && <>
         <div className="flex items-center gap-3.5">
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{kmh ? `${kmh} km/h` : 'parado agora'}</span></> : <span className="truncate">{van.locationAt ? `Visto há ${ago(van.locationAt, now)}` : 'Aguardando o trajeto'}</span>}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{[kmh ? `${kmh} km/h` : 'parado agora', !onboard && van.saiuEm && `saiu às ${brHora(van.saiuEm)}`].filter(Boolean).join(' · ')}</span></> : <span className="truncate">{van.naGaragem ? 'O motorista já iniciou. Você recebe um aviso quando sair' : van.locationAt ? van.ultimaRua ? `Último lugar: ${van.ultimaRua}` : `Visto há ${ago(van.locationAt, now)}` : rota?.previsto ? `Deve passar às ${rota.previsto.passa}` : 'Aguardando o trajeto'}</span>}</p>
           </div>
         </div>
         {/* Antes de a criança subir, a placa e o motorista vêm primeiro. Depois, o caminho. */}{!onboard && subiu && <PedeNota key={subiu.id} viagem={subiu.id} nome={name} motorista={van.driverName} />}{!onboard && quem}
         {!absent && rota?.stops.length ? <LinhaRota rota={rota} kid={kid} tipo={van.tipo} /> : !absent && <DriverRoute van={van} events={events} places={places} route={route} live={live} kmh={kmh} now={now} />}
         {onboard && quem}
+        {!absent && <Protecao van={van} kid={kid} rota={rota} live={live} subiu={events.find(e => e.title.startsWith('Embarcou'))?.time ?? null} />}
         <div className="mt-3 flex items-center gap-2 overflow-x-auto text-[13.5px] font-semibold [scrollbar-width:none]">
           {childId !== null && !onboard && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
         </div>

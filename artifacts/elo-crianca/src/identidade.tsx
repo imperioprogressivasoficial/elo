@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BadgeCheck, Camera, Check, Clock3, RotateCcw, ScanFace, TriangleAlert } from 'lucide-react';
 import { Obj, type Objeto } from '@/objetos';
+import { ate } from '@/libera';
 import { tocar } from '@/som';
 import { api } from '@/trajeto';
 import '@/esquecido.css';
@@ -9,7 +10,7 @@ import '@/identidade.css';
 
 const RostoVivo = lazy(() => import('@/rosto-vivo').then(m => ({ default: m.RostoVivo })));
 
-export type Estado = { status: 'nova' | 'analise' | 'aprovado' | 'recusado'; desde: string | null; motivo: string | null; enviadoEm: string | null; nome: string };
+export type Estado = { status: 'nova' | 'analise' | 'aprovado' | 'recusado'; desde: string | null; motivo: string | null; enviadoEm: string | null; prazo?: string | null; nome: string };
 const DOCS = ['CNH', 'RG', 'CIN', 'Passaporte'], DIA = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bahia' });
 
 async function menor(file: Blob) {
@@ -30,7 +31,7 @@ export function Identidade() {
   useEffect(() => { void carrega(); }, [carrega]);
   if (!e) return erro ? <p className="es-e" role="alert">{erro}</p> : <div className="skeleton h-72 rounded-[28px]" />;
   const linha = (nome: Objeto, t: string, s: string) => <li><span><Obj nome={nome} /></span><div><b>{t}</b><p>{s}</p></div></li>;
-  const topo = e.status === 'aprovado' ? { Icon: BadgeCheck, t: 'Identidade verificada', s: `Conferida em ${DIA.format(new Date(e.desde!))}.` } : e.status === 'analise' ? { Icon: Clock3, t: 'Em análise', s: 'Recebemos suas fotos. Uma pessoa do ELO vai conferir e o resultado aparece aqui.' }
+  const topo = e.status === 'aprovado' ? { Icon: BadgeCheck, t: 'Identidade verificada', s: `Conferida em ${DIA.format(new Date(e.desde!))}.` } : e.status === 'analise' ? { Icon: Clock3, t: 'Em análise', s: `Recebemos suas fotos. ${ate(e.prazo)}. Avisamos no celular.` }
     : e.status === 'recusado' ? { Icon: TriangleAlert, t: 'Envie de novo', s: e.motivo ?? '' } : { Icon: BadgeCheck, t: 'Verifique sua identidade', s: 'O motorista e a escola sabem com quem estão falando.' };
   return <div className="id" data-testid="identidade" data-status={e.status}>
     <section className={`id-topo ${e.status}`}><topo.Icon size={46} strokeWidth={1.9} aria-hidden="true" /><h1>{topo.t}</h1><p>{topo.s}</p></section>

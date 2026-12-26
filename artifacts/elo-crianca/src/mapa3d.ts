@@ -1,8 +1,8 @@
 import '@/mapa3d.css';
-import type { Veiculo } from '@/veiculo';
+import { pintado, type Veiculo } from '@/veiculo';
 
 /** Van, casa e escola em 3D nos mapas. Van, carro e ônibus têm 36 fotos cada, uma a cada 10 graus. */
-export const van3d = (tipo?: Veiculo | null) => `<i class="m3-van ${tipo ?? 'van'}"></i>`;
+export const van3d = (tipo?: Veiculo | null, cor?: string | null) => { const p = pintado(tipo, cor); return `<i class="m3-van ${tipo ?? 'van'}"${p.includes('-') ? ` style="background-image:url(/mapa/${p}.webp)"` : ''}></i>`; };
 const DESENHO = {
   home: '<path d="M3 10.6 12 3l9 7.6"/><path d="M5.4 9v10.6A1.4 1.4 0 0 0 6.8 21h10.4a1.4 1.4 0 0 0 1.4-1.4V9"/><path d="M9.8 21v-6.2h4.4V21"/>',
   school: '<path d="M12 4 1.8 9.2 12 14.4l10.2-5.2z"/><path d="M6 11.6v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22.2 9.2v6"/>',
