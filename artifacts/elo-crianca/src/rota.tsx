@@ -69,7 +69,7 @@ function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
 
 let pulados: { code: string; way: string; t: number; ids: number[] } = { code: '', way: '', t: 0, ids: [] };
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
-export default function RotaPage({ code, tipo, trajeto = null, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose } : { code: string; tipo?: Veiculo; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number) => Promise<void>; onScan: () => void; onClose: () => void }) {
+export default function RotaPage({ code, tipo, trajeto = null, badge, way, onWay, fix, kids, scanning, onManual, onScan, onClose } : { code: string; tipo?: Veiculo; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number, type: 'board' | 'alight') => Promise<void>; onScan: () => void; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState(''), [falhas, setFalhas] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -224,7 +224,7 @@ export default function RotaPage({ code, tipo, trajeto = null, badge, way, onWay
   const flip = () => setMuted(v => { try { localStorage.setItem('elo.voz', v ? '1' : '0'); } catch { /* modo privado */ } if (!v && 'speechSynthesis' in window) speechSynthesis.cancel(); return !v; });
 
   const kidOf = (id: number) => kids.find(k => k.id === id);
-  const manual = async (id: number) => { setBusy(true); await onManual(id); setBusy(false); };
+  const manual = async (id: number, type: 'board' | 'alight') => { setBusy(true); await onManual(id, type); setBusy(false); };
   const noShow = () => { if (target) { setFirst(undefined); setSkipped(v => [...v, ...target.kids.filter(k => k.action === 'board').map(k => k.id)]); } };
   const direction = way;
 
@@ -255,7 +255,7 @@ export default function RotaPage({ code, tipo, trajeto = null, badge, way, onWay
         </div>
         {target.gate && <div className={`rt-gate ${target.gate.status}`} data-testid="rota-gate"><Building2 size={19} /><span className="min-w-0 flex-1"><b>{target.gate.name}</b><small>{target.gate.status === 'liberado' ? `Entrada liberada${target.gate.byName ? ` por ${target.gate.byName}` : ''}` : target.gate.status === 'negado' ? 'A portaria não liberou. Fale com a família.' : target.gate.status === 'chegando' ? 'A portaria já foi avisada' : 'A portaria é avisada quando você chegar perto'}</small></span>{badge && <a href={`/cracha/${badge}`} target="_blank" rel="noreferrer">Crachá</a>}</div>}
         {target.spot && target.spot !== 'casa' && <p className="rt-spot">{target.spot}</p>}
-        {target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{k.unit && <small>{k.unit}</small>}{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy} onClick={() => manual(k.id)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
+        {target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{k.unit && <small>{k.unit}</small>}{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy} onClick={() => manual(k.id, k.action)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
           : <p className="mt-3 text-[14.5px] text-muted-foreground">{target.kids.length} crianças para {target.kids[0].action === 'board' ? 'embarcar' : 'desembarcar'} aqui. Aproxime cada pulseira.</p>}
         <div className="mt-3 flex gap-2">
           <button className="rt-main" onClick={onScan} data-testid="rota-scan"><QrCode size={20} />Ler pulseira</button>

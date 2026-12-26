@@ -55,11 +55,12 @@ async function notifyUser(userId: number, title: string, message: string) {
 export async function caregiverGuard(req: Request, res: Response, next: NextFunction): Promise<void> {
   // As rotas aceitam maiúsculas e barra no fim; a conferência também.
   const path = req.path.toLowerCase().replace(/\/+$/, "");
+  // Qualquer jeito de escrever o número da criança (até codificado) cai aqui.
   const blocked = /^\/(shares|access-admin)(\/|$)/.test(path)
-    || /^\/children\/\d+\/documents/.test(path)
-    || ((req.method === "DELETE" || req.method === "PATCH") && /^\/children\/\d+$/.test(path))
+    || /^\/children\/[^/]+\/documents/.test(path)
+    || ((req.method === "DELETE" || req.method === "PATCH") && /^\/children\/[^/]+$/.test(path))
     || (req.method !== "GET" && /^\/family\/members/.test(path))
-    || (req.method !== "GET" && /^\/children\/\d+\/(band|van|places|faltas|ficha|escola|embarque|portaria|perdido)/.test(path));
+    || (req.method !== "GET" && /^\/children\/[^/]+\/(band|van|places|faltas|ficha|escola|embarque|portaria|perdido)/.test(path));
   if (!blocked) { next(); return; }
   const userId = await getSessionUserId(req);
   const user = userId ? await getUser(userId) : null;

@@ -11,7 +11,8 @@ import { KidSheet, type Ficha } from '@/ficha';
 import { nfcSupported, useNfc } from '@/nfc';
 import { registerExit, SCHOOL_KEY } from '@/escola';
 import { PublicBand } from '@/achados';
-import { guarda, lembra } from '@/cofre';
+import { esquece, guarda, lembra } from '@/cofre';
+import { comPrazo, criaFila } from '@/fila';
 import { cadastraAparelho, esqueceAparelho, gpsDoApp, ouveApp } from '@/app-loja';
 import { avisosDoMotorista, semAvisosDoMotorista } from '@/avisos';
 import { AbsentBanner, absentNow, useAbsenceChanges, type Absent } from '@/faltas';
@@ -61,6 +62,18 @@ const beep = (ok: boolean) => { tocar(ok ? 'leitura_ok' : 'leitura_erro'); };
 
 export type DriverInfo = { loginEmail?: string | null; plate?: string | null; model?: string | null; company?: boolean; conta?: { rosto: boolean; veiculo: boolean }; van: Van; sentido?: 'ida' | 'volta'; trajetos?: Trajeto[]; trajeto?: number | null; trajetoDia?: string | null; trusted?: boolean; role?: 'driver' | 'helper' | null; name?: string; badge?: string; isDemo?: boolean; children: DriverKid[] };
 
+/** A fila de leituras deste veículo: a mesma para o leitor do app e para a página da pulseira (/p/CÓDIGO). */
+type Lida = { code?: string; chip?: string; childId?: number; type?: 'board' | 'alight' };
+const filas = new Map<string, ReturnType<typeof novaFila>>();
+const semAcesso = (e: unknown) => { const { status, motivo } = e as { status?: number; motivo?: string }; return status === 401 || (status === 403 && motivo !== 'outra-van'); };
+const novaFila = (code: string) => criaFila<Lida, ScanResult | { time: string }>(`elo.fila.${code}`, () => ({
+  // `agora`: o servidor calcula há quanto tempo foi a leitura, mesmo com o relógio do celular errado.
+  manda: (item, signal) => api(`/driver/${code}/${item.childId ? 'events' : 'scan'}`, { method: 'POST', body: JSON.stringify({ ...item, agora: new Date().toISOString() }), signal }),
+  fica: e => semResposta(e) || semAcesso(e), acesso: semAcesso,
+}));
+const filaDaVan = (code: string) => { const c = code.toUpperCase(); let f = filas.get(c); if (!f) filas.set(c, f = novaFila(c)); return f; };
+const toqueRecente = (chave: string) => { try { const t = JSON.parse(lembra(chave) ?? 'null') as { em: number; result: ScanResult } | null; return t && Date.now() - t.em < 90_000 ? t.result : null; } catch { return null; } };
+
 export function DriverPage() {
   const { code = '', aba = '' } = useParams<{ code: string; aba?: string }>();
   // O QR Code do painel traz a chave deste celular: guarda e tira do endereço.
@@ -86,7 +99,7 @@ export function DriverPage() {
   const flashTimer = useRef<number | null>(null);
 
   useEffect(() => { const prev = document.title; document.title = 'ELO Motorista'; return () => { document.title = prev; }; }, []);
-  const load = useCallback(() => api<DriverInfo>(`/driver/${code}`).then(d => { setInfo(d); setError(''); setSemRede(false); }).catch(e => { if (semResposta(e)) setSemRede(true); else setError((e as Error).message); }), [code]);
+  const load = useCallback(() => api<DriverInfo>(`/driver/${code}`).then(d => { setInfo(d); setError(''); setSemRede(false); setOffline(false); }).catch(e => { if (semResposta(e)) setSemRede(true); else setError((e as Error).message); }), [code]);
   const [semRede, setSemRede] = useState(false);
   useEffect(() => { load(); const t = window.setInterval(load, semRede ? 4000 : 15_000); return () => window.clearInterval(t); }, [load, semRede]);
 
@@ -98,59 +111,41 @@ export function DriverPage() {
 
   const applyEvent = (childId: number, event: BandEvent) => setInfo(prev => prev && { ...prev, children: prev.children.map(kid => (kid.id === childId ? { ...kid, last: event } : kid)) });
 
-  // Sem internet: a leitura fica guardada no celular, com o horário, e sobe quando a conexão volta.
-  const queueKey = `elo.fila.${code}`;
-  type NaFila = { at: string; code?: string; childId?: number; type?: 'board' | 'alight' };
-  const readQueue = (): NaFila[] => { try { return JSON.parse(localStorage.getItem(queueKey) || '[]'); } catch { return []; } };
-  const [pending, setPending] = useState(() => readQueue().length);
+  // Toda leitura fica guardada no celular, com o horário, e sobe na ordem. Sem internet, sobe quando a conexão volta.
+  const fila = filaDaVan(code);
+  const [pending, setPending] = useState(fila.quantas), [recusas, setRecusas] = useState(fila.recusas);
   const [offline, setOffline] = useState(() => !navigator.onLine);
-  const flushing = useRef(false);
+  useEffect(() => fila.ouve(() => { setPending(fila.quantas()); setRecusas(fila.recusas()); }), [fila]);
+  // Encerrou sem internet: o aviso de encerrar fica guardado e vai depois das leituras.
+  const encerrar = `elo.encerrar.${code}`;
   const flush = useCallback(async () => {
-    if (flushing.current) return;
-    flushing.current = true;
-    try {
-      let queue = readQueue();
-      while (queue.length) {
-        const item = queue[0];
-        try { await api(`/driver/${code}/${item.childId ? 'events' : 'scan'}`, { method: 'POST', body: JSON.stringify(item) }); }
-        catch (e) { if (semResposta(e)) break; /* erro da pulseira: descarta */ }
-        // Lê de novo: enquanto enviava, outra leitura pode ter entrado na fila.
-        queue = readQueue().filter(q => q.at !== item.at || q.code !== item.code || q.childId !== item.childId);
-        localStorage.setItem(queueKey, JSON.stringify(queue));
-        setPending(queue.length);
-      }
-      if (!queue.length) load();
-    } finally { flushing.current = false; }
-  }, [code]);
+    const tinha = fila.quantas(), tudo = await fila.envia();
+    if (tudo && watch.current === null && lembra(encerrar)) {
+      try { await api(`/driver/${code}/finish`, { method: 'POST', body: '{}' }); esquece(encerrar); }
+      catch (e) { if (!semResposta(e)) { esquece(encerrar); if ((e as { status?: number }).status === 409) { await load(); setCheck({ busy: false }); } } }
+    }
+    if (tinha && tudo) void load();
+    return tudo;
+  }, [code, fila, load]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const on = () => { setOffline(false); flush(); };
+    const on = () => { setOffline(false); void flush(); };
     const off = () => setOffline(true);
     window.addEventListener('online', on); window.addEventListener('offline', off);
-    const t = window.setInterval(() => { if (navigator.onLine && readQueue().length) flush(); }, 20_000);
-    flush();
+    const t = window.setInterval(() => { if (navigator.onLine && (fila.quantas() || lembra(encerrar))) void flush(); }, 10_000);
+    void flush();
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); window.clearInterval(t); };
-  }, [flush]);
+  }, [flush]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const guardaNaFila = (item: Omit<NaFila, 'at'>) => {
-    const at = new Date(), queue = [...readQueue(), { ...item, at: at.toISOString() }], time = at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    localStorage.setItem(queueKey, JSON.stringify(queue)); setPending(queue.length); setOffline(true); beep(true); show({ kind: 'saved', time });
-    return time;
-  };
+  const guardada = (time: string) => { setOffline(true); beep(true); show({ kind: 'saved', time }); };
   const scan = useCallback(async (text: string, chip?: string) => {
-    try {
-      const result = await api<ScanResult>(`/driver/${code}/scan`, { method: 'POST', body: JSON.stringify({ code: text, chip }) });
-      beep(true);
-      applyEvent(result.childId, { type: result.type, time: result.time });
-      show({ kind: 'ok', result }); setUltimas(l => [result, ...l.filter(x => x.childId !== result.childId || x.type !== result.type)].slice(0, 3));
-      if (back.current) window.setTimeout(() => { if (back.current) { back.current = false; fechaLeitor(); setNav(true); } }, 1500);
-    } catch (e) {
-      if (semResposta(e)) {
-        guardaNaFila({ code: text });
-        return;
-      }
-      beep(false);
-      show({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
-    }
+    const f = await fila.entra({ code: text, chip });
+    if (f.tipo === 'guardada') { guardada(f.hora); return; }
+    if (f.tipo === 'recusada') { beep(false); show({ kind: 'error', message: f.erro.message || 'Não deu para ler esta pulseira' }); return; }
+    const result = f.r as ScanResult;
+    beep(true);
+    applyEvent(result.childId, { type: result.type, time: result.time });
+    show({ kind: 'ok', result }); setUltimas(l => [result, ...l.filter(x => x.childId !== result.childId || x.type !== result.type)].slice(0, 3));
+    if (back.current) window.setTimeout(() => { if (back.current) { back.current = false; fechaLeitor(); setNav(true); } }, 1500);
   }, [code]);
   const camera = useQrCamera(scan);
   const nfc = useNfc(scan);
@@ -180,20 +175,32 @@ export function DriverPage() {
   const [check, setCheck] = useState<null | { busy: boolean; warned?: string[] }>(null);
   // Trajeto encerrado: um lembrete para olhar os bancos e avisar quem esqueceu algo.
   const [bancos, setBancos] = useState(false), [achei, setAchei] = useState(false);
+  const fechando = useRef(false);
+  const fechou = () => { stopGps(); setEscolheu(false); setPlan(null); void load().finally(() => setRefaz(n => n + 1)); };
   const finishTrip = async () => {
-    let list = info?.children ?? [];
-    try { const fresh = await api<DriverInfo>(`/driver/${code}`); setInfo(fresh); list = fresh.children; } catch { /* usa a lista da tela */ }
-    if (list.some(kid => kid.last?.type === 'board')) { setCheck({ busy: false }); return; }
-    // O GPS para antes: uma posição atrasada não abre outro trajeto.
-    stopGps();
-    try { await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }); } catch { /* sem internet: encerra assim mesmo */ }
-    setEscolheu(false); setBancos(true); setPlan(null); void load().finally(() => setRefaz(n => n + 1));
+    if (fechando.current) return; fechando.current = true;
+    try {
+      // Leitura que ainda não subiu pode ser de alguém que embarcou: sobe antes de conferir quem está a bordo.
+      if (!(await flush())) { setCheck({ busy: false }); return; }
+      let list = info?.children ?? [];
+      try { const fresh = await api<DriverInfo>(`/driver/${code}`, { signal: comPrazo(7000) }); setInfo(fresh); list = fresh.children; } catch { /* usa a lista da tela */ }
+      if (list.some(kid => kid.last?.type === 'board')) { setCheck({ busy: false }); return; }
+      try { await api(`/driver/${code}/finish`, { method: 'POST', body: '{}', signal: comPrazo(7000) }); }
+      catch (e) {
+        if (semResposta(e)) guarda(encerrar, '1');
+        // Alguém embarcou por outro celular: o servidor não encerra e o app mostra quem é.
+        else if ((e as { status?: number }).status === 409) { await load(); setCheck({ busy: false }); return; }
+        else { show({ kind: 'error', message: (e as Error).message }); return; }
+      }
+      fechou(); setBancos(true);
+    } finally { fechando.current = false; }
   };
   const confirmFinish = async () => {
     setCheck(prev => prev && { ...prev, busy: true });
     try {
+      await flush();
       const result = await api<{ onboard: { name: string }[] }>(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({ confirm: true }) });
-      stopGps(); setEscolheu(false); setPlan(null); void load().finally(() => setRefaz(n => n + 1));
+      fechou();
       if (result.onboard.length) setCheck({ busy: false, warned: result.onboard.map(kid => kid.name) }); else { setCheck(null); setBancos(true); }
     } catch (e) { setCheck({ busy: false }); show({ kind: 'error', message: (e as Error).message }); }
   };
@@ -221,7 +228,7 @@ export function DriverPage() {
   const abrindo = useRef(false);
   const startTrip = async () => {
     if (!navigator.geolocation) { setStatus('Este aparelho não tem GPS disponível'); return; }
-    if (watch.current !== null || abrindo.current) return; abrindo.current = true;
+    if (watch.current !== null || abrindo.current) return; abrindo.current = true; esquece(encerrar);
     if (atual) void escolheTrajeto(atual); else void trocaSentido(sentido);
     await acende();
     setSharing(true); setStatus('Procurando sinal de GPS…');
@@ -248,15 +255,13 @@ export function DriverPage() {
     pulso.current = window.setInterval(() => { if (Date.now() - last.current > 9_000) navigator.geolocation.getCurrentPosition(envia, falha, { ...gps, timeout: 8000 }); }, 10_000);
   };
 
-  const manual = async (kid: DriverKid) => {
-    const type = kid.last?.type === 'board' ? 'alight' : 'board';
-    try {
-      const result = await api<{ time: string }>(`/driver/${code}/events`, { method: 'POST', body: JSON.stringify({ childId: kid.id, type }) });
-      applyEvent(kid.id, { type, time: result.time });
-      show({ kind: 'ok', result: { ok: true, repeated: false, type, time: result.time, childId: kid.id, name: kid.name, photoUrl: kid.photoUrl } });
-    } catch (e) {
-      if (semResposta(e)) applyEvent(kid.id, { type, time: guardaNaFila({ childId: kid.id, type }) }); else show({ kind: 'error', message: (e as Error).message });
-    }
+  // Na rota, o botão diz o que registrar. Um segundo toque em "Embarcou" continua sendo embarque.
+  const manual = async (kid: DriverKid, type: 'board' | 'alight' = kid.last?.type === 'board' ? 'alight' : 'board') => {
+    const f = await fila.entra({ childId: kid.id, type });
+    if (f.tipo === 'recusada') { show({ kind: 'error', message: f.erro.message }); return; }
+    if (f.tipo === 'guardada') { applyEvent(kid.id, { type, time: f.hora }); guardada(f.hora); return; }
+    applyEvent(kid.id, { type, time: f.r.time });
+    show({ kind: 'ok', result: { ok: true, repeated: false, type, time: f.r.time, childId: kid.id, name: kid.name, photoUrl: kid.photoUrl } });
   };
 
   const helper = info?.role === 'helper';
@@ -313,7 +318,7 @@ export function DriverPage() {
 
   const [depois, setDepois] = useState(() => { try { return sessionStorage.getItem('elo.acesso.depois') === '1'; } catch { return false; } });
   // Com criança a bordo ninguém sai da conta: antes o app mostra quem falta descer.
-  const sair = async () => { if (onboard > 0) { setCheck({ busy: false }); return; } await saida(async () => { stopGps(); await esqueceAparelho(); await semAvisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined); if (sharing) await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined); esqueceAcesso(code.toUpperCase()); go('/motorista'); }); };
+  const sair = async () => { if (!(await flush()) || onboard > 0) { setCheck({ busy: false }); return; } await saida(async () => { stopGps(); await esqueceAparelho(); await semAvisosDoMotorista(code, readLocal(`elo.chave.${code}`)).catch(() => undefined); if (sharing) await api(`/driver/${code}/finish`, { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined); esqueceAcesso(code.toUpperCase()); go('/motorista'); }); };
   const abreLeitor = () => { setLendo(true); };
   const confere = () => { setCheck({ busy: false }); };
 
@@ -332,6 +337,7 @@ export function DriverPage() {
   const guia = passos && !sharing ? <PrimeiroDia p={passos} base={base} onTrajeto={() => setMontando('novo')} /> : null;
   const alertas = <>
     {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[20px] bg-[#fff4dc] px-4 py-3.5 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} /><p className="text-[14.5px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p></div>}
+    {recusas.length > 0 && <div className="flex items-start gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" role="status" data-testid="leituras-recusadas"><TriangleAlert size={20} className="mt-0.5 shrink-0" /><div className="min-w-0 flex-1 text-[14.5px] font-semibold">{recusas.slice(-3).map((r, i) => <p key={i}>Leitura das {r.hora} não foi aceita: {r.motivo}</p>)}{recusas.length > 3 && <p>E mais {recusas.length - 3}.</p>}</div><button onClick={fila.esqueceRecusas} aria-label="Fechar" className="shrink-0"><X size={19} /></button></div>}
     <AbsentBanner out={out.filter(k => !k.fora)} changes={changes.list} onDismiss={changes.clear} />
     {!sharing && !helper && onboard > 0 && !check && <button onClick={confere} className="flex w-full items-center gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner"><TriangleAlert size={20} className="shrink-0" /><span className="text-[14.5px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira o transporte.</span></button>}
     {!sharing && !helper && !info.isDemo && info.conta && !info.van.verified && !passos && <Link href={`${base}/identidade`} className="dv-nv" data-testid="aviso-nao-verificada"><CircleAlert size={20} /><span><b>Conta não verificada</b><small>{info.conta.rosto ? 'Falta cadastrar o veículo' : info.conta.veiculo ? 'Falta verificar o seu rosto' : 'Verifique seu rosto e seu veículo'}</small></span><ChevronRight size={19} /></Link>}</>;
@@ -395,8 +401,9 @@ export function DriverPage() {
               <button onClick={() => setCheck(null)} className="mt-5 w-full rounded-2xl bg-foreground py-3.5 text-[16px] font-semibold text-background" data-testid="button-check-close">Entendi</button>
             </> : <>
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#ffe5e2] text-[#c0261a]"><TriangleAlert size={24} /></span>
-              <h2 id="check-title" className="mt-3 font-display text-[22px] font-bold leading-tight">{onboard ? 'Confira o transporte antes de encerrar' : 'Todos desceram'}</h2>
-              <p className="mt-1.5 text-[15px] text-muted-foreground">{onboard ? 'Olhe os bancos, o fundo e o assoalho. Estas crianças embarcaram e ainda não desceram:' : 'Nenhuma criança a bordo. Pode encerrar o trajeto.'}</p>
+              <h2 id="check-title" className="mt-3 font-display text-[22px] font-bold leading-tight">{onboard || pending ? 'Confira o transporte antes de encerrar' : 'Todos desceram'}</h2>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">{onboard ? 'Olhe os bancos, o fundo e o assoalho. Estas crianças embarcaram e ainda não desceram:' : pending ? 'Olhe os bancos, o fundo e o assoalho.' : 'Nenhuma criança a bordo. Pode encerrar o trajeto.'}</p>
+              {pending > 0 && <p className="mt-3 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="check-pendentes">{pending === 1 ? '1 leitura ainda não foi enviada.' : `${pending} leituras ainda não foram enviadas.`} Quando a internet voltar, elas sobem sozinhas.</p>}
               {onboard > 0 && <div className="group-ios mt-3 min-h-0 flex-1 !overflow-y-auto overscroll-contain" tabIndex={0} aria-label="Crianças a bordo">{kids.filter(kid => kid.last?.type === 'board').map(kid => <div key={kid.id} className="flex items-center gap-3 px-4 py-3" data-testid={`check-kid-${kid.id}`}>
                 <Face kid={kid} size={40} />
                 <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-semibold">{kid.name}</p><p className="text-[13px] font-semibold text-[#c0261a]">A bordo desde {kid.last?.time}</p></div>
@@ -407,7 +414,7 @@ export function DriverPage() {
             </>}
           </div>
         </div>}
-        {nav && <Suspense fallback={null}><RotaPage key={atual?.id ?? 'todos'} trajeto={atual ? { id: atual.id, texto: `${sentido === 'ida' ? 'Ida' : 'Volta'} das ${atual.hora}` } : null} badge={info.badge} code={code} tipo={info.van.tipo} way={sentido} onWay={trocaSentido} fix={fix} kids={turma} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async id => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); abreLeitor(); }} /></Suspense>}
+        {nav && <Suspense fallback={null}><RotaPage key={atual?.id ?? 'todos'} trajeto={atual ? { id: atual.id, texto: `${sentido === 'ida' ? 'Ida' : 'Volta'} das ${atual.hora}` } : null} badge={info.badge} code={code} tipo={info.van.tipo} way={sentido} onWay={trocaSentido} fix={fix} kids={turma} scanning={flash?.kind === 'ok' ? `${flash.result.name} ${flash.result.type === 'board' ? 'embarcou' : 'desembarcou'}` : null} onManual={async (id, type) => { const kid = kids.find(k => k.id === id); if (kid) await manual(kid, type); }} onClose={() => { back.current = false; setNav(false); }} onScan={() => { back.current = true; setNav(false); abreLeitor(); }} /></Suspense>}
         {docsOf && <KidSheet kid={docsOf} onClose={() => setDocsOf(null)} />}
   </div>;
 }
@@ -431,19 +438,15 @@ export function BandTapPage() {
     if (sent.current) return;
     sent.current = true;
     if (van) {
-      // O celular recarregou a página: é a mesma leitura, não uma nova.
-      const chave = `elo.toque.${van}.${code}`, nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined, antes = nav && nav.type !== 'navigate' ? lembra(chave) : null;
-      if (antes) { setState({ kind: 'ok', result: JSON.parse(antes) as ScanResult }); return; }
-      api<ScanResult>(`/driver/${van}/scan`, { method: 'POST', body: JSON.stringify({ code }) })
-        .then(result => { guarda(chave, JSON.stringify(result)); beep(true); setState({ kind: 'ok', result }); })
-        .catch(e => {
-          if (semResposta(e)) {
-            const at = new Date(); const key = `elo.fila.${van}`;
-            try { const q = JSON.parse(localStorage.getItem(key) || '[]'); localStorage.setItem(key, JSON.stringify([...q, { code, at: at.toISOString() }])); } catch { /* sem espaço */ }
-            beep(true); setState({ kind: 'saved', time: at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }); return;
-          }
-          beep(false); setState({ kind: 'error', message: (e as Error).message || 'Não deu para ler esta pulseira' });
-        });
+      // O celular recarregou a página agora há pouco: é a mesma leitura, não uma nova.
+      const chave = `elo.toque.${van}.${code}`, nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined, antes = nav && nav.type !== 'navigate' ? toqueRecente(chave) : null;
+      if (antes) { setState({ kind: 'ok', result: antes }); return; }
+      esquece(chave);
+      void filaDaVan(van).entra({ code }).then(f => {
+        if (f.tipo === 'ok') { const result = f.r as ScanResult; guarda(chave, JSON.stringify({ em: Date.now(), result })); beep(true); setState({ kind: 'ok', result }); }
+        else if (f.tipo === 'guardada') { beep(true); setState({ kind: 'saved', time: f.hora }); }
+        else { beep(false); setState({ kind: 'error', message: f.erro.message || 'Não deu para ler esta pulseira' }); }
+      });
       return;
     }
     if (school) {

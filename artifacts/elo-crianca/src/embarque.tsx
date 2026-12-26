@@ -34,8 +34,11 @@ function Editor({ childId, name }: { childId: number; name: string }) {
   const [msg, setMsg] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const base = `/children/${childId}`;
   const put = (r: Place) => { setP(r); setUnit(r.unit ?? ''); setNote(r.note ?? ''); };
+  // Outra pessoa da família mudou enquanto a tela estava aberta: o campo acompanha, a não ser que esteja sendo escrito aqui.
+  const veio = useRef<Place | null>(null); veio.current = p;
+  const segue = (r: Place) => { const a = veio.current; setP(r); setUnit(u => (u === (a?.unit ?? '') ? r.unit ?? '' : u)); setNote(n => (n === (a?.note ?? '') ? r.note ?? '' : n)); };
   const load = useCallback(() => Promise.all([api<Place>(`${base}/embarque`).then(put), api<{ places?: Places }>(`${base}/van`).then(v => setPlaces(v.places ?? { home: null, school: null }))]).catch(e => setError((e as Error).message)), [base]);
-  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) api<Place>(`${base}/embarque`).then(r => setP(r)).catch(() => {}); }, 8000); return () => clearInterval(t); }, [load, base]);
+  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) api<Place>(`${base}/embarque`).then(segue).catch(() => {}); }, 8000); return () => clearInterval(t); }, [load, base]);
   const run = async (fn: () => Promise<Place>, ok: string) => { setBusy(true); setMsg(''); setError(''); try { put(await fn()); setMsg(ok); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } };
   const save = (kind: Kind) => run(() => api<Place>(`${base}/embarque`, { method: 'PUT', body: JSON.stringify({ kind, unit, note }) }), 'Salvo. O motorista já vê.');
   if (!p) return <div className="skeleton h-72 rounded-[22px]" />;
@@ -68,7 +71,7 @@ function Editor({ childId, name }: { childId: number; name: string }) {
 }
 
 /* ---------- Tela do porteiro ---------- */
-type GateVan = { id: number; driverName: string; photoUrl: string | null; plate: string | null; model: string | null; company: string | null; badge: string | null; live: boolean; meters: number | null; status: string; byName: string | null; decidedAt: string | null; kids: { name: string; unit: string | null; done: boolean }[] };
+type GateVan = { id: number; driverName: string; photoUrl: string | null; plate: string | null; model: string | null; company: string | null; badge: string | null; live: boolean; meters: number | null; status: string; byName: string | null; decidedAt: string | null; kids: { unit: string | null }[] };
 type GateBoard = { name: string; time: string; period: string; vans: GateVan[]; log: { id: number; driverName: string; status: string; byName: string | null; date: string; time: string }[] };
 const far = (m: number) => (m < 1000 ? `a ${Math.max(50, Math.round(m / 50) * 50)} m` : `a ${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
@@ -94,7 +97,7 @@ export function PortariaPage() {
       <p className="mb-3 text-[15px] font-semibold">{v.status === 'chegando' ? `Chegando${v.meters !== null ? `, ${far(v.meters)}` : ''}` : v.status === 'liberado' ? `Liberado às ${v.decidedAt}` : v.status === 'negado' ? `Não liberado às ${v.decidedAt}` : v.live && v.meters !== null ? `A caminho, ${far(v.meters)}` : 'Ainda não saiu'}</p>
       <div className="flex items-center gap-4">{v.photoUrl ? <img className="ph" src={photoSrc(v.photoUrl)} alt={`Foto de ${v.driverName}`} /> : <span className="ph grid place-items-center text-[28px] font-bold">{v.driverName.slice(0, 1)}</span>}<div className="min-w-0 flex-1"><h2 className="truncate text-[21px] font-bold leading-tight">{v.driverName}</h2><p className="truncate text-[15px] text-white/80">{[v.model, v.company].filter(Boolean).join(' · ') || 'Transporte escolar'}</p></div></div>
       <div className="mt-3.5 flex flex-wrap items-center gap-3">{v.plate ? <span className="gate-plate">{v.plate}</span> : <span className="text-[15px] text-white/80">Placa não informada</span>}{v.badge && <a href={`/cracha/${v.badge}`} target="_blank" rel="noreferrer" className="text-[15px] font-semibold underline underline-offset-4">Ver crachá</a>}</div>
-      <p className="mt-3.5 text-[16px]">{v.kids.map(k => `${k.name}${k.unit ? ` (${k.unit})` : ''}`).join(', ')}</p>
+      <p className="mt-3.5 text-[16px]">{v.kids.length === 1 ? '1 criança' : `${v.kids.length} crianças`}{v.kids.some(k => k.unit) && ` · ${[...new Set(v.kids.map(k => k.unit).filter(Boolean))].join(', ')}`}</p>
       {v.status === 'liberado' || v.status === 'negado' ? <button className="gate-no mt-4 w-full" onClick={() => decide(v, v.status === 'negado')}>{v.status === 'liberado' ? 'Cancelar liberação' : 'Liberar agora'}</button> : <div className="mt-4 flex gap-3"><button className="gate-go" onClick={() => decide(v, true)} data-testid={`gate-ok-${v.id}`}><Check size={21} className="mr-2 inline" strokeWidth={3} />Liberar</button><button className="gate-no" onClick={() => decide(v, false)}><X size={17} className="mr-1 inline" />Não liberar</button></div>}
     </article>)}</div>
     {d && !d.vans.length && <div className="mt-5 rounded-[26px] bg-[#14211f] px-6 py-14 text-center"><p className="text-[20px] font-bold">Nenhum transporte esperado agora</p><p className="mt-2 text-[16px] text-white/80">Quando um estiver perto, ele aparece aqui.</p></div>}

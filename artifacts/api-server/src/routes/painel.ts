@@ -3,19 +3,20 @@ import { veiculoDe } from "../lib/veiculo";
 import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, desc, eq, inArray, like, lt } from "drizzle-orm";
-import { absencesTable, childDocumentsTable, childrenTable, db, orgsTable, partnersTable, routinesTable, usersTable, vanArrivalsTable, vanHelpersTable, vanLogTable, vansTable } from "@workspace/db";
+import { and, desc, eq, inArray, like, lt, ne } from "drizzle-orm";
+import { absencesTable, childDocumentsTable, childrenTable, db, orgSessionsTable, orgsTable, partnersTable, routinesTable, usersTable, vanArrivalsTable, vanHelpersTable, vanLogTable, vansTable } from "@workspace/db";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { absencesOn } from "../lib/faltas";
-import { createOrgSession, dayBoard, destroyOrgSession, orgScope, sessionOrg, type Org } from "../lib/painel";
-import { allowed, ipOf } from "./achados";
+import { createOrgSession, dayBoard, destroyOrgSession, orgScope, orgSessionIdOf, sessionOrg, type Org } from "../lib/painel";
+import { allowed, cheio, ipOf } from "./achados";
+import { cortaAvisos } from "../lib/acessos";
 import { addNotification, BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, parseBandCode, sendDocument, umaPorVez, vanByCode } from "./elo";
 import { registraPorta } from "../lib/porta";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
 import { createPartner, links, schoolPartner, siteOrigin, statement } from "./parceiros";
-import { objectStorage } from "./storage";
+import { objectStorage, sendPhoto } from "./storage";
 
 /**
  * Painel da escola e da empresa de transporte (computador e celular). A escola vê as crianças que os pais conectaram
@@ -54,8 +55,10 @@ router.post("/painel/cadastro", async (req, res): Promise<void> => {
 
 router.post("/painel/login", async (req, res): Promise<void> => {
   if (!allowed(`painel-login:${ipOf(req)}`, 20, 15 * 60_000)) { res.status(429).json({ error: "Muitas tentativas. Aguarde alguns minutos." }); return; }
-  const [org] = await db.select().from(orgsTable).where(eq(orgsTable.email, clean(req.body?.email, 120).toLowerCase()));
-  if (!org || !verifyPassword(String(req.body?.password ?? ""), org.passwordHash)) { res.status(401).json({ error: "E-mail ou senha incorretos." }); return; }
+  const email = clean(req.body?.email, 120).toLowerCase();
+  if (cheio(`painel-conta:${email}`, 10, 15 * 60_000)) { res.status(429).json({ error: "Muitas tentativas. Aguarde alguns minutos ou crie uma senha nova." }); return; }
+  const [org] = await db.select().from(orgsTable).where(eq(orgsTable.email, email));
+  if (!org || !verifyPassword(String(req.body?.password ?? ""), org.passwordHash)) { allowed(`painel-conta:${email}`, 10, 15 * 60_000); res.status(401).json({ error: "E-mail ou senha incorretos." }); return; }
   if (!org.active) { res.status(403).json({ error: "Conta pausada. Fale com o ELO." }); return; }
   await createOrgSession(org.id, res);
   res.json({ org: publicOrg(org) });
@@ -88,6 +91,7 @@ router.patch("/painel/conta", async (req, res): Promise<void> => {
     set.passwordHash = hashPassword(String(b.newPassword));
   }
   const [updated] = Object.keys(set).length ? await db.update(orgsTable).set(set).where(eq(orgsTable.id, org.id)).returning() : [org];
+  if (set.passwordHash) await db.delete(orgSessionsTable).where(and(eq(orgSessionsTable.orgId, org.id), ne(orgSessionsTable.id, orgSessionIdOf(req))));
   if (set.pixKey !== undefined) {
     if (org.partnerId) await db.update(partnersTable).set({ pixKey: set.pixKey }).where(eq(partnersTable.id, org.partnerId));
     if (org.kind === "empresa") {
@@ -153,12 +157,7 @@ router.post("/painel/saida", async (req, res): Promise<void> => {
 router.get("/painel/criancas/:id/foto", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;
   const kid = (await orgScope(org)).kids.find((k) => k.id === Number(req.params.id));
-  if (!kid?.photoUrl?.startsWith("/objects/")) { res.status(404).json({ error: "Sem foto" }); return; }
-  try {
-    const object = await objectStorage.openObjectEntity(kid.photoUrl);
-    res.setHeader("Content-Type", object.contentType); res.setHeader("Cache-Control", "private, max-age=300"); res.setHeader("X-Content-Type-Options", "nosniff");
-    object.stream.pipe(res);
-  } catch { res.status(404).json({ error: "Sem foto" }); }
+  await sendPhoto(res, kid?.photoUrl ?? null, "private, max-age=300");
 });
 
 router.get("/painel/documentos/:id", async (req, res): Promise<void> => {
@@ -246,6 +245,7 @@ router.post("/painel/vans/:id/acesso", async (req, res): Promise<void> => {
     // Motorista que saiu: além da chave, caem o e-mail e a senha dele e os auxiliares. Quem ficar com a van cria o próprio acesso.
     const troca = !!key; key = newDriverKey();
     await db.update(vansTable).set({ driverKey: key, ...(troca && { loginEmail: null, passwordHash: null }) }).where(eq(vansTable.id, van.id));
+    if (troca) await cortaAvisos({ vanId: van.id });
     if (troca) await db.update(vanHelpersTable).set({ active: false }).where(eq(vanHelpersTable.vanId, van.id));
   }
   let badge = van.badgeCode;

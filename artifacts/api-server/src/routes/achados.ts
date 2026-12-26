@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request } from "express";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { childrenTable, db, foundReportsTable, usersTable } from "@workspace/db";
 import { addNotification, brTime, ownedChild, ownerId, parseBandCode } from "./elo";
-import { objectStorage } from "./storage";
+import { sendPhoto } from "./storage";
 
 /**
  * Achou a criança? Um celular de fora da família abre /p/CÓDIGO (QR ou NFC) e pode avisar a família na hora, com a
@@ -12,7 +12,8 @@ import { objectStorage } from "./storage";
 const router: IRouter = Router();
 
 export const firstName = (child: typeof childrenTable.$inferSelect) => (child.preferredName || child.name).trim().split(/\s+/)[0];
-export const ipOf = (req: Request) => String(req.headers["x-forwarded-for"] ?? req.ip ?? "?").split(",")[0].trim();
+/** O endereço que o nosso servidor de entrada viu. O cabeçalho que o visitante manda não conta: qualquer um inventa outro a cada pedido. */
+export const ipOf = (req: Request) => req.ip ?? "?";
 const digits = (raw: unknown, max = 20) => String(raw ?? "").replace(/\D/g, "").slice(0, max);
 const text = (raw: unknown, max: number) => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 export const coord = (raw: unknown, limit: number) => { const n = Number(raw); return Number.isFinite(n) && Math.abs(n) <= limit && raw !== null && raw !== "" ? n : null; };
@@ -68,13 +69,7 @@ function publicView(child: typeof childrenTable.$inferSelect) {
 router.get("/pulseira/:code/foto", async (req, res): Promise<void> => {
   const { child } = await childByBand(req.params.code);
   if (!child?.lostSince || !child.photoUrl?.startsWith("/objects/")) { res.status(404).json({ error: "Sem foto" }); return; }
-  try {
-    const object = await objectStorage.openObjectEntity(child.photoUrl);
-    res.setHeader("Content-Type", object.contentType);
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    object.stream.pipe(res);
-  } catch { res.status(404).json({ error: "Sem foto" }); }
+  await sendPhoto(res, child.photoUrl, "no-store");
 });
 
 /** O que um celular de fora vê ao ler a pulseira. */

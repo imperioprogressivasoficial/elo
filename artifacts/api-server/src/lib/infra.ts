@@ -37,8 +37,8 @@ async function umaVez(chave: string, faz: () => Promise<unknown>) {
   const dia = brTime().date, antes = await le<{ dia: string; ja: string[] }>("infra:avisos", { dia, ja: [] });
   const hoje = antes.dia === dia ? antes : { dia, ja: [] };
   if (hoje.ja.includes(chave)) return 0;
-  await guarda("infra:avisos", { dia, ja: [...hoje.ja, chave] });
-  await faz(); return 1;
+  // Anota só depois de enviar: se falhar no meio, tenta de novo no próximo minuto (cada família recebe uma vez só).
+  await faz(); await guarda("infra:avisos", { dia, ja: [...hoje.ja, chave] }); return 1;
 }
 
 /** Cópia do banco inteiro, uma linha por registro, compactada. Guarda as 7 últimas, fora do alcance da internet. */
@@ -103,7 +103,8 @@ async function trajetos() {
   const faltam = hoje.length ? await db.select().from(absencesTable).where(eq(absencesTable.date, dia)) : [];
   const orgs = new Map((await db.select().from(orgsTable)).map((o) => [o.id, o]));
   let n = 0;
-  for (const van of vans) {
+  // Um veículo com problema não segura o aviso dos outros.
+  for (const van of vans) try {
     const url = `/motorista/${van.code}`, meus = todos.filter((t) => t.vanId === van.id), vivo = trajetoDeAgora(van, meus);
     const rodando = !!vivo && van.trajetoId === vivo.t.id && !!van.sentidoAt && vivo.desde.getTime() === van.sentidoAt.getTime();
     for (const t of hoje.filter((x) => x.vanId === van.id)) {
@@ -124,7 +125,7 @@ async function trajetos() {
     // Criança a bordo e a localização parou de chegar: o celular fechou o app ou ficou sem sinal.
     const parado = van.locationAt ? Date.now() - van.locationAt.getTime() : Infinity;
     if (parado > 5 * MIN && parado < 60 * MIN && (await stillOnboard(van.id)).length) n += await umaVez(`gps:${van.id}:${van.locationAt!.getTime()}`, () => sendPushVan(van.id, { title: "A localização parou", body: `As famílias não estão vendo ${falaVeiculo(van).o}. Toque para abrir o ELO.`, url, tag: "gps" }));
-  }
+  } catch (err) { logger.error({ err, van: van.id }, "Avisos do trajeto deste veículo falharam"); }
   return n ? `${n} avisos enviados` : "Tudo em dia";
 }
 
@@ -140,7 +141,7 @@ async function semanal() {
   const faltas = await db.select().from(absencesTable).where(and(inArray(absencesTable.childId, kids.map((k) => k.id)), gte(absencesTable.date, desde)));
   for (const k of kids) {
     const n = dias.get(k.id)!.size, f = new Set(faltas.filter((x) => x.childId === k.id && x.date <= date).map((x) => x.date)).size;
-    await addNotification(k.familyId, `A semana de ${k.preferredName || k.name}`, `${n} ${n === 1 ? "dia" : "dias"} de transporte${f ? ` e ${f} ${f === 1 ? "falta avisada" : "faltas avisadas"}` : ""}. Veja as viagens no Histórico.`, "summary", `semana:${k.id}:${date}`, "/historico");
+    await addNotification(k.familyId, `A semana de ${k.preferredName || k.name}`, `${n} ${n === 1 ? "dia" : "dias"} de transporte${f ? ` e ${f} ${f === 1 ? "falta avisada" : "faltas avisadas"}` : ""}. Veja as viagens no Histórico.`, "summary", `semana:${k.id}:${date}`, "/rotina");
   }
   return `${kids.length} famílias avisadas`;
 }

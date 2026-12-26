@@ -1,10 +1,10 @@
 import { falaVeiculo } from "../lib/veiculo";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, eq } from "drizzle-orm";
-import { childrenTable, db, trajetosTable, vansTable } from "@workspace/db";
+import { and, eq, gte } from "drizzle-orm";
+import { childrenTable, db, routinesTable, trajetosTable, vansTable } from "@workspace/db";
 import { orgScope, sessionOrg } from "../lib/painel";
 import { escolaDe, leTrajeto, listaTrajetos, mostra, tiraDosTrajetos, trajetoDeAgora, type VanViva } from "../lib/trajetos";
-import { aBordoAgora, addNotification, brTime, lastBandEvents, vanByCode, withSchool } from "./elo";
+import { aBordoAgora, addNotification, brTime, esqueceAvisos, lastBandEvents, vanByCode, withSchool } from "./elo";
 
 /** Montar e escolher trajetos: o motorista no app dele e a empresa no painel, para qualquer veículo da frota. */
 const router: IRouter = Router();
@@ -35,7 +35,11 @@ router.post("/driver/:code/trajeto", async (req, res): Promise<void> => {
     if (bordo.length) { res.status(409).json({ error: `${bordo.map((k) => k.preferredName || k.name).slice(0, 2).join(" e ")} ainda ${bordo.length === 1 ? "está" : "estão"} ${falaVeiculo(van).no}. Encerre este trajeto primeiro.` }); return; }
     // Trocou no meio do dia com a van rodando: o anterior acabou.
     const vivo = !!van.locationAt && Date.now() - van.locationAt.getTime() < 10 * 60_000;
-    if (vivo && antes && van.trajeto?.id === antes.id) await db.update(trajetosTable).set({ feitoEm: date }).where(eq(trajetosTable.id, antes.id));
+    if (vivo && antes && van.trajeto?.id === antes.id) {
+      // Ninguém lido desde que abriu: ele tocou no trajeto errado. O certo continua marcado para a hora dele.
+      const [lida] = van.sentidoAt ? await db.select({ id: routinesTable.id }).from(routinesTable).where(and(eq(routinesTable.vanId, van.id), eq(routinesTable.category, "transport"), gte(routinesTable.createdAt, van.sentidoAt))).limit(1) : [];
+      if (lida) await db.update(trajetosTable).set({ feitoEm: date }).where(eq(trajetosTable.id, antes.id)); else await esqueceAvisos(van.id, antes);
+    }
   }
   if (novo.feitoEm === date) await db.update(trajetosTable).set({ feitoEm: null }).where(eq(trajetosTable.id, novo.id));
   // Tocar de novo no mesmo não recomeça: quem já desceu continua fora da rota.

@@ -25,10 +25,14 @@ function sign(id: string, exp: number): string {
   return createHmac("sha256", secret()).update(`upload:${id}:${exp}`).digest("hex");
 }
 
+/** O fim do número do arquivo é a assinatura de quem enviou: ninguém coloca no próprio cadastro o arquivo de outra pessoa. */
+const comDono = (id: string, dono: number) => `${id.slice(0, 24)}${createHmac("sha256", secret()).update(`dono:${id.slice(0, 24)}:${dono}`).digest("hex").slice(0, 12)}`;
+export const enviadoPor = (objectPath: string, dono: number) => { const id = objectPath.replace(/^\/objects\//, ""); return ID_PATTERN.test(id) && comDono(id, dono) === id; };
+
 export class ObjectStorageService {
   /** URL de upload assinada (PUT) servida pela própria API, válida por 15 minutos. */
-  async getObjectEntityUploadURL(origin: string): Promise<string> {
-    const id = randomUUID();
+  async getObjectEntityUploadURL(origin: string, dono?: number): Promise<string> {
+    const id = dono ? comDono(randomUUID(), dono) : randomUUID();
     const exp = Date.now() + UPLOAD_TTL_MS;
     return `${origin.replace(/\/+$/, "")}/api/storage/upload/${id}?exp=${exp}&sig=${sign(id, exp)}`;
   }

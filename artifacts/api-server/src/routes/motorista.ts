@@ -3,6 +3,7 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, vansTable } from "@workspace/db";
 import { hashPassword, verifyPassword } from "../lib/auth";
+import { cortaAvisos } from "../lib/acessos";
 import { allowed, ipOf } from "./achados";
 import { newBandCode, newDriverKey, newVanCode, vanByCode } from "./elo";
 import { clean } from "./loja";
@@ -48,6 +49,7 @@ router.put("/driver/:code/acesso", async (req, res): Promise<void> => {
   const driverKey = password ? newDriverKey() : van.driverKey;
   try {
     await db.update(vansTable).set({ loginEmail: email, driverKey, ...(password && { passwordHash: hashPassword(password) }) }).where(eq(vansTable.id, van.id));
+    if (password) await cortaAvisos({ vanId: van.id });
     res.json({ code: van.code, key: driverKey, email });
   } catch (e) { if (!emUso(e)) throw e; res.status(409).json({ error: "Esse e-mail já está em outra conta de motorista." }); }
 });

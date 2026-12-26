@@ -1,3 +1,4 @@
+import { getUser } from "../lib/auth";
 import { Router, type IRouter } from "express";
 import { and, eq } from "drizzle-orm";
 import { childrenTable, db, orgsTable, usersTable, vansTable } from "@workspace/db";
@@ -68,6 +69,9 @@ router.put("/children/:childId/escola", async (req, res): Promise<void> => {
 router.get("/vans/:code/acesso", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const van = await vanByCode(req.params.code);
+  if ((await getUser(userId))?.role === "caregiver") { res.status(403).json({ error: "Somente os pais podem fazer isso." }); return; }
+  // O motorista já criou a senha dele: o app do transporte é só dele.
+  if (van?.passwordHash) { res.status(409).json({ error: "O motorista já entra com o e-mail e a senha dele." }); return; }
   if (!van || van.orgId || !van.createdBy || (await familyOwnerId(van.createdBy)) !== (await familyOwnerId(userId))) { res.status(404).json({ error: "Só quem cadastrou o veículo vê este link." }); return; }
   let key = van.driverKey;
   if (!key) { key = newDriverKey(); await db.update(vansTable).set({ driverKey: key }).where(eq(vansTable.id, van.id)); }

@@ -6,7 +6,7 @@ import { BadgeCheck, Bus, CalendarClock, Check, ChevronDown, ChevronRight, Circl
 import { getGetCurrentUserQueryKey, getListChildrenQueryKey, useGetCurrentUser, useListChildren } from '@workspace/api-client-react';
 import { useAtiva } from '@/ativa';
 import { esqueceAparelho } from '@/app-loja';
-import { desligarAvisos, estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
+import { desligarAvisos, estadoAvisos, ligarAvisos, soltaAvisos, type EstadoAvisos } from '@/avisos';
 import { Banners } from '@/banners';
 import { Button, Field, PageHeader } from '@/components/elo-ui';
 import { FotoGrande } from '@/crianca';
@@ -54,7 +54,7 @@ export function AvisosRow({ onState }: { onState?: (s: EstadoAvisos) => void }) 
   </div>;
 }
 
-const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await esqueceAparelho(); await api('/auth/logout', { method: 'POST', body: '{}' }); go('/login'); qc.clear(); esquecerRecentes(); }).catch(() => window.alert('Sem internet: a conta continua aberta neste aparelho. Tente sair de novo.'));
+const sair = (qc: ReturnType<typeof useQueryClient>, go: (p: string) => void) => saida(async () => { await esqueceAparelho(); await soltaAvisos().catch(() => undefined); await api('/auth/logout', { method: 'POST', body: '{}' }); go('/login'); qc.clear(); esquecerRecentes(); }).catch(() => window.alert('Sem internet: a conta continua aberta neste aparelho. Tente sair de novo.'));
 
 type Passo = { t: string; ok: boolean; href: string };
 function usePronto() {
@@ -126,16 +126,17 @@ function Dados({ me }: { me: User }) {
   const valor: Record<Campo, string> = { name: me.name, relationship: me.relationship || 'Escolha o seu vínculo', phone: me.phone ? fone(me.phone) : 'Adicione o seu celular', email: me.email };
   return <><PageHeader title="Meus dados" /><div className="elo-c !p-0"><div className="flex items-center gap-4 p-5"><FotoGrande src={me.photoUrl} nome={me.name} tamanho={74} rotulo="Trocar sua foto" test="dados-foto" enviar={enviar} /><p className="text-[15.5px] leading-snug text-foreground/75">Sua foto aparece para a família e para o motorista.</p></div>
     {(Object.keys(CAMPOS) as Campo[]).filter(c => c !== 'relationship' || me.role !== 'caregiver').map(c => <button key={c} className="ficha" onClick={() => setCampo(c)} data-testid={`dado-${c}`}><span className="min-w-0 flex-1"><small>{CAMPOS[c]}</small><b className="break-words">{valor[c]}</b></span><em>Editar</em></button>)}</div>
-    {campo && <EditaCampo campo={campo} atual={campo === 'phone' ? me.phone : campo === 'relationship' ? me.relationship ?? '' : me[campo]} onClose={() => setCampo(null)} />}</>;
+    {campo && <EditaCampo campo={campo} atual={campo === 'phone' ? me.phone : campo === 'relationship' ? me.relationship ?? '' : me[campo]} temSenha={me.hasPassword !== false} onClose={() => setCampo(null)} />}</>;
 }
-function EditaCampo({ campo, atual, onClose }: { campo: Campo; atual: string; onClose: () => void }) {
-  const qc = useQueryClient(), [v, setV] = useState(atual), [busy, setBusy] = useState(false), [erro, setErro] = useState('');
-  return <Folha titulo={CAMPOS[campo]} onClose={onClose} test="folha-dado">{fechar => <form onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { await api('/auth/profile', { method: 'PATCH', body: JSON.stringify({ [campo]: v }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); tocar('sucesso'); fechar(); } catch (err) { setErro((err as Error).message); setBusy(false); } }}>
+function EditaCampo({ campo, atual, temSenha, onClose }: { campo: Campo; atual: string; temSenha: boolean; onClose: () => void }) {
+  const qc = useQueryClient(), [v, setV] = useState(atual), [senha, setSenha] = useState(''), [busy, setBusy] = useState(false), [erro, setErro] = useState(''), pede = campo === 'email' && temSenha;
+  return <Folha titulo={CAMPOS[campo]} onClose={onClose} test="folha-dado">{fechar => <form onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { await api('/auth/profile', { method: 'PATCH', body: JSON.stringify({ [campo]: v, ...(pede && { password: senha }) }) }); await qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); tocar('sucesso'); fechar(); } catch (err) { setErro((err as Error).message); setBusy(false); } }}>
     {campo === 'relationship' ? <div className="fol-op !pb-3" role="radiogroup" aria-label="Você é">{VINCULOS.map(o => <button key={o} type="button" role="radio" aria-checked={v === o} onClick={() => setV(o)}>{o}</button>)}</div>
       : <input className="campo" value={v} onChange={e => setV(e.target.value)} aria-label={CAMPOS[campo]} type={campo === 'email' ? 'email' : 'text'} inputMode={campo === 'phone' ? 'tel' : campo === 'email' ? 'email' : undefined} autoComplete={campo === 'phone' ? 'tel' : campo} maxLength={campo === 'email' ? 160 : 80} data-testid="dado-campo" />}
     {campo === 'email' && <p className="mt-3 text-[15px] text-foreground/75">É com ele que você entra no app.</p>}
+    {pede && <div className="mt-4"><Field label="Sua senha" type="password" value={senha} onChange={e => setSenha(e.target.value)} autoComplete="current-password" data-testid="dado-senha" /></div>}
     {erro && <p className="mt-3 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
-    <button className="fol-b mt-5" disabled={busy || !v.trim() || v === atual} data-testid="dado-salvar">{busy ? 'Salvando…' : 'Salvar'}</button></form>}</Folha>;
+    <button className="fol-b mt-5" disabled={busy || !v.trim() || v === atual || (pede && !senha)} data-testid="dado-salvar">{busy ? 'Salvando…' : 'Salvar'}</button></form>}</Folha>;
 }
 
 type Aparelho = { id: string; nome: string; onde: string; tipo: 'celular' | 'tablet' | 'computador'; atual: boolean; visto: string | null; entrou: string | null };

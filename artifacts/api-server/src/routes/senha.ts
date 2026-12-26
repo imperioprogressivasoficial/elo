@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { db, orgSessionsTable, orgsTable, passwordResetsTable, sessionsTable, usersTable, vansTable } from "@workspace/db";
+import { cortaAvisos } from "../lib/acessos";
 import { hashPassword } from "../lib/auth";
 import { emailConfig, saveEmailConfig, sendEmail, type EmailConfig } from "../lib/email";
 import { logger } from "../lib/logger";
@@ -61,9 +62,11 @@ router.post("/auth/nova-senha", async (req, res): Promise<void> => {
     await db.delete(orgSessionsTable).where(eq(orgSessionsTable.orgId, row.accountId));
   } else if (row.kind === "motorista") {
     await db.update(vansTable).set({ passwordHash, driverKey: newDriverKey() }).where(eq(vansTable.id, row.accountId));
+    await cortaAvisos({ vanId: row.accountId });
   } else {
     await db.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, row.accountId));
     await db.delete(sessionsTable).where(eq(sessionsTable.userId, row.accountId));
+    await cortaAvisos({ userId: row.accountId });
     await addNotification(row.accountId, "Senha alterada", "Sua senha foi trocada. Se não foi você, fale com o ELO.", "security");
   }
   res.json({ ok: true, kind: row.kind });

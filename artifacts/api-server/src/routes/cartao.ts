@@ -4,9 +4,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { aparelhosTable, db } from "@workspace/db";
 import { allowed } from "./achados";
 import { driverAccess, ownerId, vanByCode } from "./elo";
-import { objectStorage } from "./storage";
+import { sendPhoto } from "./storage";
 import { isAdmin } from "./loja";
 import { chaveDaLoja, guardaChave } from "../lib/chaves";
+import { resumoSessao } from "../lib/acessos";
+import { sessionIdOf } from "../lib/auth";
 import { sessionOrg } from "../lib/painel";
 import { fechouCartao, fotoConfere, tokenDoCartao } from "../lib/cartao";
 
@@ -20,7 +22,7 @@ async function cadastra(req: Request, dono: { userId: number } | { vanId: number
   if (!TIPOS.includes(tipo) || !APPS.includes(app) || !/^[A-Za-z0-9_:.-]{20,4096}$/.test(token)) return null;
   const pedido = String(req.body?.segredo ?? ""), segredo = /^[A-Za-z0-9_-]{32}$/.test(pedido) ? pedido : randomBytes(24).toString("base64url");
   const endpoint = typeof req.body?.endpoint === "string" && /^https:\/\/.{5,990}$/.test(req.body.endpoint) ? req.body.endpoint : null;
-  const linha = { userId: null, vanId: null, orgId: null, ...dono, app, tipo, segredo, endpoint, teste: req.body?.teste === true };
+  const linha = { userId: null, vanId: null, orgId: null, ...dono, app, tipo, segredo, endpoint, teste: req.body?.teste === true, sessao: "userId" in dono ? resumoSessao(sessionIdOf(req) ?? "") : null };
   // O mesmo celular que troca de conta deixa de receber a viagem da conta anterior.
   await db.insert(aparelhosTable).values({ ...linha, token }).onConflictDoUpdate({ target: aparelhosTable.token, set: { ...linha, createdAt: new Date() } });
   return segredo;
@@ -76,10 +78,7 @@ router.post("/cartao/fechou", (req, res): void => {
 router.get("/cartao/foto/*path", async (req, res): Promise<void> => {
   const raw = req.params.path as unknown as string | string[], path = `/objects/${Array.isArray(raw) ? raw.join("/") : raw}`;
   if (!fotoConfere(path, Number(req.query.exp) || 0, String(req.query.s ?? ""))) { res.status(403).json({ error: "Endereço vencido" }); return; }
-  try {
-    const o = await objectStorage.openObjectEntity(path); if (!o.contentType.startsWith("image/")) { (o.stream as unknown as { destroy(): void }).destroy(); res.sendStatus(404); return; }
-    res.setHeader("Content-Type", o.contentType); res.setHeader("Cache-Control", "private, max-age=3600"); res.setHeader("X-Content-Type-Options", "nosniff"); o.stream.pipe(res);
-  } catch { res.sendStatus(404); }
+  await sendPhoto(res, path);
 });
 
 const situacao = async () => ({ apple: !!(await chaveDaLoja("apple")), google: !!(await chaveDaLoja("google")) });

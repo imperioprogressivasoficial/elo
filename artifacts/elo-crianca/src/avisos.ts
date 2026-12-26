@@ -50,6 +50,17 @@ export async function desligarAvisos(): Promise<EstadoAvisos> {
   if (sub) { await call('/push/unsubscribe', 'POST', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
   guardar(false); return 'off';
 }
+/** Saiu da conta: este celular para de receber os avisos dela. Quem entrar depois volta a receber os da própria conta. */
+export async function soltaAvisos() {
+  if (noIphone() || !temPush()) return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (sub) await call('/push/unsubscribe', 'POST', { endpoint: sub.endpoint });
+}
+export async function religaAvisos() {
+  if (noIphone() || !temPush() || Notification.permission !== 'granted' || avisosCalados()) return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (sub) await call('/push/subscribe', 'POST', sub.toJSON());
+}
 
 /** Celular do motorista: hora de sair e localização parada. Chamar no toque de iniciar, junto com o pedido da localização. */
 export async function avisosDoMotorista(code: string, chave: string | null) {

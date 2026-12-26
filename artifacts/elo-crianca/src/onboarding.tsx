@@ -65,7 +65,8 @@ export function OnboardingFlow() {
   const modelo = (kids ?? []).find(k => info[k.id]?.places.home && info[k.id]?.places.school);
   const copiar = async () => {
     if (!modelo) return; setBusy(true); setError('');
-    try { for (const k of semLugar) for (const kind of ['home', 'school'] as const) { const p = info[modelo.id].places[kind]!; await api(`/children/${k.id}/places`, { method: 'PUT', body: JSON.stringify({ kind, lat: p.lat, lng: p.lng, label: p.label }) }); } await loadInfo(); tocar('sucesso'); }
+    try { // Irmão que já tem escola ou casa marcada fica com a dele.
+      for (const k of semLugar) for (const kind of ['home', 'school'] as const) { if (info[k.id]?.places[kind]) continue; const p = info[modelo.id].places[kind]!; await api(`/children/${k.id}/places`, { method: 'PUT', body: JSON.stringify({ kind, lat: p.lat, lng: p.lng, label: p.label }) }); } await loadInfo(); tocar('sucesso'); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const semVan = (kids ?? []).filter(k => !info[k.id]?.van);

@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import cookieParser from "cookie-parser";
@@ -51,6 +51,22 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", jsonLeve, router);
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Endereço não encontrado" }); });
+/**
+ * Erro que ninguém tratou. O app sempre recebe uma frase que ele sabe mostrar, nunca uma página em HTML, e o registro
+ * guarda só o tipo do erro: a consulta inteira levaria e-mail e telefone para o arquivo de log.
+ */
+const erroDaApi: ErrorRequestHandler = (err, req, res, next) => {
+  if (res.headersSent) { next(err); return; }
+  const codigo = String((err?.cause as { code?: string } | undefined)?.code ?? err?.code ?? ""), http = Number(err?.status ?? err?.statusCode);
+  // Número ou texto que o banco não aceita: é endereço ou dado errado de quem chamou, não defeito do servidor.
+  if (["22P02", "22003", "22007", "22008", "22021"].includes(codigo)) { res.status(req.method === "GET" ? 404 : 400).json({ error: req.method === "GET" ? "Não encontrado" : "Confira os dados e tente de novo." }); return; }
+  // Toque duplo em um cadastro: o primeiro valeu, o segundo encontra o registro pronto.
+  if (codigo === "23505") { res.status(409).json({ error: "Isso já está cadastrado. Atualize a tela para ver." }); return; }
+  if (http >= 400 && http < 500) { res.status(http).json({ error: http === 413 ? "Arquivo grande demais." : "Não deu para ler o pedido." }); return; }
+  logger.error({ metodo: req.method, rota: req.path, codigo, erro: String(err?.cause?.message ?? err?.message ?? err).split("\n")[0].slice(0, 200) }, "Erro na API");
+  res.status(500).json({ error: "Algo deu errado aqui. Tente de novo em instantes." });
+};
+app.use("/api", erroDaApi);
 
 // Digital Asset Links: liga o app Android (TWA) a este domínio para abrir em tela cheia.
 // TWA_SHA256 = impressões SHA-256 da chave de assinatura (Play Console → Integridade do app),
@@ -104,7 +120,7 @@ if (staticDir && existsSync(staticDir)) {
   app.use(...pasta(staticDir, { index: false }));
   app.get("/convite/:code", (req, res, next) => { paginaDoConvite(req, res, inicio).catch(next); });
   // Telas do app. O resto não existe e responde 404, com a tela de "não encontrado"; arquivo que falta nunca vira página.
-  const TELA = /^\/($|(access|acessos|achado|admin|ajuda|cadastro|casa|chamada|configuracoes|cracha|criancas|d|demonstracao|documentos|embarque|enderecos|esquecido|excluir-conta|indique|login|menu|motorista|notificacoes|nova-senha|ocorrencias|onboarding|p|painel|perfil|pessoas|plano|ponto|portaria|privacidade|pulseira|rastreio|rotina|sons|termos|trajeto)(\/|$))/;
+  const TELA = /^\/($|(access|acessos|achado|admin|ajuda|cadastro|casa|chamada|configuracoes|cracha|criancas|d|demonstracao|documentos|embarque|enderecos|esquecido|excluir-conta|historico|indique|login|menu|motorista|notificacoes|nova-senha|ocorrencias|onboarding|p|painel|perfil|pessoas|plano|ponto|portaria|privacidade|pulseira|rastreio|rotina|sons|termos|trajeto)(\/|$))/;
   app.get(/^\/(?!api\/).*/, (req, res) => {
     if (/\.[a-z0-9]{2,11}$/i.test(req.path)) { res.status(404).setHeader("Cache-Control", "no-store"); res.type("text").send("Arquivo não encontrado"); return; }
     // Só o que é público aparece em buscadores.

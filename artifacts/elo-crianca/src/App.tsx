@@ -17,7 +17,7 @@ import { EmbarquePage, PortariaPage } from '@/embarque';
 import { PlanoPage } from '@/plano';
 import { NovaSenhaPage } from '@/senha';
 import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
-import { avisosCalados } from '@/avisos';
+import { avisosCalados, religaAvisos, soltaAvisos } from '@/avisos';
 import { tocar, tocarAvisos, urgente } from '@/som';
 import { enviarFoto } from '@/foto';
 import { EloSymbol } from '@/components/brand';
@@ -314,14 +314,15 @@ function Moldura() {
   // Entrou depois de abrir o convite do motorista (até pelo Google ou pela Apple): volta para o convite, uma vez só.
   useEffect(() => { if (!user) return; const c = retomaConvite(); if (c) go(`/convite/${c}`, { replace: true }); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Aberto pelo app da loja: o cartão da viagem passa a chegar neste celular.
-  useEffect(() => { if (!user) return; const f = () => void cadastraAparelho(); f(); return ouveApp(f); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!user) return; const f = () => void cadastraAparelho(); f(); void religaAvisos().catch(() => undefined); return ouveApp(f); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!user) return <Carregando aviso={falha && !semSessao ? 'Sem internet. Tentando de novo…' : undefined} />;
   const cuidador = user.role === 'caregiver';
   return <Casca nome={user.name || 'Responsável'} foto={objectUrl((user as { photoUrl?: string | null }).photoUrl)} cuidador={cuidador} avisos={avisos ?? []} semTopo={TELA_CHEIA.test(location)} semMenu={POR_CIMA.test(location)}
-    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => { void esqueceAparelho().then(() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); esquecerRecentes(); } })); }}>
+    lerTudo={() => markAll.mutate(undefined, { onSuccess: relista })} ler={id => mark.mutate({ notificationId: id }, { onSuccess: relista })} onSair={() => { void esqueceAparelho().then(soltaAvisos).catch(() => undefined).then(() => logout.mutate(undefined, { onSuccess: () => { go('/login'); qc.clear(); esquecerViagens(); esquecerRecentes(); } })); }}>
     <Paginas telas={cuidador ? TELAS_CUIDADOR : TELAS} inteiras={TELA_CHEIA}><Switch>
       <Route path="/">{() => <Redirect to={SO_TRANSPORTE ? '/trajeto' : '/casa'} replace />}</Route>
       <Route path="/trajeto" component={TrajetoView} /><Route path="/rastreio" component={TrajetoView} /><Route path="/ocorrencias">{() => <HistoricoPage recados />}</Route>
+      {/* Avisos antigos da semana guardaram este endereço. */}<Route path="/historico">{() => <Redirect to="/rotina" replace />}</Route>
       <Route path="/criancas" component={CriancasPage} /><Route path="/criancas/:id/cartao">{() => <Later><ChildCardPage AppShell={AppShell} /></Later>}</Route><Route path="/criancas/:id" component={CriancaPage} />
       <Route path="/documentos" component={DocumentosPage} /><Route path="/pulseira" component={PulseiraPage} /><Route path="/enderecos" component={EnderecosPage} /><Route path="/ajuda" component={AjudaPage} />
       <Route path="/embarque">{() => <EmbarquePage AppShell={AppShell} />}</Route><Route path="/plano">{() => <PlanoPage AppShell={AppShell} />}</Route><Route path="/indique">{() => <Later><IndiquePage AppShell={AppShell} /></Later>}</Route>
@@ -335,7 +336,9 @@ function Moldura() {
 /** Páginas que abrem sem a moldura: a tela de abertura sai assim que elas aparecem. */
 function PorFora({ children }: { children: React.ReactNode }) { const [path] = useLocation(); useEffect(() => { if (!/^\/(login|cadastro|onboarding|termos|privacidade)/.test(path)) pronto(); }, [path]); return <>{children}</>; }
 function Router() {
-  const [location] = useLocation();
+  const [location, irPara] = useLocation();
+  // Tocou na notificação com o app aberto: troca de tela sem recarregar, para não parar o GPS nem perder o que está aberto.
+  useEffect(() => { const sw = navigator.serviceWorker; if (!sw) return; const on = (e: MessageEvent) => { if (e.data?.type !== 'elo-abre') return; e.ports[0]?.postMessage(true); const url = String(e.data.url); if (url !== window.location.pathname + window.location.search) irPara(url); }; sw.addEventListener('message', on); return () => sw.removeEventListener('message', on); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (DE_DENTRO.test(location)) return <ErrorBoundary resetKey={location}><Moldura /></ErrorBoundary>;
   return <ErrorBoundary resetKey={location}><PorFora><Switch>
     <Route path="/cracha/:badge">{() => <Later><CrachaPage /></Later>}</Route><Route path="/convite/:code" component={ConvitePage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />

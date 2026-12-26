@@ -23,14 +23,17 @@ export function ConvitePage() {
   const [c, setC] = useState<Convite | null>(null), [falha, setFalha] = useState<'' | 'nao' | 'rede'>(''), [vez, setVez] = useState(0);
   const { data: user, isPending } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
   const pais = !!user && user.role !== 'caregiver', { data } = useListChildren({ query: { queryKey: getListChildrenQueryKey(), enabled: pais } }), kids = data as Kid[] | undefined;
-  const [ligado, setLigado] = useState<Ligado | null>(null), [quem, setQuem] = useState<number[]>([]), [busy, setBusy] = useState(false), [erro, setErro] = useState(''), [feito, setFeito] = useState<Kid[] | null>(null), [semPulseira, setSemPulseira] = useState(false);
+  const [ligado, setLigado] = useState<Ligado | null>(null), [quem, setQuem] = useState<number[]>([]), [busy, setBusy] = useState(false), [erro, setErro] = useState(''), [feito, setFeito] = useState<Kid[] | null>(null), [semPulseira, setSemPulseira] = useState(false), [deNovo, setDeNovo] = useState(0);
   useEffect(() => { api<Convite>(`/convite/${code}`).then(r => { setC(r); setFalha(''); guardaConvite(r); document.title = `${r.motorista} · ELO`; }).catch(e => setFalha((e as { status?: number }).status === 404 ? 'nao' : 'rede')); }, [code, vez]);
   useEffect(() => { if (falha !== 'rede') return; const t = window.setTimeout(() => setVez(n => n + 1), 4000); return () => clearTimeout(t); }, [falha, vez]);
   useEffect(() => {
-    if (!kids || !c) return;
-    void Promise.all(kids.map(k => api<{ van: { code: string; driverName: string } | null }>(`/children/${k.id}/van`).then(r => [k.id, r.van] as const).catch(() => [k.id, null] as const)))
-      .then(r => { const l = Object.fromEntries(r); setLigado(l); setQuem(kids.filter(k => !l[k.id]).map(k => k.id)); });
-  }, [kids, c]);
+    if (!kids || !c) return; let vivo = true, t = 0;
+    void Promise.all(kids.map(k => api<{ van: { code: string; driverName: string } | null }>(`/children/${k.id}/van`).then(r => [k.id, r.van] as const)))
+      .then(r => { if (!vivo) return; const l = Object.fromEntries(r); setLigado(l); setQuem(kids.filter(k => !l[k.id]).map(k => k.id)); })
+      // Sem saber o transporte de agora, a tela não oferece a troca: tenta de novo.
+      .catch(() => { if (vivo) t = window.setTimeout(() => setDeNovo(n => n + 1), 3000); });
+    return () => { vivo = false; clearTimeout(t); };
+  }, [kids, c, deNovo]);
 
   if (falha === 'nao') return <Fora><h1 className="brand-font">Este convite não vale mais</h1><p>Peça ao motorista para mandar o link de novo.</p><Button className="cv-bt" onClick={() => go('/')}>Abrir o ELO</Button></Fora>;
   if (!c) return <Fora>{falha === 'rede' ? <p role="status">Sem internet. Tentando de novo…</p> : <span className="cv-gira" aria-label="Carregando" />}</Fora>;

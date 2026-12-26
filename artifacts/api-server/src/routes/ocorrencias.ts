@@ -5,7 +5,7 @@ import { childrenTable, db, vanLogTable, vansTable } from "@workspace/db";
 import { getUser } from "../lib/auth";
 import { addNotification, brTime, familyOwnerId, ownerId, vanByCode, type DriverAccess } from "./elo";
 import { allowed } from "./achados";
-import { objectStorage } from "./storage";
+import { objectStorage, sendPhoto } from "./storage";
 
 /**
  * Livro de ocorrências da van. O motorista registra em dois toques o que aconteceu no trajeto; a família da criança
@@ -37,20 +37,7 @@ function origin(req: Request) {
   if (configured) return configured;
   return `${(req.get("x-forwarded-proto") || req.protocol).split(",")[0]}://${req.get("x-forwarded-host") || req.get("host")}`;
 }
-/** Entrega a foto só se for imagem de verdade; nada de HTML servido pelo nosso domínio. */
-export async function sendPhoto(res: Response, path: string | null) {
-  if (!path) { res.status(404).json({ error: "Sem foto" }); return; }
-  try {
-    const object = await objectStorage.openObjectEntity(path);
-    if (!PHOTO_TYPES.includes(object.contentType)) { res.status(415).json({ error: "Arquivo inválido" }); return; }
-    res.setHeader("Content-Type", object.contentType);
-    res.setHeader("Content-Length", object.size);
-    res.setHeader("Cache-Control", "private, max-age=3600");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-    object.stream.pipe(res);
-  } catch { res.status(404).json({ error: "Sem foto" }); }
-}
+export { sendPhoto };
 
 /** Endereço para o celular enviar uma foto; só este caminho vale depois, e só para esta van. */
 export async function issueUpload(req: Request, vanId: number) {

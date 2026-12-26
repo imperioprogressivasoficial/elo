@@ -17,6 +17,19 @@ export function tipoSeguro(res: Response, contentType: string): boolean {
   return abre;
 }
 
+/** Entrega a foto só se for imagem de verdade; nada de HTML ou SVG servido pelo nosso domínio. */
+export async function sendPhoto(res: Response, path: string | null, cache = "private, max-age=3600") {
+  if (!path?.startsWith("/objects/")) { res.status(404).json({ error: "Sem foto" }); return; }
+  try {
+    const object = await objectStorage.openObjectEntity(path);
+    if (!/^image\/(jpe?g|png|webp|gif|heic|heif)\b/i.test(object.contentType)) { (object.stream as unknown as { destroy(): void }).destroy(); res.status(415).json({ error: "Arquivo inválido" }); return; }
+    tipoSeguro(res, object.contentType);
+    res.setHeader("Content-Length", object.size);
+    res.setHeader("Cache-Control", cache);
+    object.stream.pipe(res);
+  } catch { res.status(404).json({ error: "Sem foto" }); }
+}
+
 function publicOrigin(req: Request): string {
   const configured = process.env.PUBLIC_APP_URL?.replace(/\/+$/, "");
   if (configured) return configured;
@@ -41,7 +54,8 @@ export async function handleUpload(req: Request, res: Response): Promise<void> {
 }
 
 router.post("/storage/uploads/request-url", async (req: Request, res: Response): Promise<void> => {
-  if (!(await getSessionUserId(req))) {
+  const dono = await getSessionUserId(req);
+  if (!dono) {
     res.status(401).json({ error: "Sessão necessária" });
     return;
   }
@@ -51,7 +65,7 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response):
     return;
   }
   try {
-    const uploadURL = await objectStorage.getObjectEntityUploadURL(publicOrigin(req));
+    const uploadURL = await objectStorage.getObjectEntityUploadURL(publicOrigin(req), dono);
     const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
     res.json(RequestUploadUrlResponse.parse({ uploadURL, objectPath, metadata: parsed.data }));
   } catch (error) {

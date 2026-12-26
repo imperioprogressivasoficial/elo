@@ -125,13 +125,15 @@ self.addEventListener('notificationclose', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  const alvo = new URL(target);
+  // Recarregar a página pararia o GPS do motorista. O endereço que o navegador informa aqui é o da abertura, então quem compara é o próprio app: ele troca de tela por dentro. O de outro público fica como está.
+  const publico = (path) => { const p = path.split('/')[1]; return p === 'p' ? 'motorista' : ['motorista', 'painel', 'ponto', 'admin', 'vendas', 'blog'].includes(p) ? p : 'pais'; };
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const client of list) {
-      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-        client.navigate(target).catch(() => undefined);
-        return client.focus();
-      }
-    }
-    return self.clients.openWindow(target);
+    const mesmos = list.filter((c) => c.url.startsWith(self.location.origin) && 'focus' in c && publico(new URL(c.url).pathname) === publico(alvo.pathname));
+    const client = mesmos.find((c) => c.visibilityState === 'visible') || mesmos[0];
+    if (!client) return self.clients.openWindow(target);
+    const foco = client.focus().catch(() => undefined);
+    const trocou = new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => ok(true); client.postMessage({ type: 'elo-abre', url: alvo.pathname + alvo.search }, [c.port2]); setTimeout(() => ok(false), 1200); });
+    return Promise.all([foco, trocou]).then(([, sim]) => (sim ? undefined : client.navigate(target).catch(() => undefined)));
   }));
 });

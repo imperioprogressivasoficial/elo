@@ -6,7 +6,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { childrenTable, db, orgsTable, vanHelpersTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { allowed } from "./achados";
-import { brTime, contaVerificada, demoLive, destaViagem, driverPhotoUrl, guardaSentido, lastBandEvents, meters, newDriverKey, osrm, ownedChild, ownerId, sentidoDe, vanByCode, withSchool, type Point } from "./elo";
+import { aBordoAgora, brTime, contaVerificada, demoLive, destaViagem, driverPhotoUrl, guardaSentido, lastBandEvents, meters, newDriverKey, osrm, ownedChild, ownerId, sentidoDe, vanByCode, withSchool, type Point } from "./elo";
 import { clean } from "./loja";
 import { issueUpload, sendPhoto, takeUpload } from "./ocorrencias";
 import { siteOrigin } from "./parceiros";
@@ -95,7 +95,7 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
   const todos = await withSchool(await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)).orderBy(childrenTable.name));
   const ids = todos.map((kid) => kid.id);
   const [last, absent] = await Promise.all([lastBandEvents(ids), absencesOn(ids, van.trajetoDia ?? date)]);
-  const kids = todos.filter((kid) => vaiAgora(van, kid.id, last.get(kid.id)?.type === "board")), horas = van.trajeto?.horas;
+  const kids = todos.filter((kid) => vaiAgora(van, kid.id, aBordoAgora(last.get(kid.id)))), horas = van.trajeto?.horas;
   const stops: Stop[] = [];
   const missing: { id: number; name: string; place: "casa" | "escola" }[] = [];
   const out: string[] = [];
@@ -120,7 +120,7 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
   };
   for (const kid of kids) {
     const ev = last.get(kid.id);
-    const onboard = ev?.type === "board";
+    const onboard = aBordoAgora(ev);
     if (!onboard && isAbsent(absent.get(kid.id), ida ? "manha" : "tarde")) { out.push(kid.preferredName || kid.name); continue; }
     if (!onboard && skip.has(kid.id)) continue;
     // Já fez este trajeto há pouco: não entra de novo na rota.
@@ -230,7 +230,7 @@ const shift = (key: string) => { let h = 7; for (const c of key) h = (h * 31 + c
 function mede(p: Plan) { const line = linha(p), acc = [0]; for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + meters(line[i - 1], line[i])); return { line, acc }; }
 type AoVivo = { plan: Plan; agora: Trafego | null; line: Point[]; acc: number[]; pos: { m: number; off: number } | null };
 const calculando = new Map<number, Promise<AoVivo>>();
-ensinaMudanca((id) => { const p = plans.get(id); if (p) p.at = Math.min(p.at, Date.now() - 95_000); });
+ensinaMudanca((id) => { const p = plans.get(id); if (p) p.at = Math.min(p.at, Date.now() - 245_000); });
 /** A rota que o motorista está seguindo, com a van no lugar de agora. Calcula de novo quando fica velha ou quando a van sai do caminho. */
 async function rotaViva(van: Van, validade: number): Promise<AoVivo> {
   const at: Point = [van.lat!, van.lng!], { ida } = sentidoDe(van), hit = plans.get(van.id);
@@ -289,7 +289,7 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   if (!row) { empty("sem-van"); return; }
   const van: Van = row.isDemo ? { ...row, ...demoLive(row).van } : await comTrajeto(row);
   // A van está em outro trajeto, com outras crianças.
-  if (!row.isDemo && !vaiAgora(van, child.id, (await lastBandEvents([child.id])).get(child.id)?.type === "board")) { empty("outro-trajeto"); return; }
+  if (!row.isDemo && !vaiAgora(van, child.id, aBordoAgora((await lastBandEvents([child.id])).get(child.id)))) { empty("outro-trajeto"); return; }
   const live = van.lat != null && van.lng != null && !!van.locationAt && Date.now() - van.locationAt.getTime() < LIVE_MS;
   const [placed] = await withSchool([child]);
   const mine = (s: Stop) => s.kids.some((k) => k.id === child.id);

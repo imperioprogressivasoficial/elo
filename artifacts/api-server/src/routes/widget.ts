@@ -46,7 +46,7 @@ async function dosPais(userId: number): Promise<Partial<Widget>> {
     const nome = k.preferredName || k.name, ev = last.get(k.id), falta = faltas.get(k.id), viagem = cartaoVivo(`viagem:${k.id}`), van = vans.find((v) => v.id === k.vanId);
     // "Em casa" ou "Na escola" só quando a pulseira foi lida com o lugar conhecido. Sem isso, conta apenas o que houve.
     const lugar = ev?.type === "alight" && ev.lat != null && ev.lng != null && k.homeLat != null && k.schoolLat != null ? dayStatus(ev, undefined, 0, k) : null;
-    const tarde = Number(time.slice(0, 2)) >= 12, naoVai = ev?.type !== "board" && isAbsent(falta, tarde ? "tarde" : "manha");
+    const tarde = Number(time.slice(0, 2)) >= 12, naoVai = !ev && isAbsent(falta, tarde ? "tarde" : "manha");
     const estado: { grande: string; texto: string; tom: Tom } = ev?.type === "board" ? { grande: van ? maiuscula(falaVeiculo(van).no) : "No transporte", texto: `Embarcou às ${ev.time}`, tom: "van" }
       : naoVai ? { grande: "Hoje não vai", texto: "O motorista foi avisado", tom: "falta" }
       : ev ? { grande: lugar === "escola" ? "Na escola" : lugar === "casa" ? "Em casa" : "Desembarcou", texto: lugar ? `Desembarcou às ${ev.time}` : `Às ${ev.time}`, tom: "ok" }

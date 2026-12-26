@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, eq, gt, like, ne, sql } from "drizzle-orm";
 import { childrenTable, db, savedPlacesTable, sessionsTable, socialLoginsTable } from "@workspace/db";
+import { cortaAvisos, resumoSessao } from "../lib/acessos";
 import { getUser, sessionIdOf, temSenha } from "../lib/auth";
 import { clean } from "./loja";
 import { socialConfig } from "../lib/social";
@@ -9,8 +9,7 @@ import { addNotification, familyOwnerId, ownerId } from "./elo";
 
 /** Segurança da conta (aparelhos e entrada com Google ou Apple) e lugares salvos da família. */
 const router: IRouter = Router();
-/** O número da sessão vale como senha: para a tela vai só um resumo dele. */
-const resumo = (id: string) => createHash("sha256").update(`aparelho:${id}`).digest("hex").slice(0, 20);
+const resumo = resumoSessao;
 
 export function nomeAparelho(ua: string | null): { nome: string; onde: string; tipo: "celular" | "tablet" | "computador" } {
   const u = ua ?? "";
@@ -35,9 +34,11 @@ router.post("/auth/aparelhos/sair", async (req, res): Promise<void> => {
     const s = rows.find((r) => resumo(r.id) === alvo);
     if (!s) { res.status(404).json({ error: "Este aparelho já saiu" }); return; }
     await db.delete(sessionsTable).where(eq(sessionsTable.id, s.id));
+    await cortaAvisos({ userId }, { so: alvo });
     res.json({ saiu: 1 }); return;
   }
   const out = await db.delete(sessionsTable).where(and(eq(sessionsTable.userId, userId), ne(sessionsTable.id, aqui))).returning({ id: sessionsTable.id });
+  await cortaAvisos({ userId }, { menos: resumo(aqui) });
   res.json({ saiu: out.length });
 });
 

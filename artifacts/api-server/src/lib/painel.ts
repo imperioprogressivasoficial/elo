@@ -18,6 +18,7 @@ export async function createOrgSession(orgId: number, res: Response) {
   await db.insert(orgSessionsTable).values({ id, orgId, expiresAt: new Date(Date.now() + maxAge) });
   res.cookie(COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge });
 }
+export const orgSessionIdOf = (req: Request) => String(req.cookies?.[COOKIE] ?? "");
 export async function destroyOrgSession(req: Request, res: Response) {
   const id = req.cookies?.[COOKIE];
   if (id) await db.delete(orgSessionsTable).where(eq(orgSessionsTable.id, String(id)));
@@ -47,8 +48,8 @@ export type DayStatus = "van" | "escola" | "casa" | "falta" | "aguardando";
 /** Onde a criança está agora, pelas leituras de hoje. De manhã desembarcar é chegar à escola; à tarde, chegar em casa. */
 export function dayStatus(last: { type: "board" | "alight"; time: string; lat?: number | null; lng?: number | null } | undefined, absence: Absence | undefined, hour: number, kid?: Kid, periodo?: "manha" | "tarde"): DayStatus {
   if (last?.type === "board") return "van";
-  if (isAbsent(absence, periodo ?? (hour < 12 ? "manha" : "tarde"))) return "falta";
-  if (!last) return "aguardando";
+  // Quem já foi lido hoje está onde a leitura diz. "Não vai na volta" não tira ninguém de dentro da escola.
+  if (!last) return isAbsent(absence, periodo ?? (hour < 12 ? "manha" : "tarde")) ? "falta" : "aguardando";
   // Com o lugar da leitura, vale o mais perto; sem ele, a hora.
   if (kid && last.lat != null && last.lng != null && kid.homeLat != null && kid.homeLng != null && kid.schoolLat != null && kid.schoolLng != null) {
     return meters([last.lat, last.lng], [kid.schoolLat, kid.schoolLng]) < meters([last.lat, last.lng], [kid.homeLat, kid.homeLng]) ? "escola" : "casa";

@@ -39,6 +39,8 @@ export const pushSubscriptionsTable = pgTable("elo_push_subscriptions", {
   endpoint: text("endpoint").notNull().unique(),
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
+  /** Resumo da sessão que cadastrou: saiu a sessão, para o aviso. */
+  sessao: text("sessao"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -61,6 +63,7 @@ export const aparelhosTable = pgTable("elo_aparelhos", {
   teste: boolean("teste").notNull().default(false),
   /** Inscrição do navegador do mesmo celular: ali o cartão nativo já aparece, então o do navegador não vai. */
   endpoint: text("endpoint"),
+  sessao: text("sessao"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

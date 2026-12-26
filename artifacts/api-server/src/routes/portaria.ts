@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { childrenTable, db, gatesTable, gateVisitsTable, orgsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { allowed, ipOf } from "./achados";
-import { addNotification, brTime, driverPhotoUrl, lastBandEvents, meters, ownedChild, ownerId, type Point } from "./elo";
+import { addNotification, brTime, driverPhotoUrl, meters, ownedChild, ownerId, type Point } from "./elo";
 import { clean } from "./loja";
 import { siteOrigin } from "./parceiros";
 
@@ -121,7 +121,7 @@ router.get("/portaria/:code", async (req, res): Promise<void> => {
   const vans = vanIds.length ? await db.select().from(vansTable).where(inArray(vansTable.id, vanIds)) : [];
   const orgIds = [...new Set(vans.map((v) => v.orgId).filter((x): x is number => x !== null))];
   const orgs = new Map((orgIds.length ? await db.select({ id: orgsTable.id, name: orgsTable.name }).from(orgsTable).where(inArray(orgsTable.id, orgIds)) : []).map((o) => [o.id, o.name]));
-  const [absent, last, visits]: [Awaited<ReturnType<typeof absencesOn>>, Awaited<ReturnType<typeof lastBandEvents>>, (typeof gateVisitsTable.$inferSelect)[]] = await Promise.all([absencesOn(ids, date), lastBandEvents(ids), vanIds.length ? db.select().from(gateVisitsTable).where(eq(gateVisitsTable.gateId, g.id)).orderBy(desc(gateVisitsTable.id)).limit(40) : []]);
+  const [absent, visits]: [Awaited<ReturnType<typeof absencesOn>>, (typeof gateVisitsTable.$inferSelect)[]] = await Promise.all([absencesOn(ids, date), vanIds.length ? db.select().from(gateVisitsTable).where(eq(gateVisitsTable.gateId, g.id)).orderBy(desc(gateVisitsTable.id)).limit(40) : []]);
   const row = visits.filter((v) => v.date === date && v.period === period);
   const RANK: Record<string, number> = { chegando: 0, esperado: 1, liberado: 2, negado: 3 };
   res.json({
@@ -135,7 +135,8 @@ router.get("/portaria/:code", async (req, res): Promise<void> => {
         id: v.id, driverName: v.driverName, photoUrl: driverPhotoUrl(v), plate: v.plate, model: v.model, tipo: v.tipo, company: v.orgId ? orgs.get(v.orgId) ?? null : null, badge: v.badgeCode,
         live, meters: live && at && v.lat != null && v.lng != null ? Math.round(meters([v.lat, v.lng], at)) : null,
         status: visit?.status ?? "esperado", byName: visit?.byName ?? null, decidedAt: visit?.decidedAt ? brTime(visit.decidedAt).time : null,
-        kids: list.map((k) => ({ name: (k.preferredName || k.name).split(" ")[0], unit: k.homeUnit, done: last.get(k.id)?.type === (period === "manha" ? "board" : "alight") })),
+        // O link é de quem criou a portaria, que é um morador: sem o nome das crianças dos vizinhos.
+        kids: list.map((k) => ({ unit: k.homeUnit })),
       };
     }).filter((v) => v.kids.length).sort((a, b) => RANK[a.status] - RANK[b.status] || (a.meters ?? 1e9) - (b.meters ?? 1e9)),
     log: visits.filter((v) => v.decidedAt).slice(0, 20).map((v) => ({ id: v.id, driverName: vans.find((x) => x.id === v.vanId)?.driverName ?? "Transporte", status: v.status, byName: v.byName, date: v.date, time: brTime(v.decidedAt!).time })),

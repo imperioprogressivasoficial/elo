@@ -50,7 +50,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const key = van ? driverKey(van) : null;
   const response = await fetch(`/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json', ...(key ? { 'x-driver-key': key } : {}) }, ...init }).catch(() => { throw new TypeError('Sem internet. Tente de novo.'); });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error((data as { error?: string }).error || SEM_TEXTO), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error((data as { error?: string }).error || SEM_TEXTO), { status: response.status, motivo: (data as { motivo?: string }).motivo });
   return data as T;
 }
 

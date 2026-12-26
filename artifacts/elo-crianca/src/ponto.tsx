@@ -3,6 +3,7 @@ import { useParams } from 'wouter';
 import { Check, Nfc, WifiOff } from 'lucide-react';
 import { EloSymbol, EloWordmark } from '@/components/brand';
 import { useQrCamera } from '@/camera-qr';
+import { criaFila } from '@/fila';
 import { bandCodeFrom, nfcSupported, useNfc } from '@/nfc';
 import { tocar } from '@/som';
 import { Face } from '@/trajeto';
@@ -14,7 +15,7 @@ import './ponto.css';
  */
 type Passou = { id: number; name: string; time: string; repeated: boolean; tipo: 'entrada' | 'saida'; photoUrl: string | null };
 type Tela = { k: 'ok'; r: Passou } | { k: 'guardada' } | { k: 'erro'; msg: string } | { k: 'nova'; chip: string } | null;
-type Lida = { lido: string; chip?: string; at?: string };
+type Lida = { lido: string; chip?: string };
 const TEMPO = { ok: 2400, guardada: 2000, erro: 2600, nova: 25_000 };
 
 export default function PontoPage() {
@@ -24,10 +25,10 @@ export default function PontoPage() {
   const [escola, setEscola] = useState(''); const [entrada, setEntrada] = useState(false); const [morto, setMorto] = useState('');
   const [on, setOn] = useState(false); const [modo, setModo] = useState<'nfc' | 'leitor' | 'camera'>(() => (nfcSupported() ? 'nfc' : 'camera'));
   const [tela, setTela] = useState<Tela>(null); const [hora, setHora] = useState(''); const [fila, setFila] = useState(0);
-  const some = useRef(0), nova = useRef(''), vez = useRef<Promise<void>>(Promise.resolve()), ligado = useRef(false), ultima = useRef({ t: '', at: 0 });
+  const some = useRef(0), nova = useRef(''), ligado = useRef(false), ultima = useRef({ t: '', at: 0 });
 
-  const req = useCallback(async <T,>(path: string, corpo?: unknown) => {
-    const r = await fetch(`/api/ponto/${encodeURIComponent(C)}${path}`, { method: corpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-ponto-key': key }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const req = useCallback(async <T,>(path: string, corpo?: unknown, signal?: AbortSignal) => {
+    const r = await fetch(`/api/ponto/${encodeURIComponent(C)}${path}`, { method: corpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-ponto-key': key }, body: corpo ? JSON.stringify(corpo) : undefined, signal });
     const j = await r.json().catch(() => ({})) as T & { error?: string; motivo?: string };
     if (r.status === 403) setMorto(j.error ?? 'Sem acesso');
     if (!r.ok) throw Object.assign(new Error(j.error ?? 'Tente de novo'), { status: r.status, motivo: j.motivo });
@@ -35,14 +36,13 @@ export default function PontoPage() {
   }, [C, key]);
   const mostra = useCallback((t: NonNullable<Tela>) => { window.clearTimeout(some.current); setTela(t); nova.current = t.k === 'nova' ? t.chip : ''; some.current = window.setTimeout(() => { setTela(null); nova.current = ''; }, TEMPO[t.k]); }, []);
 
-  const lerFila = useCallback((): Lida[] => { try { return JSON.parse(localStorage.getItem(FILA) ?? '[]') as Lida[]; } catch { return []; } }, [FILA]);
-  const gravaFila = useCallback((q: Lida[]) => { try { localStorage.setItem(FILA, JSON.stringify(q)); } catch { /* modo privado */ } setFila(q.length); }, [FILA]);
-  const semRede = (e: unknown) => { const s = (e as { status?: number }).status; return s === undefined || s >= 500 || s === 429; };
-  const enviando = useRef(false);
-  const envia = useCallback(async () => {
-    if (enviando.current) return; enviando.current = true;
-    try { for (let q = lerFila(); q.length; q = lerFila()) { try { await req('/ler', q[0]); } catch (e) { if (semRede(e)) return; } gravaFila(lerFila().slice(1)); } } finally { enviando.current = false; }
-  }, [gravaFila, lerFila, req]);
+  // A criança passa e o aviso já está guardado no aparelho. Um pedido que não responde não para o portão.
+  const [leituras] = useState(() => criaFila<Lida, Passou>(FILA, () => ({
+    manda: (l, signal) => req<Passou>('/ler', { ...l, agora: new Date().toISOString() }, signal), prazo: 5000,
+    fica: e => { const s = (e as { status?: number }).status; return s === undefined || s >= 500 || s === 429 || s === 403; }, acesso: e => (e as { status?: number }).status === 403,
+  })));
+  const [recusas, setRecusas] = useState(leituras.recusas);
+  useEffect(() => leituras.ouve(() => { setFila(leituras.quantas()); setRecusas(leituras.recusas()); }), [leituras]);
 
   const passa = useCallback((lido: string, chip?: string) => {
     if (!ligado.current || !lido.trim()) return;
@@ -50,25 +50,22 @@ export default function PontoPage() {
     if (ultima.current.t === lido && Date.now() - ultima.current.at < 4000) return;
     ultima.current = { t: lido, at: Date.now() };
     // Pulseira nova no leitor USB: o QR Code dela ensina de quem é o chip.
-    const l: Lida = { lido, chip: chip ?? (nova.current && bandCodeFrom(lido) ? nova.current : undefined) }, at = new Date().toISOString();
-    vez.current = vez.current.then(async () => {
-      try { const r = await req<Passou>('/ler', l); tocar('leitura_ok', { sempre: true }); mostra({ k: 'ok', r }); void envia(); }
-      catch (e) {
-        if (semRede(e)) { gravaFila([...lerFila(), { ...l, at }]); tocar('leitura_ok', { sempre: true }); mostra({ k: 'guardada' }); return; }
-        tocar('leitura_erro', { sempre: true });
-        if ((e as { motivo?: string }).motivo === 'nova' && !nova.current) mostra({ k: 'nova', chip: lido }); else mostra({ k: 'erro', msg: (e as Error).message });
-      }
+    const l: Lida = { lido, chip: chip ?? (nova.current && bandCodeFrom(lido) ? nova.current : undefined) };
+    void leituras.entra(l).then(f => {
+      tocar(f.tipo === 'recusada' ? 'leitura_erro' : 'leitura_ok', { sempre: true });
+      if (f.tipo === 'ok') mostra({ k: 'ok', r: f.r }); else if (f.tipo === 'guardada') mostra({ k: 'guardada' });
+      else if (f.erro.motivo === 'nova' && !nova.current) mostra({ k: 'nova', chip: lido }); else mostra({ k: 'erro', msg: f.erro.message });
     });
-  }, [envia, gravaFila, lerFila, mostra, req]);
+  }, [leituras, mostra]);
   const nfc = useNfc(passa), camera = useQrCamera(passa, 'user');
 
   useEffect(() => {
     let vivo = true;
-    const olha = () => { req<{ escola: string; entrada: boolean }>('').then(r => { if (vivo) { setEscola(r.escola); setEntrada(r.entrada); setMorto(''); } }).catch(() => {}); void envia(); };
+    const olha = () => { req<{ escola: string; entrada: boolean }>('').then(r => { if (vivo) { setEscola(r.escola); setEntrada(r.entrada); setMorto(''); } }).catch(() => {}); void leituras.envia(); };
     const relogio = () => setHora(new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }).format(new Date()));
-    setFila(lerFila().length); olha(); relogio(); const a = window.setInterval(olha, 60_000), b = window.setInterval(relogio, 5000); window.addEventListener('online', olha);
+    setFila(leituras.quantas()); olha(); relogio(); const a = window.setInterval(olha, 60_000), b = window.setInterval(() => { relogio(); if (leituras.quantas()) void leituras.envia(); }, 5000); window.addEventListener('online', olha);
     return () => { vivo = false; window.clearInterval(a); window.clearInterval(b); window.removeEventListener('online', olha); };
-  }, [envia, lerFila, req]);
+  }, [leituras, req]);
   // Tela sempre acesa enquanto o ponto está ligado.
   useEffect(() => {
     if (!on) return;
@@ -114,6 +111,6 @@ export default function PontoPage() {
         : modo === 'camera' ? <div className="pt-baixo"><h1>Mostre a pulseira</h1><p>{camera.error || 'O QR Code virado para a câmera'}</p></div>
         : <><span className="pt-anel" aria-hidden="true"><i /><i /><i /><Nfc size={84} strokeWidth={1.7} /></span><h1>Encoste a pulseira</h1><p>{entrada ? 'Na chegada e na saída' : 'Antes de sair'}</p></>}
     </div>
-    <footer className="pt-pe"><span>{escola}</span>{fila > 0 && <span data-testid="ponto-fila"><WifiOff size={16} />{fila} {fila === 1 ? 'aviso guardado' : 'avisos guardados'}</span>}</footer>
+    <footer className="pt-pe"><span>{escola}</span>{fila > 0 && <span data-testid="ponto-fila"><WifiOff size={16} />{fila} {fila === 1 ? 'aviso guardado' : 'avisos guardados'}</span>}{recusas.length > 0 && <button type="button" className="pt-nao" onClick={leituras.esqueceRecusas} data-testid="ponto-recusas">Leitura das {recusas.at(-1)!.hora} não foi aceita: {recusas.at(-1)!.motivo}{recusas.length > 1 ? ` E mais ${recusas.length - 1}.` : ''}</button>}</footer>
   </div>;
 }
