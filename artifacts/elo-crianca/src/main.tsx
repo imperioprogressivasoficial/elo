@@ -18,6 +18,8 @@ window.addEventListener('vite:preloadError', e => {
 
 comecaApp();
 prepararSom();
+// Foto que não carregou some, em vez do ícone de imagem quebrada. Carregou depois, volta.
+for (const [tipo, sumir] of [['error', true], ['load', false]] as const) window.addEventListener(tipo, e => { if (e.target instanceof HTMLImageElement) e.target.classList.toggle('sem-foto', sumir); }, true);
 contaInstalacao();
 
 // iPhone ignora user-scalable=no: bloqueia o pinça-zoom e o toque duplo na página.

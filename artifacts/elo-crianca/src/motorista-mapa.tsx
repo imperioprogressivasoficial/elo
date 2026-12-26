@@ -54,8 +54,8 @@ function Dentro({ plan, van, tipo, cor, rostos, dark, foco, fundo, centro, onMex
       // Janela pequena demais para enquadrar: centra entre a van e a parada, sem afastar até virar o mundo.
       if (perto && onde) {
         const [a, z] = [m.project([onde.lng, onde.lat]), m.project([stops[alvo].lng, stops[alvo].lat])], topo = 96, vista = Math.max(60, c.clientHeight - f - topo), escala = 2 ** m.getZoom();
-        const zoom = Math.min(15.2, Math.max(12.6, m.getZoom() + Math.log2(Math.min((c.clientWidth - 130) / Math.max(1, Math.abs(a.x - z.x)), Math.max(30, vista - 96) / Math.max(1, Math.abs(a.y - z.y))))));
-        if (escala) m.easeTo({ center: [(onde.lng + stops[alvo].lng) / 2, (onde.lat + stops[alvo].lat) / 2], zoom, offset: [0, topo + vista / 2 + 14 - c.clientHeight / 2], duration: primeira ? 0 : 620 });
+        const zoom = Math.min(15.2, Math.max(12.6, m.getZoom() + Math.log2(Math.min((c.clientWidth - 180) / Math.max(1, Math.abs(a.x - z.x)), Math.max(30, vista - 96) / Math.max(1, Math.abs(a.y - z.y))))));
+        if (escala) m.easeTo({ center: [(onde.lng + stops[alvo].lng) / 2, (onde.lat + stops[alvo].lat) / 2], zoom, offset: [-22, topo + vista / 2 + 14 - c.clientHeight / 2], duration: primeira ? 0 : 620 });
       } else if (todos.length) { const b = new ml.LngLatBounds(); todos.forEach(x => b.extend(x)); m.fitBounds(b, { padding: { top: Math.min(perto ? 142 : 150, c.clientHeight * .24), bottom: Math.min(f + (perto ? 24 : 40), c.clientHeight * .74), left: 52, right: 84 }, maxZoom: 15.4, duration: primeira ? 0 : 620 }); }
     }
   };
