@@ -127,6 +127,7 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
       <div class="link"><input id="share" readonly aria-label="Seu link de indicação"><button type="button" id="copy">Copiar</button></div>
       <div class="two"><a class="btn wa" id="wa" target="_blank" rel="noopener">Mandar no WhatsApp</a><button class="btn lt" type="button" id="save">Salvar este extrato</button></div>
     </div>
+    <div class="card" id="ligar" hidden><h2>Falta um passo</h2><p class="rules">Os ganhos começam quando o código está ligado ao seu veículo, no app ELO Motorista. Até lá você não paga mensalidade.</p><a class="btn" id="ligarA" style="margin-top:14px">Ligar ao meu app</a></div>
     <div class="stats">
       <div class="st hl" id="stBal"><small id="balL">A receber</small><b id="bal">R$&nbsp;0,00</b><em id="balE">Meses fechados ainda não pagos</em></div>
       <div class="st"><small>Este mês</small><b id="run">R$&nbsp;0,00</b><em id="runE">Em andamento</em></div>
@@ -162,9 +163,10 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
     document.querySelectorAll('#kind button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
     $('fSchool').hidden = k !== 'escola'; $('fEsc').hidden = k !== 'motorista';
     $('lName').textContent = k === 'escola' ? 'Nome do responsável' : 'Seu nome completo';
-    $('fee').innerHTML = k === 'escola' ? 'Sem mensalidade para a escola. Vocês ficam com ' + (window.ELO_REGRAS?.escola ?? 50) + '% de cada família que entrar pelo código.' : 'App do transporte: R$&nbsp;49 por mês, descontados dos seus ganhos. O que você ganha com as crianças que embarcam com você vem primeiro.';
+    $('fee').innerHTML = k === 'escola' ? 'Sem mensalidade para a escola. Vocês ficam com ' + (window.ELO_REGRAS?.escola ?? 20) + '% de cada família que entrar pelo código.' : 'App do transporte: R$&nbsp;49 por mês, descontados dos seus ganhos. O que você ganha com as crianças que embarcam com você vem primeiro.';
   }
   document.querySelectorAll('#kind button').forEach(b => b.onclick = () => setKind(b.dataset.k));
+  document.addEventListener('regras', () => setKind(kind));
   if (qs.get('tipo') === 'escola') setKind('escola'); else $('kind').style.display = 'none';
   $('esc').value = (qs.get('escola') || '').toUpperCase().slice(0, 6);
   $('form').onsubmit = async e => {
@@ -215,20 +217,22 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
     $('copy').onclick = async () => { try { await navigator.clipboard.writeText(d.shareUrl); } catch { $('share').select(); document.execCommand('copy'); } $('copy').textContent = 'Copiado'; setTimeout(() => $('copy').textContent = 'Copiar', 1600); };
     $('save').onclick = async () => { const url = location.href; if (navigator.share) { try { await navigator.share({ title: 'Meu extrato ELO', url }); return; } catch { return; } } try { await navigator.clipboard.writeText(url); $('save').textContent = 'Link do extrato copiado'; } catch { prompt('Guarde este link:', url); } };
 
+    $('ligar').hidden = p.ligado !== false;
+    { const u = new URL(d.panelUrl); $('ligarA').href = '/motorista?criar=1&ganhos=' + u.searchParams.get('c') + '.' + u.searchParams.get('t'); }
     const bal = d.balanceCents;
     $('bal').textContent = money(Math.abs(bal));
     $('stBal').classList.toggle('neg', bal < 0);
     $('balL').textContent = bal < 0 ? 'A pagar' : 'A receber';
     $('balE').textContent = bal < 0 ? 'A mensalidade passou dos ganhos nos meses fechados' : 'Meses fechados ainda não pagos';
-    if (p.kind === 'pai') { $('balL').textContent = 'Seu crédito'; $('balE').textContent = 'Desconto no seu plano ELO'; }
+    if (p.kind === 'pai') { $('balL').textContent = 'Seu crédito'; $('balE').textContent = 'Meses já fechados'; }
     $('run').textContent = money(d.thisMonth.runningCents);
     $('runE').textContent = driver ? `Em andamento${d.thisMonth.feeCents ? ' · mensalidade ' + money(d.thisMonth.feeCents) : ''}` : 'Em andamento';
     $('kids').textContent = d.children;
     $('kidsE').textContent = `${d.activeThisMonth} rendendo este mês`;
 
     $('months').innerHTML = d.months.map(m => {
-      const st = !m.closed ? '<span class="pill run">Em andamento</span>' : m.settledCents !== null ? '<span class="pill ok">Acertado</span>' : m.netCents === 0 ? '<span class="pill">Sem valores</span>' : '<span class="pill due">Em aberto</span>';
-      const earned = m.closed ? m.earnedCents : m.runningCents;
+      const st = !m.closed ? '<span class="pill run">Em andamento</span>' : m.settledCents !== null ? (m.pendingCents ? '<span class="pill due">Ajuste de ' + money(m.pendingCents) + '</span>' : '<span class="pill ok">Acertado</span>') : m.netCents === 0 ? '<span class="pill">Sem valores</span>' : '<span class="pill due">Em aberto</span>';
+      const earned = m.earnedCents + m.runningCents;
       const extra = m.waitingCents ? ` <small class="mut">+ ${money(m.waitingCents)} em 30 dias</small>` : '';
       const fee = m.feeCents ? `<small class="sub">mensalidade <span style="white-space:nowrap">-${money(m.feeCents)}</span></small>` : '';
       return `<tr><td><b>${mes(m.month)}</b><small class="sub">${st}</small></td><td>${money(earned)}${extra}${fee}</td><td><b>${money(earned - m.feeCents)}</b></td></tr>`;
@@ -240,7 +244,7 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
       ? 'Você fica com ' + p.sharePct + '% da mensalidade (sem o valor da pulseira e do cartão) de cada criança que assinou pelo seu código e que embarcou com você no mês, na sua van. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
       : p.kind === 'escola'
         ? 'A escola fica com ' + p.sharePct + '% da mensalidade (sem o valor da pulseira e do cartão) de cada família que assinou pelo código. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
-        : 'Você ganha ' + p.sharePct + '% da mensalidade de cada família que assinou pelo seu código, como desconto no seu plano.';
+        : 'Você ganha ' + p.sharePct + '% da mensalidade de cada família que assinou pelo seu código, em crédito.';
   }
 
   const c = qs.get('c'), t = qs.get('t');

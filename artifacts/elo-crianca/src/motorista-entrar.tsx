@@ -15,10 +15,16 @@ const aberto = () => { try { const c = localStorage.getItem('elo.motorista')?.to
 const MOLDE = { selo: 'Motorista', foto: '/inicio/foto-na-van.webp', frase: 'Sua van, organizada.' };
 const botao = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 
+/** Código de ganhos e escola que indicou vêm no link da página de vendas e só são usados quando ele liga os ganhos, na Carteira. */
+function guardaLink() {
+  const q = new URLSearchParams(window.location.search), ganhos = q.get('ganhos') ?? '', escola = q.get('escola') ?? '';
+  try { if (/^[A-Z0-9]{6}\.[0-9a-f]{24}$/i.test(ganhos)) localStorage.setItem('elo.ganhos', ganhos); if (/^[A-Z0-9]{6}$/i.test(escola)) localStorage.setItem('elo.escola', escola.toUpperCase()); } catch { /* bloqueado */ }
+}
+
 export function MotoristaEntrar() {
   const [, go] = useLocation(), [tela, setTela] = useState<'entrar' | 'criar' | 'senha'>(() => (new URLSearchParams(window.location.search).has('criar') ? 'criar' : 'entrar'));
   const [f, setF] = useState({ email: '', password: '', name: '', phone: '', plate: '' }), [tipo, setTipo] = useState<Veiculo>('van'), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { const antes = document.title; document.title = 'ELO Motorista'; const c = aberto(); if (c) go(`/motorista/${c}`, { replace: true }); return () => { document.title = antes; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { guardaLink(); const antes = document.title; document.title = 'ELO Motorista'; const c = aberto(); if (c) go(`/motorista/${c}`, { replace: true }); return () => { document.title = antes; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const troca = (t: typeof tela) => { setErro(''); setTela(t); window.scrollTo(0, 0); };
   const envia = async (e: React.FormEvent) => {
     e.preventDefault(); setErro(''); setBusy(true);

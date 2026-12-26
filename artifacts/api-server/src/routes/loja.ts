@@ -1,13 +1,13 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { childrenTable, db, ordersTable, settingsTable, usersTable } from "@workspace/db";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { childrenTable, db, ordersTable, partnersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { addNotification, newBandCode, ownedChild, ownerId } from "./elo";
 import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
 import { afterPaid } from "./plano";
-import { checkoutUrl, kiwifyData, MAX_KIDS, planById, planFor, validSignature, type KiwifyData, type KiwifyEvent } from "../lib/kiwify";
+import { checkoutUrl, kiwifyData, MAX_KIDS, planById, planFor, validSignature, type KiwifyData, type KiwifyEvent, type KiwifyPlan } from "../lib/kiwify";
 import { CARD_CENTS, EXTRA_CENTS, FIRST_CENTS, MONTHLY_CENTS } from "../lib/precos";
 /**
  * Loja da página de vendas: carrinho → pedido → checkout da Kiwify → rastreio do pedido.
@@ -164,7 +164,15 @@ const notifyFamilies = async (order: Order, title: string, text: string, key: st
   const kids = await db.select({ familyId: childrenTable.familyId }).from(childrenTable).where(inArray(childrenTable.bandCode, bands));
   for (const id of new Set(kids.map((k) => k.familyId))) await addNotification(id, title, text, "plan", `${key}:${id}`, "/plano");
 };
+/** O pedido é deste plano da Kiwify? Pedido feito antes de a loja ligar não guardou o plano: compara pela quantidade de pulseiras. */
+const mesmoPlano = (o: Order, plan: KiwifyPlan) => { const d = kiwifyData(o.checkoutData), n = o.items.filter((i) => !i.onlyCard); return d ? d.planId === plan.id : planFor(n[0]?.renew ? "volta" : "novo", n.length)?.id === plan.id; };
 const bySubscription = (id: string) => eq(sql`${ordersTable.checkoutData}->>'subscriptionId'`, id);
+
+/** Percentual de quem indicou no dia do pagamento, gravado em cada pulseira: mudar a regra depois não muda o que já foi pago. */
+async function comPercentual(items: Order["items"], partnerId: number | null): Promise<Order["items"]> {
+  const [p] = partnerId ? await db.select({ pct: partnersTable.sharePct }).from(partnersTable).where(eq(partnersTable.id, partnerId)) : [];
+  return p ? items.map((i) => (i.onlyCard ? i : { ...i, sharePct: p.pct })) : items;
+}
 
 /** Primeira cobrança confirma o pedido. Cada cobrança seguinte da mesma assinatura vira uma renovação paga, com a mesma pulseira. */
 async function kiwifyPaid(e: KiwifyEvent) {
@@ -182,27 +190,39 @@ async function kiwifyPaid(e: KiwifyEvent) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${subId}))`);
     const [seen] = await tx.select().from(ordersTable).where(eq(ordersTable.transactionNsu, orderId)).limit(1);
     if (seen) return { order: null, text: `Pedido ${seen.code} já estava pago.` };
-    const [prev] = await tx.select().from(ordersTable).where(bySubscription(subId)).orderBy(desc(ordersTable.paidAt)).limit(1);
+    const code = clean(e.TrackingParameters?.s1 || e.TrackingParameters?.sck, 12).toUpperCase(), email = clean(e.Customer?.email).toLowerCase();
+    let [prev] = await tx.select().from(ordersTable).where(bySubscription(subId)).orderBy(desc(ordersTable.paidAt)).limit(1);
+    if (!prev) {
+      // Pedido que a equipe marcou como pago à mão antes de o aviso chegar: liga a assinatura a ele, para as renovações entrarem.
+      const aMao = and(ne(ordersTable.status, "pending"), ne(ordersTable.status, "canceled"), isNull(ordersTable.transactionNsu), code ? eq(ordersTable.code, code) : eq(ordersTable.email, email));
+      const list = (code || email ? await tx.select().from(ordersTable).where(aMao).orderBy(desc(ordersTable.paidAt)) : []).filter((o) => mesmoPlano(o, plan));
+      if (list.length === 1) {
+        const o = list[0]!;
+        if (now.getTime() - (o.paidAt ?? o.createdAt).getTime() < 20 * 86_400_000) {
+          const [order] = await tx.update(ordersTable).set({ transactionNsu: paid.transactionNsu, captureMethod: paid.captureMethod, checkoutData: paid.checkoutData, updatedAt: now }).where(eq(ordersTable.id, o.id)).returning();
+          return { order: null, text: `Pagamento ligado ao pedido ${order!.code}, que já estava marcado como pago.` };
+        }
+        [prev] = await tx.update(ordersTable).set({ checkoutData: paid.checkoutData, updatedAt: now }).where(eq(ordersTable.id, o.id)).returning();
+      }
+    }
     if (prev) {
-      const items = prev.items.map((i) => ({ childName: i.childName, color: i.color, size: i.size, bandCode: i.bandCode, card: false, plan: plan.plan, renew: true, planCents: i.planCents }));
+      const items = await comPercentual(prev.items.filter((i) => !i.onlyCard).map((i) => ({ childName: i.childName, color: i.color, size: i.size, bandCode: i.bandCode, card: false, plan: plan.plan, renew: true, planCents: i.planCents })), prev.partnerId);
       const { id: _id, code: _code, trackingCode: _t, receiptUrl: _r, createdAt: _c, checkoutUrl: _u, ...same } = prev;
       const at = now.toISOString();
       const [order] = await tx.insert(ordersTable).values({ ...same, ...paid, code: newOrderCode(), status: "delivered", items, totalCents: items.reduce((n, i) => n + (i.planCents ?? 0), 0), history: [{ status: "paid", at }, { status: "delivered", at, note: "renovação" }] }).returning();
       return { order: order!, text: `Renovação ${order!.code} do pedido ${prev.code}.` };
     }
     const pending = eq(ordersTable.status, "pending"), samePlan = eq(sql`${ordersTable.checkoutData}->>'planId'`, plan.id);
-    const code = clean(e.TrackingParameters?.s1 || e.TrackingParameters?.sck, 12).toUpperCase();
     let [found] = code ? await tx.select().from(ordersTable).where(and(eq(ordersTable.code, code), pending)) : [];
     if (found && kiwifyData(found.checkoutData)?.planId !== plan.id) return { order: null, bad: true, text: `Pedido ${code} pago com outro plano. Confira na Kiwify.` };
     if (!found && !code) {
       // Sem o código do pedido: só confirma quando existe um único pedido em aberto com o mesmo e-mail e plano.
-      const email = clean(e.Customer?.email).toLowerCase();
       const list = email ? await tx.select().from(ordersTable).where(and(eq(ordersTable.email, email), pending, samePlan)).limit(2) : [];
       if (list.length === 1) found = list[0];
     }
     if (!found) return { order: null, bad: true, text: `Pagamento ${orderId} sem pedido em aberto. Confira na Kiwify.` };
     const ships = found.items.some((i) => !i.renew), at = now.toISOString();
-    const [order] = await tx.update(ordersTable).set({ ...paid, status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
+    const [order] = await tx.update(ordersTable).set({ ...paid, items: await comPercentual(found.items, found.partnerId), status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
     return { order: order!, text: `Pedido ${order!.code} pago.` };
   });
   if (result.order) await afterPaid(result.order);
@@ -219,6 +239,9 @@ async function kiwifyEvent(e: KiwifyEvent) {
     return { ok: true, text: `Pedido ${order.code} ${type === "chargeback" ? "contestado" : "devolvido"}.` };
   }
   if (type === "subscription_canceled" || type === "subscription_late") {
+    // Aviso de atraso que chegou depois do pagamento da mesma cobrança: não vale mais.
+    const [pago] = type === "subscription_late" && orderId ? await db.select({ code: ordersTable.code }).from(ordersTable).where(eq(ordersTable.transactionNsu, orderId)) : [];
+    if (pago) return { ok: true, text: `Pedido ${pago.code} já estava pago.` };
     const list = subId ? await db.select().from(ordersTable).where(bySubscription(subId)).orderBy(desc(ordersTable.paidAt)) : [];
     if (!list.length) return { ok: false, text: `Assinatura ${subId} sem pedido no ELO.` };
     const state = type === "subscription_late" ? "late" : "canceled";
@@ -262,7 +285,8 @@ router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {
   if (!(STATUS as readonly string[]).includes(status)) { res.status(400).json({ error: "Situação inválida." }); return; }
   const trackingCode = req.body?.trackingCode !== undefined ? clean(req.body.trackingCode, 40).toUpperCase() || null : order.trackingCode;
   const history = status !== order.status ? [...order.history, { status, at: nowIso() }] : order.history;
-  const [updated] = await db.update(ordersTable).set({ status, trackingCode, history, updatedAt: new Date(), ...(status !== "pending" && status !== "canceled" && !order.paidAt ? { paidAt: new Date() } : {}) })
+  const pagou = status !== "pending" && status !== "canceled" && !order.paidAt;
+  const [updated] = await db.update(ordersTable).set({ status, trackingCode, history, updatedAt: new Date(), ...(pagou ? { paidAt: new Date(), items: await comPercentual(order.items, order.partnerId) } : {}) })
     .where(eq(ordersTable.id, order.id)).returning();
   if (order.status === "pending" && status !== "pending" && status !== "canceled") await afterPaid(updated);
   res.json(updated);

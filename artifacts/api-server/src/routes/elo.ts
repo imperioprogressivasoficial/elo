@@ -127,6 +127,7 @@ import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { apagaIdentidade } from "./identidade";
 import { vanDoConvite } from "./convite";
+import { guardaEmbarques } from "./parceiros";
 import { notaPublica } from "../lib/nota";
 import { comTrajeto, escolaDe, listaTrajetos, mostra, tiraDosTrajetos, vaiAgora, type VanViva } from "../lib/trajetos";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
@@ -828,6 +829,7 @@ router.delete("/children/:childId", async (req, res): Promise<void> => {
   if (!params.success || !(await ownedChild(params.data.childId, userId))) { res.status(404).json({ error: "Criança não encontrada" }); return; }
   const child = await ownedChild(params.data.childId, userId);
   const papeis = await db.select({ p: childDocumentsTable.objectPath }).from(childDocumentsTable).where(eq(childDocumentsTable.childId, params.data.childId));
+  await guardaEmbarques([params.data.childId]);
   await db.delete(childrenTable).where(eq(childrenTable.id, params.data.childId));
   await apagaArquivos(child?.photoUrl, ...papeis.map((d) => d.p));
   await addNotification(userId, "Perfil removido", `${child?.preferredName || child?.name || "A criança"} foi removida do seu círculo de cuidado.`, "child");
@@ -2396,6 +2398,7 @@ router.delete("/auth/account", async (req, res): Promise<void> => {
   const membros = user.familyOwnerId ? [] : await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.familyOwnerId, userId));
   for (const { id } of [{ id: userId }, ...membros]) await apagaIdentidade({ userId: id });
   if (!user.familyOwnerId) {
+    await guardaEmbarques((await db.select({ id: childrenTable.id }).from(childrenTable).where(eq(childrenTable.familyId, userId))).map((k) => k.id));
     const docs = await db.select({ objectPath: childDocumentsTable.objectPath }).from(childDocumentsTable)
       .innerJoin(childrenTable, eq(childDocumentsTable.childId, childrenTable.id)).where(eq(childrenTable.familyId, userId));
     const photos = [...await db.select({ p: childrenTable.photoUrl }).from(childrenTable).where(eq(childrenTable.familyId, userId)), ...await db.select({ p: usersTable.photoUrl }).from(usersTable).where(eq(usersTable.familyOwnerId, userId))].map((r) => r.p).filter((x): x is string => !!x?.startsWith("/objects/"));

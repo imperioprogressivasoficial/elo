@@ -34,7 +34,7 @@ export function OnboardingFlow() {
   // Sai para pedir a pulseira e volta no mesmo passo.
   const [step, setStep] = useState(() => Number(sessionStorage.getItem('elo.passo')) || 0);
   useEffect(() => { sessionStorage.setItem('elo.passo', String(step)); }, [step]);
-  const convite = useConvite(convitePendente()?.code), [plano, setPlano] = useState<{ children: { id: number; state: string }[]; prices: { primeiro: number; mensal: number } } | null>(null);
+  const convite = useConvite(convitePendente()?.code), [plano, setPlano] = useState<{ aCaminho?: number; children: { id: number; state: string }[]; prices: { primeiro: number; mensal: number } } | null>(null);
   useEffect(() => { if (step === PULSEIRA) api<NonNullable<typeof plano>>('/plano').then(setPlano).catch(() => undefined); }, [step]);
   const [intro, setIntro] = useState(() => !jaViu());
   const [foto, setFoto] = useState({ path: '', view: '', busy: false });
@@ -157,7 +157,7 @@ export function OnboardingFlow() {
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">A pulseira já chegou?</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Se ela está com você, ative agora. Se não, faça isso quando receber, em Pulseira.</p>
         <div className="mt-6 space-y-9">{kids.map(k => <PulseiraDe key={k.id} kid={k} kids={kids} comNome />)}</div>
-        {plano?.children.some(c => c.state === 'sem') && <a href={`/vendas/carrinho${convite?.ref ? `?ref=${convite.ref}` : ''}`} className="mt-6 flex items-center gap-3 rounded-[22px] bg-card p-4 ring-1 ring-foreground/10" data-testid="onb-pedir"><span className="min-w-0 flex-1"><b className="block text-[16.5px]">Ainda não pedi</b><small className="mt-0.5 block text-[14.5px] leading-snug text-muted-foreground">{real(plano.prices.primeiro)} no primeiro mês de cada criança, com a pulseira e o frete. Depois, {real(plano.prices.mensal)} por mês.</small></span><ChevronRight size={20} className="shrink-0 text-foreground/40" /></a>}
+        {plano && plano.children.filter(c => c.state === 'sem').length > (plano.aCaminho ?? 0) && <a href={`/vendas/carrinho${convite?.ref ? `?ref=${convite.ref}` : ''}`} className="mt-6 flex items-center gap-3 rounded-[22px] bg-card p-4 ring-1 ring-foreground/10" data-testid="onb-pedir"><span className="min-w-0 flex-1"><b className="block text-[16.5px]">Ainda não pedi</b><small className="mt-0.5 block text-[14.5px] leading-snug text-muted-foreground">{real(plano.prices.primeiro)} no primeiro mês de cada criança, com a pulseira e o frete. Depois, {real(plano.prices.mensal)} por mês.</small></span><ChevronRight size={20} className="shrink-0 text-foreground/40" /></a>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(PULSEIRA + 1)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 

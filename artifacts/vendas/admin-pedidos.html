@@ -85,9 +85,9 @@ a{color:inherit}
     app.innerHTML = `
       <div class="stats"><div><b>${partners.length}</b><small>parceiros</small></div><div><b>${partners.reduce((n, p) => n + p.children, 0)}</b><small>crianças indicadas</small></div><div><b>${money(due)}</b><small>a pagar aos parceiros</small></div><div><b>${money(owe)}</b><small>mensalidades a cobrar</small></div></div>
       <div class="card"><b>Cadastrar escola ou motorista</b><p class="mut">O parceiro também se cadastra sozinho em /vendas/parceiro. Mande para ele o link do extrato.</p>
-        <div class="form"><select id="nk"><option value="escola">Escola</option><option value="motorista">Motorista</option></select><input id="nc" placeholder="Nome da escola (se escola)"><input id="nn" placeholder="Nome do responsável"><input id="np" placeholder="Celular"><input id="nx" placeholder="Chave Pix"><button id="nsave">Gerar código</button></div><p class="msg" id="nmsg"></p></div>
+        <div class="form"><select id="nk"><option value="escola">Escola</option><option value="motorista">Motorista (liga ao veículo pelo link do extrato)</option></select><input id="nc" placeholder="Nome da escola (se escola)"><input id="nn" placeholder="Nome do responsável"><input id="np" placeholder="Celular"><input id="nx" placeholder="Chave Pix"><button id="nsave">Gerar código</button></div><p class="msg" id="nmsg"></p></div>
       ${partners.length ? partners.map(p => {
-        const open = p.months.filter(m => m.closed && m.settledCents === null && m.netCents !== 0);
+        const open = p.months.filter(m => m.closed && (m.pendingCents !== 0 || (m.settledCents === null && m.feeCents > 0)));
         const done = p.months.filter(m => m.settledCents !== null);
         return `<div class="card p" data-id="${p.id}">
           <div><h3 style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><code style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em">${p.partner.code}</code><span class="pill">${p.partner.kindLabel}</span></h3>
@@ -96,7 +96,7 @@ a{color:inherit}
             <p class="mut" style="margin-top:6px"><a href="${p.panelUrl}" target="_blank" rel="noopener">Extrato do parceiro ›</a> · <a href="#" data-copy="${p.panelUrl}">copiar link</a></p></div>
           <div><p class="mut">${p.partner.kind === 'pai' ? 'Crédito' : p.balanceCents < 0 ? 'A cobrar (mensalidade)' : 'A pagar'}</p><p class="big ${p.balanceCents < 0 ? 'neg' : ''}">${money(Math.abs(p.balanceCents))}</p>
             <p class="mut">${p.families} famílias · ${p.children} crianças · ${p.activeThisMonth} rendendo este mês</p><p class="mut">Este mês, em andamento: ${money(p.thisMonth.runningCents)}</p></div>
-          <div>${open.length ? open.map(m => `<div class="mo"><span>${mes(m.month)} · ganhos ${money(m.earnedCents)}${m.feeCents ? ` − mensalidade ${money(m.feeCents)}` : ''} = <b>${money(m.netCents)}</b></span><button data-settle="${m.month}">${p.partner.kind === 'pai' ? 'Crédito aplicado' : m.netCents < 0 ? 'Cobrado' : 'Pix enviado'}</button></div>`).join('') : '<p class="mut">Nada em aberto.</p>'}
+          <div>${open.length ? open.map(m => `<div class="mo"><span>${mes(m.month)} · ganhos ${money(m.earnedCents)}${m.feeCents ? ` − mensalidade ${money(m.feeCents)}` : ''} = <b>${money(m.netCents)}</b>${m.settledCents !== null ? `. Já acertado ${money(m.settledCents)}, falta <b>${money(m.pendingCents)}</b>` : ''}</span><button data-settle="${m.month}" data-cents="${m.pendingCents}">${p.partner.kind === 'pai' ? 'Crédito aplicado' : m.pendingCents < 0 ? 'Cobrado' : 'Pix enviado'}</button></div>`).join('') : '<p class="mut">Nada em aberto.</p>'}
             ${done.length ? `<p class="mut" style="margin-top:8px">Acertados: ${done.map(m => `${mes(m.month)} ${money(m.settledCents)} <a href="#" data-undo="${m.month}">desfazer</a>`).join(' · ')}</p>` : ''}<p class="msg" data-msg></p></div>
         </div>`;
       }).join('') : '<p class="mut" style="margin-top:20px">Nenhum parceiro ainda.</p>'}`;
@@ -113,7 +113,7 @@ a{color:inherit}
       try { await call(`/parceiros/${box.dataset.id}/acerto`, { method: 'PUT', body: JSON.stringify(body) }); loadPartners(); }
       catch (e) { m.className = 'msg err'; m.textContent = e.message; }
     };
-    app.querySelectorAll('[data-settle]').forEach(b => b.onclick = () => settle(b, { month: b.dataset.settle }));
+    app.querySelectorAll('[data-settle]').forEach(b => b.onclick = () => settle(b, { month: b.dataset.settle, cents: +b.dataset.cents }));
     app.querySelectorAll('[data-undo]').forEach(a => a.onclick = e => { e.preventDefault(); settle(a, { month: a.dataset.undo, undo: true }); });
   }
   const key = () => localStorage.getItem(KEY) || '';

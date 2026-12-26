@@ -3,7 +3,7 @@ import { Columns, Rows } from '@/graficos';
 import { money, monthLabel } from '@/painel-ui';
 
 /** Carteira: o que já rendeu, o que falta liberar e o que já foi pago. Só dinheiro de pagamento confirmado. */
-type Month = { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null };
+type Month = { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number };
 export type Statement = {
   balanceCents: number; perChildCents: number; children: number; families: number; activeThisMonth: number; driverSharePct: number | null;
   partner: { sharePct: number; monthlyFeeCents: number }; thisMonth: { month: string; runningCents: number; feeCents: number };
@@ -20,7 +20,7 @@ export function joinMonths(list: Statement[]): Month[] {
   const all = new Map<string, Month>();
   for (const m of list.flatMap(s => s.months)) {
     const had = all.get(m.month);
-    all.set(m.month, had ? { ...had, earnedCents: had.earnedCents + m.earnedCents, runningCents: had.runningCents + m.runningCents, waitingCents: had.waitingCents + m.waitingCents, lostCents: had.lostCents + m.lostCents, feeCents: had.feeCents + m.feeCents, netCents: had.netCents + m.netCents, settledCents: had.settledCents === null || m.settledCents === null ? null : had.settledCents + m.settledCents } : m);
+    all.set(m.month, had ? { ...had, earnedCents: had.earnedCents + m.earnedCents, runningCents: had.runningCents + m.runningCents, waitingCents: had.waitingCents + m.waitingCents, lostCents: had.lostCents + m.lostCents, feeCents: had.feeCents + m.feeCents, netCents: had.netCents + m.netCents, closed: had.closed && m.closed, pendingCents: had.pendingCents + m.pendingCents, settledCents: had.settledCents === null || m.settledCents === null ? null : had.settledCents + m.settledCents } : m);
   }
   return [...all.values()].sort((a, b) => b.month.localeCompare(a.month));
 }
@@ -42,7 +42,7 @@ export function Carteira({ list, kind, pix, due, children }: { list: Statement[]
   const missing = fee > running && one > 0 ? Math.ceil((fee - running) / one) : 0;
   const owes = !!due && due.dueCents > 0, chart = [...months].reverse().slice(-12);
   const people = list.flatMap(s => s.people).sort((a, b) => b.thisMonthCents - a.thisMonthCents), drivers = list.flatMap(s => (kind === 'escola' ? s.drivers : []));
-  const state = (m: Month) => (m.month === months[0]?.month ? 'Em andamento' : m.settledCents !== null ? (m.settledCents < 0 ? 'Mensalidade paga' : m.settledCents > 0 ? 'Pago no Pix' : 'Acertado') : m.waitingCents ? (m.earnedCents ? 'Parte aguardando' : 'Aguardando') : m.netCents < 0 ? 'A pagar' : m.netCents > 0 ? 'A receber' : 'Sem valor');
+  const state = (m: Month) => (m.month === months[0]?.month ? 'Em andamento' : m.settledCents !== null && m.pendingCents ? (m.pendingCents > 0 ? 'Ajuste a receber' : 'Ajuste a descontar') : m.settledCents !== null ? (m.settledCents < 0 ? 'Mensalidade paga' : m.settledCents > 0 ? 'Pago no Pix' : 'Acertado') : m.waitingCents ? (m.earnedCents ? 'Parte aguardando' : 'Aguardando') : m.netCents < 0 ? 'A pagar' : m.netCents > 0 ? 'A receber' : 'Sem valor');
   return <div className="pn-grid" data-testid="carteira">
     <section className="pn-hero w7"><small>{balance < 0 ? 'A pagar' : 'A receber'}</small><b className="big" data-testid="saldo">{money(Math.abs(balance))}</b>
       <small>{balance < 0 ? 'A mensalidade do app passou dos ganhos nos meses fechados.' : balance > 0 ? 'Meses fechados que ainda vão para o seu Pix.' : 'Nenhum mês fechado com valor a receber.'}</small>

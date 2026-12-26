@@ -8,7 +8,7 @@
     document.dispatchEvent(new Event('regras'));
   };
   fetch('/api/parceiros/regras').then(function(r){return r.ok?r.json():null}).then(function(r){if(r)set(r)}).catch(function(){});
-  /* Convite da escola (?escola=CODIGO) segue até o cadastro da empresa. */
+  /* Convite da escola (?escola=CODIGO) segue até o cadastro do motorista e da empresa. */
   var e=(new URLSearchParams(location.search).get('escola')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
-  if(e)document.querySelectorAll('a[href^="/painel?criar=empresa"],a[href^="/motorista?criar"]').forEach(function(a){a.href='/painel?criar=empresa&escola='+e});
+  if(e)document.querySelectorAll('a[href^="/painel?criar=empresa"],a[href^="/motorista"]').forEach(function(a){var h=a.getAttribute('href');a.href=h+(h.indexOf('?')<0?'?':'&')+'escola='+e});
 })();

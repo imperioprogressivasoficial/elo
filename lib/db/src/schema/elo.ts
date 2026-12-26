@@ -584,7 +584,7 @@ export const ordersTable = pgTable("elo_orders", {
   neighborhood: text("neighborhood").notNull(),
   city: text("city").notNull(),
   state: text("state").notNull(),
-  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean; cardCode?: string; plan?: "anual" | "mensal"; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[]; planCents?: number }[]>().notNull(),
+  items: jsonb("items").$type<{ childName: string; color: string; size: string; bandCode: string; card?: boolean; onlyCard?: boolean; cardCode?: string; plan?: "anual" | "mensal"; extra?: boolean; extraCode?: string; renew?: boolean; driverFee?: string[]; planCents?: number; sharePct?: number }[]>().notNull(),
   totalCents: integer("total_cents").notNull(),
   checkoutUrl: text("checkout_url"),
   checkoutData: jsonb("checkout_data"),
@@ -617,6 +617,8 @@ export const partnersTable = pgTable("elo_partners", {
   pixKey: text("pix_key"),
   userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
   vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
+  /** Quando os ganhos foram ligados ao veículo. A mensalidade do app conta a partir do mês seguinte. */
+  ligadoEm: timestamp("ligado_em", { withTimezone: true }),
   sharePct: integer("share_pct").notNull().default(50),
   /** Parceiro (escola) que trouxe este motorista: ganha uma parte da mensalidade dele enquanto estiver ativo. */
   referredById: integer("referred_by_id"),
@@ -632,8 +634,21 @@ export const partnerPayoutsTable = pgTable("elo_partner_payouts", {
   month: text("month").notNull(),
   cents: integer("cents").notNull(),
   note: text("note").notNull().default(""),
+  /** Parte da escola sobre esta mensalidade no dia do acerto: mudar a regra depois não mexe no que já foi pago. */
+  escolaPct: integer("escola_pct"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_partner_payouts_month").on(t.partnerId, t.month)]);
+
+/**
+ * Dias em que uma pulseira paga embarcou em cada veículo, guardados quando o perfil da criança é apagado. Sem nome nem foto:
+ * é o que comprova o ganho do motorista daquele período.
+ */
+export const embarquesPagosTable = pgTable("elo_embarques_pagos", {
+  id: serial("id").primaryKey(),
+  bandCode: text("band_code").notNull(),
+  vanId: integer("van_id").notNull(),
+  date: date("date").notNull(),
+}, (t) => [uniqueIndex("elo_embarques_pagos_dia").on(t.bandCode, t.vanId, t.date)]);
 
 export const insertUserSchema = createInsertSchema(usersTable);
 export type User = typeof usersTable.$inferSelect;

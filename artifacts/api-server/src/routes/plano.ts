@@ -20,11 +20,11 @@ const router: IRouter = Router();
 type Order = typeof ordersTable.$inferSelect;
 const group = (list: Cover[]) => { const m = new Map<string, Cover[]>(); for (const c of list) m.set(c.bandCode, [...(m.get(c.bandCode) ?? []), c]); return m; };
 
-/** Pulseiras com cobrança automática ligada: a última assinatura paga continua ativa. */
-function autoBands(orders: Order[]) {
+/** Pulseiras pela situação da última assinatura paga: ativa cobra sozinha; atrasada espera o pagamento pelo link da Kiwify. */
+function bandsBy(orders: Order[], situacao: "active" | "late") {
   const last = new Map<string, Order>();
   for (const o of [...orders].sort((a, b) => a.paidAt!.getTime() - b.paidAt!.getTime())) for (const i of o.items) if (i.bandCode && !i.onlyCard) last.set(i.bandCode, o);
-  return new Set([...last].filter(([, o]) => kiwifyData(o.checkoutData)?.subscription === "active").map(([band]) => band));
+  return new Set([...last].filter(([, o]) => kiwifyData(o.checkoutData)?.subscription === situacao).map(([band]) => band));
 }
 
 async function familyKids(userId: number) {
@@ -34,14 +34,21 @@ async function familyKids(userId: number) {
 
 router.get("/plano", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
-  const { kids } = await familyKids(userId);
+  const { rootId, kids } = await familyKids(userId);
   const orders = await paidOrders();
-  const byBand = group(covers(orders)), auto = autoBands(orders);
+  const byBand = group(covers(orders)), auto = bandsBy(orders, "active"), late = bandsBy(orders, "late");
   const bands = new Set(kids.map((k) => k.bandCode).filter(Boolean));
   const paid = orders.filter((o) => o.items.some((i) => bands.has(i.bandCode))).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
+  // Pagou e a pulseira ainda não foi ativada no perfil: não falta plano, falta a pulseira chegar. Só a contagem, sem o código dela.
+  const donos = await db.select({ email: usersTable.email }).from(usersTable).where(inArray(usersTable.id, [...new Set([rootId, userId])]));
+  const emails = new Set(donos.map((u) => u.email.toLowerCase()));
+  const novas = orders.filter((o) => emails.has(o.email.toLowerCase())).flatMap((o) => o.items.filter((i) => i.bandCode && !i.onlyCard && !i.renew).map((i) => ({ band: i.bandCode, status: o.status })));
+  const ligadas = new Set(novas.length ? (await db.select({ band: childrenTable.bandCode }).from(childrenTable).where(inArray(childrenTable.bandCode, novas.map((n) => n.band)))).map((k) => k.band) : []);
+  const caminho = novas.filter((n) => !ligadas.has(n.band));
   res.json({
+    aCaminho: caminho.length, chegou: caminho.length > 0 && caminho.every((n) => n.status === "delivered"),
     prices: { primeiro: FIRST_CENTS, mensal: MONTHLY_CENTS },
-    children: kids.map((k) => ({ id: k.id, name: k.preferredName || k.name, photoUrl: k.photoUrl, auto: !!k.bandCode && auto.has(k.bandCode), ...planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []) })),
+    children: kids.map((k) => ({ id: k.id, name: k.preferredName || k.name, photoUrl: k.photoUrl, auto: !!k.bandCode && auto.has(k.bandCode), late: !!k.bandCode && late.has(k.bandCode), ...planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []) })),
     payments: paid.slice(0, 24).map((o) => ({ code: o.code, at: o.paidAt, cents: o.totalCents, method: o.captureMethod, receiptUrl: o.receiptUrl })),
   });
 });
@@ -55,8 +62,10 @@ router.post("/plano/renovar", async (req, res): Promise<void> => {
   if (!kids.length) { res.status(400).json({ error: "Escolha a criança." }); return; }
   const orders = (await paidOrders()).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
   if (kids.length > MAX_KIDS) { res.status(400).json({ error: `Renove até ${MAX_KIDS} crianças por vez.` }); return; }
-  const auto = autoBands(orders);
+  const auto = bandsBy(orders, "active"), late = bandsBy(orders, "late");
   if (kids.some((k) => auto.has(k.bandCode!))) { res.status(409).json({ error: "Este plano já renova sozinho. Não precisa pagar de novo." }); return; }
+  // A assinatura segue aberta na Kiwify: um pedido novo cobraria a família duas vezes.
+  if (kids.some((k) => late.has(k.bandCode!))) { res.status(409).json({ error: "O pagamento deste mês está em aberto. Use o link que a Kiwify mandou por e-mail." }); return; }
   const of = (band: string) => orders.find((o) => o.items.some((i) => i.bandCode === band && !i.onlyCard));
   const last = kids.map((k) => of(k.bandCode!));
   if (last.some((o) => !o)) { res.status(400).json({ error: "Esta criança ainda não tem plano. Peça a pulseira primeiro." }); return; }
@@ -75,7 +84,7 @@ async function driverDue(vanId: number) {
   const [p] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, vanId));
   if (!p) return null;
   const s = await statement(p);
-  const open = s.months.filter((m) => m.closed && m.settledCents === null);
+  const open = s.months.filter((m) => m.pendingCents !== 0);
   return { partner: p, months: open.map((m) => m.month), dueCents: Math.max(0, -s.balanceCents) };
 }
 
@@ -115,7 +124,7 @@ export async function planReminders(now = new Date()) {
   const hour = Number(brTime(now).time.slice(0, 2));
   if (hour < 8 || hour >= 20) return;
   const orders = await paidOrders();
-  const byBand = group(covers(orders)), auto = autoBands(orders);
+  const byBand = group(covers(orders)), auto = bandsBy(orders, "active"), late = bandsBy(orders, "late");
   const bands = [...byBand.keys()];
   if (!bands.length) return;
   const kids = await db.select().from(childrenTable).where(inArray(childrenTable.bandCode, bands));
@@ -123,7 +132,7 @@ export async function planReminders(now = new Date()) {
     const p = planState(byBand.get(k.bandCode!)!, now);
     if (!p.until || p.days === null || p.days > 7 || p.days < -30) continue;
     // Quem tem cobrança automática não recebe pedido para renovar; se o pagamento falhar, a Kiwify avisa e o aviso sai de lá.
-    if (auto.has(k.bandCode!)) continue;
+    if (auto.has(k.bandCode!) || late.has(k.bandCode!)) continue;
     const step = p.days <= 0 ? "venceu" : p.days === 1 ? "vespera" : "semana";
     const key = `plano:${k.id}:${p.until.toISOString().slice(0, 10)}:${step}`;
     const [sent] = await db.select({ id: notificationsTable.id }).from(notificationsTable).where(eq(notificationsTable.eventKey, key)).limit(1);

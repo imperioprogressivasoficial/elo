@@ -45,7 +45,7 @@ export function ConvitePage() {
       const escolhidos = (kids ?? []).filter(k => quem.includes(k.id));
       for (const k of escolhidos) await api(`/children/${k.id}/van`, { method: 'PUT', body: JSON.stringify({ code: c.code }) });
       esqueceConvite(); esquecerViagens(); void qc.invalidateQueries(); tocar('sucesso'); setFeito(escolhidos); window.scrollTo(0, 0);
-      api<{ children: { id: number; state: string }[] }>('/plano').then(p => setSemPulseira(p.children.some(x => quem.includes(x.id) && x.state === 'sem'))).catch(() => undefined);
+      api<{ aCaminho?: number; children: { id: number; state: string }[] }>('/plano').then(p => setSemPulseira(p.children.some(x => quem.includes(x.id) && x.state === 'sem') && p.children.filter(x => x.state === 'sem').length > (p.aCaminho ?? 0))).catch(() => undefined);
     } catch (e) { setErro((e as Error).message); } finally { setBusy(false); }
   };
   const sai = (para: string) => () => { segueConvite(); marcarVisto(); tocar('toque'); go(para); };

@@ -1,19 +1,20 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
-import { and, asc, desc, eq, inArray, like, ne } from "drizzle-orm";
-import { childrenTable, db, ordersTable, partnerPayoutsTable, partnersTable, routinesTable, usersTable } from "@workspace/db";
+import { and, asc, desc, eq, inArray, like, ne, sql } from "drizzle-orm";
+import { childrenTable, db, embarquesPagosTable, ordersTable, orgsTable, partnerPayoutsTable, partnersTable, routinesTable, usersTable, vansTable } from "@workspace/db";
 import { BAND_READS, brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
 import { commissionRules } from "../lib/comissao";
-import { covers, paidOrders } from "../lib/plano";
+import { covers, paidOrders, plusMonths } from "../lib/plano";
 import { DRIVER_FEE_CENTS, LEGACY_CENTS, MONTHLY_CENTS } from "../lib/precos";
 import { clean, isAdmin, type Plan } from "./loja";
 
 /**
  * Indique e Ganhe. Quem indica (motorista, escola ou pai) fica com sharePct% da mensalidade das famílias que entraram pelo
  * código dele, mês a mês, enquanto elas pagam. O que o primeiro mês cobra a mais, o cartão e a pulseira extra ficam com o ELO (pagam a pulseira e o frete).
- * Regras do mês: o motorista só ganha pela criança que ele bipou naquele mês, na van dele; ninguém recebe antes de 30 dias
- * do pagamento; um plano anual antigo é repartido em 12 meses. O motorista paga R$ 49 por mês pelo app, a partir do
- * primeiro mês cheio, descontados dos ganhos. O pai não recebe dinheiro: o que ganha vira crédito no plano dele.
+ * Regras: o motorista só ganha pela criança que embarcou com a pulseira na van dele dentro do mês pago pela família; ninguém
+ * recebe antes de 30 dias do pagamento; um plano anual antigo é repartido em 12 meses. O motorista paga R$ 49 por mês pelo
+ * app, a partir do mês seguinte ao que ligou os ganhos ao veículo, descontados dos ganhos. O pai não recebe dinheiro: vira crédito.
+ * O percentual de cada pagamento é o do dia em que a família pagou. Mudança em mês já acertado entra no saldo como ajuste.
  * Um nível só: ninguém ganha sobre o que os indicados de outra pessoa trazem.
  */
 const router: IRouter = Router();
@@ -44,7 +45,7 @@ export async function createPartner(values: { referredById?: number | null; kind
   const [p] = await db.insert(partnersTable).values({
     referredById: values.referredById ?? null,
     code: await newPartnerCode(), token: randomBytes(12).toString("hex"), kind: values.kind, name: values.name, company: values.company ?? null,
-    phone: values.phone ?? "", pixKey: values.pixKey ?? null, userId: values.userId ?? null, vanId: values.vanId ?? null,
+    phone: values.phone ?? "", pixKey: values.pixKey ?? null, userId: values.userId ?? null, vanId: values.vanId ?? null, ligadoEm: values.vanId ? new Date() : null,
     sharePct: rules[values.kind], monthlyFeeCents: values.kind === "motorista" ? DRIVER_FEE_CENTS : 0,
   }).returning();
   return p;
@@ -87,8 +88,24 @@ function publicName(p: Partner) {
   return p.kind === "motorista" && p.company ? `${first} · ${p.company}` : first;
 }
 
-type EntryStatus = "liberado" | "andamento" | "aguardando" | "sem-bipe";
+/** Primeiro mês em que o motorista paga o app: o seguinte ao que ligou os ganhos ao veículo. Sem veículo, não usa o app e não paga. */
+const pagaDesde = (p: Partner) => { const em = p.ligadoEm ?? (p.vanId ? p.createdAt : null); return p.monthlyFeeCents && em ? addMonths(monthOf(em), 1) : null; };
+
+type EntryStatus = "liberado" | "andamento" | "por-embarcar" | "aguardando" | "sem-bipe";
 type Entry = { month: string; cents: number; status: EntryStatus };
+
+/** Antes de apagar o perfil: guarda em que dias a pulseira embarcou e em qual veículo, para o ganho do motorista não sumir junto. */
+export async function guardaEmbarques(childIds: number[]) {
+  if (!childIds.length) return;
+  const kids = (await db.select({ id: childrenTable.id, band: childrenTable.bandCode, van: childrenTable.vanId }).from(childrenTable).where(inArray(childrenTable.id, childIds))).filter((k) => k.band);
+  const pagas = new Set((await paidOrders()).filter((o) => o.partnerId).flatMap((o) => o.items.map((i) => i.bandCode)));
+  const por = new Map(kids.filter((k) => pagas.has(k.band!)).map((k) => [k.id, k]));
+  if (!por.size) return;
+  const lidas = await db.selectDistinct({ childId: routinesTable.childId, date: routinesTable.date, vanId: routinesTable.vanId }).from(routinesTable).where(comPulseira([...por.keys()]));
+  const linhas = lidas.map((r) => ({ bandCode: por.get(r.childId)!.band!, vanId: r.vanId ?? por.get(r.childId)!.van, date: r.date })).filter((l): l is typeof l & { vanId: number } => l.vanId != null);
+  for (let i = 0; i < linhas.length; i += 500) await db.insert(embarquesPagosTable).values(linhas.slice(i, i + 500)).onConflictDoNothing();
+}
+const comPulseira = (ids: number[]) => and(inArray(routinesTable.childId, ids), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), inArray(routinesTable.description, BAND_READS));
 
 /** Extrato do parceiro: só pagamentos que já entraram, nada de previsão. */
 export async function statement(p: Partner, now = new Date()) {
@@ -101,13 +118,16 @@ export async function statement(p: Partner, now = new Date()) {
   const kids = codes.length ? await db.select().from(childrenTable).where(inArray(childrenTable.bandCode, codes)) : [];
   const kidByCode = new Map(kids.map((k) => [k.bandCode!, k])), kidById = new Map(kids.map((k) => [k.id, k]));
 
-  // Meses em que cada criança foi bipada pelo motorista (leitura da pulseira, não o botão manual).
-  const bipped = new Set<string>();
+  // Dias em que cada pulseira embarcou com este motorista (leitura da pulseira, não o botão manual).
+  const dias = new Map<string, Set<string>>();
+  const marca = (band: string, date: string) => { const d = dias.get(band) ?? new Set<string>(); d.add(date); dias.set(band, d); };
+  if (p.kind === "motorista" && p.vanId && codes.length)
+    for (const e of await db.select().from(embarquesPagosTable).where(and(inArray(embarquesPagosTable.bandCode, codes), eq(embarquesPagosTable.vanId, p.vanId)))) marca(e.bandCode, e.date);
   if (p.kind === "motorista" && kids.length) {
     const rows = await db.select({ childId: routinesTable.childId, date: routinesTable.date, vanId: routinesTable.vanId }).from(routinesTable)
-      .where(and(inArray(routinesTable.childId, kids.map((k) => k.id)), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), inArray(routinesTable.description, BAND_READS)));
-    // Vale a van que leu naquele mês, mesmo que a criança tenha mudado de transporte depois.
-    for (const r of rows) if ((r.vanId ?? kidById.get(r.childId)?.vanId) === p.vanId) bipped.add(`${r.childId}:${r.date.slice(0, 7)}`);
+      .where(comPulseira(kids.map((k) => k.id)));
+    // Vale a van que leu naquele dia, mesmo que a criança tenha mudado de transporte depois.
+    for (const r of rows) if (p.vanId && (r.vanId ?? kidById.get(r.childId)?.vanId) === p.vanId) marca(kidById.get(r.childId)!.bandCode!, r.date);
   }
 
   // Renovação antes do vencimento conta a partir do fim do período anterior: nenhum mês é pago duas vezes.
@@ -115,9 +135,9 @@ export async function statement(p: Partner, now = new Date()) {
   const terms = bands.map(({ order, item }) => {
     const plan: Plan = item.plan ?? "anual";
     const paidAt = order.paidAt ?? order.createdAt;
-    const start = monthOf(cover.get(`${order.id}:${item.bandCode}`)?.from ?? paidAt);
+    const de = cover.get(`${order.id}:${item.bandCode}`)?.from ?? paidAt, start = monthOf(de);
     const kid = kidByCode.get(item.bandCode);
-    const total = Math.round((item.planCents ?? LEGACY_CENTS[plan]) * p.sharePct / 100);
+    const total = Math.round((item.planCents ?? LEGACY_CENTS[plan]) * (item.sharePct ?? p.sharePct) / 100);
     const parts = plan === "anual" ? 12 : 1;
     const base = Math.floor(total / parts);
     const entries: Entry[] = [];
@@ -125,16 +145,19 @@ export async function statement(p: Partner, now = new Date()) {
       const month = addMonths(start, n);
       if (month > current) break;
       const cents = base + (n < total - base * parts ? 1 : 0);
-      const status: EntryStatus = month === current ? "andamento"
-        : p.kind === "motorista" && !(kid && bipped.has(`${kid.id}:${month}`)) ? "sem-bipe"
+      // O mês da família vai do dia em que ela pagou até o mesmo dia do mês seguinte, não do dia 1º ao 30.
+      const fim = plusMonths(de, n + 1), i = brTime(plusMonths(de, n)).date, f = brTime(fim).date;
+      const embarcou = p.kind !== "motorista" || [...(dias.get(item.bandCode) ?? [])].some((d) => d >= i && d < f);
+      const status: EntryStatus = month === current ? (embarcou ? "andamento" : "por-embarcar")
+        : !embarcou ? (now < fim ? "aguardando" : "sem-bipe")
         : now.getTime() - paidAt.getTime() < HOLD_DAYS * 86_400_000 ? "aguardando"
         : "liberado";
       entries.push({ month, cents, status });
     }
     const name = kid ? (kid.preferredName || kid.name).split(" ")[0] : item.childName.split(" ")[0];
     const thisMonth = entries.find((e) => e.month === current);
-    const biptThisMonth = !!kid && bipped.has(`${kid.id}:${current}`);
-    return { bandCode: item.bandCode, name, family: order.customerName.split(" ")[0], plan, since: start, linked: !!kid, bippedThisMonth: biptThisMonth, thisMonthCents: thisMonth?.cents ?? 0, entries };
+    const biptThisMonth = [...(dias.get(item.bandCode) ?? [])].some((d) => d.startsWith(current));
+    return { bandCode: item.bandCode, name, family: order.customerName.split(" ")[0], plan, since: start, linked: !!kid || dias.has(item.bandCode), bippedThisMonth: biptThisMonth, thisMonthCents: thisMonth?.status === "andamento" ? thisMonth.cents : 0, entries };
   });
 
   // Uma linha por criança, com todas as renovações somadas.
@@ -149,37 +172,40 @@ export async function statement(p: Partner, now = new Date()) {
   const rules = p.kind === "escola" ? await commissionRules() : null;
   const brought = p.kind === "escola" && p.id > 0 ? await db.select().from(partnersTable).where(and(eq(partnersTable.referredById, p.id), eq(partnersTable.kind, "motorista"))).orderBy(asc(partnersTable.createdAt)) : [];
   // Mês em que a mensalidade do motorista foi acertada: é nele que a parte da escola entra. Assim o atraso do motorista não segura o resto do mês da escola.
-  const settled = brought.length ? new Map((await db.select().from(partnerPayoutsTable).where(inArray(partnerPayoutsTable.partnerId, brought.map((d) => d.id)))).map((x) => [`${x.partnerId}:${x.month}`, monthOf(x.createdAt)])) : new Map<string, string>();
+  const settled = brought.length ? new Map((await db.select().from(partnerPayoutsTable).where(inArray(partnerPayoutsTable.partnerId, brought.map((d) => d.id)))).map((x) => [`${x.partnerId}:${x.month}`, { em: monthOf(x.createdAt), pct: x.escolaPct }])) : new Map<string, { em: string; pct: number | null }>();
   const drivers = brought.map((d) => {
-    const cents = Math.round(d.monthlyFeeCents * (rules?.escolaMotorista ?? 0) / 100);
-    const entries: Entry[] = [];
-    for (let month = addMonths(monthOf(d.createdAt), 1); month <= current; month = addMonths(month, 1)) {
+    const parte = (pct: number | null) => Math.round(d.monthlyFeeCents * (pct ?? rules?.escolaMotorista ?? 0) / 100), cents = parte(null);
+    const entries: Entry[] = [], paga = pagaDesde(d);
+    for (let month = paga ?? addMonths(current, 1); month <= current; month = addMonths(month, 1)) {
       const paidIn = settled.get(`${d.id}:${month}`);
       if (!paidIn && !d.active) continue;
-      const at = paidIn && paidIn > month ? paidIn : month;
-      entries.push({ month: at, cents, status: at >= current ? "andamento" : paidIn ? "liberado" : "aguardando" });
+      const at = paidIn && paidIn.em > month ? paidIn.em : month;
+      entries.push({ month: at, cents: parte(paidIn?.pct ?? null), status: at >= current ? "andamento" : paidIn ? "liberado" : "aguardando" });
     }
-    return { name: publicName(d), active: d.active, since: monthOf(d.createdAt), monthlyCents: d.active ? cents : 0, entries };
+    return { name: publicName(d), active: d.active, since: monthOf(d.createdAt), monthlyCents: d.active && paga ? cents : 0, entries };
   });
 
   const payouts = await db.select().from(partnerPayoutsTable).where(eq(partnerPayoutsTable.partnerId, p.id));
   const paidBy = new Map(payouts.map((x) => [x.month, x]));
   const first = [monthOf(p.createdAt), ...people.map((x) => x.since), ...drivers.map((x) => x.since)].sort()[0];
-  const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null }[] = [];
+  const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number }[] = [];
+  const paga = pagaDesde(p);
   for (let m = current; m >= first; m = addMonths(m, -1)) {
     const all = [...people, ...drivers].flatMap((x) => x.entries.filter((e) => e.month === m));
     const sum = (s: EntryStatus) => all.filter((e) => e.status === s).reduce((n, e) => n + e.cents, 0);
-    const feeCents = p.monthlyFeeCents && m > monthOf(p.createdAt) ? p.monthlyFeeCents : 0;
+    const feeCents = paga && m >= paga ? p.monthlyFeeCents : 0;
     const earnedCents = sum("liberado");
     // Com valor ainda nos 30 dias de espera, o mês não fecha: acertar antes perderia essa parte.
     const closed = m < current && !people.some((x) => x.entries.some((e) => e.month === m && e.status === "aguardando"));
-    months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents: earnedCents - feeCents, closed, settledCents: paidBy.get(m)?.cents ?? null });
+    const netCents = earnedCents - feeCents, settledCents = paidBy.get(m)?.cents ?? null;
+    months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents, closed, settledCents, pendingCents: closed ? netCents - (settledCents ?? 0) : 0 });
   }
-  // Saldo dos meses fechados ainda não acertados. Positivo: o ELO paga (ou vira crédito do pai). Negativo: a mensalidade passou dos ganhos.
-  const balanceCents = months.filter((m) => m.closed && m.settledCents === null).reduce((n, m) => n + m.netCents, 0);
+  // O que falta acertar nos meses fechados, já com os ajustes (devolução, pagamento que entrou depois). Positivo: o ELO paga
+  // (ou vira crédito do pai). Negativo: a mensalidade passou dos ganhos.
+  const balanceCents = months.reduce((n, m) => n + m.pendingCents, 0);
   const now0 = months[0];
   return {
-    partner: { code: p.code, kind: p.kind, kindLabel: KIND_LABEL[p.kind as PartnerKind], name: p.name, company: p.company, publicName: publicName(p), sharePct: p.sharePct, monthlyFeeCents: p.monthlyFeeCents, pixKey: p.pixKey, since: p.createdAt },
+    partner: { code: p.code, kind: p.kind, kindLabel: KIND_LABEL[p.kind as PartnerKind], name: p.name, company: p.company, publicName: publicName(p), sharePct: p.sharePct, monthlyFeeCents: p.monthlyFeeCents, pixKey: p.pixKey, since: p.createdAt, ligado: p.kind !== "motorista" || !!p.vanId },
     families: new Set(orders.map((o) => o.email)).size,
     children: people.length,
     activeThisMonth: people.filter((x) => x.thisMonthCents > 0).length,
@@ -208,7 +234,7 @@ export const links = (req: Request, p: Partner) => ({
 
 /** Conta e van de demonstração: mostra a tela de verdade, zerada, sem gravar parceiro no banco. */
 export function demoPartner(kind: PartnerKind, name: string): Partner {
-  return { id: -1, code: "DEMO26", token: "", kind, name, company: null, phone: "", pixKey: null, userId: null, vanId: null, sharePct: 50, monthlyFeeCents: kind === "motorista" ? DRIVER_FEE_CENTS : 0, referredById: null, active: true, createdAt: new Date() };
+  return { id: -1, code: "DEMO26", token: "", kind, name, company: null, phone: "", pixKey: null, userId: null, vanId: null, ligadoEm: null, sharePct: 50, monthlyFeeCents: kind === "motorista" ? DRIVER_FEE_CENTS : 0, referredById: null, active: true, createdAt: new Date() };
 }
 const demoLinks = (req: Request) => ({ shareUrl: `${siteOrigin(req)}/vendas/`, panelUrl: `${siteOrigin(req)}/vendas/parceiro` });
 
@@ -275,6 +301,19 @@ router.post("/driver/:code/parceiro", async (req, res): Promise<void> => {
   if (van.isDemo) { res.status(201).json({ ...(await statement(demoPartner("motorista", van.driverName))), ...demoLinks(req) }); return; }
   const [existing] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id));
   if (existing) { res.json({ ...(await statement(existing)), ...links(req, existing) }); return; }
+  // Veículo de empresa: quem recebe é ela, com os dados da conta dela.
+  const daEmpresa = van.orgId ? await parceiroDaEmpresa(van) : null;
+  if (daEmpresa) {
+    if ("error" in daEmpresa) { res.status(400).json(daEmpresa); return; }
+    res.status(201).json({ ...(await statement(daEmpresa)), ...links(req, daEmpresa) }); return;
+  }
+  // Já tinha o código, gerado pela página de vendas: o link do extrato prova que é dele. Liga ao veículo sem criar outro.
+  const [c, t] = String(req.body?.ganhos ?? "").split(".");
+  if (parseCode(c) && t) {
+    const [p] = await db.update(partnersTable).set({ vanId: van.id, ligadoEm: new Date() }).where(and(eq(partnersTable.code, parseCode(c)!), eq(partnersTable.token, t), eq(partnersTable.kind, "motorista"), sql`${partnersTable.vanId} is null`)).returning();
+    if (!p) { res.status(409).json({ error: "Este código já está ligado a outro veículo." }); return; }
+    res.json({ ...(await statement(p)), ...links(req, p) }); return;
+  }
   const name = clean(req.body?.name, 80) || van.driverName;
   const phone = clean(req.body?.phone, 20).replace(/[^\d+]/g, "");
   const pixKey = clean(req.body?.pixKey, 120);
@@ -284,6 +323,16 @@ router.post("/driver/:code/parceiro", async (req, res): Promise<void> => {
   const p = await createPartner({ kind: "motorista", name, phone, pixKey, vanId: van.id, company: clean(req.body?.company, 80) || null, referredById: (await schoolPartner(req.body?.escola))?.id });
   res.status(201).json({ ...(await statement(p)), ...links(req, p) });
 });
+
+/** Código de ganhos de um veículo da frota: nome, Pix e escola que indicou são os da empresa. */
+export async function parceiroDaEmpresa(van: typeof vansTable.$inferSelect): Promise<Partner | { error: string } | null> {
+  const [org] = await db.select().from(orgsTable).where(and(eq(orgsTable.id, van.orgId!), eq(orgsTable.kind, "empresa")));
+  if (!org) return null;
+  const [existing] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id));
+  if (existing) return existing;
+  if (!org.pixKey) return { error: `Falta a chave Pix de ${org.name}. A empresa cadastra em Conta, no painel dela.` };
+  return createPartner({ kind: "motorista", name: van.driverName, company: org.name, phone: van.driverPhone || org.phone, pixKey: org.pixKey, vanId: van.id, referredById: org.referredById });
+}
 
 /* ---------- App dos pais ---------- */
 
@@ -329,16 +378,24 @@ router.put("/loja/admin/parceiros/:id/acerto", async (req, res): Promise<void> =
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
   const [p] = await db.select().from(partnersTable).where(eq(partnersTable.id, Number(req.params.id)));
   if (!p) { res.status(404).json({ error: "Parceiro não encontrado." }); return; }
-  const month = String(req.body?.month ?? "");
+  const month = String(req.body?.month ?? ""), esperado = req.body?.cents;
   if (!/^\d{4}-\d{2}$/.test(month) || month >= monthOf(new Date())) { res.status(400).json({ error: "Só dá para acertar mês já fechado." }); return; }
   if (req.body?.undo === true) {
     await db.delete(partnerPayoutsTable).where(and(eq(partnerPayoutsTable.partnerId, p.id), eq(partnerPayoutsTable.month, month)));
   } else {
-    const s = await statement(p);
-    const m = s.months.find((x) => x.month === month);
-    if (!m) { res.status(400).json({ error: "Mês fora do extrato." }); return; }
-    await db.insert(partnerPayoutsTable).values({ partnerId: p.id, month, cents: m.netCents, note: clean(req.body?.note, 200) })
-      .onConflictDoUpdate({ target: [partnerPayoutsTable.partnerId, partnerPayoutsTable.month], set: { cents: m.netCents } });
+    const erro = await db.transaction(async (tx) => {
+      // Um acerto por vez: dois toques no botão não registram dois Pix.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`acerto:${p.id}`}))`);
+      const m = (await statement(p)).months.find((x) => x.month === month);
+      if (!m) return [400, "Mês fora do extrato."] as const;
+      if (!m.closed) return [409, "Este mês ainda tem valores nos 30 dias de espera."] as const;
+      if ((!m.pendingCents && m.settledCents !== null) || (esperado !== undefined && Number(esperado) !== m.pendingCents)) return [409, "O valor deste mês mudou. Confira de novo antes de pagar."] as const;
+      const escolaPct = p.kind === "motorista" ? (await commissionRules()).escolaMotorista : null;
+      await tx.insert(partnerPayoutsTable).values({ partnerId: p.id, month, cents: m.netCents, note: clean(req.body?.note, 200), escolaPct })
+        .onConflictDoUpdate({ target: [partnerPayoutsTable.partnerId, partnerPayoutsTable.month], set: { cents: m.netCents } });
+      return null;
+    });
+    if (erro) { res.status(erro[0]).json({ error: erro[1] }); return; }
   }
   res.json(await statement(p));
 });

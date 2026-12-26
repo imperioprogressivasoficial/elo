@@ -41,29 +41,29 @@ function Stat({ label, value, hint, dark, negative }: { label: string; value: st
   </div>;
 }
 
-/** Página dos pais: indicou, ganhou desconto no próprio plano. */
+/** Página dos pais: indicou, ganhou crédito todo mês. */
 export function IndiquePage({ AppShell }: { AppShell: React.ComponentType<{ children: React.ReactNode }> }) {
   const [s, setS] = useState<Statement | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { api<Statement>('/indicacao').then(setS).catch(e => setErr((e as Error).message)); }, []);
-  return <AppShell><div className="stagger"><PageHeader title="Indique o ELO" description="Cada família que assinar pelo seu código vira desconto no seu plano, todo mês." />
+  return <AppShell><div className="stagger"><PageHeader title="Indique o ELO" description="Cada família que assinar pelo seu código rende crédito para você, todo mês." />
     <div className="max-w-2xl space-y-4">
       {err && <Card><p className="font-semibold">{err}</p></Card>}
       {!s && !err && <Card><div className="h-28 animate-pulse rounded-2xl bg-foreground/[.05]" /></Card>}
       {s && <>
         <div className="overflow-hidden rounded-[24px] bg-gradient-to-br from-[#9fe5de] via-[#81d8d0] to-[#4fbfb5] p-5 text-[#0b1f1e]">
-          <p className="font-display text-[24px] font-bold leading-tight">Indique 5 famílias.<br />Seu plano sai de graça.</p>
-          <p className="mt-1.5 text-[14px] text-[#14403c]">Cada família com o mesmo plano que o seu desconta {s.partner.sharePct}% da sua mensalidade. Com cinco, você não paga. A família indicada paga o mesmo preço.</p>
+          <p className="font-display text-[24px] font-bold leading-tight">Indique uma família.<br />Ganhe todo mês.</p>
+          <p className="mt-1.5 text-[14px] text-[#14403c]">Você fica com {s.partner.sharePct}% da mensalidade de cada criança em crédito, enquanto a família continuar. Ela paga o mesmo preço.</p>
         </div>
         <Card><ShareBox s={s} /></Card>
         <div className="grid grid-cols-2 gap-3">
-          <Stat dark label="Seu crédito" value={money(Math.max(0, s.balanceCents))} hint="Desconto no seu plano" />
+          <Stat dark label="Seu crédito" value={money(Math.max(0, s.balanceCents))} hint="Meses já fechados" />
           <Stat label="Famílias" value={String(s.families)} hint={`${s.activeThisMonth} rendendo este mês`} />
         </div>
         {s.people.length > 0 && <Card><h2 className="font-display text-[18px] font-bold">Quem assinou pelo seu código</h2>
           <div className="mt-2 divide-y divide-border/70">{s.people.map((x, i) => <div key={i} className="flex items-center gap-3 py-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-[#9fe5de] to-[#4fbfb5] font-bold text-[#0b1f1e]">{x.family.slice(0, 1)}</span><div className="min-w-0 flex-1"><p className="font-semibold">Família {x.family}</p><p className="text-[13px] text-muted-foreground">Plano {x.plan}</p></div><span className="font-semibold">{money(x.totalCents)}</span></div>)}</div>
         </Card>}
-        <p className="px-1 text-[12.5px] text-muted-foreground">O crédito vale como desconto no seu plano ELO. Cada mensalidade rende depois de 30 dias do pagamento da família indicada.</p>
+        <p className="px-1 text-[12.5px] text-muted-foreground">Cada mensalidade rende depois de 30 dias do pagamento da família indicada.</p>
       </>}
     </div>
   </div></AppShell>;

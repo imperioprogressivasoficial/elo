@@ -15,7 +15,7 @@ import { registraPorta } from "../lib/porta";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
-import { createPartner, links, schoolPartner, siteOrigin, statement } from "./parceiros";
+import { createPartner, parceiroDaEmpresa, links, schoolPartner, siteOrigin, statement } from "./parceiros";
 import { objectStorage, sendPhoto } from "./storage";
 
 /**
@@ -216,6 +216,8 @@ router.post("/painel/vans", async (req, res): Promise<void> => {
     if (!van || !van.driverKey || van.driverKey !== decodeURIComponent(link![2])) { res.status(404).json({ error: "Link do motorista inválido. Copie o link completo." }); return; }
     if (van.orgId) { res.status(409).json({ error: "Este veículo já está em uma frota." }); return; }
     await db.update(vansTable).set({ orgId: org.id }).where(eq(vansTable.id, van.id));
+    // Daqui em diante os ganhos deste veículo são da empresa.
+    await db.update(partnersTable).set({ company: org.name, pixKey: org.pixKey }).where(eq(partnersTable.vanId, van.id));
     res.status(201).json({ id: van.id }); return;
   }
   const { error, values } = readVan(req.body ?? {});
@@ -276,9 +278,8 @@ router.post("/painel/vans/:id/ganhos", async (req, res): Promise<void> => {
   const van = await ownVan(org, req.params.id);
   if (!van) { res.status(404).json({ error: "Veículo não encontrado" }); return; }
   if (org.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
-  if (!org.pixKey) { res.status(400).json({ error: "Cadastre a chave Pix da empresa em Conta." }); return; }
-  const [existing] = await db.select({ id: partnersTable.id }).from(partnersTable).where(eq(partnersTable.vanId, van.id));
-  if (!existing) await createPartner({ kind: "motorista", name: van.driverName, company: org.name, phone: van.driverPhone || org.phone, pixKey: org.pixKey, vanId: van.id, referredById: org.referredById });
+  const p = await parceiroDaEmpresa(van);
+  if (p && "error" in p) { res.status(400).json({ error: "Cadastre a chave Pix da empresa em Conta." }); return; }
   res.status(201).json({ ok: true });
 });
 
