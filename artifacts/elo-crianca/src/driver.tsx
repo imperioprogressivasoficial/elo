@@ -27,6 +27,7 @@ import { rostos3d } from '@/mapa3d';
 import { CriaAcesso, esqueceAcesso } from '@/motorista-entrar';
 import { Leitor } from '@/motorista-leitor';
 import { AlunosTela, Anel, ContaTela, Peca, SegurancaTela, Titulo } from '@/motorista-telas';
+import { Recado } from '@/recado';
 import { ConvidarTela } from '@/convite-envio';
 import { Folha } from '@/folha';
 import { Obj } from '@/objetos';
@@ -348,6 +349,7 @@ export function DriverPage() {
   const alertas = <>
     {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[20px] bg-[#fff4dc] px-4 py-3.5 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} /><p className="text-[14.5px] font-semibold">{offline ? 'Sem internet. Pode continuar aproximando: as leituras ficam guardadas.' : 'Internet de volta. Enviando leituras guardadas…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p></div>}
     {recusas.length > 0 && <div className="flex items-start gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" role="status" data-testid="leituras-recusadas"><TriangleAlert size={20} className="mt-0.5 shrink-0" /><div className="min-w-0 flex-1 text-[14.5px] font-semibold">{recusas.slice(-3).map((r, i) => <p key={i}>Leitura das {r.hora} não foi aceita: {r.motivo}</p>)}{recusas.length > 3 && <p>E mais {recusas.length - 3}.</p>}</div><button onClick={fila.esqueceRecusas} aria-label="Fechar" className="shrink-0"><X size={19} /></button></div>}
+    {!sharing && !helper && !info.isDemo && <Recado url={`/driver/${info.van.code}/recados`} />}
     <AbsentBanner out={out.filter(k => !k.fora)} changes={changes.list} onDismiss={changes.clear} />
     {!sharing && !helper && onboard > 0 && !check && <button onClick={confere} className="flex w-full items-center gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-left text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" data-testid="onboard-banner"><TriangleAlert size={20} className="shrink-0" /><span className="text-[14.5px] font-semibold">{onboard === 1 ? `${kids.find(kid => kid.last?.type === 'board')?.name} ainda consta a bordo.` : `${onboard} crianças ainda constam a bordo.`} Confira o transporte.</span></button>}
     {!sharing && !helper && !info.isDemo && info.conta && !info.van.verified && !passos && <Link href={`${base}/identidade`} className="dv-nv" data-testid="aviso-nao-verificada"><CircleAlert size={20} /><span><b>Conta não verificada</b><small>{info.conta.rosto ? 'Falta cadastrar o veículo' : info.conta.veiculo ? 'Falta verificar o seu rosto' : 'Verifique seu rosto e seu veículo'}</small></span><ChevronRight size={19} /></Link>}</>;

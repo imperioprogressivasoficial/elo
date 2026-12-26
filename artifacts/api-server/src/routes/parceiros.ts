@@ -363,7 +363,8 @@ router.get("/loja/admin/parceiros", async (req, res): Promise<void> => {
   const out = [];
   for (const p of partners) {
     const s = await statement(p);
-    out.push({ id: p.id, phone: p.phone, active: p.active, ...links(req, p), ...s });
+    const { precisa, conta } = await contaDoParceiro(p);
+    out.push({ id: p.id, phone: p.phone, active: p.active, ...links(req, p), ...s, precisaConta: precisa, conta: conta && { status: conta.status, nome: conta.nome, cidade: conta.cidade, pixTipo: conta.pixTipo, pix: conta.pixKey } });
   }
   res.json({ partners: out });
 });

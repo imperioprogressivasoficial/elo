@@ -1,15 +1,16 @@
 import { vivoPainel, type Posicao } from '@/vivo';
 import { TabBar } from '@/components/tab-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { LogOut } from 'lucide-react';
+import { LayoutGrid, LogOut } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { ThemeSwitch } from '@/tema';
 import './painel.css';
 
-export type Tab = { id: string; label: string; icon: React.ElementType };
+/** grupo junta as abas no menu. n é quanto espera por alguém ali. */
+export type Tab = { id: string; label: string; icon: React.ElementType; grupo?: string; n?: number };
 export const STATUS: Record<string, string> = { van: 'Na van', escola: 'Na escola', casa: 'Em casa', falta: 'Não vai', aguardando: 'Aguardando' };
-export const money = (cents: number) => `R$\u00a0${(cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+export const money = (cents: number): string => cents < 0 ? `-${money(-cents)}` : `R$\u00a0${(cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const monthLabel = (m: string) => { const [y, n] = m.split('-').map(Number); return `${MES[n - 1]}/${String(y).slice(2)}`; };
 
@@ -40,18 +41,18 @@ export function useLive<T>(load: () => Promise<T>, every: number, onDenied?: () 
   return { data, offline, reload };
 }
 
-export function PanelFrame({ base, tabs, tab, title, name, detail, marca = 'Painel', onLogout, children }: { marca?: string; base: string; tabs: Tab[]; tab: string; title: string; name: string; detail: string; onLogout: () => void; children: React.ReactNode }) {
+export function PanelFrame({ base, tabs, tab, title, name, detail, marca = 'Painel', onLogout, barra, children }: { /** Abas que cabem na barra do celular. As outras ficam em Menu. */ barra?: string[]; marca?: string; base: string; tabs: Tab[]; tab: string; title: string; name: string; detail: string; onLogout: () => void; children: React.ReactNode }) {
   const href = (id: string) => (id === tabs[0].id ? base : `${base}/${id}`);
   useEffect(() => { const prev = document.title; document.title = `${title} · ELO`; return () => { document.title = prev; }; }, [title]);
   return <div className="pn">
     <aside className="pn-side"><div className="flex items-center gap-2 px-3"><Logo light label={marca} href={base} alfa /></div>
       <div className="who"><b>{name}</b><small>{detail}</small></div>
-      <nav aria-label="Painel" className="grid gap-1">{tabs.map(t => <Link key={t.id} href={href(t.id)} className={`pn-link ${tab === t.id ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} data-testid={`side-${t.id}`}><t.icon size={19} />{t.label}</Link>)}</nav>
+      <nav aria-label="Painel" className="grid gap-1">{tabs.map((t, i) => <Fragment key={t.id}>{t.grupo && t.grupo !== tabs[i - 1]?.grupo && <p className="pn-gr">{t.grupo}</p>}<Link href={href(t.id)} className={`pn-link ${tab === t.id ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} data-testid={`side-${t.id}`}><t.icon size={barra ? 18 : 19} />{t.label}{!!t.n && <em>{t.n}</em>}</Link></Fragment>)}</nav>
       <div className="pn-theme"><ThemeSwitch texto /></div><button onClick={onLogout} className="pn-link out" data-testid="button-panel-logout"><LogOut size={19} />Sair</button>
     </aside>
     <div className="pn-top"><span className="flex items-center gap-2"><Logo label={marca} href={base} alfa /></span><button onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full bg-muted" aria-label="Sair"><LogOut size={17} /></button></div>
     <main className="pn-main">{children}</main>
-    <TabBar className="pn-tabs" label="Painel" active={tabs.findIndex(t => t.id === tab)} items={tabs.map(t => ({ href: href(t.id), label: t.label, test: `tab-${t.id}`, icon: () => <t.icon size={24} /> }))} />
+    <TabBar className="pn-tabs" label="Painel" active={barra ? (barra.includes(tab) ? barra.indexOf(tab) : barra.length) : tabs.findIndex(t => t.id === tab)} items={(barra ? [...barra.map(b => tabs.find(t => t.id === b)!), { id: 'menu', label: 'Menu', icon: LayoutGrid }] : tabs).map(t => ({ href: href(t.id), label: t.label, test: `tab-${t.id}`, icon: () => <t.icon size={24} /> }))} />
   </div>;
 }
 
@@ -65,3 +66,15 @@ export function CopyButton({ text, label = 'Copiar', className = 'pn-btn alt' }:
   const [ok, setOk] = useState(false);
   return <button className={className} onClick={() => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1800); })}>{ok ? 'Copiado' : label}</button>;
 }
+
+/** No celular, o menu inteiro em grupos. */
+export function MenuGrupos({ base, tabs }: { base: string; tabs: Tab[] }) {
+  const grupos = [...new Set(tabs.map(t => t.grupo ?? ''))];
+  return <div className="pg-menu">{grupos.map(g => <div key={g}>{g && <h2>{g}</h2>}<div>{tabs.filter(t => (t.grupo ?? '') === g).map(t => <Link key={t.id} href={t.id === tabs[0].id ? base : `${base}/${t.id}`} data-testid={`menu-${t.id}`}><t.icon size={22} />{t.label}{!!t.n && <em>{t.n}</em>}</Link>)}</div></div>)}</div>;
+}
+/** Planilha para abrir no Excel. Texto que começa como fórmula entra como texto. */
+export function baixaCsv(nome: string, colunas: string[], linhas: (string | number)[][]) {
+  const cel = (v: string | number) => { const s = String(v ?? ''); return `"${(typeof v === 'string' && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+  baixa(`${nome}.csv`, '\ufeff' + [colunas, ...linhas].map(l => l.map(cel).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+}
+export function baixa(nome: string, texto: string, tipo: string) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([texto], { type: tipo })); a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }

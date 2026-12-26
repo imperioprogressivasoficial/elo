@@ -31,8 +31,11 @@ export function Rows({ data, format = String, max }: { data: { label: string; de
 export function Split({ parts, format, name, total }: { parts: { label: string; value: number; color: string; strong?: boolean }[]; format: (n: number) => string; name: string; total: number }) {
   const [on, setOn] = useState<string | null>(null); const good = parts.filter(p => p.value > 0);
   const base = Math.max(total, good.reduce((n, p) => n + p.value, 0)) || 1;
+  // As porcentagens somam 100: a sobra do arredondamento vai para quem ficou mais perto de subir.
+  const bruto = parts.map(p => (total ? p.value / total * 100 : 0)), cheio = parts.every(p => p.value >= 0) && parts.reduce((n, p) => n + p.value, 0) === total && total > 0, pct = bruto.map(cheio ? Math.floor : Math.round);
+  if (cheio) bruto.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - pct.reduce((a, b) => a + b, 0)).forEach(([, i]) => { pct[i]++; });
   return <div className="gf-split"><div className="gf-bar" role="img" aria-label={`${name}: ${good.map(p => `${p.label} ${format(p.value)}`).join(', ')}`}>{good.map(p => <i key={p.label} className={on && on !== p.label ? 'dim' : ''} style={{ width: `${p.value / base * 100}%`, background: p.color }} onPointerEnter={() => setOn(p.label)} onPointerLeave={() => setOn(null)} />)}</div>
-    <ul>{parts.map(p => <li key={p.label} className={`${p.strong ? 'strong' : ''} ${p.value < 0 ? 'neg' : ''}`} onPointerEnter={() => setOn(p.label)} onPointerLeave={() => setOn(null)}><i style={{ background: p.value < 0 ? 'hsl(var(--destructive))' : p.color }} /><span>{p.label}</span><b>{p.value < 0 ? `− ${format(-p.value)}` : format(p.value)}</b><small>{total ? Math.round(p.value / total * 100) : 0}%</small></li>)}</ul></div>;
+    <ul>{parts.map((p, k) => <li key={p.label} className={`${p.strong ? 'strong' : ''} ${p.value < 0 ? 'neg' : ''}`} onPointerEnter={() => setOn(p.label)} onPointerLeave={() => setOn(null)}><i style={{ background: p.value < 0 ? 'hsl(var(--destructive))' : p.color }} /><span>{p.label}</span><b>{p.value < 0 ? `− ${format(-p.value)}` : format(p.value)}</b><small>{pct[k]}%</small></li>)}</ul></div>;
 }
 
 /** Linha com o ponto em que o mês deixa de dar prejuízo. */

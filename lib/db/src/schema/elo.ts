@@ -27,6 +27,7 @@ export const usersTable = pgTable("elo_users", {
   notifyPrefs: jsonb("notify_prefs").$type<Record<string, boolean>>().notNull().default({}),
   /** Identidade do responsável conferida por uma pessoa do ELO. */
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  origem: text("origem"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -184,6 +185,7 @@ export const vansTable = pgTable("elo_vans", {
   garagemLabel: text("garagem_label"),
   /** Hora em que saiu da garagem neste trajeto (ou em que começou, sem garagem). Vazio com o trajeto ligado: ainda não saiu. */
   saiuEm: timestamp("saiu_em", { withTimezone: true }),
+  origem: text("origem"),
   trail: jsonb("trail").$type<[number, number][]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_vans_badge_code").on(t.badgeCode), uniqueIndex("elo_vans_login_email").on(t.loginEmail)]);
@@ -604,9 +606,16 @@ export const ordersTable = pgTable("elo_orders", {
   /** Quem indicou (Indique e Ganhe): motorista, escola ou pai. O pai paga o mesmo preço com ou sem código. */
   partnerId: integer("partner_id"),
   history: jsonb("history").$type<{ status: string; at: string; note?: string }[]>().notNull().default([]),
+  /** Onde vendeu: site ou mercadolivre. externo é o número da venda lá, para a mesma venda não entrar duas vezes. */
+  canal: text("canal").notNull().default("site"),
+  externo: text("externo"),
+  /** De onde a pessoa veio (instagram, google, indicação…), quando dá para saber. */
+  origem: text("origem"),
+  /** Etiqueta comprada no Melhor Envio ou envio do Mercado Livre. */
+  envio: jsonb("envio").$type<{ via: "melhorenvio" | "mercadolivre"; id: string; estado: string; servico?: string; cents?: number; protocolo?: string; em: string } | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [uniqueIndex("elo_orders_externo").on(t.externo)]);
 
 /**
  * Indique e Ganhe: motoristas, escolas e pais com código próprio. Quem indica fica com sharePct% da mensalidade (sem adesão,
@@ -761,3 +770,33 @@ export const trajetosTable = pgTable("elo_trajetos", {
   feitoEm: date("feito_em", { mode: "string" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("elo_trajetos_van").on(t.vanId)]);
+
+/** Dinheiro que o ELO investiu ou gastou, lançado pelo administrador. canal liga o gasto à origem das famílias. */
+export const gastosTable = pgTable("elo_gastos", {
+  id: serial("id").primaryKey(),
+  date: text("date").notNull(),
+  categoria: text("categoria").notNull(),
+  canal: text("canal"),
+  descricao: text("descricao").notNull().default(""),
+  cents: integer("cents").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Recado do ELO para um público inteiro. */
+export const recadosTable = pgTable("elo_recados", {
+  id: serial("id").primaryKey(),
+  publico: text("publico").$type<"familias" | "motoristas" | "escolas" | "empresas">().notNull(),
+  titulo: text("titulo").notNull(),
+  texto: text("texto").notNull(),
+  pessoas: integer("pessoas").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Aparelho em que o app foi instalado ou aberto como app. Sem dono: só para contar. */
+export const instalacoesTable = pgTable("elo_instalacoes", {
+  id: serial("id").primaryKey(),
+  aparelho: text("aparelho").notNull().unique(),
+  app: text("app").notNull(),
+  sistema: text("sistema").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

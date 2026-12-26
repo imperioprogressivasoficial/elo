@@ -31,7 +31,7 @@ function Funil({ headers, days }: { headers: Record<string, string>; days: strin
   return <>{card('familias', 'Famílias: do cadastro ao uso', 'famílias que entraram')}{card('motoristas', 'Motoristas: do cadastro ao uso', 'motoristas que entraram')}</>;
 }
 
-export function ResumoTab({ headers, onDenied }: { headers: Record<string, string>; onDenied: () => void }) {
+export function ResumoTab({ headers, onDenied, topo }: { headers: Record<string, string>; onDenied: () => void; topo?: React.ReactNode }) {
   const [days, setDays] = useState('30');
   const { data: a, reload } = useLive(() => call<Analise>(`/admin/analise?dias=${days}`, { headers }), 60_000, onDenied);
   const { data: r } = useLive(() => call<Receita>('/admin/receita', { headers }), 60_000, onDenied);
@@ -43,13 +43,14 @@ export function ResumoTab({ headers, onDenied }: { headers: Record<string, strin
   const chart = (k: Serie, label: string, cls = 'w4') => { const [n, before] = a.total[k], up = n >= before; return <section className={`pn-card ${cls}`}><div className="flex items-start justify-between gap-3"><h2>{label}</h2>{before > 0 && <span className={`flex items-center gap-1 text-[13.5px] font-semibold ${up ? 'text-primary' : 'text-destructive'}`}>{up ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{up ? '+' : '−'}{Math.abs(n - before)} <span className="sr-only">em relação ao período anterior</span></span>}</div><p className="text-[32px] font-bold leading-tight tracking-tight">{n}</p><Columns name={label} data={points(k)} height={130} /></section>; };
   const who = a.commission.motorista + a.commission.escola + a.commission.pai, reads = a.how.pulseira + a.how.manual;
   return <><Head title="Resumo" text="Números reais do banco, sem estimativa."><div className="pn-opts" role="group" aria-label="Período">{PERIODS.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} aria-pressed={days === v} onClick={() => setDays(v)} data-testid={`period-${v}`}>{l}</button>)}</div></Head>
+    {topo}
     <RelatosCard headers={headers} onDenied={onDenied} />
     <div className="pn-grid">
       <section className="pn-hero w7"><small>Recorrência contratada por mês</small><b className="big" data-testid="mrr">{money(r.monthlyCents)}</b><small>{r.active.mensal} {r.active.mensal === 1 ? 'criança' : 'crianças'} a {money(PRECO.mensal)} por mês</small>
         <dl><div><dt>Crianças com plano</dt><dd>{p.pagantes} de {p.criancas}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{r.active.soon}</dd></div><div><dt>Vencidos</dt><dd>{r.active.expired}</dd></div><div><dt>Comissão do mês</dt><dd>{money(who)}</dd></div></dl></section>
       <section className="pn-card w5"><h2>Recebido por mês</h2><p className="text-[32px] font-bold leading-tight tracking-tight">{money(now?.cents ?? 0)}</p><p className="sub text-[14px] text-muted-foreground">{now ? `${monthLabel(now.month)} · ${now.orders} ${now.orders === 1 ? 'pedido' : 'pedidos'} · ${now.renewals} ${now.renewals === 1 ? 'renovação' : 'renovações'}` : 'Nenhum pagamento ainda'}</p>
         {m.length > 0 && <Columns name="Recebido por mês" data={m.map(x => ({ label: monthLabel(x.month).slice(0, 3), title: monthLabel(x.month), value: x.cents }))} format={money} height={110} />}
-        {!r.paymentsOn && <p className="pn-note mt-3">O pagamento pelo site está desligado. Falta o token da Kiwify em Pedidos.</p>}{r.pending.orders > 0 && <p className="mt-3 text-[14px] text-muted-foreground">{r.pending.orders} {r.pending.orders === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento: {money(r.pending.cents)}</p>}</section>
+        {!r.paymentsOn && <p className="pn-note mt-3">O pagamento pelo site está desligado. Falta o token da Kiwify em Conexões.</p>}{r.pending.orders > 0 && <p className="mt-3 text-[14px] text-muted-foreground">{r.pending.orders} {r.pending.orders === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento: {money(r.pending.cents)}</p>}</section>
       {chart('familias', 'Famílias novas')}{chart('criancas', 'Crianças novas')}{chart('motoristas', 'Motoristas novos')}
       <Funil headers={headers} days={days} />
       <section className="pn-card w7"><h2>Leituras de embarque e desembarque</h2><p className="sub">{reads ? `${reads} no período · ${pct(a.how.pulseira, reads)}% pela pulseira, ${pct(a.how.manual, reads)}% no botão` : 'Aparece quando os motoristas começam a ler as pulseiras'}</p><Columns name="Leituras" data={points('leituras')} height={170} /></section>

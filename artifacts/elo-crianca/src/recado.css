@@ -1,0 +1,3 @@
+/* Recado do ELO */
+.recado { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; border-radius: 19.5px; background: hsl(var(--card)); padding: 14px; box-shadow: inset 0 0 0 1.5px rgba(4, 198, 191, .4); } .recado > i { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 50%; background: #0b1f1e; color: #1ed3bd; } .recado > div { flex: 1; min-width: 0; } .recado b { font-size: 15.5px; } .recado p { font-size: 14.5px; line-height: 1.4; color: hsl(var(--foreground) / .76); } .recado > button { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 50%; }
+

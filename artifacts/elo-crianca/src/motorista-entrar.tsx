@@ -1,3 +1,4 @@
+import { origem } from '@/origem';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Button, Field } from '@/components/elo-ui';
@@ -29,7 +30,7 @@ export function MotoristaEntrar() {
   const envia = async (e: React.FormEvent) => {
     e.preventDefault(); setErro(''); setBusy(true);
     try {
-      const a = await api<Acesso>(tela === 'criar' ? '/motorista/cadastro' : '/motorista/entrar', { method: 'POST', body: JSON.stringify(tela === 'criar' ? { ...f, tipo, terms: aceito } : { email: f.email, password: f.password }) });
+      const a = await api<Acesso>(tela === 'criar' ? '/motorista/cadastro' : '/motorista/entrar', { method: 'POST', body: JSON.stringify(tela === 'criar' ? { ...f, tipo, terms: aceito, origem: origem() } : { email: f.email, password: f.password }) });
       guardaAcesso(a); tocar('abertura'); go(`/motorista/${a.code}${tela === 'criar' ? '/identidade' : ''}`, { replace: true });
     } catch (x) { setErro(x instanceof TypeError ? 'Sem internet. Tente de novo quando a conexão voltar.' : (x as Error).message); setBusy(false); }
   };

@@ -37,10 +37,10 @@ export function validSignature(raw: Buffer | undefined, signature: unknown, toke
 
 export type KiwifyEvent = {
   order_id?: string; order_status?: string; webhook_event_type?: string; payment_method?: string; subscription_id?: string;
-  Customer?: { email?: string; full_name?: string };
+  Customer?: { email?: string; full_name?: string; CPF?: string };
   Subscription?: { id?: string; status?: string; next_payment?: string; plan?: { id?: string } };
   TrackingParameters?: { s1?: string | null; sck?: string | null };
 };
 /** O que fica guardado em checkoutData do pedido pago pela Kiwify. */
-export type KiwifyData = { provider: "kiwify"; planId: string; subscriptionId?: string; subscription?: "active" | "late" | "canceled"; nextPayment?: string | null };
+export type KiwifyData = { provider: "kiwify"; planId: string; subscriptionId?: string; subscription?: "active" | "late" | "canceled"; nextPayment?: string | null; /** CPF de quem comprou, só até a etiqueta sair: a transportadora exige. */ cpf?: string };
 export const kiwifyData = (v: unknown) => ((v as KiwifyData | null)?.provider === "kiwify" ? (v as KiwifyData) : null);

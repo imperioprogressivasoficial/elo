@@ -491,12 +491,12 @@ export function TrajetoView() {
 }
 
 function FamilyView({ kids, onKid }: { kids: Kid[]; onKid: (id: number) => void }) {
-  const list = useFamilyLive(kids);
+  const list = useFamilyLive(kids), { l: libera } = useLiberacao();
   const wide = window.matchMedia('(min-width: 1024px) and (min-height: 500px)').matches;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden" data-testid="view-todos">
     <FamilyMap list={list ?? []} onKid={onKid} soVan botoes pad={wide ? { top: 110, bottom: 60, left: 450, right: 70 } : { top: 110, bottom: 130 + kids.length * 72, left: 54, right: 54 }} />
     <KidBar kids={kids} active={null} onKid={onKid} onAll={() => {}} />
-    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos no mapa</h1>{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
+    <div className="sheet absolute inset-x-0 bottom-0 z-30 mx-auto max-h-[82dvh] max-w-[640px] overflow-y-auto rounded-t-[30px] px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+104px)] lado:pb-[calc(env(safe-area-inset-bottom)+22px)]"><h1 className="hidden text-[22px] font-bold tracking-[-.02em] lg:block">Todos no mapa</h1><FaltaLiberar l={libera} />{list ? <FamilyRows list={list} onKid={onKid} /> : <div className="skeleton h-28 rounded-2xl" />}</div>
   </div>;
 }
 function KidBar({ kids, active, onKid, onAll }: { kids: Kid[] | undefined; active: number | null; onKid: (id: number) => void; onAll?: () => void }) {

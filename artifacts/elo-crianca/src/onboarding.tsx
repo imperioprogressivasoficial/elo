@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ScanFace, Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { AvisosRow } from '@/conta';
@@ -162,7 +162,7 @@ export function OnboardingFlow() {
       {step === VOCE && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Confirme quem é você</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Só um responsável conferido vê onde a criança está. É a mesma conferência que o motorista faz.</p>
-        <ul className="id-lista mt-6">{([['documentos', 'Foto do documento', 'CNH, RG, CIN ou passaporte.'], ['embarque', 'Seu rosto na câmera', 'Leva menos de um minuto.'], ['seguranca', 'Resposta em até 2 dias', 'Avisamos no celular. Depois da decisão, as fotos são apagadas.']] as const).map(([o, t, s]) => <li key={o}><span><Obj nome={o} /></span><div><b>{t}</b><p>{s}</p></div></li>)}</ul>
+        <ul className="id-lista mt-6">{([['documentos', 'Foto do documento', 'CNH, RG, CIN ou passaporte.'], ['rosto', 'Seu rosto na câmera', 'Leva menos de um minuto.'], ['seguranca', 'Resposta em até 2 dias', 'Avisamos no celular. Depois da decisão, as fotos são apagadas.']] as const).map(([o, t, s]) => <li key={o}><span>{o === 'rosto' ? <i className="grid h-[52px] w-[52px] place-items-center rounded-[17px] bg-[#03282B] text-[#04C6BF]"><ScanFace size={29} strokeWidth={1.8} /></i> : <Obj nome={o} />}</span><div><b>{t}</b><p>{s}</p></div></li>)}</ul>
         {eu && eu.status !== 'nova' && <div className={`rc-s mt-6 ${eu.status}`} data-testid="onb-voce" data-status={eu.status}><div><b>{eu.status === 'aprovado' ? 'Identidade conferida' : eu.status === 'analise' ? 'Recebemos suas fotos' : 'Envie de novo'}</b><p>{eu.status === 'aprovado' ? 'Tudo certo.' : eu.status === 'analise' ? `${ate(eu.prazo)}. Pode seguir.` : eu.motivo}</p></div></div>}
         <div className="mt-auto space-y-2 pt-8">{eu && (eu.status === 'nova' || eu.status === 'recusado') && <Button className="w-full py-4 text-[16px]" onClick={() => setVerifica(true)} data-testid="onb-verificar">Verificar agora</Button>}<Button variant={eu && (eu.status === 'nova' || eu.status === 'recusado') ? 'secondary' : undefined} className="w-full py-4 text-[16px]" onClick={() => setStep(VOCE + 1)} data-testid="button-onb-next">{eu && (eu.status === 'nova' || eu.status === 'recusado') ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
         {verifica && <EnvioIdentidade base="" nome={eu?.nome ?? ''} onClose={() => setVerifica(false)} onFeito={() => { setVerifica(false); void vejaEu(); }} />}

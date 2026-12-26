@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import './index.css';
 import './tema.css';
 import { comecaApp } from './app-loja';
+import { contaInstalacao } from './origem';
 import { prepararSom } from './som';
 
 // Saiu versão nova com o app aberto: a parte que faltava carregar mudou de nome. Abre a versão nova, uma vez, no mesmo lugar.
@@ -17,6 +18,7 @@ window.addEventListener('vite:preloadError', e => {
 
 comecaApp();
 prepararSom();
+contaInstalacao();
 
 // iPhone ignora user-scalable=no: bloqueia o pinça-zoom e o toque duplo na página.
 // O mapa (MapLibre) continua com o próprio zoom.

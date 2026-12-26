@@ -1,3 +1,4 @@
+import { Recado } from '@/recado';
 import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
 import { EnviarConvite } from '@/convite-envio';
 import { useCallback, useEffect, useState } from 'react';
@@ -92,7 +93,7 @@ function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | nul
   const [kid, setKid] = useState<number | null>(null);
   const tabs: Tab[] = [{ id: 'agora', label: 'Ao vivo', icon: MapIcon }, { id: 'resumo', label: 'Resumo', icon: BarChart3 }, { id: 'alunos', label: 'Alunos', icon: GraduationCap }, ...(school ? [] : [{ id: 'trajetos', label: 'Trajetos', icon: RotaIcone }]), { id: 'veiculos', label: 'Veículos', icon: Bus }, { id: 'historico', label: 'Histórico', icon: ClipboardList }, { id: 'carteira', label: 'Carteira', icon: Wallet }, { id: 'conta', label: 'Conta', icon: Settings }];
   const open = data?.children.find(k => k.id === kid);
-  return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} marca={school ? 'Escola' : 'Empresa'} onLogout={onLogout}>
+  return <PanelFrame base="/painel" tabs={tabs} tab={tab} title={org.name} name={org.name} detail={org.isDemo ? 'Demonstração' : school ? 'Escola' : 'Empresa de transporte'} marca={school ? 'Escola' : 'Empresa'} onLogout={onLogout}><Recado url="/painel/recados" />
     {offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}
     {!data ? <div className="skeleton h-[60dvh] rounded-[22px]" /> : tab === 'alunos' ? <Students data={data} onOpen={setKid} /> : tab === 'trajetos' && !school ? <Frota data={data} /> : tab === 'veiculos' ? <Vehicles data={data} reload={reload} /> : tab === 'historico' ? <History /> : tab === 'resumo' ? <Desempenho who={org.kind} load={d => call(`/painel/analise?dias=${d}`)} /> : tab === 'carteira' || tab === 'ganhos' ? <Earnings org={org} /> : tab === 'conta' ? <Account org={org} setOrg={setOrg} /> : <Now data={data} onOpen={setKid} />}
     {open && data && <Drawer label={open.name} onClose={() => setKid(null)}>

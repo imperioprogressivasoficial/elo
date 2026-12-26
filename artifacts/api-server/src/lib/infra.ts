@@ -1,3 +1,4 @@
+import { rotinaLoja } from "../routes/envios";
 import { falaVeiculo } from "./veiculo";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
@@ -151,6 +152,7 @@ const ROTINAS: { nome: string; titulo: string; cada: number; faz: () => Promise<
   { nome: "trajetos", titulo: "Avisos do trajeto", cada: MIN, faz: trajetos },
   { nome: "renovacao", titulo: "Aviso de renovação do plano", cada: HORA, faz: async () => { await planReminders(); return "Planos conferidos"; } },
   { nome: "semana", titulo: "Resumo da semana para os pais", cada: HORA, faz: semanal },
+  { nome: "loja", titulo: "Vendas e envios", cada: 15 * MIN, faz: rotinaLoja },
   { nome: "copia", titulo: "Cópia de segurança", cada: 24 * HORA, faz: copia },
   { nome: "limpeza", titulo: "Limpeza de acessos vencidos", cada: 24 * HORA, faz: limpeza },
 ];

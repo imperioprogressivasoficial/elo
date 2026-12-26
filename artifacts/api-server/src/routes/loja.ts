@@ -7,6 +7,7 @@ import { addNotification, newBandCode, ownedChild, ownerId } from "./elo";
 import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
 import { afterPaid } from "./plano";
+import { canalDe } from "../lib/canal";
 import { checkoutUrl, kiwifyData, MAX_KIDS, planById, planFor, validSignature, type KiwifyData, type KiwifyEvent, type KiwifyPlan } from "../lib/kiwify";
 import { CARD_CENTS, EXTRA_CENTS, FIRST_CENTS, MONTHLY_CENTS } from "../lib/precos";
 /**
@@ -30,13 +31,14 @@ const STATUS_LABEL: Record<string, string> = {
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const newOrderCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+export const novoCodigo = newOrderCode;
 const nowIso = () => new Date().toISOString();
 
 export async function setting(key: string) {
   const [row] = await db.select().from(settingsTable).where(eq(settingsTable.key, key));
   return row?.value ?? null;
 }
-async function saveSetting(key: string, value: string) {
+export async function saveSetting(key: string, value: string) {
   await db.insert(settingsTable).values({ key, value }).onConflictDoUpdate({ target: settingsTable.key, set: { value } });
 }
 
@@ -92,7 +94,7 @@ export const kiwifyOn = async () => !!(await setting("kiwify_token"));
  * Salva o pedido e devolve o link da Kiwify com o plano certo para a quantidade de crianças.
  * Cartão físico e pulseira extra não têm preço na assinatura: esses pedidos ficam salvos e o pagamento é combinado.
  */
-export async function createOrder(customer: Customer, list: Item[], partnerId: number | null = null) {
+export async function createOrder(customer: Customer, list: Item[], partnerId: number | null = null, origem: string | null = null) {
   // A comissão sai do preço que a família pagou, mesmo que a tabela mude depois.
   const items = list.map((i) => (i.onlyCard ? i : { ...i, planCents: MONTHLY_CENTS }));
   const bands = items.filter((i) => !i.onlyCard);
@@ -106,7 +108,7 @@ export async function createOrder(customer: Customer, list: Item[], partnerId: n
   const plan = first && !cards && !extras && (await kiwifyOn()) ? planFor(first.renew ? "volta" : "novo", bands.length) : null;
   const url = plan && plan.firstCents === totalCents ? checkoutUrl(plan, code, customer) : null;
   await db.insert(ordersTable).values({
-    code, ...customer, items, totalCents, partnerId, history: [{ status: "pending", at: nowIso() }],
+    code, ...customer, items, totalCents, partnerId, origem, history: [{ status: "pending", at: nowIso() }],
     ...(url ? { checkoutUrl: url, checkoutData: { provider: "kiwify", planId: plan!.id } satisfies KiwifyData } : {}),
   });
   return { code, checkoutUrl: url };
@@ -125,7 +127,7 @@ router.post("/loja/pedidos", async (req, res): Promise<void> => {
   }
   const { customer, error } = readCustomer(b);
   if (error) { res.status(400).json({ error }); return; }
-  res.status(201).json(await createOrder(customer, items, await referralPartnerId(b.ref, customer.email)));
+  res.status(201).json(await createOrder(customer, items, await referralPartnerId(b.ref, customer.email), canalDe(b.origem)));
 });
 
 /** Cartão de documentos pedido pelo app: já sai com o código do cartão da criança. Só os pais pedem. */
@@ -207,7 +209,7 @@ async function kiwifyPaid(e: KiwifyEvent) {
     }
     if (prev) {
       const items = await comPercentual(prev.items.filter((i) => !i.onlyCard).map((i) => ({ childName: i.childName, color: i.color, size: i.size, bandCode: i.bandCode, card: false, plan: plan.plan, renew: true, planCents: i.planCents })), prev.partnerId);
-      const { id: _id, code: _code, trackingCode: _t, receiptUrl: _r, createdAt: _c, checkoutUrl: _u, ...same } = prev;
+      const { id: _id, code: _code, trackingCode: _t, receiptUrl: _r, createdAt: _c, checkoutUrl: _u, envio: _e, externo: _x, ...same } = prev;
       const at = now.toISOString();
       const [order] = await tx.insert(ordersTable).values({ ...same, ...paid, code: newOrderCode(), status: "delivered", items, totalCents: items.reduce((n, i) => n + (i.planCents ?? 0), 0), history: [{ status: "paid", at }, { status: "delivered", at, note: "renovação" }] }).returning();
       return { order: order!, text: `Renovação ${order!.code} do pedido ${prev.code}.` };
@@ -222,7 +224,8 @@ async function kiwifyPaid(e: KiwifyEvent) {
     }
     if (!found) return { order: null, bad: true, text: `Pagamento ${orderId} sem pedido em aberto. Confira na Kiwify.` };
     const ships = found.items.some((i) => !i.renew), at = now.toISOString();
-    const [order] = await tx.update(ordersTable).set({ ...paid, items: await comPercentual(found.items, found.partnerId), status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
+    const cpf = clean(e.Customer?.CPF, 20).replace(/\D/g, "");
+    const [order] = await tx.update(ordersTable).set({ ...paid, ...(ships && cpf.length === 11 ? { checkoutData: { ...paid.checkoutData, cpf } } : {}), items: await comPercentual(found.items, found.partnerId), status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
     return { order: order!, text: `Pedido ${order!.code} pago.` };
   });
   if (result.order) await afterPaid(result.order);

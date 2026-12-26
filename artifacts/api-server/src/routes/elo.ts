@@ -120,6 +120,7 @@ import {
   verifyPassword,
 } from "../lib/auth";
 import { allowed, cheio, ipOf } from "./achados";
+import { canalDe } from "../lib/canal";
 import { objectStorage, tipoSeguro } from "./storage";
 import { avisoDaViagem, sendPush, vapidPublicKey } from "../lib/push";
 import { mudouTurma, previsoes } from "../lib/previsao";
@@ -574,6 +575,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     relationship: parsed.data.relationship,
     passwordHash: hashPassword(parsed.data.password),
     role: "family",
+    origem: canalDe(req.body?.origem),
   }).returning();
   const token = await createSession(user.id, res);
   res.status(201).json({ user: publicUser(user), token });

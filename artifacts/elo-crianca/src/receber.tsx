@@ -35,7 +35,7 @@ export function CartaoConta({ c, onAbre }: { c: ContaReceber | null; onAbre: () 
   const nova = c.status === 'nova';
   return <button type="button" className={`rc-c ${c.status}`} onClick={onAbre} data-testid="conta-receber" data-status={c.status}>
     <i>{c.tipo === 'pj' ? <Building2 size={22} /> : <Landmark size={22} />}</i>
-    <span className="min-w-0 flex-1"><b className="truncate">{nova ? 'Cadastre onde você recebe' : c.fantasia || c.nome}</b><small className="truncate">{nova ? 'CPF ou CNPJ, endereço e chave Pix' : c.status === 'recusado' ? c.motivo : `Pix ${c.pix}`}</small>
+    <span className="min-w-0 flex-1"><b className="truncate">{nova ? 'Cadastre onde você recebe' : c.fantasia || c.nome}</b><small className={nova ? '!whitespace-normal' : 'truncate'}>{nova ? 'CPF ou CNPJ, endereço e chave Pix' : c.status === 'recusado' ? c.motivo : `Pix ${c.pix}`}</small>
       <em>{c.status === 'aprovado' ? <BadgeCheck size={15} /> : c.status === 'analise' ? <Clock3 size={15} /> : <TriangleAlert size={15} />}{nova ? 'Só antes do primeiro Pix' : c.status === 'analise' ? 'Em conferência, até 2 dias' : SIT[c.status]}</em></span>
     <ChevronRight size={21} className="shrink-0 opacity-45" /></button>;
 }
