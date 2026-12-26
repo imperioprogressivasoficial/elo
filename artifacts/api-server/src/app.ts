@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import cookieParser from "cookie-parser";
 import path from "node:path";
 import { existsSync } from "node:fs";
+import { paginaDoConvite } from "./routes/convite";
 import router from "./routes";
 import { handleUpload } from "./routes/storage";
 import { logger } from "./lib/logger";
@@ -100,6 +101,7 @@ if (staticDir && existsSync(staticDir)) {
       if (file.endsWith(".webmanifest")) res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
     },
   }));
+  app.get("/convite/:code", (req, res, next) => { paginaDoConvite(req, res, path.join(staticDir, "index.html")).catch(next); });
   app.get(/^\/(?!api\/).*/, (_req, res) => {
     res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.join(staticDir, "index.html"));

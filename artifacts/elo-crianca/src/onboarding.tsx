@@ -11,6 +11,8 @@ import { BoasVindas, jaViu } from '@/inicio';
 import { tocar } from '@/som';
 import { Face, PlacesEditor, type Places } from '@/trajeto';
 import { SO_TRANSPORTE } from '@/foco';
+import { convitePendente, esqueceConvite, useConvite } from '@/convite-dados';
+import { real } from '@/plano';
 import { CaregiverForm, STARTER, createStarterRoutine } from '@/casa';
 
 type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
@@ -29,12 +31,16 @@ const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos'), PULSEIRA =
 /** Primeiros passos: apresentação → criança com foto → casa e escola → código da van → pulseira → avisos e sons. */
 export function OnboardingFlow() {
   const [, setLocation] = useLocation();
-  const [step, setStep] = useState(0);
+  // Sai para pedir a pulseira e volta no mesmo passo.
+  const [step, setStep] = useState(() => Number(sessionStorage.getItem('elo.passo')) || 0);
+  useEffect(() => { sessionStorage.setItem('elo.passo', String(step)); }, [step]);
+  const convite = useConvite(convitePendente()?.code), [plano, setPlano] = useState<{ children: { id: number; state: string }[]; prices: { primeiro: number; mensal: number } } | null>(null);
+  useEffect(() => { if (step === PULSEIRA) api<NonNullable<typeof plano>>('/plano').then(setPlano).catch(() => undefined); }, [step]);
   const [intro, setIntro] = useState(() => !jaViu());
   const [foto, setFoto] = useState({ path: '', view: '', busy: false });
   const [info, setInfo] = useState<Record<number, Info>>({});
   const [code, setCode] = useState('');
-  const loadInfo = async (list = kids) => { const r = await Promise.all((list ?? []).map(k => api<Info>(`/children/${k.id}/van`).then(i => [k.id, i] as const).catch(() => null))); setInfo(Object.fromEntries(r.filter((x): x is readonly [number, Info] => !!x))); };
+  const loadInfo = async (list = kids) => { const r = await Promise.all((list ?? []).map(k => api<Info>(`/children/${k.id}/van`).then(i => [k.id, i] as const).catch(() => null))); const nova = Object.fromEntries(r.filter((x): x is readonly [number, Info] => !!x)); setInfo(nova); return nova; };
   const [kids, setKids] = useState<Kid[] | null>(null);
   const [form, setForm] = useState({ name: '', preferredName: '', birthDate: '' });
   const [adding, setAdding] = useState(false);
@@ -72,6 +78,15 @@ export function OnboardingFlow() {
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
+  /** Veio pelo link do motorista: quem ainda não tem transporte já fica com ele, sem digitar código. */
+  const sairDaCrianca = async () => {
+    if (!convite) { setStep(1); return; }
+    setBusy(true); setError('');
+    try { const agora = await loadInfo(); for (const k of (kids ?? []).filter(k => agora[k.id] && !agora[k.id].van)) await api(`/children/${k.id}/van`, { method: 'PUT', body: JSON.stringify({ code: convite.code }) }); await loadInfo(); setStep(1); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const pulaTransporte = !!convite && !!kids?.length && !semVan.length, passos = STEPS.map((s, i) => ({ s, i })).filter(x => !(pulaTransporte && x.i === 2)), vez = Math.max(0, passos.findIndex(x => x.i === step));
+
   const addKid = async () => {
     setError('');
     if (form.name.trim().split(' ').filter(Boolean).length < 1 || form.name.trim().length < 2) { setError('Informe o nome da criança.'); return; }
@@ -89,7 +104,7 @@ export function OnboardingFlow() {
     setBusy(false); setStep(AVISOS);
   };
 
-  const done = () => { tocar('abertura'); localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
+  const done = () => { sessionStorage.removeItem('elo.passo'); if (kids?.length) esqueceConvite(); tocar('abertura'); localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
   if (!kids) return <div className="grid min-h-[100dvh] place-items-center"><span className="h-8 w-8 animate-spin rounded-full border-[3px] border-foreground/15 border-t-[#0f9a88]" /></div>;
   if (intro) return <BoasVindas principal={{ texto: 'Começar', fazer: () => setIntro(false) }} />;
   const showForm = !kids.length || adding;
@@ -97,15 +112,16 @@ export function OnboardingFlow() {
   return <div className="noise min-h-[100dvh] bg-background" data-testid="onboarding">
     <div className="mx-auto flex min-h-[100dvh] max-w-[520px] flex-col px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+18px)]">
       <div className="flex items-center justify-between">
-        {step > 0 ? <button onClick={() => setStep(s => s - 1)} className="grid h-10 w-10 place-items-center rounded-full bg-foreground/[.06]" aria-label="Voltar" data-testid="button-onb-back"><ChevronLeft size={20} /></button> : <Logo />}
+        {step > 0 ? <button onClick={() => setStep(passos[vez - 1]?.i ?? 0)} className="grid h-10 w-10 place-items-center rounded-full bg-foreground/[.06]" aria-label="Voltar" data-testid="button-onb-back"><ChevronLeft size={20} /></button> : <Logo />}
         <div className="flex items-center gap-2"><ThemeSwitch /><button onClick={done} className="px-2 py-2 text-[15px] font-semibold text-foreground/75" data-testid="button-onb-skip">Pular</button></div>
       </div>
-      <div className="mt-6 flex gap-1.5" aria-label={`Passo ${step + 1} de ${STEPS.length}`}>{STEPS.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-[var(--rosa)]' : 'bg-foreground/10'}`} />)}</div>
-      <p className="mt-6 text-[14px] font-semibold text-foreground/70">Passo {step + 1} de {STEPS.length} · {STEPS[step]}</p>
+      <div className="mt-6 flex gap-1.5" aria-label={`Passo ${vez + 1} de ${passos.length}`}>{passos.map(({ s }, i) => <span key={s} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= vez ? 'bg-[var(--rosa)]' : 'bg-foreground/10'}`} />)}</div>
+      <p className="mt-6 text-[14px] font-semibold text-foreground/70">Passo {vez + 1} de {passos.length} · {STEPS[step]}</p>
 
       {step === 0 && <section className="mt-2 flex flex-1 flex-col">
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Quem vai usar a pulseira?</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com a foto, o motorista reconhece a criança na hora. Só você e o transporte dela veem.</p>
+        {convite && <div className="mt-5 flex items-center gap-3 rounded-[20px] bg-[#04C6BF]/12 p-3" data-testid="onb-convite"><span className="cv-rosto pq">{convite.foto ? <img src={convite.foto} alt="" /> : convite.motorista.slice(0, 1)}</span><p className="text-[15px] leading-snug"><b>{convite.motorista}</b> já fica como transporte de quem você cadastrar aqui.</p></div>}
         {kids.length > 0 && <div className="group-ios mt-6">{kids.map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3" data-testid={`onb-kid-${k.id}`}><Face kid={k} size={46} /><strong className="flex-1 text-[16px]">{k.preferredName || k.name}</strong><Check size={18} className="text-[#0f9a88]" /></div>)}</div>}
         {showForm ? <div className="mt-6 space-y-4">
           <label className={`onb-foto ${foto.busy ? 'vai' : ''}`}>{foto.view ? <img src={foto.view} alt="Foto escolhida" /> : <Camera size={34} strokeWidth={1.6} />}<em><Plus size={20} strokeWidth={2.6} /></em><input type="file" accept="image/*" className="sr-only" aria-label="Foto da criança" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pickFoto(f); }} data-testid="input-onb-photo" /></label>
@@ -116,7 +132,8 @@ export function OnboardingFlow() {
           <Button className="w-full py-3.5" onClick={() => void addKid()} disabled={busy || foto.busy} data-testid="button-onb-add-kid">{busy ? 'Salvando...' : kids.length ? 'Adicionar' : 'Salvar'}</Button>
         </div> : <button onClick={() => setAdding(true)} className="mt-3 flex items-center gap-2 px-1 py-2 text-[15px] font-semibold text-[#0f9a88]" data-testid="button-onb-another"><Plus size={17} /> Outro filho</button>}
         {kids.length > 0 && !adding && <div className="mt-6"><Vinculo valor={vinculo} onChange={marcarVinculo} /></div>}
-        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(1)} disabled={!kids.length} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
+        {!showForm && error && <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
+        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => void sairDaCrianca()} disabled={!kids.length || busy} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 
       {step === 1 && <section className="mt-2 flex flex-1 flex-col">
@@ -125,7 +142,7 @@ export function OnboardingFlow() {
         {kids.map(k => <div key={k.id} className="mt-5 rounded-[22px] bg-card px-4 pb-2 pt-3.5 ring-1 ring-foreground/10">{kids.length > 1 && <p className="mb-1 flex items-center gap-2.5 text-[16px] font-bold"><Face kid={k} size={30} />{k.preferredName || k.name}</p>}<PlacesEditor childId={k.id} places={info[k.id]?.places ?? { home: null, school: null }} onSaved={() => { tocar('sucesso'); void loadInfo(); }} /></div>)}
         {modelo && semLugar.length > 0 && <button onClick={() => void copiar()} disabled={busy} className="mt-3 px-1 py-2 text-left text-[15px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" data-testid="button-onb-same">Usar os mesmos de {modelo.preferredName || modelo.name} para todos</button>}
         {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(2)} data-testid="button-onb-next">{semLugar.length ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
+        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(pulaTransporte ? 3 : 2)} data-testid="button-onb-next">{semLugar.length ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
       </section>}
 
       {step === 2 && <section className="mt-2 flex flex-1 flex-col">
@@ -143,6 +160,7 @@ export function OnboardingFlow() {
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">A pulseira já chegou?</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Se ela está com você, ative agora. Se não, faça isso quando receber, em Pulseira.</p>
         <div className="mt-6 space-y-9">{kids.map(k => <PulseiraDe key={k.id} kid={k} kids={kids} comNome />)}</div>
+        {plano?.children.some(c => c.state === 'sem') && <a href={`/vendas/carrinho${convite?.ref ? `?ref=${convite.ref}` : ''}`} className="mt-6 flex items-center gap-3 rounded-[22px] bg-card p-4 ring-1 ring-foreground/10" data-testid="onb-pedir"><span className="min-w-0 flex-1"><b className="block text-[16.5px]">Ainda não pedi</b><small className="mt-0.5 block text-[14.5px] leading-snug text-muted-foreground">{real(plano.prices.primeiro)} no primeiro mês de cada criança, com a pulseira e o frete. Depois, {real(plano.prices.mensal)} por mês.</small></span><ChevronRight size={20} className="shrink-0 text-foreground/40" /></a>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(PULSEIRA + 1)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
       </section>}
 

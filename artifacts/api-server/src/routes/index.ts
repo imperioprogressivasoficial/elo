@@ -33,6 +33,7 @@ import trajetosRouter from "./trajetos";
 import pontoRouter from "./ponto";
 import cartaoRouter from "./cartao";
 import widgetRouter from "./widget";
+import conviteRouter from "./convite";
 
 const router: IRouter = Router();
 
@@ -40,6 +41,7 @@ router.use(healthRouter);
 router.use(infraRouter);
 router.use(caregiverGuard);
 router.use(eloRouter);
+router.use(conviteRouter);
 router.use(casaRouter);
 router.use(lojaRouter);
 router.use(cartaoDocsRouter);

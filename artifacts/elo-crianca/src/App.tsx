@@ -45,6 +45,8 @@ import { Badge, Button, Card, EmptyState, ErrorState, Field, formatDate, Loading
 import { Casca, Carregando, Paginas } from '@/casca';
 import { pronto } from '@/abertura';
 import { HomePage } from '@/home';
+import { ConvitePage } from '@/convite';
+import { retomaConvite } from '@/convite-dados';
 import { AjudaPage, OpcoesPage } from '@/opcoes';
 import { HistoricoPage } from '@/historico';
 import { EnderecosPage } from '@/enderecos';
@@ -309,6 +311,8 @@ function Moldura() {
   // Sem sessão, as telas internas levam para o login (e voltam para onde a pessoa estava).
   useEffect(() => { if (semSessao) go(`/login?volta=${encodeURIComponent(location + window.location.search)}`, { replace: true }); }, [semSessao]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (user) pronto(); }, [user]);
+  // Entrou depois de abrir o convite do motorista (até pelo Google ou pela Apple): volta para o convite, uma vez só.
+  useEffect(() => { if (!user) return; const c = retomaConvite(); if (c) go(`/convite/${c}`, { replace: true }); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Aberto pelo app da loja: o cartão da viagem passa a chegar neste celular.
   useEffect(() => { if (!user) return; const f = () => void cadastraAparelho(); f(); return ouveApp(f); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!user) return <Carregando aviso={falha && !semSessao ? 'Sem internet. Tentando de novo…' : undefined} />;
@@ -334,7 +338,7 @@ function Router() {
   const [location] = useLocation();
   if (DE_DENTRO.test(location)) return <ErrorBoundary resetKey={location}><Moldura /></ErrorBoundary>;
   return <ErrorBoundary resetKey={location}><PorFora><Switch>
-    <Route path="/cracha/:badge" component={CrachaPage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
+    <Route path="/cracha/:badge" component={CrachaPage} /><Route path="/convite/:code" component={ConvitePage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
     <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/ponto/:code">{() => <Later><PontoPage /></Later>}</Route><Route path="/excluir-conta" component={ExcluirContaPage} /><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista" component={MotoristaEntrar} /><Route path="/motorista/:code/:aba?" component={DriverPage} /><Route path="/p/:code" component={BandTapPage} /><Route path="/chamada/:id" component={ParentCallPage} /><Route path="/d/:code" component={DocCardPage} /><Route path="/access/:token" component={AccessPage} />
     <Route path="/termos"><LegalPage /></Route><Route path="/privacidade"><LegalPage privacidade /></Route><Route component={NotFound} />
   </Switch></PorFora></ErrorBoundary>;

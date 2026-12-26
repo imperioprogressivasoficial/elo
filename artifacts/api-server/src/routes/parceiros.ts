@@ -60,11 +60,19 @@ export async function schoolPartner(raw: unknown) {
   return p ?? null;
 }
 
+/** O código dos ganhos ou o da turma do motorista: os dois contam para ele. */
+async function parceiroDoCodigo(code: string): Promise<Partner | null> {
+  const [p] = await db.select().from(partnersTable).where(and(eq(partnersTable.code, code), eq(partnersTable.active, true)));
+  if (p) return p;
+  const van = await vanByCode(code);
+  return (van && (await db.select().from(partnersTable).where(and(eq(partnersTable.vanId, van.id), eq(partnersTable.active, true))))[0]) || null;
+}
+
 /** Parceiro do código digitado no carrinho. O pai não indica a si mesmo. */
 export async function referralPartnerId(raw: unknown, customerEmail: string) {
   const code = parseCode(raw);
   if (!code) return null;
-  const [p] = await db.select().from(partnersTable).where(and(eq(partnersTable.code, code), eq(partnersTable.active, true)));
+  const p = await parceiroDoCodigo(code);
   if (!p) return null;
   if (p.kind === "pai" && p.userId) {
     const [u] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, p.userId));
@@ -214,7 +222,7 @@ router.get("/parceiros/regras", async (_req, res): Promise<void> => {
 
 router.get("/parceiros/codigo/:code", async (req, res): Promise<void> => {
   const code = parseCode(req.params.code);
-  const [p] = code ? await db.select().from(partnersTable).where(and(eq(partnersTable.code, code), eq(partnersTable.active, true))) : [];
+  const p = code ? await parceiroDoCodigo(code) : null;
   if (!p) { res.status(404).json({ error: "Código não encontrado. Confira as letras." }); return; }
   res.json({ code: p.code, kind: p.kind, name: publicName(p) });
 });

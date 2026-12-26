@@ -121,6 +121,7 @@ import { emiteMudanca, emitePosicao } from "../lib/vivo";
 import { SO_TRANSPORTE } from "../lib/foco";
 import { absencesOn, isAbsent, markAbsencesSeen } from "../lib/faltas";
 import { apagaIdentidade } from "./identidade";
+import { vanDoConvite } from "./convite";
 import { notaPublica } from "../lib/nota";
 import { comTrajeto, escolaDe, listaTrajetos, mostra, tiraDosTrajetos, vaiAgora, type VanViva } from "../lib/trajetos";
 import { applePass, googleSaveUrl, walletStatus, type CardData } from "../lib/wallet";
@@ -1653,7 +1654,7 @@ router.put("/children/:childId/van", async (req, res): Promise<void> => {
     res.json({ van: null });
     return;
   }
-  const van = await vanByCode(req.body?.code);
+  const van = await vanDoConvite(req.body?.code);
   if (!van) {
     res.status(404).json({ error: "Código do transporte não encontrado" });
     return;

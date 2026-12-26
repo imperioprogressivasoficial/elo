@@ -23,7 +23,8 @@ import { useEquipe } from '@/equipe';
 import { rostos3d } from '@/mapa3d';
 import { CriaAcesso, esqueceAcesso } from '@/motorista-entrar';
 import { Leitor } from '@/motorista-leitor';
-import { AlunosTela, Anel, ContaTela, ConvidarTela, Peca, SegurancaTela, Titulo } from '@/motorista-telas';
+import { AlunosTela, Anel, ContaTela, Peca, SegurancaTela, Titulo } from '@/motorista-telas';
+import { ConvidarTela } from '@/convite-envio';
 import { Folha } from '@/folha';
 import { Obj } from '@/objetos';
 import { ContaVerificada } from '@/conta-verificada';
@@ -414,7 +415,7 @@ export function DriverPage() {
     <TabBar className="dr-tabs" label="Motorista" active={abas.findIndex(([id]) => id === ativa)} items={abas.map(([id, label, Icon]) => ({ href: `${base}${id ? `/${id}` : ''}`, label, test: `drv-${id || 'inicio'}`, icon: () => <Icon size={24} /> }))} />
 
     {tab && <header className="dv-topo">{tab in DENTRO ? <Link href={`${base}${DENTRO[tab] ? `/${DENTRO[tab]}` : ''}`} className="topo-bt" aria-label="Voltar" data-testid="dv-voltar"><ArrowLeft size={21} /></Link> : <span className="dv-marca"><Logo label="Motorista" href={base} alfa /></span>}<span className="flex-1" />{sharing && <Link href={base} className="dv-aovivo"><i />Em trajeto</Link>}{tab !== 'convidar' && <Link href={`${base}/convidar`} className="topo-bt dv-pres" aria-label="Convidar famílias" data-testid="abrir-convite"><Gift size={20} /></Link>}<span className="dv-tema"><ThemeSwitch /></span></header>}
-    {tab === 'convidar' && <ConvidarTela code={info.van.code} />}
+    {tab === 'convidar' && <ConvidarTela code={info.van.code} tipo={info.van.tipo} nome={info.van.driverName} />}
     {tab === 'alunos' && <AlunosTela code={info.van.code} trajetos={trajetos} atual={atual} kids={ordered} out={out} onFicha={setDocsOf} onManual={manual} />}
     {tab === 'carteira' && <Suspense fallback={<div className="dv-col larga"><div className="skeleton h-[50dvh] rounded-[28px]" /></div>}><DriverWallet code={code} driverName={info.van.driverName} oculto={oculto} onOculto={trocaOculto} equipe={equipe} /></Suspense>}
     {tab === 'identidade' && <div className="dv-col"><ContaVerificada code={code} foto={photoSrc(info.van.driverPhotoUrl)} onMudou={() => void load()} /></div>}

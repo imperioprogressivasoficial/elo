@@ -1,4 +1,5 @@
 import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
+import { EnviarConvite } from '@/convite-envio';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Map as MapIcon, Nfc, QrCode, Route as RotaIcone, Settings, Wallet, X } from 'lucide-react';
@@ -204,8 +205,8 @@ function Access({ van, onClose }: { van: VanRow; onClose: () => void }) {
   return <Drawer label="Acesso do motorista" onClose={onClose}><h2 className="text-[22px] font-bold">Acesso de {van.driverName}</h2><p className="mt-1.5 text-[15px] text-muted-foreground">Aponte a câmera do celular do motorista. Ele entra direto, sem senha.</p>
     {img ? <img src={img} alt={`QR Code do motorista ${van.driverName}`} className="mx-auto my-5 w-full max-w-[280px] rounded-2xl bg-white p-3" data-testid="driver-qr" data-url={url} /> : <div className="skeleton mx-auto my-5 aspect-square w-full max-w-[280px] rounded-2xl" />}
     {error && <p className="pn-err">{error}</p>}
-    <div className="grid gap-2"><a className="pn-btn" href={`https://wa.me/${van.driverPhone ? `55${van.driverPhone.replace(/^55(?=\d{10,11}$)/, '')}` : ''}?text=${encodeURIComponent(`Seu acesso ao ELO Motorista. Não repasse este link: ${url}`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a><CopyButton text={url} label="Copiar link do motorista" />{badge && <a className="pn-btn alt" href={badge} target="_blank" rel="noreferrer" data-testid="link-badge">Abrir e imprimir o crachá</a>}</div>
-    <div className="mt-6 rounded-2xl bg-muted p-4"><p className="text-[14px] text-muted-foreground">Código para os pais conectarem as crianças</p><p className="pn-code">{van.code}</p></div>
+    <div className="grid gap-2"><a className="pn-btn" href={`https://wa.me/${van.driverPhone ? `55${van.driverPhone.replace(/^55(?=\d{10,11}$)/, '')}` : ''}?text=${encodeURIComponent(`Seu acesso ao ELO Motorista. Não repasse este link: ${url}`)}`} target="_blank" rel="noreferrer">Mandar acesso ao motorista</a><CopyButton text={url} label="Copiar link do motorista" />{badge && <a className="pn-btn alt" href={badge} target="_blank" rel="noreferrer" data-testid="link-badge">Abrir e imprimir o crachá</a>}</div>
+    <div className="mt-6 rounded-2xl bg-muted p-4"><p className="text-[14px] text-muted-foreground">Código para os pais conectarem as crianças</p><p className="pn-code">{van.code}</p></div><div className="mt-3"><EnviarConvite code={van.code} compacto /></div>
     <button className="mt-5 text-[14.5px] font-semibold text-muted-foreground underline" onClick={() => { if (confirm('O acesso de quem dirige hoje, a senha dele e os auxiliares param de funcionar. Gerar outro acesso?')) load(true); }}>Trocar o acesso (celular perdido ou outro motorista)</button>
   </Drawer>;
 }

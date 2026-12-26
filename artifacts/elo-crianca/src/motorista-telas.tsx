@@ -25,17 +25,6 @@ export function Peca({ nome, label, sub, href, onClick, test, conta }: { nome: O
   return href ? <Link href={href} className="dv-peca" data-testid={test}>{dentro}</Link> : <button type="button" className="dv-peca" onClick={onClick} data-testid={test}>{dentro}</button>;
 }
 
-/** Código que liga a criança a este transporte, com envio pronto para o WhatsApp. */
-/** Tela só do código: abre no presente, no alto do app. */
-export const ConvidarTela = ({ code }: { code: string }) => <div className="dv-col dv-convida" data-testid="convidar"><img src="/objetos/indique.webp" alt="" /><h1>Convide as famílias</h1><p>Mande este código. A criança aparece no seu app assim que a família conectar.</p><CodigoDosPais code={code} /></div>;
-
-function CodigoDosPais({ code }: { code: string }) {
-  const [ok, setOk] = useState(false);
-  return <div className="dv-codigo"><div className="flex items-end justify-between gap-3"><div className="min-w-0"><small>Código para os pais</small><p className="font-data">{code}</p></div>
-    <button onClick={async () => { try { await navigator.clipboard.writeText(code); setOk(true); setTimeout(() => setOk(false), 1600); } catch { window.prompt('Código:', code); } }} className="pil shrink-0" data-testid="copiar-codigo">{ok ? <Check size={17} /> : <Copy size={17} />}{ok ? 'Copiado' : 'Copiar'}</button></div>
-    <a className="fol-b mt-4" href={`https://wa.me/?text=${encodeURIComponent(`Olá! No app ELO Criança, conecte seu filho ao meu transporte com o código ${code}. Você recebe um aviso quando ele embarca e quando desce.`)}`} target="_blank" rel="noreferrer">Enviar no WhatsApp</a></div>;
-}
-
 type Estado = 'todos' | 'aguardando' | 'bordo' | 'desceu' | 'falta' | 'outro';
 /** Aba Alunos: quem está a bordo, quem falta e o que fazer com cada um. */
 export function AlunosTela({ code, trajetos, atual, kids, out, onFicha, onManual }: { code: string; trajetos: Trajeto[]; atual: Trajeto | null; kids: DriverKid[]; out: DriverKid[]; onFicha: (k: DriverKid) => void; onManual: (k: DriverKid) => Promise<void> }) {
