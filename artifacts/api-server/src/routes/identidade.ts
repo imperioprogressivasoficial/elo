@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { childrenTable, db, identitiesTable, notificationsTable, usersTable, vansTable } from "@workspace/db";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendPush, sendPushVan } from "../lib/push";
@@ -106,7 +106,7 @@ router.post("/identidade", async (req, res): Promise<void> => {
 router.get("/liberacao", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const rootId = await familyOwnerId(userId), kids = await db.select().from(childrenTable).where(eq(childrenTable.familyId, rootId)).orderBy(childrenTable.id), l = await liberacao(rootId, kids);
-  res.json({ exige: l.exige, identidade: l.identidade, prazo: l.prazo, motivo: l.motivo, aCaminho: l.pulseirasACaminho, criancas: kids.map((k) => ({ id: k.id, nome: k.preferredName || k.name, falta: oQueFalta(l, k.id), paga: l.paga.has(k.id) })) });
+  res.json({ exige: l.exige, identidade: l.identidade, prazo: l.prazo, motivo: l.motivo, aCaminho: l.pulseirasACaminho, chegou: l.chegaram, criancas: kids.map((k) => ({ id: k.id, nome: k.preferredName || k.name, falta: oQueFalta(l, k.id), paga: l.paga.has(k.id), van: !!k.vanId })) });
 });
 
 /* ---------- Administrador (a chave é conferida em senha.ts, que vem antes) ---------- */
@@ -145,6 +145,27 @@ router.post("/admin/identidades/:id", async (req, res): Promise<void> => {
     await db.insert(notificationsTable).values({ userId: r.userId, title, message, type: "access", link: "/configuracoes/identidade" });
     sendPush(r.userId, { title, body: message, url: "/configuracoes/identidade", tag: "identidade" }).catch(() => undefined);
   }
+  res.json({ ok: true });
+});
+
+/* ---------- Foto trocada por um motorista já verificado ---------- */
+router.get("/admin/fotos", async (_req, res): Promise<void> => {
+  const l = await db.select().from(vansTable).where(isNotNull(vansTable.fotoNova)).orderBy(vansTable.fotoNovaEm);
+  res.json({ items: l.map((v) => ({ id: v.id, nome: v.driverName, contato: v.driverPhone ?? "", veiculo: [v.model, v.plate].filter(Boolean).join(" · "), enviadoEm: v.fotoNovaEm, atual: !!v.driverPhotoUrl?.startsWith("/objects/") })) });
+});
+router.get("/admin/fotos/:id/:qual", async (req, res): Promise<void> => {
+  const [v] = await db.select().from(vansTable).where(eq(vansTable.id, Number(req.params.id) || 0)), path = req.params.qual === "nova" ? v?.fotoNova : req.params.qual === "atual" ? v?.driverPhotoUrl : null;
+  await sendPhoto(res, path?.startsWith("/objects/") ? path : null);
+});
+router.post("/admin/fotos/:id", async (req, res): Promise<void> => {
+  const ok = req.body?.ok === true, motivo = clean(req.body?.motivo, 200);
+  if (!ok && motivo.length < 4) { res.status(400).json({ error: "Escreva o motivo, para a pessoa saber o que corrigir." }); return; }
+  const [v] = await db.select().from(vansTable).where(eq(vansTable.id, Number(req.params.id) || 0));
+  if (!v?.fotoNova || String(v.fotoNovaEm?.toISOString()) !== String(req.body?.enviadoEm)) { res.status(409).json({ error: "Esta foto já foi decidida ou trocada. Atualize a página." }); return; }
+  const sai = ok ? v.driverPhotoUrl : v.fotoNova;
+  await db.update(vansTable).set({ fotoNova: null, fotoNovaEm: null, ...(ok ? { driverPhotoUrl: v.fotoNova } : {}) }).where(eq(vansTable.id, v.id));
+  if (sai?.startsWith("/objects/")) await storage.deleteObjectEntity(sai).catch(() => undefined);
+  sendPushVan(v.id, { title: ok ? "Sua foto nova já aparece" : "Troque a sua foto", body: ok ? "Os pais já veem no mapa e no crachá." : motivo, url: `/motorista/${v.code}/conta`, tag: "foto" }).catch(() => undefined);
   res.json({ ok: true });
 });
 

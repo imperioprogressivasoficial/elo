@@ -105,6 +105,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
   .bar div{flex:1}.bar small{display:block;color:var(--mut);font-size:.78rem}.bar b{font-size:1.25rem}
   .bar .pay{width:auto;margin:0;padding:.9rem 1.4rem;font-size:1rem}
 }
+.dica{margin:.6rem 0 0;font-size:14px;line-height:1.5;color:#4a5f5f}
 </style>
 <script src="/vendas/origem.js"></script>
 </head>
@@ -169,6 +170,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
       <div class="err" id="err" role="alert"></div>
       <button class="pay" id="pay" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Ir para o pagamento</button>
       <p class="safe">Pix ou cartão · pagamento pela Kiwify</p>
+      <p class="safe">Para ver a criança no mapa, o app confere o seu documento e o seu rosto. A resposta sai em até 2 dias.</p>
     </div>
     <a class="track" href="pedido">Já comprou? Acompanhe o pedido ›</a>
   </aside>
@@ -189,7 +191,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
   const KEY = 'elo.carrinho';
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
   const params = new URLSearchParams(location.search);
-  const state = saved || { items: [{ childName: '', color: params.get('cor') || 'tiffany', size: '202' }], customer: {} };
+  const state = saved || { items: [{ childName: '', color: params.get('cor') || 'tiffany', size: '180' }], customer: {} };
   delete state.plan;
   state.items = state.items.slice(0, MAX).map(({ childName, color, size }) => ({ childName, color, size }));
   const $ = id => document.getElementById(id);
@@ -206,6 +208,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
         <div class="sw">${COLORS.map(c => `<button type="button" class="${it.color === c[0] ? 'on' : ''}" data-color="${i}:${c[0]}" aria-pressed="${it.color === c[0]}"><i style="background:${c[2]}"></i>${c[1]}</button>`).join('')}</div>
         <label>Tamanho</label>
         <div class="seg">${SIZES.map(s => `<button type="button" class="${it.size === s ? 'on' : ''}" data-size="${i}:${s}" aria-pressed="${it.size === s}">${s}&nbsp;mm</button>`).join('')}</div>
+        <p class="dica">É a volta da pulseira. Passe um barbante no pulso da criança, meça na régua e escolha a primeira medida maior.</p>
         <p class="free"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>Cartão no celular: <b>grátis</b> no app</span></p>
       </div>`).join('');
     $('add').hidden = state.items.length >= MAX;
@@ -214,7 +217,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
   function renderSummary() {
     $('lines').innerHTML = state.items.map(it => `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>1º mês com a pulseira ${label(it.color)} ${it.size}&nbsp;mm</small></span><b>${money(PRIMEIRO)}</b></div>`).join('');
     const t = money(PRIMEIRO * state.items.length);
-    $('note').textContent = `Hoje é mais porque a pulseira${state.items.length > 1 ? ' de cada criança' : ''} e a entrega estão incluídas. A partir do segundo mês, ${money(MENSAL * state.items.length)} por mês, cobrado sozinho.`;
+    $('note').textContent = `Hoje é mais porque a pulseira${state.items.length > 1 ? ' de cada criança' : ''} e a entrega estão incluídas. A partir do segundo mês, ${money(MENSAL * state.items.length)} por mês. No cartão, a cobrança se repete sozinha. No Pix, a cobrança nova chega por e-mail. Dá para cancelar quando quiser, pelo e-mail da compra.`;
     $('total').textContent = t; $('total2').textContent = t;
   }
   $('items').addEventListener('input', e => { const i = e.target.dataset.kid; if (i !== undefined) { state.items[i].childName = e.target.value; save(); renderSummary(); } });
@@ -226,7 +229,7 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
     else return;
     save(); renderItems();
   });
-  $('add').onclick = () => { if (state.items.length >= MAX) return; state.items.push({ childName: '', color: 'tiffany', size: '202' }); save(); renderItems(); $('kid' + (state.items.length - 1)).focus(); };
+  $('add').onclick = () => { if (state.items.length >= MAX) return; state.items.push({ childName: '', color: 'tiffany', size: '180' }); save(); renderItems(); $('kid' + (state.items.length - 1)).focus(); };
 
   const fields = ['name', 'phone', 'email', 'cep', 'street', 'number', 'complement', 'neighborhood', 'city', 'state'];
   fields.forEach(f => { $(f).value = state.customer[f] || ''; $(f).addEventListener('input', () => { state.customer[f] = $(f).value; save(); }); });

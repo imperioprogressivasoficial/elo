@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { BadgeCheck, Briefcase, Building2, CarFront, FileDown, FileText, Gift, LayoutDashboard, Map as MapIcon, Megaphone, Package, Plug, Repeat, Send, Settings, TrendingUp, Users, Wallet } from 'lucide-react';
+import { BadgeCheck, Briefcase, Building2, CarFront, FileDown, FileText, Gift, Headset, LayoutDashboard, Map as MapIcon, Megaphone, Package, Plug, Repeat, Send, Settings, TrendingUp, Users, Wallet } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { fmtPhone } from '@/ficha';
 import { AjustesTab } from '@/ajustes';
@@ -12,6 +12,7 @@ import { ResumoTab } from '@/resumo';
 import { FleetMap, type FleetVan } from '@/frota-mapa';
 import { ClientesTab, MotoristasTab, PagamentosTab, RecorrenciaTab } from '@/gestao';
 import { ConexoesTab, PedidosTab } from '@/loja-admin';
+import { AtendimentoTab } from '@/atendimento';
 import { AvisosTab, DocumentoTab, InvestimentoTab, RelatoriosTab } from '@/marketing';
 import { call, Empty, Head, MenuGrupos, PanelFrame, useLive, type Tab } from '@/painel-ui';
 
@@ -42,7 +43,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   const [, go] = useLocation();
   const { data: pend } = useLive(() => call<Pendencias>('/admin/pendencias', { headers }), 60_000, onDenied);
   const tabs: Tab[] = [{ id: 'resumo', label: 'Resumo', icon: LayoutDashboard },
-    { id: 'agora', label: 'Ao vivo', icon: MapIcon, grupo: 'Operação' }, { id: 'identidade', label: 'Verificações', icon: BadgeCheck, grupo: 'Operação', n: pend?.verificacoes }, { id: 'avisos', label: 'Avisos', icon: Megaphone, grupo: 'Operação' },
+    { id: 'agora', label: 'Ao vivo', icon: MapIcon, grupo: 'Operação' }, { id: 'identidade', label: 'Verificações', icon: BadgeCheck, grupo: 'Operação', n: pend?.verificacoes }, { id: 'atendimento', label: 'Atendimento', icon: Headset, grupo: 'Operação', n: pend?.atender }, { id: 'avisos', label: 'Avisos', icon: Megaphone, grupo: 'Operação' },
     { id: 'clientes', label: 'Clientes', icon: Users, grupo: 'Pessoas' }, { id: 'motoristas', label: 'Motoristas', icon: CarFront, grupo: 'Pessoas' }, { id: 'contas', label: 'Escolas', icon: Building2, grupo: 'Pessoas' },
     { id: 'recorrencia', label: 'Recorrência', icon: Repeat, grupo: 'Dinheiro', n: pend?.cobrar }, { id: 'pagamentos', label: 'Pagamentos', icon: Send, grupo: 'Dinheiro' }, { id: 'investimento', label: 'Investimento', icon: TrendingUp, grupo: 'Dinheiro' }, { id: 'cenarios', label: 'Cenários', icon: Wallet, grupo: 'Dinheiro' },
     { id: 'pedidos', label: 'Pedidos', icon: Package, grupo: 'Loja', n: pend?.despachar }, { id: 'brindes', label: 'Brindes', icon: Gift, grupo: 'Loja' }, { id: 'conexoes', label: 'Conexões', icon: Plug, grupo: 'Loja' },
@@ -53,7 +54,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   const body = () => {
     if (tab === 'menu') return <><Head title="Menu" /><MenuGrupos base="/admin" tabs={tabs} /></>;
     if (tab === 'resumo') return <ResumoTab headers={headers} onDenied={onDenied} topo={pend && <Espera p={pend} />} />;
-    const T = { recorrencia: RecorrenciaTab, clientes: ClientesTab, criancas: RecorrenciaTab, familias: ClientesTab, motoristas: MotoristasTab, pagamentos: PagamentosTab, pedidos: PedidosTab, conexoes: ConexoesTab, investimento: InvestimentoTab, avisos: AvisosTab, relatorios: RelatoriosTab, documento: DocumentoTab }[tab];
+    const T = { recorrencia: RecorrenciaTab, clientes: ClientesTab, criancas: RecorrenciaTab, familias: ClientesTab, motoristas: MotoristasTab, pagamentos: PagamentosTab, pedidos: PedidosTab, conexoes: ConexoesTab, investimento: InvestimentoTab, avisos: AvisosTab, atendimento: AtendimentoTab, relatorios: RelatoriosTab, documento: DocumentoTab }[tab];
     if (T) return <T headers={headers} onDenied={onDenied} />;
     if (MONEY.some(([id]) => id === tab)) return <><div className="pn-opts mb-5" role="group" aria-label="Dinheiro">{MONEY.map(([id, l]) => <button key={id} className={tab === id ? 'on' : ''} aria-pressed={tab === id} onClick={() => go(`/admin/${id}`)} data-testid={`money-${id}`}>{l}</button>)}</div>{tab === 'comissao' ? <Rules headers={headers} /> : tab === 'custos' ? <CustosTab headers={headers} /> : <><Head title="Cenários" text="Troque o custo, o preço ou a comissão e veja o que muda." /><CenariosTab headers={headers} goTo={t => go(`/admin/${t}`)} /></>}</>;
     if (tab === 'brindes') return <KitsTab headers={headers} />;
@@ -70,10 +71,10 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   return <PanelFrame base="/admin" tabs={tabs} barra={['resumo', 'agora', 'recorrencia', 'pedidos']} tab={MONEY.some(([id]) => id === tab) ? 'cenarios' : tab === 'familias' ? 'clientes' : tab === 'criancas' ? 'recorrencia' : tab} title="Administrador" name="ELO" detail="Administrador" onLogout={onOut}>{offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}{body()}</PanelFrame>;
 }
 
-type Pendencias = { verificacoes: number; atrasadas: number; despachar: number; cobrar: number; contatos: number };
+type Pendencias = { verificacoes: number; atrasadas: number; despachar: number; cobrar: number; contatos: number; atender: number };
 /** O que espera por alguém hoje. Some quando está tudo feito. */
 function Espera({ p }: { p: Pendencias }) {
-  const l = ([[p.verificacoes, p.verificacoes === 1 ? 'conta para conferir' : 'contas para conferir', '/admin/identidade', p.atrasadas ? `${p.atrasadas} ${p.atrasadas === 1 ? 'passou' : 'passaram'} de 2 dias` : ''], [p.despachar, p.despachar === 1 ? 'pedido para despachar' : 'pedidos para despachar', '/admin/pedidos', ''], [p.cobrar, p.cobrar === 1 ? 'plano sem pagamento' : 'planos sem pagamento', '/admin/recorrencia', ''], [p.contatos, p.contatos === 1 ? 'pediu contato na semana' : 'pediram contato na semana', '/admin/clientes', '']] as const).filter(([n]) => n > 0);
+  const l = ([[p.atender, p.atender === 1 ? 'pessoa espera resposta' : 'pessoas esperam resposta', '/admin/atendimento', ''], [p.verificacoes, p.verificacoes === 1 ? 'conta para conferir' : 'contas para conferir', '/admin/identidade', p.atrasadas ? `${p.atrasadas} ${p.atrasadas === 1 ? 'passou' : 'passaram'} de 2 dias` : ''], [p.despachar, p.despachar === 1 ? 'pedido para despachar' : 'pedidos para despachar', '/admin/pedidos', ''], [p.cobrar, p.cobrar === 1 ? 'plano sem pagamento' : 'planos sem pagamento', '/admin/recorrencia', ''], [p.contatos, p.contatos === 1 ? 'pediu contato na semana' : 'pediram contato na semana', '/admin/clientes', '']] as const).filter(([n]) => n > 0);
   return l.length ? <div className="pg-num" data-testid="pendencias">{l.map(([n, t, h, d]) => <Link key={h} href={h} className={d ? 'al' : ''}><b>{n}</b><small>{t}{d && <><br />{d}</>}</small></Link>)}</div> : null;
 }
 

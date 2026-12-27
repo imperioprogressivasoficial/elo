@@ -63,14 +63,14 @@ export function FaltaCard({ childId, name, faltas, compact = false }: { childId:
       <div className="min-w-0 flex-1">
         <p className="text-[15.5px] font-bold leading-tight">{name} não vai {whenText(item.date)}{periodText(item.period)}</p>
         <p className="mt-0.5 flex items-center gap-1 text-[13px] opacity-80" data-testid={`falta-seen-${item.date}`}>{item.seenAt ? <><Check size={14} strokeWidth={3} className="shrink-0" />Chegou no celular de {driver} às {item.seenAt.time}</> : <>{driver} vê ao abrir a lista</>}</p>
-        {item.note && <p className="mt-0.5 truncate text-[13px] opacity-80">“{item.note}”</p>}
+        {item.note && <p className="mt-0.5 text-[13px] leading-snug opacity-80">“{item.note}”</p>}
       </div>
       {canEdit && <button onClick={() => void undo(item.date)} disabled={undoing === item.date} className="falta-undo" data-testid={`falta-undo-${item.date}`}>{undoing === item.date ? '…' : 'Vai sim'}</button>}
     </div>)}
     {canEdit && compact && !shown.length && <button onClick={() => { setError(''); setOpen(true); }} className="falta-chip" data-testid="falta-open"><CalendarOff size={14} />Hoje não vai</button>}
     {canEdit && !compact && <button onClick={() => { setError(''); setOpen(true); }} className="falta-open" data-testid="falta-open">
       <span className="falta-ico falta-ico-soft"><CalendarOff size={19} /></span>
-      <span className="min-w-0 flex-1 text-left"><b>{faltas.todayItem ? 'Avisar outro dia' : 'Hoje não vai'}</b><small>{faltas.todayItem ? 'Marque uma falta dos próximos dias' : `Avise ${driver} com um toque`}</small></span>
+      <span className="min-w-0 flex-1 text-left"><b>{faltas.todayItem ? 'Mudar ou avisar outra falta' : 'Hoje não vai'}</b><small>{faltas.todayItem ? 'Ida, volta, hoje ou outro dia' : `Avise ${driver} com um toque`}</small></span>
       <ChevronRight size={18} className="shrink-0 text-foreground/35" />
     </button>}
     {error && <p className="text-[13.5px] font-semibold text-destructive">{error}</p>}

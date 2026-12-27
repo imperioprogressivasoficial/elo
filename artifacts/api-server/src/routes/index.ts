@@ -38,6 +38,7 @@ import passosRouter from "./passos";
 import recebedorRouter from "./recebedor";
 import enviosRouter from "./envios";
 import gestaoRouter from "./gestao";
+import ajudaRouter from "./ajuda";
 
 const router: IRouter = Router();
 
@@ -76,6 +77,7 @@ router.use(veiculoRouter);
 router.use(recebedorRouter);
 router.use(enviosRouter);
 router.use(gestaoRouter);
+router.use(ajudaRouter);
 router.use(trajetosRouter);
 router.use(pontoRouter);
 router.use(cartaoRouter);

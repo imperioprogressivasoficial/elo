@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { childrenTable, db, orgSessionsTable, orgsTable, vanArrivalsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent, type Absence } from "./faltas";
-import { brTime, demoLive, driverPhotoUrl, lastBandEvents, meters, paraFamilia, sentidoDe, withSchool } from "../routes/elo";
+import { brTime, contaVerificada, demoLive, driverPhotoUrl, lastBandEvents, meters, paraFamilia, sentidoDe, withSchool } from "../routes/elo";
 import { naGaragem } from "./garagem";
 import { comTrajeto } from "./trajetos";
 
@@ -80,7 +80,7 @@ export async function dayBoard(kids: Kid[], vans: VanRow[], schoolId?: number) {
     vans: vans.map((van) => {
       const mine = kids.filter((k) => k.vanId === van.id);
       const arrival = arrivals.filter((a) => a.vanId === van.id && (Number(brTime(a.arrivedAt).time.slice(0, 2)) < 12) === (hour < 12)).sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())[0];
-      return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: driverPhotoUrl(van), arrivedAt: arrival ? brTime(arrival.arrivedAt).time : null, arrivedLabel: arrival?.label ?? null, plate: van.plate, model: van.model, tipo: van.tipo, cor: van.cor, ...vanLive(schoolId ? paraFamilia(van) : van), naGaragem: naGaragem(van), saiuAs: van.locationAt && van.saiuEm ? brTime(van.saiuEm).time : null, children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
+      return { id: van.id, code: van.code, driverName: van.driverName, driverPhone: van.driverPhone, driverPhotoUrl: driverPhotoUrl(van), arrivedAt: arrival ? brTime(arrival.arrivedAt).time : null, arrivedLabel: arrival?.label ?? null, plate: van.plate, model: van.model, tipo: van.tipo, cor: van.cor, ...vanLive(schoolId ? paraFamilia(van) : van), naGaragem: naGaragem(van), verified: contaVerificada(van), saiuAs: van.locationAt && van.saiuEm ? brTime(van.saiuEm).time : null, children: mine.length, onboard: mine.filter((k) => status.get(k.id) === "van").length };
     }),
   };
 }

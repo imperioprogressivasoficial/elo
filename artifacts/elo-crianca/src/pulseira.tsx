@@ -56,20 +56,21 @@ export function PulseiraDe({ kid, kids, comNome = false }: { kid: Kid; kids: Kid
   const [p, setP] = useState<Pulseira | null>(null), [ativar, setAtivar] = useState(false), [perdeu, setPerdeu] = useState(false), [msg, setMsg] = useState(''), [erro, setErro] = useState('');
   const load = useCallback(() => { api<Pulseira>(`/children/${kid.id}/band`).then(setP).catch(e => setErro((e as Error).message)); }, [kid.id]);
   useEffect(load, [load]);
-  const trocar = async () => { setErro(''); try { setP(await api<Pulseira>(`/children/${kid.id}/band/replace`, { method: 'POST', body: '{}' })); setPerdeu(false); setMsg('A pulseira antiga parou de funcionar. Quando a nova chegar, é só ativar.'); } catch (e) { setErro((e as Error).message); } };
+  const trocar = async () => { setErro(''); try { setP(await api<Pulseira>(`/children/${kid.id}/band/replace`, { method: 'POST', body: '{}' })); setPerdeu(false); setMsg('A pulseira antiga parou de funcionar. Enquanto a nova não chega, use o cartão no celular.'); } catch (e) { setErro((e as Error).message); } };
   if (!p) return erro ? <p className="font-semibold text-destructive">{erro}</p> : <Skeleton className="h-64 !rounded-[26px]" />;
   const nome = kidName(kid);
   return <section data-testid={`pulseira-${kid.id}`} data-ativa={p.active}>
     <div className="pul-foto"><img src={foto(p.color)} alt={p.color ? `Pulseira ${p.color}` : 'Pulseira ELO'} className={p.active ? '' : 'opacity-45 grayscale'} /></div>
     <div className="mt-4 flex items-center gap-3">{comNome && <Face kid={kid} size={46} />}<div className="min-w-0 flex-1"><p className="truncate text-[20px] font-bold tracking-[-.025em]">{comNome ? nome : p.active ? 'Pulseira ativa' : 'Ainda não ativada'}</p><p className="text-[15px] text-foreground/70">{comNome && (p.active ? 'Ativa' : 'Ainda não ativada')}{!comNome && (p.active ? p.linkedAt ? `Desde ${dia(p.linkedAt)}` : 'Em uso' : 'Ative quando ela chegar')}{comNome && p.active && p.linkedAt ? ` desde ${dia(p.linkedAt)}` : ''}</p></div></div>
     {msg && <p className="mt-3 text-[15.5px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" role="status">{msg}</p>}{erro && <p className="mt-3 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}
+    {perdeu && <div ref={e => e?.scrollIntoView({ block: 'center', behavior: 'smooth' })} className="mt-4 rounded-[20px] bg-foreground/[.06] p-4"><p className="text-[17px] font-bold">Bloquear a pulseira de {nome}?</p><p className="mt-1 text-[15px] text-foreground/75">O motorista e a escola não conseguem mais ler a antiga.</p><div className="mt-4 flex gap-2"><Button variant="danger" onClick={() => void trocar()} data-testid="button-band-replace">Bloquear</Button><Button variant="ghost" onClick={() => setPerdeu(false)}>Cancelar</Button></div></div>}
     {!p.active && <Button className="mt-4 w-full !rounded-[16px] !py-4 !text-[17px]" onClick={() => { setMsg(''); setAtivar(true); }} data-testid={`button-chegou-${kid.id}`}>Minha pulseira chegou</Button>}
     <div className="mt-3">
       <Link href={`/criancas/${kid.id}/cartao`} className="lin" data-testid="link-kid-card"><Wallet /><span>Cartão no celular<small>QR Code que vale como a pulseira</small></span><ChevronRight size={20} className="ir" /></Link>
+      {!p.active && <Link href={`/ajuda?falar=${encodeURIComponent(`Preciso de outra pulseira para ${nome}.`)}`} className="lin" data-testid="link-pedir-pulseira"><RefreshCw /><span>Pedir outra pulseira<small>A equipe do ELO responde com o preço e o prazo</small></span><ChevronRight size={20} className="ir" /></Link>}
       {p.active && <button className="lin" onClick={() => { setMsg(''); setAtivar(true); }} data-testid="button-band-new"><Nfc /><span>Ativar outra pulseira<small>A atual deixa de valer</small></span><ChevronRight size={20} className="ir" /></button>}
       {p.active && !perdeu && <button className="lin" onClick={() => setPerdeu(true)} data-testid="button-band-lost"><RefreshCw /><span>Perdi a pulseira<small>Bloqueia a antiga na hora</small></span><ChevronRight size={20} className="ir" /></button>}
     </div>
-    {perdeu && <div className="mt-3 rounded-[20px] bg-foreground/[.06] p-4"><p className="text-[17px] font-bold">Bloquear a pulseira de {nome}?</p><p className="mt-1 text-[15px] text-foreground/75">O motorista não consegue mais ler a antiga.</p><div className="mt-4 flex gap-2"><Button variant="danger" onClick={() => void trocar()} data-testid="button-band-replace">Bloquear</Button><Button variant="ghost" onClick={() => setPerdeu(false)}>Cancelar</Button></div></div>}
     {p.active && <LostModeCard childId={kid.id} name={nome} />}
     {ativar && <AtivarPulseira kids={kids} inicial={kid.id} onClose={() => setAtivar(false)} onDone={load} />}
   </section>;

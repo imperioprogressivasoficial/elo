@@ -15,7 +15,7 @@ import '@/receber.css';
 import { tocar } from '@/som';
 import { Face, PlacesEditor, type Places } from '@/trajeto';
 import { SO_TRANSPORTE } from '@/foco';
-import { convitePendente, esqueceConvite, leCodigo, useConvite } from '@/convite-dados';
+import { convitePendente, escolaConvidou, esqueceConvite, leCodigo, useConvite } from '@/convite-dados';
 import { real } from '@/plano';
 import { CaregiverForm, STARTER, createStarterRoutine } from '@/casa';
 
@@ -32,12 +32,23 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 const STEPS = SO_TRANSPORTE ? ['Criança', 'Endereços', 'Transporte', 'Você', 'Pulseira', 'Avisos'] : ['Criança', 'Endereços', 'Transporte', 'Você', 'Pulseira', 'Casa', 'Avisos'];
 const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos'), PULSEIRA = STEPS.indexOf('Pulseira'), VOCE = STEPS.indexOf('Você');
 
+/** A escola que usa o ELO manda um código. Com ele, a criança aparece no painel dela e o endereço já vem marcado. */
+function CodigoEscola({ kids, onLigou }: { kids: Kid[]; onLigou: () => void }) {
+  const [ligada, setLigada] = useState<string | null>(null), [aberto, setAberto] = useState(false), [cod, setCod] = useState(() => escolaConvidou() ?? ''), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { if (kids[0]) api<{ escola: { name: string } | null }>(`/children/${kids[0].id}/ficha`).then(f => setLigada(f.escola?.name ?? null)).catch(() => undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (ligada) return <p className="mt-4 flex items-center gap-2 text-[15.5px] font-semibold" data-testid="onb-escola-ok"><Check size={18} className="text-[#0f9a88]" />Conectado a {ligada}</p>;
+  if (!aberto) return <button className="mt-4 self-start py-2 text-left text-[15.5px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" onClick={() => setAberto(true)} data-testid="onb-escola">A escola mandou um código?</button>;
+  return <form className="mt-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setErro(''); try { const esc = await api<{ name: string }>(`/escolas/${cod}`); for (const k of kids) await api(`/children/${k.id}/escola`, { method: 'PUT', body: JSON.stringify({ code: cod }) }); tocar('sucesso'); setLigada(esc.name); onLigou(); } catch (x) { setErro((x as Error).message); } finally { setBusy(false); } }}>
+    <div className="flex gap-2.5"><input value={cod} maxLength={6} onChange={e => { setCod(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setErro(''); }} placeholder="Código" aria-label="Código da escola" autoCapitalize="characters" autoComplete="off" className="min-w-0 flex-1 rounded-[16px] bg-foreground/[.06] px-4 py-3.5 text-[18px] font-bold tracking-[.18em] outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-foreground/45 focus:ring-2 focus:ring-primary/40" data-testid="onb-escola-codigo" /><Button variant="secondary" disabled={busy || cod.length !== 6} data-testid="onb-escola-ligar">{busy ? 'Ligando…' : 'Conectar'}</Button></div>
+    {erro && <p className="mt-2 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}</form>;
+}
+
 /** Primeiros passos: apresentação → criança com foto → casa e escola → código da van → pulseira → avisos e sons. */
 export function OnboardingFlow() {
   const [, setLocation] = useLocation();
   // Sai para pedir a pulseira e volta no mesmo passo.
-  const [step, setStep] = useState(() => Number(sessionStorage.getItem('elo.passo')) || 0);
-  useEffect(() => { sessionStorage.setItem('elo.passo', String(step)); }, [step]);
+  const [step, setStep] = useState(() => Number(localStorage.getItem('elo.passo')) || 0);
+  useEffect(() => { localStorage.setItem('elo.passo', String(step)); }, [step]);
   const convite = useConvite(convitePendente()?.code), [plano, setPlano] = useState<{ aCaminho?: number; children: { id: number; state: string }[]; prices: { primeiro: number; mensal: number } } | null>(null);
   useEffect(() => { if (step === PULSEIRA) api<NonNullable<typeof plano>>('/plano').then(setPlano).catch(() => undefined); }, [step]);
   const [eu, setEu] = useState<Estado | null>(null), [verifica, setVerifica] = useState(false), vejaEu = () => api<Estado>('/identidade').then(setEu).catch(() => undefined);
@@ -53,7 +64,7 @@ export function OnboardingFlow() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [routine, setRoutine] = useState(true);
-  useEffect(() => { if (kids) pronto(); }, [kids]);
+  useEffect(() => { if (kids) { pronto(); if (!kids.length) setStep(0); } }, [kids]);
   const [caregiver, setCaregiver] = useState<string | null>(null);
   const [cgOpen, setCgOpen] = useState(false), [re, setRe] = useState(0);
 
@@ -108,7 +119,7 @@ export function OnboardingFlow() {
     setBusy(false); setStep(AVISOS);
   };
 
-  const done = () => { sessionStorage.removeItem('elo.passo'); if (kids?.length) esqueceConvite(); tocar('abertura'); localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
+  const done = () => { localStorage.removeItem('elo.passo'); if (kids?.length) esqueceConvite(); tocar('abertura'); localStorage.setItem('elo.onboarding', '1'); setLocation('/'); };
   if (!kids) return <div className="grid min-h-[100dvh] place-items-center"><span className="h-8 w-8 animate-spin rounded-full border-[3px] border-foreground/15 border-t-[#0f9a88]" /></div>;
   if (intro) return <BoasVindas principal={{ texto: 'Começar', fazer: () => setIntro(false) }} />;
   const showForm = !kids.length || adding;
@@ -143,6 +154,7 @@ export function OnboardingFlow() {
         <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Casa e escola</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com os dois endereços, o mapa mostra o caminho do transporte e quanto tempo falta.</p>
         {kids.map(k => <div key={k.id} className="mt-5 rounded-[22px] bg-card px-4 pb-2 pt-3.5 ring-1 ring-foreground/10">{kids.length > 1 && <p className="mb-1 flex items-center gap-2.5 text-[16px] font-bold"><Face kid={k} size={30} />{k.preferredName || k.name}</p>}<PlacesEditor childId={k.id} places={info[k.id]?.places ?? { home: null, school: null }} onSaved={() => { tocar('sucesso'); void loadInfo(); }} /></div>)}
+        <CodigoEscola kids={kids} onLigou={() => void loadInfo()} />
         {modelo && semLugar.length > 0 && <button onClick={() => void copiar()} disabled={busy} className="mt-3 px-1 py-2 text-left text-[15px] font-semibold text-[#0a7568] dark:text-[#6fe0d1]" data-testid="button-onb-same">Usar os mesmos de {modelo.preferredName || modelo.name} para todos</button>}
         {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
         <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(pulaTransporte ? 3 : 2)} data-testid="button-onb-next">{semLugar.length ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>

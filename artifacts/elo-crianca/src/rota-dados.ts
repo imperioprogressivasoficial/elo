@@ -29,6 +29,6 @@ export function prazoDaRota(plan: Plan | null, andando: boolean, agora = new Dat
   const { hora, leva, onde } = alvos.sort((a, b) => minutosDe(a.hora) - a.leva - (minutosDe(b.hora) - b.leva))[0], ate = minutosDe(hora), ja = agora.getHours() * 60 + agora.getMinutes(), folga = ate - leva - ja, qual = ida ? 'entrada' : 'saída';
   if (andando) return { t: `Chega às ${relogioDe(ja + leva)}`, s: folga === 0 ? `Na hora da ${qual}` : `${Math.abs(folga)} min ${folga > 0 ? 'antes' : 'depois'} da ${qual}`, mau: folga < 0, hora };
   const outroDia = !!plan.prazo?.dia && plan.prazo.dia !== new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(agora);
-  if (outroDia || folga < -leva - 60 || folga > 180) return { t: `Saia até ${relogioDe(ate - leva)}`, s: onde || (outroDia ? 'No próximo trajeto' : 'Tempo de sobra'), mau: false, hora };
+  if (outroDia || folga < -leva - 60 || folga > 180) return { t: `Saia até ${relogioDe(ate - leva)}`, s: onde || (outroDia || folga < 0 ? 'No próximo trajeto' : 'Tempo de sobra'), mau: false, hora };
   return folga < 0 ? { t: 'Saia agora', s: `Já chega ${-folga} min depois da ${qual}`, mau: true, hora } : { t: `Saia até ${relogioDe(ate - leva)}`, s: folga ? `Faltam ${folga} min` : 'É agora', mau: false, hora };
 }

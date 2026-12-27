@@ -28,8 +28,11 @@ const nascimento = (v?: string | null) => (v ? v.slice(0, 10).split('-').reverse
 /** Foto redonda e grande: toque para colocar ou trocar. Serve para a criança e para o responsável. */
 export function FotoGrande({ src, nome, tamanho = 112, enviar, rotulo, test }: { src?: string | null; nome: string; tamanho?: number; enviar: (path: string) => Promise<void>; rotulo: string; test: string }) {
   const [busy, setBusy] = useState(false), [erro, setErro] = useState('');
-  const pick = async (f?: File) => { if (!f) return; setBusy(true); setErro(''); try { await enviar(await enviarFoto(f)); tocar('sucesso'); } catch (e) { setErro((e as Error).message || 'Não foi possível enviar a foto'); } finally { setBusy(false); } };
-  return <div className="shrink-0"><label className="foto-g" style={{ width: tamanho, height: tamanho }}><span className={busy ? 'opacity-40' : ''}><Foto src={photoSrc(src)} alt={`Foto de ${nome}`} letra={nome.slice(0, 1).toUpperCase()} /></span><em><Camera size={16} /></em><input type="file" accept="image/*" className="sr-only" disabled={busy} aria-label={rotulo} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} data-testid={test} /></label>{erro && <p className="mt-2 max-w-[160px] text-[13px] font-semibold text-destructive" role="alert">{erro}</p>}</div>;
+  // A foto escolhida aparece na hora, antes mesmo de subir e de salvar.
+  const [ver, setVer] = useState('');
+  useEffect(() => () => { if (ver) URL.revokeObjectURL(ver); }, [ver]);
+  const pick = async (f?: File) => { if (!f) return; setBusy(true); setErro(''); setVer(URL.createObjectURL(f)); try { await enviar(await enviarFoto(f)); tocar('sucesso'); } catch (e) { setVer(''); setErro((e as Error).message || 'Não foi possível enviar a foto'); } finally { setBusy(false); } };
+  return <div className="shrink-0"><label className="foto-g" style={{ width: tamanho, height: tamanho }}><span className={busy ? 'opacity-40' : ''}><Foto src={ver || photoSrc(src)} alt={`Foto de ${nome}`} letra={nome.slice(0, 1).toUpperCase()} /></span><em><Camera size={16} /></em><input type="file" accept="image/*" className="sr-only" disabled={busy} aria-label={rotulo} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} data-testid={test} /></label>{erro && <p className="mt-2 max-w-[160px] text-[13px] font-semibold text-destructive" role="alert">{erro}</p>}</div>;
 }
 
 export function CriancasPage() {

@@ -5,11 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { useDark } from '@/tema';
 import { useAtiva } from '@/ativa';
-import { api, bahiaToday, kidName, photoSrc, tripStatus, useNow, type Kid, type Places, type Routine, type Van } from '@/trajeto';
+import { api, bahiaToday, kidName, noPortao, photoSrc, tripStatus, useNow, type Kid, type Places, type Routine, type Van } from '@/trajeto';
 import { doTransporte } from '@/foco';
 import { vivoFamilia } from '@/vivo';
 
-export type KidLive = { kid: Kid; van: Van | null; places: Places; events: Routine[] };
+export type KidLive = { kid: Kid; van: Van | null; places: Places; events: Routine[]; portao?: Routine | null };
 
 /** Todas as crianças ao mesmo tempo, atualizadas a cada 5 s. */
 export function useFamilyLive(kids: Kid[] | undefined, on = true) {
@@ -22,7 +22,7 @@ export function useFamilyLive(kids: Kid[] | undefined, on = true) {
     try {
       setList(await Promise.all(now.map(async kid => {
         const [v, r] = await Promise.all([api<{ van: Van | null; places?: Places }>(`/children/${kid.id}/van`), api<Routine[]>(`/children/${kid.id}/routines`)]);
-        return { kid, van: v.van, places: v.places ?? { home: null, school: null }, events: r.filter(i => i.date?.slice(0, 10) === today && i.category === 'transport' && doTransporte(i)).sort((a, b) => b.time.localeCompare(a.time)) };
+        return { kid, van: v.van, places: v.places ?? { home: null, school: null }, portao: noPortao(r, today), events: r.filter(i => i.date?.slice(0, 10) === today && i.category === 'transport' && doTransporte(i)).sort((a, b) => b.time.localeCompare(a.time)) };
       })));
     } catch { /* mantém o último estado */ }
   }, [ids, on]);

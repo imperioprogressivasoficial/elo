@@ -6,12 +6,13 @@ import { useLogin, useRegister } from '@workspace/api-client-react';
 import { pronto } from '@/abertura';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { BoasVindas, jaViu } from '@/inicio';
+import { fmtPhone } from '@/ficha';
 import { Forgot } from '@/senha';
 import { tocar } from '@/som';
 import { ThemeSwitch } from '@/tema';
 import { MarcaApple, MarcaGoogle } from '@/marcas';
 import { esquecerViagens } from '@/trajeto';
-import { convitePendente } from '@/convite-dados';
+import { convitePendente, escolaConvidou } from '@/convite-dados';
 
 export function Quadro({ titulo, texto, children, selo, foto = '/inicio/foto-embarque.webp', frase = 'Saiba onde seu filho está.' }: { titulo: string; texto: string; children: React.ReactNode; selo?: string; foto?: string; frase?: string }) {
   useEffect(() => { pronto(); }, []);
@@ -53,15 +54,18 @@ export function LoginPage() {
     <p className="mt-8 text-center text-[15.5px] text-foreground/75">Ainda não tem conta? <Link href="/cadastro" className="font-semibold text-foreground underline underline-offset-4" data-testid="link-register">Criar conta</Link></p><p className="mt-3 text-center text-[14.5px] text-foreground/65">Leva crianças? <Link href="/motorista" className="font-semibold underline underline-offset-4" data-testid="link-motorista">Entre no app do motorista</Link></p></Quadro>;
 }
 
+/** Fica só na memória do app aberto: quem abre os termos e volta encontra o que já escreveu. */
+let rascunho = { f: { name: '', email: '', phone: '', password: '' }, aceito: false };
 export function CadastroPage() {
-  const convite = convitePendente(), register = useRegister(), qc = useQueryClient(), [, go] = useLocation();
-  const [f, setF] = useState({ name: '', email: '', phone: '', password: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState('');
+  const [escolaDoLink] = useState(escolaConvidou), convite = convitePendente(), register = useRegister(), qc = useQueryClient(), [, go] = useLocation();
+  const [f, setF] = useState(rascunho.f), [aceito, setAceito] = useState(rascunho.aceito), [erro, setErro] = useState('');
+  useEffect(() => { rascunho = { f, aceito }; }, [f, aceito]);
   const criar = (e: React.FormEvent) => {
     e.preventDefault(); setErro('');
     if (f.name.trim().length < 2) { setErro('Informe seu nome.'); return; } if (f.phone.replace(/\D/g, '').length < 10) { setErro('Informe o celular com DDD.'); return; } if (f.password.length < 6) { setErro('A senha precisa ter 6 caracteres ou mais.'); return; } if (!aceito) { setErro('Marque que leu os termos para continuar.'); return; }
-    register.mutate({ data: { ...f, name: f.name.trim(), relationship: 'Outro responsável', termsAccepted: true, ...({ origem: origem() } as object) } }, { onSuccess: () => { tocar('sucesso'); qc.clear(); esquecerViagens(); go('/onboarding', { replace: true }); }, onError: e => { const s = (e as { status?: number }).status; setErro(s === 409 ? 'Já existe uma conta com esse e-mail. Entre com ela ou crie outra senha.' : s === 400 ? 'Confira os dados e tente de novo.' : 'Não deu para criar a conta agora. Tente de novo.'); } });
+    register.mutate({ data: { ...f, name: f.name.trim(), relationship: 'Outro responsável', termsAccepted: true, ...({ origem: origem(), convite: convite?.code ?? escolaDoLink } as object) } }, { onSuccess: () => { rascunho = { f: { name: '', email: '', phone: '', password: '' }, aceito: false }; tocar('sucesso'); qc.clear(); esquecerViagens(); go('/onboarding', { replace: true }); }, onError: e => { const s = (e as { status?: number }).status; setErro(s === 409 ? 'Já existe uma conta com esse e-mail. Entre com ela ou crie outra senha.' : s === 400 ? 'Confira os dados e tente de novo.' : 'Não deu para criar a conta agora. Tente de novo.'); } });
   };
-  return <Quadro titulo="Crie sua conta" texto={convite?.segue ? `Leva um minuto. ${convite.motorista} já fica conectado ao seu filho.` : 'Leva um minuto. Depois é só cadastrar seu filho.'}><Provedores cadastro /><form className="mt-5 space-y-4" onSubmit={criar} noValidate><Field label="Seu nome" autoComplete="name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Nome e sobrenome" required data-testid="input-register-name" /><Field label="Celular" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} placeholder="(71) 90000-0000" required data-testid="input-register-phone" /><Field label="E-mail" type="email" autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} placeholder="voce@exemplo.com" required data-testid="input-register-email" /><Field label="Senha" type="password" autoComplete="new-password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} placeholder="6 caracteres ou mais" required data-testid="input-register-password" />
+  return <Quadro titulo="Crie sua conta" texto={convite?.segue ? `Leva um minuto. ${convite.motorista} já fica conectado ao seu filho.` : 'Leva um minuto. Depois é só cadastrar seu filho.'}><Provedores cadastro /><form className="mt-5 space-y-4" onSubmit={criar} noValidate><Field label="Seu nome" autoComplete="name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Nome e sobrenome" required data-testid="input-register-name" /><Field label="Celular" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} onBlur={() => setF(v => ({ ...v, phone: fmtPhone(v.phone) }))} placeholder="(71) 90000-0000" required data-testid="input-register-phone" /><Field label="E-mail" type="email" autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} placeholder="voce@exemplo.com" required data-testid="input-register-email" /><Field label="Senha" type="password" autoComplete="new-password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} placeholder="6 caracteres ou mais" required data-testid="input-register-password" />
     <label className="flex items-start gap-3 pt-1 text-[15px] leading-relaxed text-foreground/80"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} className="mt-0.5 h-[21px] w-[21px] shrink-0 accent-[#0f8f80]" data-testid="input-register-terms" /><span>Li e aceito os <Link href="/termos" className="font-semibold text-foreground underline underline-offset-4" data-testid="link-register-terms">termos de uso</Link> e a <Link href="/privacidade" className="font-semibold text-foreground underline underline-offset-4">política de privacidade</Link>.</span></label>
     {erro && <Erro test="status-register-error">{erro}</Erro>}<Button className="w-full !rounded-[14px] !py-4 !text-[17px]" disabled={register.isPending} type="submit" data-testid="button-register">{register.isPending ? 'Criando…' : 'Criar conta'}</Button></form>
     <p className="mt-8 text-center text-[15.5px] text-foreground/75">Já tem conta? <Link href="/login" className="font-semibold text-foreground underline underline-offset-4" data-testid="link-login">Entrar</Link></p></Quadro>;

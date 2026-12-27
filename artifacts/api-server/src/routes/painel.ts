@@ -1,18 +1,21 @@
 import { veiculoMudou } from "../lib/conta";
 import { CORES, veiculoDe } from "../lib/veiculo";
+import { buscaHoje } from "../lib/busca";
 import { abreVivo } from "../lib/vivo";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
-import { and, desc, eq, inArray, like, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, like, lt, ne, or } from "drizzle-orm";
 import { absencesTable, childDocumentsTable, childrenTable, db, orgSessionsTable, orgsTable, partnersTable, routinesTable, usersTable, vanArrivalsTable, vanHelpersTable, vanLogTable, vansTable } from "@workspace/db";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { absencesOn } from "../lib/faltas";
+import { previsoes } from "../lib/previsao";
+import { comTrajeto } from "../lib/trajetos";
 import { createOrgSession, dayBoard, destroyOrgSession, orgScope, orgSessionIdOf, sessionOrg, type Org } from "../lib/painel";
 import { allowed, cheio, ipOf } from "./achados";
 import { cortaAvisos } from "../lib/acessos";
 import { addNotification, BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, parseBandCode, sendDocument, umaPorVez, vanByCode } from "./elo";
 import { garagemDe, guardaGaragem, pontoNoMapa } from "./rota";
-import { registraPorta } from "../lib/porta";
+import { ENTRADA, portaHoje, registraPorta, SAIDA } from "../lib/porta";
 import { DEMO_ROUTE } from "./demo-route";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
@@ -91,6 +94,7 @@ router.patch("/painel/conta", async (req, res): Promise<void> => {
     set.passwordHash = hashPassword(String(b.newPassword));
   }
   const [updated] = Object.keys(set).length ? await db.update(orgsTable).set(set).where(eq(orgsTable.id, org.id)).returning() : [org];
+  if (set.lat != null && updated.kind === "escola") await db.update(childrenTable).set({ schoolLat: set.lat, schoolLng: set.lng, schoolLabel: updated.name }).where(and(eq(childrenTable.schoolId, org.id), isNull(childrenTable.schoolLat)));
   if (set.passwordHash) await db.delete(orgSessionsTable).where(and(eq(orgSessionsTable.orgId, org.id), ne(orgSessionsTable.id, orgSessionIdOf(req))));
   res.json({ org: publicOrg(updated) });
 });
@@ -116,24 +120,64 @@ router.get("/painel/resumo", async (req, res): Promise<void> => {
   const board = await dayBoard(kids, vans, org.kind === "escola" ? org.id : undefined);
   const ids = kids.map((k) => k.id);
   const school = org.kind === "escola";
+  const [porta, chega] = await Promise.all([school ? portaHoje(ids, board.date) : new Map<number, never>(), school ? chegadas(kids, vans.filter((v) => board.vans.find((b) => b.id === v.id)?.live)) : new Map<number, string>()]);
+  // Pneu furado ou atraso nas últimas duas horas: aparece ao lado do veículo.
+  const avisos = vans.length ? await db.select().from(vanLogTable).where(and(inArray(vanLogTable.vanId, vans.map((v) => v.id)), isNull(vanLogTable.childId), inArray(vanLogTable.kind, ["atraso", "veiculo"]), gt(vanLogTable.createdAt, new Date(Date.now() - 2 * 3_600_000)))).orderBy(vanLogTable.id) : [];
+  const aviso = new Map(avisos.map((l) => [l.vanId, { titulo: KINDS[l.kind as keyof typeof KINDS].label, nota: l.note, time: brTime(l.createdAt).time }]));
   const docs = ids.length ? await db.select({ id: childDocumentsTable.id, childId: childDocumentsTable.childId, name: childDocumentsTable.name })
     .from(childDocumentsTable).where(and(inArray(childDocumentsTable.childId, ids), eq(school ? childDocumentsTable.forSchool : childDocumentsTable.forTransport, true))).orderBy(desc(childDocumentsTable.createdAt)) : [];
   const schoolIds = [...new Set(kids.map((k) => k.schoolId).filter((id): id is number => id !== null))];
   const schools = !school && schoolIds.length ? new Map((await db.select({ id: orgsTable.id, name: orgsTable.name }).from(orgsTable).where(inArray(orgsTable.id, schoolIds))).map((s) => [s.id, s.name])) : new Map<number, string>();
   res.json({
-    org: publicOrg(org), date: board.date, time: board.time, vans: board.vans,
+    org: publicOrg(org), date: board.date, time: board.time, vans: board.vans.map((v) => ({ ...v, chegaAs: chega.get(v.id) ?? null, aviso: aviso.get(v.id) ?? null })),
     children: kids.map((k) => {
       const open = school ? k.fichaSchool : k.fichaTransport;
       const last = board.last.get(k.id), absent = board.absent.get(k.id);
       return {
         id: k.id, name: k.name, shortName: kidLabel(k), photoUrl: k.photoUrl ? (k.photoUrl.startsWith("/objects/") ? `/api/painel/criancas/${k.id}/foto` : k.photoUrl) : null,
-        vanId: k.vanId, school: schools.get(k.schoolId ?? 0) ?? (school ? null : k.schoolLabel), status: board.status.get(k.id), last: last ? { type: last.type, time: last.time } : null,
+        vanId: k.vanId, school: schools.get(k.schoolId ?? 0) ?? (school ? null : k.schoolLabel), status: noPortao(board.status.get(k.id), porta.get(k.id), last?.time), last: last ? { type: last.type, time: last.time } : null,
         absent: absent ? { period: absent.period, note: absent.note } : null,
-        ficha: open ? { allergies: k.allergies, notes: k.notes, phone: k.fichaPhone } : null,
+        turma: school ? k.turma : null, porta: porta.get(k.id) ?? null, busca: buscaHoje(k.busca), ficha: open ? { allergies: k.allergies, notes: k.notes, phone: k.fichaPhone } : null,
         documents: docs.filter((d) => d.childId === k.id).map((d) => ({ id: d.id, name: d.name, url: `/api/painel/documentos/${d.id}` })),
       };
     }),
   });
+});
+
+/** A última passagem pelo portão diz onde o aluno está, a não ser que ele tenha subido ou descido do transporte depois. */
+const noPortao = (status: string | undefined, porta?: { tipo: "entrada" | "saida"; time: string; com?: string | null }, van?: string) => (!porta || (van && van > porta.time) || status === "van" ? status : porta.tipo === "entrada" ? "escola" : "saiu");
+/** A que horas cada veículo em rota chega nesta escola, pela rota de verdade. */
+async function chegadas(kids: { id: number; vanId: number | null }[], vans: (typeof vansTable.$inferSelect)[]) {
+  const r = await Promise.all(vans.map(async (v) => {
+    const p = await previsoes(await comTrajeto(v), 2500), s = kids.filter((k) => k.vanId === v.id).map((k) => p.get(k.id)).filter((x) => x?.escola).map((x) => x!.segundos);
+    return s.length ? [[v.id, brTime(new Date(Date.now() + Math.min(...s) * 1000)).time] as const] : [];
+  }));
+  return new Map(r.flat());
+}
+
+/** Aluno sem pulseira: a escola marca a entrada ou a saída na ficha, e a família recebe o mesmo aviso. */
+router.post("/painel/criancas/:id/passou", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  const tipo = req.body?.tipo;
+  if (org.kind !== "escola" || org.isDemo) { res.status(403).json({ error: org.isDemo ? "Na demonstração os dados não mudam." : "Só a escola registra a passagem." }); return; }
+  if (tipo !== "entrada" && tipo !== "saida") { res.status(400).json({ error: "Escolha entrada ou saída." }); return; }
+  const [child] = await db.select().from(childrenTable).where(and(eq(childrenTable.id, Number(req.params.id) || 0), eq(childrenTable.schoolId, org.id)));
+  if (!child) { res.status(404).json({ error: "Aluno não encontrado" }); return; }
+  // Só aceita quem os pais autorizaram para hoje ou o motorista do aluno.
+  const [van] = child.vanId ? await db.select({ nome: vansTable.driverName }).from(vansTable).where(eq(vansTable.id, child.vanId)) : [];
+  const quem = clean(req.body?.com, 80), com = tipo === "saida" && [van?.nome, ...buscaHoje(child.busca).map((b) => b.nome)].includes(quem) ? quem : undefined;
+  if (quem && tipo === "saida" && !com) { res.status(403).json({ error: `${quem} não está na lista de quem pode buscar.` }); return; }
+  res.json(await umaPorVez(child.id, () => registraPorta(org, child, { manual: tipo, com })));
+});
+
+/** A escola separa os alunos por turma. Só ela vê e só ela escreve. */
+router.put("/painel/criancas/:id/turma", async (req, res): Promise<void> => {
+  const org = await sessionOrg(req, res); if (!org) return;
+  if (org.kind !== "escola" || org.isDemo) { res.status(403).json({ error: org.isDemo ? "Na demonstração os dados não mudam." : "Só a escola muda a turma." }); return; }
+  const turma = clean(req.body?.turma, 30) || null;
+  const [k] = await db.update(childrenTable).set({ turma }).where(and(eq(childrenTable.id, Number(req.params.id) || 0), eq(childrenTable.schoolId, org.id))).returning({ id: childrenTable.id });
+  if (!k) { res.status(404).json({ error: "Aluno não encontrado" }); return; }
+  res.json({ turma });
 });
 
 /** Saída na porta da escola: a pulseira lida (QR Code ou NFC) avisa a família na hora. Só para crianças ligadas a esta escola. */
@@ -170,15 +214,15 @@ router.get("/painel/historico", async (req, res): Promise<void> => {
   const { kids, vans } = await orgScope(org);
   const name = new Map(kids.map((k) => [k.id, k.name])), vanOf = new Map(vans.map((v) => [v.id, v]));
   const ids = kids.map((k) => k.id);
-  const reads = ids.length ? await db.select().from(routinesTable).where(and(inArray(routinesTable.childId, ids), eq(routinesTable.date, date), eq(routinesTable.category, "transport"))) : [];
+  const reads = ids.length ? await db.select().from(routinesTable).where(and(inArray(routinesTable.childId, ids), eq(routinesTable.date, date), org.kind === "escola" ? or(eq(routinesTable.category, "transport"), inArray(routinesTable.title, [SAIDA, ENTRADA])) : eq(routinesTable.category, "transport"))) : [];
   const absent = await absencesOn(ids, date);
   const logs = vans.length ? await db.select().from(vanLogTable).where(inArray(vanLogTable.vanId, vans.map((v) => v.id))).orderBy(desc(vanLogTable.createdAt)).limit(1000) : [];
   const school = org.kind === "escola";
   const arrivals = vans.length ? await db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), ...(school ? [eq(vanArrivalsTable.schoolId, org.id)] : []))) : [];
   const items = [
-    ...reads.map((r) => ({ id: `r${r.id}`, time: r.time, kind: r.title.startsWith("Embarcou") ? "embarque" : r.title.startsWith("Desembarcou") ? "desembarque" : "outro", title: r.title, note: [r.description, r.byName ? `por ${r.byName}` : ""].filter(Boolean).join(" · "), child: name.get(r.childId) ?? null, van: null as string | null })),
+    ...reads.map((r) => ({ id: `r${r.id}`, time: r.time, kind: r.title === SAIDA || r.title === ENTRADA ? "portao" : r.title.startsWith("Embarcou") ? "embarque" : r.title.startsWith("Desembarcou") ? "desembarque" : "outro", title: r.title, note: [r.description, r.byName ? `por ${r.byName}` : ""].filter(Boolean).join(" · "), child: name.get(r.childId) ?? null, van: null as string | null })),
     ...arrivals.map((a) => ({ id: `c${a.id}`, time: brTime(a.arrivedAt).time, kind: "chegada", title: school ? "Transporte chegou" : `Chegou em ${a.label}`, note: a.onboard ? `${a.onboard} a bordo · marcado pelo GPS` : "Marcado pelo GPS", child: null as string | null, van: vanOf.get(a.vanId)?.driverName ?? null })),
-    ...[...absent.values()].map((a) => ({ id: `f${a.id}`, time: brTime(a.createdAt).date === date ? brTime(a.createdAt).time : "00:00", kind: "falta", title: a.period === "dia" ? "Não vai hoje" : a.period === "ida" ? "Não vai na ida" : "Não vai na volta", note: a.note ?? "", child: name.get(a.childId) ?? null, van: null as string | null })),
+    ...[...absent.values()].flatMap((a) => [a, ...a.antes.map((x, i) => ({ id: `${a.id}-${i}`, childId: a.childId, period: x.period, note: x.note, createdAt: new Date(x.at) }))]).map((a) => ({ id: `f${a.id}`, time: brTime(a.createdAt).date === date ? brTime(a.createdAt).time : "00:00", kind: "falta", title: a.period === "dia" ? "Não vai hoje" : a.period === "ida" ? "Não vai na ida" : "Não vai na volta", note: a.note ?? "", child: name.get(a.childId) ?? null, van: null as string | null })),
     // A escola só vê ocorrência de aluno dela ou do veículo inteiro.
     ...logs.filter((l) => brTime(l.createdAt).date === date && (l.childId === null || name.has(l.childId))).map((l) => ({ id: `o${l.id}`, time: brTime(l.createdAt).time, kind: "ocorrencia", title: KINDS[l.kind as keyof typeof KINDS]?.label ?? "Ocorrência", note: l.note, child: l.childId ? name.get(l.childId) ?? null : null, van: vanOf.get(l.vanId)?.plate || l.driverName })),
   ].sort((a, b) => b.time.localeCompare(a.time));

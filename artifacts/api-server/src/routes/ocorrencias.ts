@@ -3,7 +3,9 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childrenTable, db, vanLogTable, vansTable } from "@workspace/db";
 import { getUser } from "../lib/auth";
-import { addNotification, brTime, familyOwnerId, ownerId, vanByCode, type DriverAccess } from "./elo";
+import { addNotification, brTime, familyOwnerId, ownerId, sentidoDe, vanByCode, type DriverAccess } from "./elo";
+import { absencesOn, isAbsent } from "../lib/faltas";
+import { comTrajeto } from "../lib/trajetos";
 import { allowed } from "./achados";
 import { objectStorage, sendPhoto } from "./storage";
 
@@ -15,11 +17,11 @@ const router: IRouter = Router();
 
 /** Tipos de ocorrência. `alert`: chega sempre (não dá para desligar). `van`: pode valer para a van toda. */
 export const KINDS = {
-  atraso: { label: "Atraso no trajeto", van: true, alert: false },
+  atraso: { label: "Atraso no trajeto", van: true, alert: false, todos: true },
   objeto: { label: "Esqueceu um objeto", van: true, alert: false },
   comportamento: { label: "Comportamento", van: false, alert: false },
   saude: { label: "Passou mal ou se machucou", van: false, alert: true },
-  veiculo: { label: "Problema no veículo", van: true, alert: false },
+  veiculo: { label: "Problema no veículo", van: true, alert: false, todos: true },
   outro: { label: "Outro", van: true, alert: false },
 } as const;
 type Kind = keyof typeof KINDS;
@@ -28,6 +30,12 @@ const clean = (raw: unknown, max: number) => String(raw ?? "").replace(/\s+/g, "
 const nameOf = (kid: typeof childrenTable.$inferSelect) => kid.preferredName || kid.name;
 const LINK = (id: number) => `/ocorrencias?id=${id}`, FOUND = (id: number) => `/esquecido/${id}`;
 const vanFamilies = async (vanId: number) => [...new Set((await db.select({ familyId: childrenTable.familyId }).from(childrenTable).where(eq(childrenTable.vanId, vanId))).map((k) => k.familyId))];
+/** Atraso do trajeto: quem avisou que não vai hoje não precisa saber. */
+async function familiasDoTrajeto(van: typeof vansTable.$inferSelect) {
+  const kids = await db.select({ id: childrenTable.id, familyId: childrenTable.familyId }).from(childrenTable).where(eq(childrenTable.vanId, van.id));
+  const falta = await absencesOn(kids.map((k) => k.id), brTime().date), periodo = sentidoDe(await comTrajeto(van)).periodo;
+  return [...new Set(kids.filter((k) => !isAbsent(falta.get(k.id), periodo)).map((k) => k.familyId))];
+}
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Uploads liberados para cada van (só esses caminhos podem virar foto de ocorrência): caminho → van, por 30 min. */
@@ -79,7 +87,7 @@ router.get("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
     .where(and(eq(vanLogTable.vanId, van.id), gt(vanLogTable.createdAt, new Date(Date.now() - 7 * 86_400_000))))
     .orderBy(desc(vanLogTable.createdAt)).limit(40);
   const kids = await kidsById(rows.map((row) => row.childId));
-  res.json({ kinds: Object.entries(KINDS).map(([id, k]) => ({ id, label: k.label, van: k.van, alert: k.alert })), items: rows.map((row) => view(row, kids)) });
+  res.json({ kinds: Object.entries(KINDS).map(([id, k]) => ({ id, label: k.label, van: k.van, alert: k.alert, todos: "todos" in k })), items: rows.map((row) => view(row, kids)) });
 });
 
 /** O motorista pede onde enviar a foto (o celular já reduz a imagem antes). */
@@ -109,7 +117,8 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
   const kind = req.body?.kind;
   if (!isKind(kind)) { res.status(400).json({ error: "Escolha o tipo da ocorrência" }); return; }
   const note = clean(req.body?.note, 400);
-  const ids = Array.isArray(req.body?.childIds) ? [...new Set((req.body.childIds as unknown[]).map(Number).filter(Number.isInteger))].slice(0, 30) : [];
+  // Atraso e problema no veículo valem para todos: as famílias e as escolas ficam sabendo.
+  const ids = Array.isArray(req.body?.childIds) && !("todos" in KINDS[kind]) ? [...new Set((req.body.childIds as unknown[]).map(Number).filter(Number.isInteger))].slice(0, 30) : [];
   const kids = ids.length ? await db.select().from(childrenTable).where(and(inArray(childrenTable.id, ids), eq(childrenTable.vanId, van.id))) : [];
   if (ids.length && kids.length !== ids.length) { res.status(404).json({ error: "Criança não vinculada a esta van" }); return; }
   if (!kids.length && !KINDS[kind].van) { res.status(400).json({ error: "Escolha a criança" }); return; }
@@ -144,7 +153,7 @@ router.post("/driver/:code/ocorrencias", async (req, res): Promise<void> => {
       await addNotification(kid.familyId, `${nameOf(kid)}: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${row.id}`, LINK(row.id));
     }
   } else {
-    for (const familyId of await vanFamilies(van.id)) await addNotification(familyId, `Van: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${rows[0].id}`, LINK(rows[0].id));
+    for (const familyId of kind === "atraso" ? await familiasDoTrajeto(van) : await vanFamilies(van.id)) await addNotification(familyId, `Van: ${label.toLowerCase()}`, `${base.driverName} registrou às ${time}${said}`, type, `vanlog-${rows[0].id}`, LINK(rows[0].id));
   }
   const map = new Map(kids.map((kid) => [kid.id, kid]));
   res.status(201).json({ items: rows.map((row) => view(row, map)) });

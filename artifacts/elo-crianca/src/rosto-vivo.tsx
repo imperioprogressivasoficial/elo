@@ -50,8 +50,8 @@ export function RostoVivo({ base, onPronto, envia }: { base: string; envia: (b: 
         if (!vivo.current) return;
         const f = falta(p, l, base0); setDica(f);
         if (f) firme = 0; else if (++firme >= 3) { firme = 0; if (p === 'frente') base0 = l!.tamanho; ultima = Date.now(); if (await bate()) return; await new Promise(r => setTimeout(r, 450)); }
-        // 45 segundos sem conseguir ler o mesmo movimento: a pessoa tira no botão e quem confere fica sabendo.
-        if (Date.now() - ultima > 45_000) { naMao(); return; }
+        // 20 segundos sem conseguir ler o mesmo movimento: a pessoa tira no botão e quem confere fica sabendo.
+        if (Date.now() - ultima > 20_000) { naMao(); return; }
         relogio = window.setTimeout(() => void olha(), 90);
       };
       void olha();

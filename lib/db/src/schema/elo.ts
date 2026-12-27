@@ -28,6 +28,8 @@ export const usersTable = pgTable("elo_users", {
   /** Identidade do responsável conferida por uma pessoa do ELO. */
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   origem: text("origem"),
+  /** Convite por onde a conta nasceu (código do transporte ou da escola). A primeira criança já entra ligada, em qualquer aparelho. */
+  convite: text("convite"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -139,6 +141,9 @@ export const vansTable = pgTable("elo_vans", {
   code: text("code").notNull().unique(),
   driverName: text("driver_name").notNull(),
   driverPhotoUrl: text("driver_photo_url"),
+  /** Foto trocada depois da conta verificada. Só vira a foto dos pais quando o ELO confere; até lá vale a anterior e o selo fica. */
+  fotoNova: text("foto_nova"),
+  fotoNovaEm: timestamp("foto_nova_em", { withTimezone: true }),
   driverPhone: text("driver_phone"),
   plate: text("plate"),
   model: text("model"),
@@ -260,6 +265,8 @@ export const absencesTable = pgTable("elo_absences", {
   period: text("period").notNull(),
   note: text("note"),
   byName: text("by_name").notNull(),
+  /** O que a família avisou antes no mesmo dia: o histórico da escola não perde nada. */
+  antes: jsonb("antes").$type<{ period: string; note: string | null; at: string }[]>().notNull().default([]),
   seenAt: timestamp("seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("elo_absences_child_date").on(table.childId, table.date)]);
@@ -334,6 +341,10 @@ export const childrenTable = pgTable("elo_children", {
   fichaTransport: boolean("ficha_transport").notNull().default(false),
   fichaSchool: boolean("ficha_school").notNull().default(false),
   fichaPhone: text("ficha_phone"),
+  /** Turma, escrita pela escola no painel dela. */
+  turma: text("turma"),
+  /** Quem pode buscar a criança. O transporte e a escola conectados veem a lista. */
+  busca: jsonb("busca").$type<{ nome: string; quem: string; /** Só vale neste dia (AAAA-MM-DD). Sem data, vale sempre. */ dia?: string }[]>().notNull().default([]),
   homeLat: doublePrecision("home_lat"),
   homeLng: doublePrecision("home_lng"),
   homeLabel: text("home_label"),
@@ -791,6 +802,19 @@ export const recadosTable = pgTable("elo_recados", {
   pessoas: integer("pessoas").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Conversa de cada conta com a equipe do ELO: família, motorista, escola ou empresa. */
+export const ajudaTable = pgTable("elo_ajuda", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
+  vanId: integer("van_id").references(() => vansTable.id, { onDelete: "cascade" }),
+  orgId: integer("org_id").references(() => orgsTable.id, { onDelete: "cascade" }),
+  /** Quem escreveu: a pessoa ou a equipe do ELO. */
+  de: text("de").$type<"pessoa" | "elo">().notNull(),
+  texto: text("texto").notNull(),
+  lidaEm: timestamp("lida_em", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("elo_ajuda_user_idx").on(t.userId), index("elo_ajuda_van_idx").on(t.vanId), index("elo_ajuda_org_idx").on(t.orgId)]);
 
 /** Aparelho em que o app foi instalado ou aberto como app. Sem dono: só para contar. */
 export const instalacoesTable = pgTable("elo_instalacoes", {

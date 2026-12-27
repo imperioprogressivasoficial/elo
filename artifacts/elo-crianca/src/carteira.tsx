@@ -4,7 +4,7 @@ import { money, monthLabel } from '@/painel-ui';
 import { Comprovante, type Pago } from '@/receber';
 
 /** Carteira: o que já rendeu, o que falta liberar e o que já foi pago. Só dinheiro de pagamento confirmado. */
-type Month = { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number; pago?: Pago | null };
+type Month = { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; fechaEm?: string | null; settledCents: number | null; pendingCents: number; pago?: Pago | null };
 export type Statement = {
   balanceCents: number; perChildCents: number; children: number; families: number; activeThisMonth: number; driverSharePct: number | null;
   partner: { sharePct: number; monthlyFeeCents: number }; thisMonth: { month: string; runningCents: number; feeCents: number };

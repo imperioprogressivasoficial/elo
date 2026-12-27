@@ -139,3 +139,7 @@
 .dv-outro { display: flex; min-height: 44px; align-items: center; gap: 4px; margin: 6px 0 -10px; font-size: 13.5px; font-weight: 600; color: #b9e4de; }
 
 .dv-nv { display: flex; align-items: center; gap: 12px; border-radius: 20px; background: #fff4dc; padding: 11px 14px; color: #6d4300; } .dv-nv span { min-width: 0; flex: 1; } .dv-nv b, .dv-nv small { display: block; } .dv-nv b { font-size: 15px; letter-spacing: -.02em; } .dv-nv small { font-size: 13.5px; } .dark .dv-nv { background: #33270c; color: #ffd68a; }
+
+.dv-nv.sim { background: #d9f6ef; color: #0b3f36; } .dark .dv-nv.sim { background: #0f302a; color: #c9f5ea; } .dv-nv.sim button { display: grid; width: 40px; height: 40px; flex: none; place-items: center; }
+
+@media (max-width: 430px) { .dv-topo:has(.dv-aovivo) .dv-pres { display: none; } } .dv-topo .dv-aovivo { flex: none; white-space: nowrap; }

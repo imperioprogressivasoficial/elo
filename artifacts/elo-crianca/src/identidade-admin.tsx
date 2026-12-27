@@ -16,6 +16,8 @@ const Topo = ({ t, em }: { t: string; em: string }) => <div className="flex item
 const MOVE: Record<string, string> = { esquerda: 'Virou à esquerda', direita: 'Virou à direita', perto: 'Aproximou' };
 const quando = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }).format(new Date(iso));
 const MOTIVOS_V = ['A placa não aparece na foto.', 'A placa da foto não é a do documento.', 'O documento não dá para ler.', 'O documento está vencido.', 'Falta a autorização de transporte escolar.'];
+type FotoN = { id: number; nome: string; contato: string; veiculo: string; enviadoEm: string; atual: boolean };
+const MOTIVOS_F = ['O rosto não aparece.', 'Não parece ser a mesma pessoa.', 'A foto está escura ou borrada.'];
 const MOTIVOS = ['A foto do documento não dá para ler.', 'O rosto não aparece por inteiro na câmera.', 'O nome não é o do documento.', 'O documento está vencido.'];
 
 /** Foto fechada: só abre com a chave do administrador, que vai no cabeçalho e nunca no endereço. */
@@ -45,11 +47,11 @@ function Pessoa({ i, headers, onFeito }: { i: Item; headers: Record<string, stri
 }
 
 export function IdentidadeTab({ headers }: { headers: Record<string, string> }) {
-  const [items, setItems] = useState<Item[] | null>(null), [veics, setVeics] = useState<Veic[] | null>(null), [contas, setContas] = useState<Conta[]>([]), [erro, setErro] = useState('');
-  const load = () => Promise.all([call<{ items: Item[] }>('/admin/identidades', { headers }).then(r => setItems(r.items)), call<{ items: Veic[] }>('/admin/veiculos', { headers }).then(r => setVeics(r.items)), call<{ items: Conta[] }>('/admin/contas-receber', { headers }).then(r => setContas(r.items))]).catch(e => setErro((e as Error).message));
+  const [items, setItems] = useState<Item[] | null>(null), [veics, setVeics] = useState<Veic[] | null>(null), [contas, setContas] = useState<Conta[]>([]), [fotos, setFotos] = useState<FotoN[]>([]), [erro, setErro] = useState('');
+  const load = () => Promise.all([call<{ items: Item[] }>('/admin/identidades', { headers }).then(r => setItems(r.items)), call<{ items: Veic[] }>('/admin/veiculos', { headers }).then(r => setVeics(r.items)), call<{ items: Conta[] }>('/admin/contas-receber', { headers }).then(r => setContas(r.items)), call<{ items: FotoN[] }>('/admin/fotos', { headers }).then(r => setFotos(r.items))]).catch(e => setErro((e as Error).message));
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!items || !veics) return erro ? <p className="pn-err">{erro}</p> : <div className="skeleton h-72 rounded-[22px]" />;
-  const espera = items.filter(i => i.status === 'analise'), carros = veics.filter(v => v.status === 'analise'), pix = contas.filter(c => c.status === 'analise'), n = espera.length + carros.length + pix.length;
+  const espera = items.filter(i => i.status === 'analise'), carros = veics.filter(v => v.status === 'analise'), pix = contas.filter(c => c.status === 'analise'), n = espera.length + carros.length + pix.length + fotos.length;
   const feitas = [...items.map(i => ({ k: `i${i.id}`, que: i.quem === 'motorista' ? 'Rosto do motorista' : 'Responsável', ...i })), ...veics.map(v => ({ k: `v${v.id}`, nome: `${v.modelo} · ${v.placa}`, que: `Veículo de ${v.motorista}`, ...v })), ...contas.map(c => ({ k: `c${c.id}`, que: `Conta para receber de ${c.conta}`, ...c }))].filter(x => x.status !== 'analise').sort((a, b) => String(b.decididoEm).localeCompare(String(a.decididoEm)));
   return <><Head title="Verificações" text={n ? `${n} ${n === 1 ? 'pedido espera' : 'pedidos esperam'} a sua conferência` : 'Ninguém esperando'} />{erro && <p className="pn-err mb-3" role="alert">{erro}</p>}
     <div className="grid gap-4">{espera.map(i => <Pessoa key={`i${i.id}-${i.enviadoEm}`} i={i} headers={headers} onFeito={load} />)}
@@ -61,6 +63,10 @@ export function IdentidadeTab({ headers }: { headers: Record<string, string> }) 
         <Dados l={[[c.tipo === 'pj' ? 'Razão social' : 'Nome', c.nome], ['Nome fantasia', c.fantasia], [c.tipo === 'pj' ? 'CNPJ' : 'CPF', c.doc], ['Endereço', c.endereco], ['Chave Pix', c.pix], ['Na Receita', c.receita && [c.receita.situacao, c.receita.nome].filter(Boolean).join(' · ')], ['Sócios', c.receita?.socios.join(', ')], ['Pessoa da conta', c.pessoa]]} />
         <p className={`ida-c ${c.bate ? 'igual' : 'duvida'}`}><b>{c.bate ? 'O nome bate com o da conta.' : 'O nome não bate com o da conta.'}</b> {c.pixTipo === 'doc' ? 'A chave Pix é o próprio documento.' : 'A chave Pix não é o documento: ao pagar, confira o nome que o banco mostra.'}</p>
         <Decide url={`/admin/contas-receber/${c.id}`} mais={{ enviadoEm: c.enviadoEm }} sim="Está certo: aprovar" motivos={MOTIVOS_C} headers={headers} onFeito={load} /></section>)}
+      {fotos.map(f => <section key={`f${f.id}-${f.enviadoEm}`} className="pn-card" data-testid="ida-foto-nova"><Topo t={`Foto nova: ${f.nome}`} em={f.enviadoEm} /><Sub>{['Motorista verificado', f.veiculo, f.contato && fmtPhone(f.contato), quando(f.enviadoEm)]}</Sub>
+        <div className="ida-fotos">{f.atual && <Foto de="fotos" id={f.id} qual="atual" nome="Foto de hoje" headers={headers} />}<Foto de="fotos" id={f.id} qual="nova" nome="Foto nova" headers={headers} /></div>
+        <p className="ida-c">{f.atual ? 'Os pais continuam vendo a foto de hoje até você decidir.' : <><b>Ele ainda não tinha foto.</b> Se não conhece o rosto, confirme por telefone antes.</>}</p>
+        <Decide url={`/admin/fotos/${f.id}`} mais={{ enviadoEm: f.enviadoEm }} sim="É ele: usar a foto nova" motivos={MOTIVOS_F} headers={headers} onFeito={load} /></section>)}
       {!n && <Empty title="Nada para conferir" text="Quando alguém enviar o rosto, o veículo ou a conta para receber, aparece aqui." />}
       {feitas.length > 0 && <section className="pn-list"><h2 className="px-4 pb-1 pt-4 text-[19px] font-bold tracking-tight">Já decididas</h2>{feitas.map(i => <div key={i.k} className="pn-row"><span className="tx"><b>{i.nome}</b><small>{[i.que, i.decididoEm && quando(i.decididoEm), i.motivo].filter(Boolean).join(' · ')}</small></span><span className="text-[14.5px] font-semibold">{i.status === 'aprovado' ? 'Aprovado' : 'Recusado'}</span></div>)}</section>}</div></>;
 }

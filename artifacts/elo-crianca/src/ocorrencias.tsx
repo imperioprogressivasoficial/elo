@@ -15,7 +15,7 @@ export type LogItem = {
   childId: number | null; childName: string | null; childPhotoUrl: string | null;
   lat: number | null; lng: number | null; hasPhoto: boolean; ackAt: string | null; ackBy: string | null; wish: string | null; returnedAt: string | null; createdAt: string; date: string; time: string;
 };
-type Kind = { id: string; label: string; van: boolean; alert: boolean };
+type Kind = { id: string; label: string; van: boolean; alert: boolean; todos?: boolean };
 
 const ICON: Record<string, typeof Clock3> = { atraso: Clock3, objeto: Backpack, comportamento: MessageSquareWarning, saude: HeartPulse, veiculo: Wrench, outro: PenLine };
 const TONE: Record<string, string> = { atraso: 'log-amber', objeto: 'log-teal', comportamento: 'log-blue', saude: 'log-red', veiculo: 'log-amber', outro: 'log-gray' };
@@ -24,7 +24,7 @@ const QUICK: Record<string, string[]> = {
   atraso: ['Trânsito intenso, uns 15 min de atraso', 'Acidente no caminho, vamos atrasar', 'Esperando um aluno que não desceu'],
   comportamento: ['Não quis usar o cinto', 'Discutiu com um colega', 'Ficou de pé com o veículo andando', 'Muito bem hoje'],
   saude: ['Vomitou no transporte', 'Caiu e machucou o joelho', 'Reclamou de dor de cabeça', 'Parece estar com febre'],
-  veiculo: ['Pneu furado, vamos trocar de veículo', 'Veículo na oficina, outro vai buscar', 'Ar-condicionado parou'],
+  veiculo: ['Pneu furou, já estou trocando. Uns 10 minutos de atraso', 'Outro veículo vai buscar', 'Veículo na oficina, outro vai buscar', 'Ar-condicionado parou'],
   outro: [],
 };
 
@@ -178,11 +178,11 @@ export function DriverLog({ code, kids, onObjeto }: { code: string; kids: Driver
         <div className="flex items-center justify-between"><h2 id="log-title" className="font-display text-[22px] font-bold">{kind ? kind.label : 'O que aconteceu?'}</h2>
           <button onClick={close} className="grid h-9 w-9 place-items-center rounded-full bg-foreground/[.06]" aria-label="Fechar"><X size={18} /></button></div>
         {!kind ? <div className="mt-4 grid grid-cols-2 gap-2.5">{kinds.map(k => { const Icon = ICON[k.id] ?? PenLine; return <button key={k.id} onClick={() => { if (k.id === 'objeto') { close(); onObjeto(); } else setKind(k); }} className={`log-kind ${TONE[k.id] ?? ''}`} data-testid={`log-kind-${k.id}`}><Icon size={24} /><span>{k.label}</span></button>; })}</div> : <>
-          <p className="mt-3 text-[14px] font-semibold">{kind.van ? 'Com qual criança? (ou todas)' : 'Com qual criança?'}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <p className="mt-3 text-[14px] font-semibold">{kind.todos ? 'Todas as famílias e as escolas ficam sabendo.' : kind.van ? 'Com qual criança? (ou todas)' : 'Com qual criança?'}</p>
+          {!kind.todos && <div className="mt-2 flex flex-wrap gap-2">
             {kind.van && <button onClick={() => setPicked([])} className={`log-kid ${picked.length === 0 ? 'is-on' : ''}`} data-testid="log-kid-all"><Users size={18} />Todos</button>}
             {kids.map(k => <button key={k.id} onClick={() => setPicked(p => p.includes(k.id) ? p.filter(x => x !== k.id) : [...p, k.id])} className={`log-kid ${picked.includes(k.id) ? 'is-on' : ''}`} data-testid={`log-kid-${k.id}`}><Face kid={k} size={26} />{k.name}</button>)}
-          </div>
+          </div>}
           {QUICK[kind.id]?.length > 0 && <><p className="mt-4 text-[14px] font-semibold">Toque para escrever</p>
             <div className="mt-2 flex flex-wrap gap-2">{QUICK[kind.id].map(q => <button key={q} onClick={() => setNote(q)} className={`log-quick ${note === q ? 'is-on' : ''}`}>{q}</button>)}</div></>}
           <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => takePhoto(e.target.files?.[0])} data-testid="log-file" />

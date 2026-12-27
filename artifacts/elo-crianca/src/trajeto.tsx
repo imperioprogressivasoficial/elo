@@ -25,8 +25,8 @@ import { SeloConta } from '@/selo';
 import { FichaMotorista, NotaMedia, PedeNota, type NotaPublica } from '@/nota';
 import { fala, QuemLeva, type Veiculo } from '@/veiculo';
 
-export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; cor?: string | null; /** Trajeto ligado, ainda na garagem. */ naGaragem?: boolean; saiuEm?: string | null; /** Rua do último sinal, quando a internet do motorista caiu. */ ultimaRua?: string | null; plate?: string | null; model?: string | null; verified?: boolean; cracha?: string | null; nota?: NotaPublica; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
-export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string };
+export type Van = { code: string; driverName: string; driverPhotoUrl?: string | null; tipo?: Veiculo; cor?: string | null; /** Trajeto ligado, ainda na garagem. */ naGaragem?: boolean; saiuEm?: string | null; /** Rua do último sinal, quando a internet do motorista caiu. */ ultimaRua?: string | null; plate?: string | null; model?: string | null; verified?: boolean; /** Tudo enviado, esperando o ELO conferir. */ analise?: boolean; cracha?: string | null; nota?: NotaPublica; lat: number | null; lng: number | null; heading: number | null; speed: number | null; locationAt: string | null; trail?: [number, number][] };
+export type Routine = { id: number; title: string; description: string; date: string; time: string; category: string; place?: string | null };
 export type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
 export type Place = { lat: number; lng: number; label: string };
 export type Places = { home: Place | null; school: Place | null };
@@ -87,7 +87,9 @@ export function Face({ kid, size = 52 }: { kid?: Kid; size?: number }) {
   return <span className="face-avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}><Foto src={src} alt="" letra={kidName(kid).slice(0, 1).toUpperCase()} /></span>;
 }
 
-type Viagem = { van: Van | null | undefined; events: Routine[]; places: Places; route: TripRoute | null };
+/** Última passagem de hoje pelo portão da escola. */
+export const noPortao = (r: Routine[], hoje: string) => r.filter(i => i.date?.slice(0, 10) === hoje && (i.title === 'Chegou na escola' || i.title === 'Saiu da escola')).sort((a, b) => b.time.localeCompare(a.time))[0] ?? null;
+type Viagem = { van: Van | null | undefined; events: Routine[]; portao?: Routine | null; places: Places; route: TripRoute | null };
 const VAZIA: Viagem = { van: undefined, events: [], places: { home: null, school: null }, route: null };
 /** O último estado de cada criança fica guardado: abrir o mapa ou trocar de filho já mostra algo na hora. */
 const ultima = new Map<number, Viagem>();
@@ -104,7 +106,7 @@ export function useChildVan(childId: number | null) {
       const [v, r] = await Promise.all([api<{ van: Van | null; places?: Places; route?: TripRoute | null }>(`/children/${childId}/van`), api<Routine[]>(`/children/${childId}/routines`)]);
       const today = bahiaToday(), had = ultima.get(childId) ?? VAZIA;
       const places = v.places ?? VAZIA.places, route = v.route ?? null, events = r.filter(item => item.date?.slice(0, 10) === today && item.category === 'transport' && doTransporte(item)).sort((a, b) => b.time.localeCompare(a.time));
-      const next: Viagem = { van: igual(had.van, v.van) ? had.van : v.van, places: igual(had.places, places) ? had.places : places, route: igual(had.route, route) ? had.route : route, events: igual(had.events, events) ? had.events : events };
+      const next: Viagem = { van: igual(had.van, v.van) ? had.van : v.van, places: igual(had.places, places) ? had.places : places, route: igual(had.route, route) ? had.route : route, events: igual(had.events, events) ? had.events : events, portao: noPortao(r, today) };
       ultima.set(childId, next); setEstado({ id: childId, v: next });
     } catch { /* mantém o último estado */ }
   }, [childId]);
@@ -126,7 +128,7 @@ export function tripStatus(van: Van | null | undefined, events: Routine[], kid: 
   const sinal = van?.locationAt ? new Date(van.locationAt).getTime() : 0, live = !!sinal && !van?.naGaragem && now - sinal < 60_000, v = fala(van?.tipo);
   const last = events[0];
   const onboard = !!last?.title.startsWith('Embarcou');
-  const headline = last ? (onboard ? `${name} está a bordo` : `${readSentence(name, last.title)} às ${last.time}`) : van?.naGaragem ? `${v.O} ainda está na garagem` : live ? `${v.O} está a caminho` : sinal ? `Sem sinal ${v.do} desde ${brHora(van!.locationAt!)}` : `${v.O} ainda não saiu`;
+  const headline = last ? (onboard ? `${name} está a bordo` : `${last.title === 'Desembarcou do transporte' && last.place === 'Na escola' ? `${name} chegou na escola` : last.title === 'Desembarcou do transporte' && last.place === 'Em casa' ? `${name} chegou em casa` : readSentence(name, last.title)} às ${last.time}`) : van?.naGaragem ? `${v.O} ainda está na garagem` : live ? `${v.O} está a caminho` : sinal ? `Sem sinal ${v.do} desde ${brHora(van!.locationAt!)}` : `${v.O} ainda não saiu`;
   const kmh = van?.speed != null && van.speed > 0.5 ? Math.round(van.speed * 3.6) : 0;
   return { live, onboard, headline, kmh, last };
 }
@@ -543,6 +545,8 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const name = kidName(kid);
   const trip = tripStatus(van, events, kid, now);
   const { live, kmh, onboard } = trip;
+  // A posição chega a cada poucos segundos. Mais de 35 s calada é internet que caiu, não veículo parado.
+  const mudo = live && !!van?.locationAt && now - new Date(van.locationAt).getTime() > 35_000;
   const faltas = useFaltas(childId);
   const absent = !onboard && absentNow(faltas.todayItem);
   const headline = absent ? `${name} não vai hoje${faltas.todayItem?.period === 'volta' ? ' na volta' : faltas.todayItem?.period === 'ida' ? ' na ida' : ''}` : trip.headline;
@@ -554,7 +558,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
   const { l: libera } = useLiberacao(!!childId), preso = !!libera?.criancas.find(c => c.id === childId)?.falta;
-  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} cor={van.cor} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} /></span></QuemLeva>;
+  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} cor={van.cor} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} analise={van.analise} /></span></QuemLeva>;
   // A última viagem de hoje já terminou: a família pode dar a nota.
   const desceu = events.findIndex(e => e.title.startsWith('Desembarcou')), subiu = desceu === 0 ? events.find((e, i) => i > 0 && e.title.startsWith('Embarcou')) : undefined;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">
@@ -586,7 +590,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
           <div className="sheet-face" dangerouslySetInnerHTML={{ __html: faceHtml(kid) }} />
           <div className="min-w-0 flex-1">
             <p className="text-[21px] font-bold leading-tight tracking-[-.025em]">{headline}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{[kmh ? `${kmh} km/h` : 'parado agora', !onboard && van.saiuEm && `saiu às ${brHora(van.saiuEm)}`].filter(Boolean).join(' · ')}</span></> : <span className="truncate">{van.naGaragem ? 'O motorista já iniciou. Você recebe um aviso quando sair' : van.locationAt ? van.ultimaRua ? `Último lugar: ${van.ultimaRua}` : `Visto há ${ago(van.locationAt, now)}` : rota?.previsto ? `Deve passar às ${rota.previsto.passa}` : 'Aguardando o trajeto'}</span>}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[15px] text-muted-foreground" data-testid="text-live">{live && mudo ? <><span className="h-2 w-2 shrink-0 rounded-full bg-[#e08a00]" /><span className="truncate">Sem sinal do motorista há {ago(van.locationAt!, now)}</span></> : live ? <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#12b5a2]" /><span className="truncate tabular-nums">{[kmh ? `${kmh} km/h` : 'parado agora', !onboard && van.saiuEm && `saiu às ${brHora(van.saiuEm)}`].filter(Boolean).join(' · ')}</span></> : <span className="truncate">{van.naGaragem ? 'O motorista já iniciou. Você recebe um aviso quando sair' : van.locationAt ? van.ultimaRua ? `Sem sinal há ${ago(van.locationAt, now)} · último lugar: ${van.ultimaRua}` : `Visto há ${ago(van.locationAt, now)}` : rota?.previsto ? `Passa até as ${rota.previsto.passa}. Avisamos na saída` : 'Aguardando o trajeto'}</span>}</p>
           </div>
         </div>
         {/* Antes de a criança subir, a placa e o motorista vêm primeiro. Depois, o caminho. */}{!onboard && subiu && <PedeNota key={subiu.id} viagem={subiu.id} nome={name} motorista={van.driverName} />}{!onboard && quem}

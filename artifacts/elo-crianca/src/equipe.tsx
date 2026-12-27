@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'wouter';
 import QRCode from 'qrcode';
-import { BadgeCheck, CircleAlert, Printer, Share2, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, CircleAlert, Printer, Share2, Trash2, X } from 'lucide-react';
 import { Card, Logo } from '@/components/elo-ui';
 import { NotaMedia, type NotaPublica } from '@/nota';
 import { shrink } from '@/ocorrencias';
@@ -41,7 +41,7 @@ export async function enviaFoto(code: string, file: File) {
   const blob = await shrink(file, 900);
   const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>(`/driver/${code}/foto-url`, { method: 'POST', body: '{}' });
   const put = await fetch(uploadURL, { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/jpeg' } }); if (!put.ok) throw new Error('A foto não chegou. Tente de novo.');
-  await api(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify({ photo: objectPath }) });
+  return api<{ conferindo?: boolean }>(`/driver/${code}/dados`, { method: 'PUT', body: JSON.stringify({ photo: objectPath }) });
 }
 
 export function Helpers({ code, items, onChange, onClose }: { code: string; items: Helper[]; onChange: () => void; onClose: () => void }) {
@@ -73,7 +73,7 @@ export function CrachaPage() {
   const [b, setB] = useState<B | null>(null); const [error, setError] = useState(''); const [qr, setQr] = useState('');
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => { document.title = 'Crachá ELO'; api<B>(`/cracha/${badge}`).then(r => { setB(r); QRCode.toDataURL(r.url, { margin: 0, width: 480, color: { dark: '#0b1f1e', light: '#ffffff' } }).then(setQr); }).catch(e => setError((e as Error).message)); }, [badge]);
-  return <div className="cr-page"><div className="cr-bar"><Logo label="Motorista" href="/" /></div>
+  return <div className="cr-page"><div className="cr-bar">{window.history.length > 1 && <button type="button" className="topo-bt" onClick={() => window.history.back()} aria-label="Voltar" data-testid="cracha-voltar"><ArrowLeft size={22} /></button>}<Logo label="Motorista" href="/" /></div>
     {error && <Card className="mx-auto max-w-sm"><p className="text-[18px] font-bold">Crachá não encontrado</p><p className="mt-1 text-[15px] text-muted-foreground">Confira o código com o motorista.</p></Card>}
     {b && <><div ref={card} className="cr" data-testid="badge-card">
       <div className="cr-hole" aria-hidden="true" />

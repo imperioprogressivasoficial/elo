@@ -1,3 +1,4 @@
+import { Falar } from '@/falar';
 import { getGetCurrentUserQueryKey, useGetCurrentUser } from '@workspace/api-client-react';
 import { Link } from 'wouter';
 import { Banners } from '@/banners';
@@ -32,5 +33,5 @@ const AJUDA: [string, string][] = [
   ['Como cancelo a assinatura?', 'Pelo e-mail que chegou na compra, em gerenciar assinatura. Excluir a conta do app não cancela a cobrança sozinha.'],
 ];
 export function AjudaPage() {
-  return <div className="max-w-2xl"><PageHeader title="Ajuda" /><div className="divide-y divide-foreground/10">{AJUDA.map(([p, r]) => <details key={p} className="ajuda py-4"><summary className="flex cursor-pointer items-center justify-between gap-4 text-[17px] font-semibold tracking-[-.015em]">{p}<span aria-hidden="true" className="mais" /></summary><p className="mt-2.5 text-[16px] leading-relaxed text-foreground/80">{r}</p></details>)}</div></div>;
+  return <div className="max-w-2xl"><PageHeader title="Ajuda" /><section className="mb-8"><h2 className="mb-3 text-[19px] font-bold tracking-[-.02em]">Falar com o ELO</h2><Falar url="/ajuda" /></section><h2 className="text-[19px] font-bold tracking-[-.02em]">Perguntas comuns</h2><div className="divide-y divide-foreground/10">{AJUDA.map(([p, r]) => <details key={p} className="ajuda py-4"><summary className="flex cursor-pointer items-center justify-between gap-4 text-[17px] font-semibold tracking-[-.015em]">{p}<span aria-hidden="true" className="mais" /></summary><p className="mt-2.5 text-[16px] leading-relaxed text-foreground/80">{r}</p></details>)}</div></div>;
 }

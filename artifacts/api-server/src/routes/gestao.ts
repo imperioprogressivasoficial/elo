@@ -10,6 +10,7 @@ import { EXIGE_DESDE } from "../lib/liberado";
 import { MONTHLY_CENTS } from "../lib/precos";
 import { sendPushVan } from "../lib/push";
 import { allowed, ipOf } from "./achados";
+import { conversas } from "./ajuda";
 import { noPacote } from "./envios";
 import { addNotification, BAND_READS, brTime, DEMO_DOMAIN } from "./elo";
 import { clean, saveSetting, setting } from "./loja";
@@ -169,8 +170,8 @@ router.get("/admin/relatorio/:qual", async (req, res): Promise<void> => {
 router.get("/admin/pendencias", async (_req, res): Promise<void> => {
   const espera = async (t: typeof identitiesTable | typeof vehicleChecksTable | typeof payeesTable) => db.select({ em: t.sentAt }).from(t).where(eq(t.status, "analise"));
   const [a, b, c, orders, { linhas }, ultimos] = await Promise.all([espera(identitiesTable), espera(vehicleChecksTable), espera(payeesTable), db.select().from(ordersTable).where(inArray(ordersTable.status, ["paid", "production"])), recorrencia(), db.select({ em: leadsTable.createdAt }).from(leadsTable).where(gte(leadsTable.createdAt, new Date(Date.now() - 7 * DIA)))]);
-  const fila = [...a, ...b, ...c].map((x) => x.em.getTime());
-  res.json({ verificacoes: fila.length, atrasadas: fila.filter((t) => Date.now() - t > 2 * DIA).length, despachar: orders.filter((o) => noPacote(o) && o.envio?.estado !== "comprada").length, cobrar: linhas.filter((l) => l.situacao === "atrasado" || l.situacao === "vencido").length, contatos: ultimos.length, exigeDesde: EXIGE_DESDE });
+  const fila = [...a, ...b, ...c, ...(await db.select({ em: vansTable.fotoNovaEm }).from(vansTable).where(isNotNull(vansTable.fotoNova))).map((x) => ({ em: x.em! }))].map((x) => x.em.getTime());
+  res.json({ verificacoes: fila.length, atrasadas: fila.filter((t) => Date.now() - t > 2 * DIA).length, despachar: orders.filter((o) => noPacote(o) && o.envio?.estado !== "comprada").length, cobrar: linhas.filter((l) => l.situacao === "atrasado" || l.situacao === "vencido").length, contatos: ultimos.length, atender: (await conversas()).filter((c) => c.espera).length, exigeDesde: EXIGE_DESDE });
 });
 
 /* ---------- Documento do projeto ---------- */

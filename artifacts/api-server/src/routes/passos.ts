@@ -26,7 +26,7 @@ router.get("/driver/:code/passos", async (req, res): Promise<void> => {
     // Quem trabalha para uma empresa não recebe pelo app dele.
     ...(van.orgId ? [] : [{ id: "ganhos", estado: parceiro ? "ok" : "falta" }]),
     { id: "convite", estado: kids.length ? "ok" : "falta" },
-    ...(kids.length > 1 || trajetos.length ? [{ id: "trajeto", estado: trajetos.length ? "ok" : "falta" }] : []),
+    { id: "trajeto", estado: trajetos.length ? "ok" : "falta" },
     { id: "viagem", estado: leitura ? "ok" : "falta" },
   ];
   // Some quando termina, ou uma semana depois do primeiro embarque: aí ele já sabe usar.

@@ -1,7 +1,7 @@
 import { guarda, lembra } from '@/cofre';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BellRing, Check, ChevronDown, ChevronRight, MapPin, Plus, X } from 'lucide-react';
+import { BellOff, BellRing, Check, ChevronDown, ChevronRight, MapPin, Plus, X } from 'lucide-react';
 import { getGetCurrentUserQueryKey, getGetDashboardQueryKey, useGetCurrentUser, useGetDashboard } from '@workspace/api-client-react';
 import { Card, ErrorState, LoadingPage } from '@/components/elo-ui';
 import { ReadIcon, readSentence } from '@/components/icons';
@@ -11,7 +11,7 @@ import { FaltaLiberar, useLiberacao } from '@/libera';
 import { Face, kidName, kmText, LiveMap, routeLabel, tripStatus, useChildVan, useNow, type Kid } from '@/trajeto';
 import { resumoRota, rotaNoMapa, useRota } from '@/rota-pai';
 import { iphonePermitiu, noIphone, ouveApp } from '@/app-loja';
-import { ligarAvisos } from '@/avisos';
+import { estadoAvisos, ligarAvisos } from '@/avisos';
 import { onde, vanNaRua, type Onde } from '@/onde';
 import { ObjLink } from '@/objetos';
 import { tocar } from '@/som';
@@ -23,6 +23,9 @@ function ConviteAvisos() {
   const [show, setShow] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default' && !lembra('elo.promo.avisos'));
   // No app do iPhone quem pergunta é o próprio app, e só uma vez.
   useEffect(() => { if (!noIphone()) return; const f = () => setShow(iphonePermitiu() === undefined && !lembra('elo.promo.avisos')); f(); return ouveApp(f); }, []);
+  const [preso, setPreso] = useState(false);
+  useEffect(() => { const ve = () => { estadoAvisos().then(e => setPreso(e === 'blocked')).catch(() => undefined); }; ve(); document.addEventListener('visibilitychange', ve); return () => document.removeEventListener('visibilitychange', ve); }, []);
+  if (!show && preso) return <Link href="/configuracoes/notificacoes" className="flex items-center gap-3 rounded-[20px] bg-[#fff0d6] px-4 py-3 text-[#5c3a00] dark:bg-[#33260c] dark:text-[#ffdf9e]" data-testid="avisos-bloqueados"><BellOff size={22} strokeWidth={1.8} className="shrink-0" /><span className="min-w-0 flex-1"><b className="block text-[15px]">Notificações bloqueadas</b><small className="block text-[13.5px] opacity-90">Você não vai saber do embarque. Veja como liberar</small></span></Link>;
   if (!show) return null;
   const close = () => { guarda('elo.promo.avisos', '1'); setShow(false); };
   return <div className="flex items-center gap-3 rounded-[20px] bg-[#dff6f2] py-2.5 pl-4 pr-2 text-[#0b3a35] dark:bg-[#0f302c] dark:text-[#d5f7f1]" data-testid="promo-avisos">
@@ -57,7 +60,7 @@ export function HomePage() {
   const kids = (data?.children ?? []) as Kid[];
   const [selected, setSelected] = useState<number | null>(() => Number(lembra('elo.kid', 'sessao')) || null);
   const activeId = (selected && kids.some(k => k.id === selected) ? selected : null) ?? kids[0]?.id ?? null;
-  const { van, events, places, route: direta } = useChildVan(activeId);
+  const { van, events, portao, places, route: direta } = useChildVan(activeId);
   const rota = useRota(activeId, !!van);
   const route = useMemo(() => rotaNoMapa(rota) ?? direta, [rota, direta]);
   const family = useFamilyLive(kids, kids.length > 1);
@@ -67,11 +70,11 @@ export function HomePage() {
   if (isLoading) return <LoadingPage />;
   if (!data) return <ErrorState onRetry={() => refetch()} />;
   const kid = kids.find(k => k.id === activeId);
-  if (!kid) return <div className="space-y-6"><h1 className="text-[27px] font-bold tracking-[-.035em]">Olá{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</h1><Card><p className="text-[21px] font-bold tracking-[-.025em]">Comece pelo seu filho</p><p className="mt-1.5 text-[16px] leading-relaxed text-muted-foreground">Crie o perfil da criança para acompanhar o embarque, o trajeto e a chegada.</p><Link href="/criancas?nova=1" className="mt-5 inline-flex rounded-full bg-foreground px-6 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Adicionar criança</Link></Card></div>;
+  if (!kid) return <div className="space-y-6"><h1 className="text-[27px] font-bold tracking-[-.035em]">Olá{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</h1><Card><p className="text-[21px] font-bold tracking-[-.025em]">Comece pelo seu filho</p><p className="mt-1.5 text-[16px] leading-relaxed text-muted-foreground">São poucos passos: a criança, os endereços, o transporte e a pulseira.</p><Link href="/onboarding" className="mt-5 inline-flex rounded-full bg-foreground px-6 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Continuar o cadastro</Link></Card></div>;
 
   const name = kidName(kid), trip = tripStatus(van, events, kid, now);
-  const lista = new Map<number, Onde>((family ?? []).map(f => [f.kid.id, onde(f.events)]));
-  if (van !== undefined || events.length) lista.set(kid.id, onde(events, faltas.todayItem));
+  const lista = new Map<number, Onde>((family ?? []).map(f => [f.kid.id, onde(f.events, null, f.portao)]));
+  if (van !== undefined || events.length || portao) lista.set(kid.id, onde(events, faltas.todayItem, portao));
   const naRua = kids.length > 1 ? (family ?? []).some(f => vanNaRua(f.van, now)) : vanNaRua(van, now);
   const hoje = (kids.length > 1 ? (family ?? []).flatMap(f => f.events.map(e => ({ ...e, kid: f.kid }))) : events.map(e => ({ ...e, kid }))).sort((a, b) => b.time.localeCompare(a.time));
   const abrirMapa = (id: number | 'todos') => { sessionStorage.setItem('elo.trajeto', String(id)); go('/trajeto'); };

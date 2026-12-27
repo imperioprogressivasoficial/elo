@@ -13,8 +13,16 @@ const semana = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay();
 const mais = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
+type ComEscola = Pick<Kid, "schoolId" | "schoolLat" | "schoolLng"> & { escolaKey?: string };
 /** A mesma escola, venha do código dela ou do endereço que os pais escreveram. */
-export const escolaDe = (k: Pick<Kid, "schoolId" | "schoolLat" | "schoolLng">) => (k.schoolId ? `o${k.schoolId}` : k.schoolLat != null && k.schoolLng != null ? `${k.schoolLat.toFixed(3)},${k.schoolLng.toFixed(3)}` : "sem");
+export const escolaDe = (k: ComEscola) => k.escolaKey ?? (k.schoolId ? `o${k.schoolId}` : k.schoolLat != null && k.schoolLng != null ? `${k.schoolLat.toFixed(3)},${k.schoolLng.toFixed(3)}` : "sem");
+
+/** Hora da escola da criança neste trajeto. Trajeto salvo antes de a escola entrar no ELO guarda a hora pelo endereço: vale a mais perto. */
+export function horaDe(t: Pick<Trajeto, "horas" | "hora">, k: ComEscola): string {
+  const certa = t.horas[escolaDe(k)] ?? (k.schoolId ? t.horas[`o${k.schoolId}`] : undefined); if (certa) return certa;
+  if (k.schoolLat != null && k.schoolLng != null) for (const [e, h] of Object.entries(t.horas)) { const [a, b] = e.split(",").map(Number); if (a && b && Math.hypot((a - k.schoolLat) * 111_000, (b - k.schoolLng) * 108_000) < 250) return h; }
+  return t.hora;
+}
 
 export const listaTrajetos = async (vanIds: number[]) => (vanIds.length ? (await db.select().from(trajetosTable).where(inArray(trajetosTable.vanId, vanIds))).sort((a, b) => a.hora.localeCompare(b.hora) || a.id - b.id) : []);
 
@@ -44,9 +52,9 @@ export const vaiAgora = (van: VanViva, kidId: number, aBordo: boolean) => !van.t
 export function deHoje(lista: Trajeto[]) { const { dia, min } = relogio(); return { dia, min, lista: lista.filter((t) => t.dias.includes(semana(dia)) && t.feitoEm !== dia) }; }
 
 /** O que a tela recebe de cada trajeto. */
-export function mostra(lista: Trajeto[], kids: { id: number }[]) {
-  const { dia } = relogio(), tem = new Set(kids.map((k) => k.id));
-  return lista.map((t) => ({ id: t.id, vanId: t.vanId, sentido: t.sentido, hora: t.hora, horas: t.horas, dias: t.dias, kids: t.kids.filter((id) => tem.has(id)), hoje: t.dias.includes(semana(dia)), feito: t.feitoEm === dia }));
+export function mostra(lista: Trajeto[], kids: (ComEscola & { id: number })[]) {
+  const { dia } = relogio(), tem = new Map(kids.map((k) => [k.id, k]));
+  return lista.map((t) => ({ id: t.id, vanId: t.vanId, sentido: t.sentido, hora: t.hora, horas: Object.fromEntries(t.kids.flatMap((id) => (tem.has(id) ? [[escolaDe(tem.get(id)!), horaDe(t, tem.get(id)!)]] : []))) as Record<string, string>, dias: t.dias, kids: t.kids.filter((id) => tem.has(id)), hoje: t.dias.includes(semana(dia)), feito: t.feitoEm === dia }));
 }
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;

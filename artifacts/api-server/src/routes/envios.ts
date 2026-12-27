@@ -7,7 +7,8 @@ import { configMl, ErroMl, guardaMl, ml, mlJson, troca } from "../lib/mercadoliv
 import { cpfOk, cnpjOk } from "../lib/documento";
 import { logger } from "../lib/logger";
 import { MONTHLY_CENTS } from "../lib/precos";
-import { addNotification, newBandCode } from "./elo";
+import { avisaPedido } from "../lib/avisa-pedido";
+import { newBandCode } from "./elo";
 import { clean, novoCodigo, saveSetting, setting } from "./loja";
 import { allowed, ipOf } from "./achados";
 import { siteOrigin } from "./parceiros";
@@ -24,10 +25,8 @@ export const noPacote = (o: Order) => o.items.reduce((n, i) => n + (i.renew ? 0 
 /** Muda a situação do pedido uma vez só e avisa a família quando sai e quando chega. */
 export async function andou(o: Order, status: "production" | "shipped" | "delivered" | "canceled", mais: Partial<Order> = {}) {
   const [novo] = await db.update(ordersTable).set({ ...mais, status, history: [...o.history, { status, at: agora() }], updatedAt: new Date() }).where(and(eq(ordersTable.id, o.id), eq(ordersTable.status, o.status))).returning();
-  if (!novo || (status !== "shipped" && status !== "delivered") || !o.email) return novo ?? null;
-  const [u] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, o.email.toLowerCase()));
-  if (u) await addNotification(u.id, status === "shipped" ? "Sua pulseira está a caminho" : "Sua pulseira chegou", status === "shipped" ? "Toque para acompanhar a entrega." : "Ative no perfil da criança para começar.", "plan", `pedido:${o.code}:${status}`, status === "shipped" ? `/vendas/pedido?c=${o.code}` : "/criancas").catch(() => undefined);
-  return novo;
+  if (novo) await avisaPedido(novo, status);
+  return novo ?? null;
 }
 
 /* ---------- Melhor Envio ---------- */

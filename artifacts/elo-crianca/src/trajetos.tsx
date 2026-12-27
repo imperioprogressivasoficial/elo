@@ -1,3 +1,4 @@
+import { Link } from 'wouter';
 import { useMemo, useState } from 'react';
 import { Check, ChevronRight, GraduationCap, House, Plus, Route as RotaIcone, Trash2 } from 'lucide-react';
 import { Folha } from '@/folha';
@@ -63,6 +64,7 @@ function Forma({ base, envia, r, kids, onFeito, onApagado, onVoltar }: { base: s
   const muda = (ids: number[], poe: boolean) => { tocar('toque'); setV(x => ({ ...x, kids: poe ? [...new Set([...x.kids, ...ids])] : x.kids.filter(k => !ids.includes(k)) })); };
   const salva = async (e: React.FormEvent) => { e.preventDefault(); setErro(''); setIndo(true); try { await envia(`${base}/trajetos${v.id ? `/${v.id}` : ''}`, { method: v.id ? 'PUT' : 'POST', body: JSON.stringify(v) }); await onFeito(v); } catch (x) { setErro((x as Error).message); setIndo(false); } };
   const some = async () => { setIndo(true); try { await envia(`${base}/trajetos/${v.id}`, { method: 'DELETE' }); await onApagado(); } catch (x) { setErro((x as Error).message); setIndo(false); } };
+  if (!kids.length) return <div data-testid="trajeto-sem-alunos"><p className="tj-txt">O trajeto é montado com os alunos. Convide a primeira família: quando ela conectar a criança, você escolhe quem vai, os dias e o horário.</p><Link href={`${base.replace('/driver/', '/motorista/')}/convidar`} className="fol-b">Convidar famílias</Link></div>;
   return <form className="tj-forma" onSubmit={salva} data-testid="trajeto-forma">
     <div className="leitura" data-modo={v.sentido === 'volta' ? 'nfc' : 'qr'} role="group" aria-label="Sentido">{(['ida', 'volta'] as const).map(s => <button key={s} type="button" aria-pressed={v.sentido === s} onClick={() => setV({ ...v, sentido: s })} data-testid={`forma-${s}`}>{s === 'ida' ? <GraduationCap size={18} /> : <House size={18} />}{s === 'ida' ? 'Ida à escola' : 'Volta para casa'}</button>)}</div>
     <fieldset><legend>Dias</legend><div className="tj-dias">{DIAS.map((d, i) => <button key={d} type="button" aria-pressed={v.dias.includes(i)} aria-label={LONGO[i]} onClick={() => { tocar('toque'); setV({ ...v, dias: v.dias.includes(i) ? v.dias.filter(x => x !== i) : [...v.dias, i].sort() }); }} data-testid={`dia-${i}`}>{d}</button>)}</div></fieldset>

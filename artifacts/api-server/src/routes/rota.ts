@@ -16,8 +16,9 @@ import { siteOrigin } from "./parceiros";
 import { pontosDoQuadro } from "../lib/pontos";
 import { ensinaMudanca, ensinaPrevisao, type Previsao } from "../lib/previsao";
 import { soRua } from "../lib/rua";
+import { ObjectStorageService } from "../lib/objectStorage";
 import { trafego, type Trafego } from "../lib/trafego";
-import { comTrajeto, escolaDe, minutos, vaiAgora, type VanViva } from "../lib/trajetos";
+import { comTrajeto, horaDe, minutos, vaiAgora, type VanViva } from "../lib/trajetos";
 import { gateStatus } from "./portaria";
 
 /** App do transporte: rota com as paradas em ordem, auxiliares e crachá. O acesso (motorista ou auxiliar) é conferido em elo.ts. */
@@ -98,7 +99,7 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
   const todos = await withSchool(await db.select().from(childrenTable).where(eq(childrenTable.vanId, van.id)).orderBy(childrenTable.name));
   const ids = todos.map((kid) => kid.id);
   const [last, absent] = await Promise.all([lastBandEvents(ids), absencesOn(ids, van.trajetoDia ?? date)]);
-  const kids = todos.filter((kid) => vaiAgora(van, kid.id, aBordoAgora(last.get(kid.id)))), horas = van.trajeto?.horas;
+  const kids = todos.filter((kid) => vaiAgora(van, kid.id, aBordoAgora(last.get(kid.id))));
   const stops: Stop[] = [];
   const missing: { id: number; name: string; place: "casa" | "escola" }[] = [];
   const out: string[] = [];
@@ -117,7 +118,7 @@ async function buildPlan(van: Van, o: { ida: boolean; lat: number | null; lng: n
     const unit = kind === "home" ? [kid.homeUnit, kid.homeNote].filter(Boolean).join(" · ") || null : null;
     // Irmãos e vizinhos de porta viram uma parada só; a mesma escola também.
     const same = stops.find((s) => s.kind === kind && ((kind === "home" && kid.gateId !== null && s.gateId === kid.gateId) || meters([s.lat, s.lng], at) < (kind === "home" ? 30 : 90)));
-    const hora = kind === "school" ? horas?.[escolaDe(kid)] ?? null : null;
+    const hora = kind === "school" ? van.trajeto ? horaDe(van.trajeto, kid) : null : null;
     if (same) { if (hora && (!same.hora || hora < same.hora)) same.hora = hora; if (!same.kids.some((k) => k.id === kid.id)) same.kids.push({ id: kid.id, name, action, unit }); return; }
     stops.push({ key: `${kind[0]}${kid.id}`, kind, lat: at[0], lng: at[1], label: (kind === "home" ? kid.homeLabel : kid.schoolLabel) || (kind === "home" ? `Casa de ${name}` : "Escola"), kids: [{ id: kid.id, name, action, unit }], spot: kind === "home" ? kid.homeKind : null, gateId: kind === "home" ? kid.gateId : null, hora, gate: null });
   };
@@ -343,7 +344,7 @@ router.get("/children/:childId/rota", async (req, res): Promise<void> => {
   const lento = live && agora && line.length > 1 ? agora.trechos.map((t) => [Math.max(here, t.de * acc.at(-1)!), Math.min(end, t.ate * acc.at(-1)!)]).filter(([a, b]) => b - a > 20).map(([a, b]) => [pointAt(line, acc, a), ...line.filter((_, i) => acc[i] > a && acc[i] < b && !hidden(acc[i])), pointAt(line, acc, b)]) : [];
   // Antes de sair: a que horas ele deve passar, contando para trás do horário da escola pelas ruas de verdade.
   let previsto: { sai: string; passa: string; chega: string; dia: string } | null = null;
-  const naEscola = marks.find((x) => mine(x.s) && x.s.kind === "school"), hora = van.trajeto && naEscola ? van.trajeto.horas[escolaDe(placed)] ?? van.trajeto.hora : null;
+  const naEscola = marks.find((x) => mine(x.s) && x.s.kind === "school"), hora = van.trajeto && naEscola ? horaDe(van.trajeto, placed) : null;
   if (!live && !onboard && route && hora && naEscola) {
     const base = naEscola.t + naEscola.i * STOP_SECONDS, relogio = (s: number) => { const m = (((minutos(hora) + Math.round(s / 60)) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }, em = (i: number) => relogio(marks[i].t + i * STOP_SECONDS - base);
     previsto = { sai: relogio(-base), passa: em(own[0]), chega: em(last), dia: van.trajetoDia ?? brTime().date };
@@ -447,14 +448,15 @@ router.post("/driver/:code/foto-url", async (req, res): Promise<void> => {
   if (!allowed(`driverphoto:${van.id}`, 12, 60 * 60_000)) { res.status(429).json({ error: "Muitas fotos seguidas. Aguarde alguns minutos." }); return; }
   res.json(await issueUpload(req, van.id));
 });
-/** O selo vale para o nome e a foto que foram conferidos: trocou um deles, precisa conferir de novo. */
-const muda = (van: Van, set: Partial<typeof vansTable.$inferInsert>) => !!van.verifiedAt && ((set.driverName !== undefined && set.driverName !== van.driverName) || set.driverPhotoUrl !== undefined);
+/** O selo vale para o nome conferido: trocou, confere de novo. A foto nova espera a conferência sem tirar o selo nem parar o motorista. */
+const storage = new ObjectStorageService();
+const muda = (van: Van, set: Partial<typeof vansTable.$inferInsert>) => !!van.verifiedAt && set.driverName !== undefined && set.driverName !== van.driverName;
 
 router.put("/driver/:code/dados", async (req, res): Promise<void> => {
   const van = (await vanByCode(req.params.code))!;
   if (van.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
   const set: Partial<typeof vansTable.$inferInsert> = {};
-  if (req.body?.photo) { const path = await takeUpload(req.body.photo, van.id); if (!path) { res.status(400).json({ error: "A foto não chegou. Tire de novo." }); return; } set.driverPhotoUrl = path; }
+  if (req.body?.photo) { const path = await takeUpload(req.body.photo, van.id); if (!path) { res.status(400).json({ error: "A foto não chegou. Tire de novo." }); return; } if (van.verifiedAt) { set.fotoNova = path; set.fotoNovaEm = new Date(); if (van.fotoNova) await storage.deleteObjectEntity(van.fotoNova).catch(() => undefined); } else set.driverPhotoUrl = path; }
   // Veículo de empresa: nome e placa são da empresa, no painel.
   if (!van.orgId) {
     if (req.body?.driverName !== undefined) { const v = clean(req.body.driverName, 80); if (v.length < 3) { res.status(400).json({ error: "Informe o nome do motorista." }); return; } set.driverName = v; }
@@ -465,7 +467,7 @@ router.put("/driver/:code/dados", async (req, res): Promise<void> => {
   if (muda(van, set)) set.verifiedAt = null;
   Object.assign(set, await veiculoMudou(van, set));
   if (Object.keys(set).length) await db.update(vansTable).set(set).where(eq(vansTable.id, van.id));
-  res.json({ ok: true });
+  res.json({ ok: true, conferindo: !!set.fotoNova });
 });
 
 export default router;

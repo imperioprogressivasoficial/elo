@@ -56,7 +56,7 @@ export function ConvitePage() {
     <main className="cv-corpo">
       <div className="cv-quem"><span className="cv-rosto">{c.foto ? <img src={c.foto} alt={`Foto de ${c.motorista}`} /> : nome.slice(0, 1)}</span>
         <div className="min-w-0"><b>{c.motorista}</b><small>{[c.empresa, c.modelo || fala(c.tipo).nome].filter(Boolean).join(' · ')}</small></div>{c.placa && <span className="placa">{c.placa}</span>}</div>
-      <div className="cv-selos"><SeloConta ok={c.verificado} />{c.nota && <NotaMedia nota={c.nota} />}</div>
+      <div className="cv-selos"><SeloConta ok={c.verificado} analise={c.analise} />{c.nota && <NotaMedia nota={c.nota} />}</div>
 
       {feito ? <section data-testid="convite-pronto"><h1 className="brand-font">Pronto, tudo conectado</h1><p>{junta(feito.map(kidName))} {feito.length > 1 ? 'aparecem' : 'aparece'} agora na lista de {nome}. Quando o trajeto começar, você recebe o aviso.</p>
         {semPulseira ? <><Preco c={c} /><a className="cv-bt principal" href={`/vendas/carrinho${c.ref ? `?ref=${c.ref}` : ''}`} data-testid="convite-pedir">Pedir a pulseira</a><button className="cv-bt" onClick={() => go('/trajeto')} data-testid="convite-mapa">Abrir o mapa</button></> : <button className="cv-bt principal" onClick={() => go('/trajeto')} data-testid="convite-mapa">Abrir o mapa</button>}</section>

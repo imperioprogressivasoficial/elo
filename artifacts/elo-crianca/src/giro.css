@@ -13,7 +13,7 @@
 /* App do motorista: acima dos botões de camadas e de centralizar. */
 .gm.dv-giro { position: absolute; right: 13.5px; bottom: calc(100% + 116px); transition: opacity .2s; } .dv-folha[data-pos=alto] .gm.dv-giro { opacity: 0; pointer-events: none; }
 @media (min-width: 1024px) and (min-height: 500px) { .gm.dv-giro { right: calc(100% + 17px); bottom: 124px; } .dv-folha[data-pos=alto] .gm.dv-giro { opacity: 1; pointer-events: auto; } }
-.rt .gm { position: absolute; z-index: 2; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 262px); } @media (max-height: 640px) { .rt .gm { bottom: calc(env(safe-area-inset-bottom) + 236px); } }
+.rt .gm { position: absolute; z-index: 2; left: 12px; bottom: calc(env(safe-area-inset-bottom) + var(--rt-h, 240px) + 22px); }
 /* Mapa dos pais */
 .mapa-lado { position: absolute; right: 16px; z-index: 20; display: grid; gap: 10px; }
 @media (min-width: 1024px) and (min-height: 500px) { .mapa-lado { right: 24px; bottom: 32px !important; } .map-stage .mapa-lado .recenter { right: auto; bottom: auto !important; } }

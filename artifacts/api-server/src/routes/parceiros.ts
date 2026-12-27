@@ -72,12 +72,24 @@ async function parceiroDoCodigo(code: string): Promise<Partner | null> {
   return (van && (await db.select().from(partnersTable).where(and(eq(partnersTable.vanId, van.id), eq(partnersTable.active, true))))[0]) || null;
 }
 
+/** Comprou sem código, mas a família já está ligada ao transporte ou à escola no app: conta para quem trouxe. O motorista vem antes. */
+async function quemTrouxe(email: string): Promise<number | null> {
+  const [u] = await db.select({ id: usersTable.id, dono: usersTable.familyOwnerId }).from(usersTable).where(sql`lower(${usersTable.email}) = ${email.toLowerCase()}`);
+  if (!u) return null;
+  const kids = await db.select({ vanId: childrenTable.vanId, schoolId: childrenTable.schoolId }).from(childrenTable).where(eq(childrenTable.familyId, u.dono ?? u.id)).orderBy(asc(childrenTable.id));
+  const vans = kids.flatMap((k) => k.vanId ?? []), escolas = kids.flatMap((k) => k.schoolId ?? []);
+  const donos = vans.length ? await db.select({ id: partnersTable.id, vanId: partnersTable.vanId }).from(partnersTable).where(and(inArray(partnersTable.vanId, vans), eq(partnersTable.active, true))) : [];
+  // Dois filhos em vans diferentes: conta para o transporte do primeiro filho cadastrado.
+  const m = donos.sort((a, b) => vans.indexOf(a.vanId!) - vans.indexOf(b.vanId!))[0];
+  if (m) return m.id;
+  const [org] = escolas.length ? await db.select({ code: orgsTable.code }).from(orgsTable).where(inArray(orgsTable.id, escolas)).limit(1) : [];
+  return org ? (await schoolPartner(org.code))?.id ?? null : null;
+}
+
 /** Parceiro do código digitado no carrinho. O pai não indica a si mesmo. */
 export async function referralPartnerId(raw: unknown, customerEmail: string) {
-  const code = parseCode(raw);
-  if (!code) return null;
-  const p = await parceiroDoCodigo(code);
-  if (!p) return null;
+  const code = parseCode(raw), p = code ? await parceiroDoCodigo(code) : null;
+  if (!p) return quemTrouxe(customerEmail);
   if (p.kind === "pai" && p.userId) {
     const [u] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, p.userId));
     if (u?.email.toLowerCase() === customerEmail.toLowerCase()) return null;
@@ -95,7 +107,7 @@ function publicName(p: Partner) {
 const pagaDesde = (p: Partner) => { const em = p.ligadoEm ?? (p.vanId ? p.createdAt : null); return p.monthlyFeeCents && em ? addMonths(monthOf(em), 1) : null; };
 
 type EntryStatus = "liberado" | "andamento" | "por-embarcar" | "aguardando" | "sem-bipe";
-type Entry = { month: string; cents: number; status: EntryStatus };
+type Entry = { month: string; cents: number; status: EntryStatus; /** Dia em que o valor deixa de esperar. */ livre?: string };
 
 /** Antes de apagar o perfil: guarda em que dias a pulseira embarcou e em qual veículo, para o ganho do motorista não sumir junto. */
 export async function guardaEmbarques(childIds: number[]) {
@@ -158,7 +170,8 @@ export async function statement(p: Partner, now = new Date()) {
         : !embarcou ? (now < fim ? "aguardando" : "sem-bipe")
         : now.getTime() - paidAt.getTime() < HOLD_DAYS * 86_400_000 ? "aguardando"
         : "liberado";
-      entries.push({ month, cents, status });
+      const espera = new Date(Math.max(paidAt.getTime() + HOLD_DAYS * 86_400_000, embarcou ? 0 : fim.getTime()));
+      entries.push({ month, cents, status, ...(status !== "liberado" && status !== "sem-bipe" && { livre: brTime(espera).date }) });
     }
     const name = kid ? (kid.preferredName || kid.name).split(" ")[0] : item.childName.split(" ")[0];
     const thisMonth = entries.find((e) => e.month === current);
@@ -194,7 +207,7 @@ export async function statement(p: Partner, now = new Date()) {
   const payouts = await db.select().from(partnerPayoutsTable).where(eq(partnerPayoutsTable.partnerId, p.id));
   const paidBy = new Map(payouts.map((x) => [x.month, x]));
   const first = [monthOf(p.createdAt), ...people.map((x) => x.since), ...drivers.map((x) => x.since)].sort()[0];
-  const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; settledCents: number | null; pendingCents: number; pago: ReturnType<typeof recibo> | null }[] = [];
+  const months: { month: string; earnedCents: number; runningCents: number; waitingCents: number; lostCents: number; feeCents: number; netCents: number; closed: boolean; /** Dia em que o mês fecha e o valor pode ir para o Pix. */ fechaEm: string | null; settledCents: number | null; pendingCents: number; pago: ReturnType<typeof recibo> | null }[] = [];
   const paga = pagaDesde(p);
   for (let m = current; m >= first; m = addMonths(m, -1)) {
     const all = [...people, ...drivers].flatMap((x) => x.entries.filter((e) => e.month === m));
@@ -204,7 +217,7 @@ export async function statement(p: Partner, now = new Date()) {
     // Com valor ainda nos 30 dias de espera, o mês não fecha: acertar antes perderia essa parte.
     const closed = m < current && !people.some((x) => x.entries.some((e) => e.month === m && e.status === "aguardando"));
     const netCents = earnedCents - feeCents, settledCents = paidBy.get(m)?.cents ?? null;
-    months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents, closed, settledCents, pendingCents: closed ? netCents - (settledCents ?? 0) : 0, pago: paidBy.has(m) ? recibo(paidBy.get(m)!) : null });
+    months.push({ month: m, earnedCents, runningCents: sum("andamento"), waitingCents: sum("aguardando"), lostCents: sum("sem-bipe"), feeCents, netCents, closed, fechaEm: closed ? null : [`${addMonths(m, 1)}-01`, ...all.flatMap((e) => e.livre ?? [])].sort().at(-1)!, settledCents, pendingCents: closed ? netCents - (settledCents ?? 0) : 0, pago: paidBy.has(m) ? recibo(paidBy.get(m)!) : null });
   }
   // O que falta acertar nos meses fechados, já com os ajustes (devolução, pagamento que entrou depois). Positivo: o ELO paga
   // (ou vira crédito do pai). Negativo: a mensalidade passou dos ganhos.
@@ -299,6 +312,22 @@ router.get("/driver/:code/parceiro", async (req, res): Promise<void> => {
   const [p] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id));
   if (!p) { const sharePct = (await commissionRules()).motorista; res.json({ partner: null, driverName: van.driverName, feeCents: DRIVER_FEE_CENTS, sharePct, perChildCents: Math.round(MONTHLY_CENTS * sharePct / 100) }); return; }
   res.json({ ...(await statement(p)), ...links(req, p) });
+});
+
+/** Escola que trouxe o motorista, para quem já tinha conta quando recebeu o código dela. Vale a primeira. */
+router.get("/driver/:code/escola", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code), [p] = van ? await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id)) : [];
+  const [e] = p?.referredById ? await db.select().from(partnersTable).where(eq(partnersTable.id, p.referredById)) : [];
+  res.json({ ganhos: !!p, escola: e ? publicName(e) : null });
+});
+router.put("/driver/:code/escola", async (req, res): Promise<void> => {
+  const van = await vanByCode(req.params.code); if (!van || van.isDemo || van.orgId) { res.status(409).json({ error: "Neste veículo quem liga a escola é a empresa." }); return; }
+  const e = await schoolPartner(req.body?.code); if (!e) { res.status(404).json({ error: "Escola não encontrada. Confira as 6 letras do código." }); return; }
+  const [p] = await db.select().from(partnersTable).where(eq(partnersTable.vanId, van.id));
+  if (!p) { res.json({ ganhos: false, escola: publicName(e) }); return; }
+  if (p.referredById && p.referredById !== e.id) { res.status(409).json({ error: "Você já está ligado a outra escola." }); return; }
+  await db.update(partnersTable).set({ referredById: e.id }).where(eq(partnersTable.id, p.id));
+  res.json({ ganhos: true, escola: publicName(e) });
 });
 
 router.post("/driver/:code/parceiro", async (req, res): Promise<void> => {

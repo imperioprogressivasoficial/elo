@@ -58,15 +58,20 @@ export function BuscaEndereco({ titulo, dica, aqui = false, base, perto, onPick,
     const t = setTimeout(() => { api<Achado[]>(`${base ? `${base}/endereco` : '/geocode'}?q=${encodeURIComponent(texto)}${bias}`, { signal: ctrl.signal }).then(r => { setLista(r); setErro(''); setBusca(false); }).catch(e => { if (ctrl.signal.aborted) return; setErro((e as Error).message); setBusca(false); }); }, 180);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [q, bias, base]);
-  const escolher = (a: Achado) => { tocar('toque'); input.current?.blur(); setNumero(''); setErro(''); setEscolha(a); };
+  const escolher = (a: Achado) => { tocar('toque'); input.current?.blur(); setErro(''); setEscolha(a);
+    // O número que a pessoa digitou na busca não se perde quando o mapa só conhece a rua.
+    setNumero(!/\d/.test(a.label) ? q.replace(/\b\d{5}-?\d{3}\b/g, '').match(/[\s,](\d{1,6}[A-Za-z]?)\b/)?.[1] ?? '' : ''); };
   const localizar = () => {
     if (!navigator.geolocation) { setErro('Este aparelho não tem localização.'); return; }
     setGps(true); setErro('');
     navigator.geolocation.getCurrentPosition(async p => { try { escolher(await api<Achado>(`${base ? `${base}/endereco` : '/geocode/ponto'}?lat=${p.coords.latitude}&lng=${p.coords.longitude}`)); } catch (e) { setErro((e as Error).message); } finally { setGps(false); } }, () => { setGps(false); setErro('Permita o acesso à localização ou digite o endereço.'); }, { enableHighAccuracy: true, timeout: 15_000 });
   };
   const semNumero = !!escolha && aqui && !/\d/.test(escolha.label);
+  const [semNum, setSemNum] = useState(false);
   const salvar = async () => {
-    if (!escolha) return; setSalvando(true); setErro('');
+    if (!escolha) return;
+    if (semNumero && !numero.trim() && !semNum) { setErro('Coloque o número para o motorista achar o portão. Se não tiver número, toque em Confirmar de novo.'); setSemNum(true); return; }
+    setSalvando(true); setErro('');
     const rua = semNumero && numero.trim() ? `${escolha.label}, ${numero.trim()}` : escolha.label;
     const p = { lat: escolha.lat, lng: escolha.lng, label: [rua, escolha.sub].filter(Boolean).join(', ').slice(0, 120) };
     try { await onPick(p); guardar(p); tocar('sucesso'); } catch (e) { setErro((e as Error).message); setSalvando(false); }

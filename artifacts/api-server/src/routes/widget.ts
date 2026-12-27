@@ -6,7 +6,7 @@ import { allowed } from "./achados";
 import { cartaoVivo, fotoAssinada, type Cartao } from "../lib/cartao";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { dayBoard, dayStatus, orgScope } from "../lib/painel";
-import { comTrajeto, escolaDe, listaTrajetos, minutos, type Trajeto } from "../lib/trajetos";
+import { comTrajeto, horaDe, listaTrajetos, minutos, type Trajeto } from "../lib/trajetos";
 import { falaVeiculo } from "../lib/veiculo";
 
 /**
@@ -51,7 +51,7 @@ async function dosPais(userId: number): Promise<Partial<Widget>> {
       : naoVai ? { grande: "Hoje não vai", texto: "O motorista foi avisado", tom: "falta" }
       : ev ? { grande: lugar === "escola" ? "Na escola" : lugar === "casa" ? "Em casa" : "Desembarcou", texto: lugar ? `Desembarcou às ${ev.time}` : `Às ${ev.time}`, tom: "ok" }
       : { grande: k.vanId ? "Sem leitura hoje" : "Sem transporte", texto: k.vanId ? "Esperando a pulseira" : "Conecte o transporte no app", tom: "nada" };
-    const p = proximo(lista.filter((t) => t.vanId === k.vanId && t.kids.includes(k.id)), (t) => t.horas[escolaDe(k)] ?? t.hora, (t) => isAbsent(falta, t.sentido === "ida" ? "manha" : "tarde"));
+    const p = proximo(lista.filter((t) => t.vanId === k.vanId && t.kids.includes(k.id)), (t) => horaDe(t, k), (t) => isAbsent(falta, t.sentido === "ida" ? "manha" : "tarde"));
     const depois = p && estado.tom !== "van" ? `${p.t.sentido === "ida" ? "Entra na escola" : "Sai da escola"} às ${p.h}${p.quando}` : "";
     return { id: k.id, nome, foto: fotoAssinada(k.photoUrl?.startsWith("/objects/") ? `/api/storage${k.photoUrl}` : k.photoUrl), viagem, depois, linha: estado.tom === "van" || lugar ? `${estado.grande} desde as ${ev!.time}` : estado.tom === "ok" ? `${estado.grande} às ${ev!.time}` : estado.grande, ...estado };
   });

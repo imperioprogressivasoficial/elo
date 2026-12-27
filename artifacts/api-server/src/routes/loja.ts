@@ -3,6 +3,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { childrenTable, db, ordersTable, partnersTable, settingsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { avisaPedido } from "../lib/avisa-pedido";
 import { addNotification, newBandCode, ownedChild, ownerId } from "./elo";
 import { ensureCardCode } from "./cartao-docs";
 import { referralPartnerId } from "./parceiros";
@@ -225,10 +226,12 @@ async function kiwifyPaid(e: KiwifyEvent) {
     if (!found) return { order: null, bad: true, text: `Pagamento ${orderId} sem pedido em aberto. Confira na Kiwify.` };
     const ships = found.items.some((i) => !i.renew), at = now.toISOString();
     const cpf = clean(e.Customer?.CPF, 20).replace(/\D/g, "");
-    const [order] = await tx.update(ordersTable).set({ ...paid, ...(ships && cpf.length === 11 ? { checkoutData: { ...paid.checkoutData, cpf } } : {}), items: await comPercentual(found.items, found.partnerId), status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
+    // A família pode ter ligado o transporte entre o pedido e o pagamento: ainda conta para quem trouxe.
+    const trouxe = found.partnerId ?? (await referralPartnerId("", found.email));
+    const [order] = await tx.update(ordersTable).set({ ...paid, partnerId: trouxe, ...(ships && cpf.length === 11 ? { checkoutData: { ...paid.checkoutData, cpf } } : {}), items: await comPercentual(found.items, trouxe), status: ships ? "paid" : "delivered", history: [...found.history, { status: "paid", at }, ...(ships ? [] : [{ status: "delivered", at, note: "renovação" }])] }).where(eq(ordersTable.id, found.id)).returning();
     return { order: order!, text: `Pedido ${order!.code} pago.` };
   });
-  if (result.order) await afterPaid(result.order);
+  if (result.order) { await afterPaid(result.order); await avisaPedido(result.order, "paid"); }
   return { ok: !("bad" in result), text: result.text };
 }
 
@@ -292,6 +295,7 @@ router.patch("/loja/admin/pedidos/:code", async (req, res): Promise<void> => {
   const [updated] = await db.update(ordersTable).set({ status, trackingCode, history, updatedAt: new Date(), ...(pagou ? { paidAt: new Date(), items: await comPercentual(order.items, order.partnerId) } : {}) })
     .where(eq(ordersTable.id, order.id)).returning();
   if (order.status === "pending" && status !== "pending" && status !== "canceled") await afterPaid(updated);
+  if (status !== order.status) await avisaPedido(updated!, status);
   res.json(updated);
 });
 

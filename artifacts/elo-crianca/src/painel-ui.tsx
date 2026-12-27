@@ -2,14 +2,14 @@ import { vivoPainel, type Posicao } from '@/vivo';
 import { TabBar } from '@/components/tab-bar';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { LayoutGrid, LogOut } from 'lucide-react';
+import { LayoutGrid, LogOut, X } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { ThemeSwitch } from '@/tema';
 import './painel.css';
 
 /** grupo junta as abas no menu. n é quanto espera por alguém ali. */
 export type Tab = { id: string; label: string; icon: React.ElementType; grupo?: string; n?: number };
-export const STATUS: Record<string, string> = { van: 'Na van', escola: 'Na escola', casa: 'Em casa', falta: 'Não vai', aguardando: 'Aguardando' };
+export const STATUS: Record<string, string> = { van: 'Na van', escola: 'Na escola', casa: 'Em casa', falta: 'Não vai', aguardando: 'Aguardando', saiu: 'Saiu da escola' };
 export const money = (cents: number): string => cents < 0 ? `-${money(-cents)}` : `R$\u00a0${(cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const monthLabel = (m: string) => { const [y, n] = m.split('-').map(Number); return `${MES[n - 1]}/${String(y).slice(2)}`; };
@@ -57,9 +57,16 @@ export function PanelFrame({ base, tabs, tab, title, name, detail, marca = 'Pain
 }
 
 export function Head({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) { return <div className="pn-head"><div><h1>{title}</h1>{text && <p>{text}</p>}</div>{children}</div>; }
-export function Drawer({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+export function Drawer({ label, onClose, x, children }: { label: string; onClose: () => void; /** Botão de fechar no canto, para a folha que não traz o seu. */ x?: boolean; children: React.ReactNode }) {
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, [onClose]);
-  return <><div className="pn-veil" onClick={onClose} /><div className="pn-drawer" role="dialog" aria-modal="true" aria-label={label} data-testid="drawer">{children}</div></>;
+  // O voltar do celular fecha a folha em vez de sair da tela.
+  const sai = useRef(onClose); sai.current = onClose;
+  useEffect(() => {
+    let voltou = false; window.history.pushState({ ...window.history.state, folha: true }, '');
+    const pop = () => { voltou = true; sai.current(); }; window.addEventListener('popstate', pop);
+    return () => { window.removeEventListener('popstate', pop); if (!voltou && (window.history.state as { folha?: boolean } | null)?.folha) window.history.back(); };
+  }, []);
+  return <><div className="pn-veil" onClick={onClose} /><div className="pn-drawer" role="dialog" aria-modal="true" aria-label={label} data-testid="drawer">{x && <button type="button" className="pn-x" onClick={onClose} aria-label="Fechar" data-testid="drawer-x"><X size={20} /></button>}{children}</div></>;
 }
 export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) { return <div className="px-6 py-12 text-center"><p className="text-[18px] font-bold">{title}</p><p className="mx-auto mt-1.5 max-w-[44ch] text-[14.5px] text-muted-foreground">{text}</p>{children && <div className="mt-5">{children}</div>}</div>; }
 export function CopyButton({ text, label = 'Copiar', className = 'pn-btn alt' }: { text: string; label?: string; className?: string }) {
