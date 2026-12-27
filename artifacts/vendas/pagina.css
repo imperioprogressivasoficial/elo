@@ -70,7 +70,7 @@ nav .en{display:inline-flex;align-items:center;min-height:44px;font-weight:600;t
 .p-pais .topo .sub{color:#0d4346}.p-escola .topo,.p-escola .topo .sub{color:#fff}.p-escola .topo .bt{background:#fff;color:var(--cor-f)}
 .topo .w{display:grid;gap:16px}.topo .tx .sub{margin-top:.8rem}
 .ap{display:grid;gap:16px;justify-self:center;width:min(100%,430px,calc((100svh - var(--sob,388px)) * var(--ha)));min-width:min(100%,250px)}
-.p-pais{--ha:.924}.p-motorista{--ha:1.135}.p-escola{--ha:.78;--sob:412px}
+.p-pais{--ha:1.373}.p-motorista{--ha:1.135}.p-escola{--ha:.78;--sob:412px}
 .topo .bt{justify-self:stretch}
 .gui{position:relative;width:100%}
 #guia{-webkit-appearance:none;appearance:none;display:block;width:100%;height:58px;border-radius:999px;background:rgba(255,255,255,.62);cursor:grab;touch-action:pan-y}
