@@ -34,11 +34,10 @@ nav .w{display:flex;align-items:center;justify-content:space-between;height:64px
 .p-motorista .tr{--tr-i:#03282b}.p-escola .tr{--tr-c:#c81b4e;--tr-i:#fff}
 
 /* porta: a página abre com o gesto */
-#porta{position:fixed;inset:0;z-index:100;display:none;perspective:1800px}
+#porta{position:fixed;inset:0;z-index:100;display:none;touch-action:none;overscroll-behavior:none}
 .fechada #porta{display:block}.fechada{overflow:hidden}
-#porta .fl{position:absolute;inset:0;display:grid;align-content:center;gap:clamp(56px,9vh,84px);justify-items:center;padding:0 24px;background:var(--porta);color:var(--porta-t);transform-origin:100% 50%;transform:translateX(calc(var(--p,0) * 16vw)) rotateY(calc(var(--p,0) * -9deg));box-shadow:-40px 0 90px -30px rgba(0,0,0,.45)}
-#porta.solta .fl{transition:transform .4s var(--ease)}
-#porta.abre .fl{transform:translateX(104%) rotateY(-38deg);transition:transform .95s cubic-bezier(.65,0,.2,1)}
+#porta .fl{position:absolute;inset:0;display:grid;align-content:center;gap:clamp(56px,9vh,84px);justify-items:center;padding:0 24px;background:var(--porta);color:var(--porta-t);transition:opacity .45s}
+#porta.abre .fl{opacity:0}#porta .tr{touch-action:none}
 #porta .logo{--e:1.7;transform:scale(var(--e));animation:chega .7s var(--ease) both}
 @media(min-width:761px){#porta .logo{--e:3.2}}
 #porta .tr{--g:76px;width:min(440px,100%);font-size:1.12rem;animation:sobe .7s .15s var(--ease) both;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -52,13 +51,13 @@ nav .w{display:flex;align-items:center;justify-content:space-between;height:64px
 
 #porta .sym{color:inherit}
 
-.ft{overflow:hidden;background:var(--suave)}.ft img{width:100%;height:100%;object-fit:cover}
-.topo{background:var(--topo)}.topo .ft{height:min(44svh,400px)}
-.topo .tx{padding:30px 24px 40px}.topo p{margin-top:14px;max-width:44ch}.topo .bt{margin-top:26px;width:100%}
+.ap{display:flex;justify-content:center;overflow:hidden}.ap img{flex:none;width:auto;max-width:none}
+.topo{background:var(--topo)}.topo .ap{height:min(112vw,520px)}.topo .ap img{height:min(172vw,800px)}
+.topo .tx{padding:36px 24px 0}.topo p{margin-top:14px;max-width:44ch}.topo .bt{margin-top:26px;width:100%}
 .p-pais{--topo:#8fe6e1}.p-motorista{--topo:#0e2a2a}.p-escola{--topo:#d4265d}
 .p-escola .topo{color:#fff}.p-escola .topo .bt{background:#fff;color:#a81340}
 
-.como{display:grid}.como .ft{height:min(100vw,440px)}
+.como{display:grid}.como .ap{height:min(112vw,520px);background:var(--faixa)}.como .ap img{height:min(172vw,800px)}.p-motorista .como .ap{align-items:flex-end}
 .lista{padding:64px 24px 56px}.lista ol{margin-top:22px}.lista li{padding:22px 0;border-top:1px solid var(--linha)}.lista li p{margin-top:5px;color:var(--mut);max-width:46ch}
 section{padding:64px 0}.como{padding:0}
 .cor{background:var(--faixa);color:var(--faixa-t)}
@@ -80,9 +79,9 @@ footer{padding:32px 0 104px;border-top:1px solid var(--linha);font-size:.95rem}f
 @media(min-width:900px){
   body{font-size:18px}section{padding:104px 0}.como{padding:0}nav .w{height:72px}nav ul{display:flex}
   h1{font-size:clamp(2.2rem,3.25vw,3rem);line-height:1.1}
-  .topo{display:grid;grid-template-columns:1fr 1fr;height:clamp(540px,calc(100svh - 73px),760px)}.topo .ft{order:2;height:auto;min-height:0}.topo .tx,.lista{padding:40px 64px 40px max(24px,calc(50vw - 600px));align-self:center}.topo p{margin-top:20px;font-size:1.13rem}
+  .topo{display:grid;grid-template-columns:1fr 1fr;height:clamp(540px,calc(100svh - 73px),760px)}.topo .ap,.como .ap{height:auto;min-height:0;align-items:center}.topo .ap img,.como .ap img{height:min(104%,790px)}.topo .tx,.lista{padding:40px 64px 40px max(24px,calc(50vw - 600px));align-self:center}.topo p{margin-top:20px;font-size:1.13rem}
   .topo .bt,.cor .bt{width:auto}.topo .bt{margin-top:34px}
-  .como{grid-template-columns:1fr 1fr;height:680px}.como .ft{order:-1;height:680px}.lista{padding:40px max(24px,calc(50vw - 600px)) 40px 72px}
+  .como{grid-template-columns:1fr 1fr;height:760px}.como .ap{order:-1}.lista{padding:40px max(24px,calc(50vw - 600px)) 40px 72px}
   dl div{display:grid;grid-template-columns:300px 1fr;padding:28px 0;align-items:baseline}dd{margin:0}dl{margin:30px 0 40px}
   .lado{grid-template-columns:1fr 1.5fr;gap:72px}.fixo{display:none}footer{padding-bottom:36px}footer .w{grid-template-columns:auto 1fr auto;align-items:center;gap:40px}
 }

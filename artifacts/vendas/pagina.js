@@ -31,12 +31,13 @@
   /* ---- porta ---- */
   function porta(depois) {
     var p = $('#porta'), foi = false; if (!raiz.classList.contains('fechada')) { if (p) p.remove(); depois(); return; }
-    function abre() { if (foi) return; foi = true; clearTimeout(rel); p.classList.remove('solta'); p.classList.add('abre'); raiz.classList.remove('fechada'); p.style.display = 'block'; setTimeout(depois, 420); setTimeout(function () { p.remove(); }, 1050); ['wheel', 'touchmove', 'keydown'].forEach(function (n) { removeEventListener(n, tecla); }); }
-    var tr = trilho($('.tr', p), { toca: function () { clearTimeout(rel); p.classList.remove('solta'); rel = setTimeout(abre, 9000); }, move: function (k) { p.style.setProperty('--p', k); }, solta: function () { p.classList.add('solta'); }, fim: function () { setTimeout(abre, 170); } });
+    function abre() { if (foi) return; foi = true; clearTimeout(rel); p.classList.add('abre'); raiz.classList.remove('fechada'); p.style.display = 'block'; setTimeout(depois, 420); setTimeout(function () { p.remove(); }, 480); ['wheel', 'touchmove', 'keydown'].forEach(function (n) { removeEventListener(n, tecla); }); }
+    var tr = trilho($('.tr', p), { toca: function () { clearTimeout(rel); rel = setTimeout(abre, 9000); }, fim: function () { setTimeout(abre, 170); } });
     function tecla(e) { if (e.type === 'touchmove' && e.target.closest && e.target.closest('.tr')) return; if (e.type === 'keydown' && /^(Tab|Shift|Control|Alt|Meta)$/.test(e.key)) return; if (e.type === 'keydown' && /^(Enter| )$/.test(e.key) && e.target.closest('.tr')) return; abre(); }
     p.addEventListener('click', function (e) { if (!e.target.closest('.tr')) abre(); });
     addEventListener('wheel', tecla, { passive: true }); addEventListener('touchmove', tecla, { passive: true }); addEventListener('keydown', tecla);
-    var rel = setTimeout(function () { p.classList.add('solta'); tr.so(1050); }, 3000);
+    ['touchstart', 'touchmove'].forEach(function (n) { $('.tr', p).addEventListener(n, function (e) { if (e.cancelable && (n === 'touchmove' || e.touches[0].clientX < 48)) e.preventDefault(); }, { passive: false }); }); /* só a barrinha anda: o navegador não arrasta a tela junto */
+    var rel = setTimeout(function () { tr.so(1050); }, 3000);
   }
 
   /* ---- botão fixo, contato e formulário ---- */
