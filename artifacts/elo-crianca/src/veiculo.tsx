@@ -20,10 +20,8 @@ export function EscolheVeiculo({ valor, cor, onMuda, disabled }: { valor: Veicul
     <input type="radio" name="tipo-veiculo" value={t} checked={valor === t} onChange={() => { tocar('toque'); onMuda(t); }} data-testid={`tipo-${t}`} /><img src={`/avisos/${pintado(t, cor)}.webp`} alt="" /><b>{FRASES[t].nome}</b></label>)}</div></fieldset>;
 }
 /** Quem leva a criança: foto do motorista, o veículo e a placa, para conferir na calçada. */
-export function QuemLeva({ foto, nome, tipo, cor, modelo, placa, onAbre, children }: { foto?: string | null; nome: string; tipo?: Veiculo | null; cor?: string | null; modelo?: string | null; placa?: string | null; onAbre?: () => void; children?: React.ReactNode }) {
+export function QuemLeva({ nome, tipo, modelo, placa, onAbre, children }: { nome: string; tipo?: Veiculo | null; modelo?: string | null; placa?: string | null; onAbre?: () => void; children?: React.ReactNode }) {
   return <button type="button" className="qleva" onClick={onAbre} aria-label={`Ver quem leva: ${nome}`} data-testid="card-driver">
-    {foto ? <img src={foto} alt="" className="qleva-f" /> : <span className="qleva-f">{nome.slice(0, 1).toUpperCase()}</span>}
-    <div className="qleva-t"><b>{nome}</b><small>{modelo || fala(tipo).nome}</small>{children}</div>
-    <div className="qleva-v"><img src={`/avisos/${pintado(tipo, cor)}.webp`} alt={fala(tipo).nome} />{placa && <span className="placa" data-testid="placa">{placa}</span>}</div>
+    <b>{nome}</b><small>{modelo || fala(tipo).nome}{placa && <>, placa <span data-testid="placa">{placa}</span></>}</small>{children}
   </button>;
 }

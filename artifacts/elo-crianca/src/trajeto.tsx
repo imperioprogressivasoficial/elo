@@ -38,7 +38,7 @@ const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const MAP_STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark';
 /** O app segue a aparência do celular (claro ou escuro). */
 export const isDark = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-const ink = () => (isDark() ? { casing: '#0d0e10', plan: '#f2f4f5', bg: '#16181b', water: '#0f2a33' } : { casing: '#ffffff', plan: '#0b1f1e', bg: '#eef1f3', water: '#cfe2ea' });
+const ink = () => (isDark() ? { casing: '#0d0e10', plan: '#5fe0d8', trail: '#3f6663', bg: '#16181b', water: '#0f2a33' } : { casing: '#ffffff', plan: '#04a8a1', trail: '#9dbab8', bg: '#eef1f3', water: '#cfe2ea' });
 const SALVADOR: [number, number] = [-38.5014, -12.9714];
 
 /** Chave do celular do motorista (veio no link ou no QR Code do painel). Fica só neste aparelho. */
@@ -269,7 +269,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
     try { if (map.getLayer(id)) map.setPaintProperty(id, prop, value); } catch { /* estilo pode mudar */ }
   }
   const empty = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as const;
-  // Caminho que falta (escuro) e caminho já percorrido (verde-água), ambos pelas ruas.
+  // Caminho que falta (cor do ELO) e caminho já percorrido (apagado), ambos pelas ruas.
   map.addSource('plan', { type: 'geojson', data: empty as never });
   map.addLayer({ id: 'plan-casing', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
   map.addLayer({ id: 'plan-line', type: 'line', source: 'plan', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.plan, 'line-width': 5 } });
@@ -277,7 +277,7 @@ async function vectorMap(el: HTMLElement, o: Opts): Promise<MapApi> {
   map.addLayer({ id: 'lento', type: 'line', source: 'lento', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff3f7a', 'line-width': 5.5 } });
   map.addSource('trail', { type: 'geojson', data: empty as never });
   map.addLayer({ id: 'trail-casing', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': 10 } });
-  map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#16a394', 'line-width': 5 } });
+  map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.trail, 'line-width': 5 } });
   const semRelevo = ligaRelevo(map, { antes: 'plan-casing', escuro: isDark(), graus: 46 });
   let graus = NaN; const viraJa = () => viraVan(node, graus - map.getBearing());
   if (o.interactive) { ligaGiro(map, 'pai', { fundo: o.inset }); }
@@ -558,7 +558,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
   const recenter = () => { controls.current?.recenter(); setAway(false); };
 
   const { l: libera } = useLiberacao(!!childId), preso = !!libera?.criancas.find(c => c.id === childId)?.falta;
-  const quem = van && <QuemLeva foto={van.driverPhotoUrl && photoSrc(van.driverPhotoUrl)} nome={van.driverName} tipo={van.tipo} cor={van.cor} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} analise={van.analise} /></span></QuemLeva>;
+  const quem = van && <QuemLeva nome={van.driverName} tipo={van.tipo} modelo={van.model} placa={van.plate} onAbre={van.cracha ? () => setQuemE(van.cracha!) : undefined}><span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{van.nota && <NotaMedia nota={van.nota} />}<SeloConta ok={van.verified} analise={van.analise} /></span></QuemLeva>;
   // A última viagem de hoje já terminou: a família pode dar a nota.
   const desceu = events.findIndex(e => e.title.startsWith('Desembarcou')), subiu = desceu === 0 ? events.find((e, i) => i > 0 && e.title.startsWith('Embarcou')) : undefined;
   return <div className="map-bg map-stage fixed inset-0 overflow-hidden">

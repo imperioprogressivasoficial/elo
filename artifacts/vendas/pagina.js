@@ -1,4 +1,4 @@
-/* Páginas de venda: a porta que abre com o gesto e a tela do app que a pessoa conduz arrastando. */
+/* Páginas de venda: a porta que abre com o gesto, o botão fixo e o formulário. */
 (function () {
   'use strict';
   var $ = function (s, e) { return (e || document).querySelector(s); }, $$ = function (s, e) { return [].slice.call((e || document).querySelectorAll(s)); };
@@ -28,18 +28,6 @@
     return api;
   }
 
-  /* ---- topo: arrastar troca a tela do app. Sozinha, a página mostra uma vez e volta ao começo ---- */
-  function viagem() {
-    var g = $('#guia'), telas = $$('#cel img'), n = telas.length, atual = 0, para = 0;
-    function tela(i) { if (i !== atual) { atual = i; telas.forEach(function (m, k) { m.classList.toggle('on', k === i); }); } g.setAttribute('aria-valuetext', telas[i].alt); }
-    function poe(v) { g.value = v; tela(Math.round(v / 100)); g.parentNode.classList.toggle('mexeu', v > 4); }
-    function vai(ate, ms, fim) { var de = +g.value, t0 = 0; function f(t) { if (!t0) t0 = t; var k = Math.min(1, (t - t0) / ms), s = k * k * (3 - 2 * k); poe(de + (ate - de) * s); para = k < 1 ? requestAnimationFrame(f) : 0; if (k === 1 && fim) fim(); } para = requestAnimationFrame(f); }
-    var espera = 0, tocou = false; function pega() { tocou = true; cancelAnimationFrame(para); clearTimeout(espera); }
-    g.addEventListener('pointerdown', pega); g.addEventListener('keydown', function (e) { var p = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; pega(); if (p) { e.preventDefault(); poe(Math.max(0, Math.min(n - 1, atual + p)) * 100); } });
-    g.addEventListener('input', function () { pega(); poe(+g.value); }); g.addEventListener('change', function () { vai(atual * 100, calmo ? 1 : 220); });
-    tela(0); return function () { if (calmo) return; var i = 1; (function segue() { espera = setTimeout(function () { if (tocou) return; if (i < n) vai(i++ * 100, 900, segue); else vai(0, 700); }, 2200); })(); };
-  }
-
   /* ---- porta ---- */
   function porta(depois) {
     var p = $('#porta'), foi = false; if (!raiz.classList.contains('fechada')) { if (p) p.remove(); depois(); return; }
@@ -51,13 +39,9 @@
     var rel = setTimeout(function () { p.classList.add('solta'); tr.so(1050); }, 3000);
   }
 
-  /* ---- motorista: com todos ou sem um aluno ---- */
-  $$('#falta button').forEach(function (b, i, bs) { b.addEventListener('click', function () { bs.forEach(function (o) { o.setAttribute('aria-pressed', o === b); }); $$('#rota img').forEach(function (m, k) { m.classList.toggle('on', k === i); }); $('#rota').style.aspectRatio = i ? '354/213' : '354/265'; }); });
-
   /* ---- botão fixo, contato e formulário ---- */
   var fixo = $('.fixo'), noFim = false; function rola() { fixo.classList.toggle('on', scrollY > innerHeight * .9 && !noFim); } addEventListener('scroll', rola, { passive: true }); rola();
-  if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { noFim = e[0].isIntersecting; rola(); }).observe($('#duvidas'));
-  function contato() { if (location.hash === '#contato') { $('#contato').open = true; $('#contato').scrollIntoView(); } } addEventListener('hashchange', contato); contato();
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { noFim = e[0].isIntersecting; rola(); }).observe($('#contato'));
   var form = $('#lead'); if (form) form.addEventListener('submit', function (e) {
     e.preventDefault(); var f = new FormData(form), g = function (n) { return (f.get(n) || '').trim(); }, msg = $('#msg'), b = $('button[type=submit]', form), nome = g('nome'), tel = g('tel').replace(/\D/g, ''), esc = (new URLSearchParams(location.search).get('escola') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     form.nome.setAttribute('aria-invalid', !nome); form.tel.setAttribute('aria-invalid', tel.length < 10); msg.classList.remove('err');
@@ -69,5 +53,5 @@
   var q = new URLSearchParams(location.search), ref = q.get('ref'), ce = (q.get('escola') || '').toUpperCase(); try { if (ref && /^[A-Za-z0-9]{6}$/.test(ref)) localStorage.setItem('elo.ref', ref.toUpperCase()); } catch (e) { /* sem armazenamento */ }
   var ind = $('#escolaInd'); if (ind && /^[A-Z0-9]{6}$/.test(ce)) { $$('[data-criar]').forEach(function (a) { a.href = '/motorista?criar=1&escola=' + ce; }); fetch('/api/escolas/' + ce + '/nome').then(function (r) { return r.ok ? r.json() : null; }).then(function (e) { if (e) { ind.textContent = 'Convite de ' + e.name; ind.hidden = false; } }).catch(function () { /* sem nome, segue */ }); }
 
-  porta(viagem());
+  porta(function () { /* a página já está pronta */ });
 })();
