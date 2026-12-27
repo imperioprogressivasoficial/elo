@@ -2,7 +2,7 @@
   "id": "/motorista",
   "name": "ELO Motorista",
   "short_name": "ELO Motorista",
-  "description": "Para quem dirige o transporte escolar: escolha o trajeto, leia a pulseira no embarque e no desembarque e siga a rota pelo mapa.",
+  "description": "Para quem dirige o transporte escolar: escolha o trajeto, arraste pro lado no embarque e no desembarque e siga a rota pelo mapa.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/motorista",

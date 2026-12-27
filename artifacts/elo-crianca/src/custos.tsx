@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call, Empty, Head, money } from '@/painel-ui';
 import { fmtPhone } from '@/ficha';
-import { CARTAO } from '@/cenario';
 import { PLANO, PRECO } from '@/precos';
 
 /* ---------- Brindes e envios ---------- */
@@ -30,14 +29,13 @@ export function KitsTab({ headers }: { headers: Record<string, string> }) {
 
 /* ---------- Custos: só faz conta com o que foi digitado ---------- */
 type Key = string;
-const BAND: [Key, string][] = [['pulseira', 'Pulseira com chip'], ['embalagem', 'Embalagem'], ['freteFamilia', 'Frete até a família']];
 const STICKER: [Key, string][] = [['adesivo', 'Adesivo'], ['freteAdesivo', 'Envio do adesivo']];
-const KIT: [Key, string][] = [['cracha', 'Crachá'], ['blusa', 'Blusa'], ['pulseiraKit', 'Pulseira do motorista'], ['caneta', 'Caneta'], ['caderno', 'Caderno'], ['caixa', 'Caixa'], ['freteKit', 'Frete do kit']];
+const KIT: [Key, string][] = [['cracha', 'Crachá'], ['blusa', 'Blusa'], ['caneta', 'Caneta'], ['caderno', 'Caderno'], ['caixa', 'Caixa'], ['freteKit', 'Frete do kit']];
 const FIXED: [Key, string][] = [['servidor', 'Servidor'], ['sms', 'SMS e avisos'], ['lojas', 'App Store e Google Play'], ['equipe', 'Equipe'], ['outros', 'Outros']];
 const PCT: [Key, string][] = [['taxa', 'Taxa do pagamento'], ['imposto', 'Imposto']];
 const VOL: [Key, string][] = [['mensais', 'Crianças com plano'], ['motoristas', 'Motoristas ativos'], ['kitsMes', 'Kits enviados no mês']];
 const COUNT = new Set(VOL.map(([k]) => k));
-const { primeiro: PRIMEIRO, mensal: MENSAL, motorista: FEE } = PRECO;
+const { mensal: MENSAL, motorista: FEE } = PRECO;
 const ORIGEM = { cotado: 'Cotado', pago: 'Já pago', limite: 'Planejado' };
 type Rules = { motorista: number; escola: number; pai: number; escolaMotorista: number | null };
 
@@ -50,32 +48,29 @@ export function CustosTab({ headers }: { headers: Record<string, string> }) {
     if (!v || !rules) return null;
     const miss: string[] = [];
     const sum = (list: [Key, string][]) => list.reduce((t, [k, label]) => { const n = read(k); if (n === null) miss.push(label); return t + (n ?? 0); }, 0);
-    const band = sum(BAND), sticker = sum(STICKER), kit = sum(KIT), pct = sum(PCT) / 10000, fixed = FIXED.reduce((t, [k]) => t + (read(k) ?? 0), 0);
+    const sticker = sum(STICKER), kit = sum(KIT), pct = sum(PCT) / 10000, fixed = FIXED.reduce((t, [k]) => t + (read(k) ?? 0), 0);
     const share = rules.motorista / 100;
     const later = { fee: Math.round(MENSAL * pct), partner: Math.round(MENSAL * share) };
-    // A parte fixa da Kiwify já está na taxa da mensalidade: sobre o resto do primeiro mês pesam só a parte percentual e o imposto.
-    const first = { fee: later.fee + Math.round((PRIMEIRO - MENSAL) * (CARTAO / 100 + (read('imposto') ?? 0) / 10000)), partner: later.partner };
-    const firstLeft = PRIMEIRO - first.fee - first.partner - band, laterLeft = MENSAL - later.fee - later.partner;
+    const laterLeft = MENSAL - later.fee - later.partner;
     const school = Math.round(FEE * (rules.escolaMotorista ?? 0) / 100), driver = FEE - Math.round(FEE * pct) - school;
     const n = (k: Key) => read(k) ?? 0;
     const month = n('mensais') * laterLeft + n('motoristas') * driver - n('kitsMes') * kit - fixed;
-    return { miss, pct, kitReady: [...KIT, ...STICKER].every(([k]) => read(k) !== null), band, sticker, kit, fixed, share, first, firstLeft, later, laterLeft, school, driver, month, any: VOL.slice(0, 3).some(([k]) => n(k) > 0) };
+    return { miss, pct, kitReady: [...KIT, ...STICKER].every(([k]) => read(k) !== null), sticker, kit, fixed, share, later, laterLeft, school, driver, month, any: VOL.slice(0, 3).some(([k]) => n(k) > 0) };
   }, [v, rules]);
   if (!v || !rules || !R) return error ? <p className="pn-err">{error}</p> : <div className="skeleton h-72 rounded-[22px]" />;
-  const save = async (e: React.FormEvent) => { e.preventDefault(); setMsg(''); setError(''); const out: Record<string, number> = {}; for (const [k] of [...BAND, ...STICKER, ...KIT, ...FIXED, ...PCT, ...VOL]) { const n = read(k); if (n !== null && !(saved[k] === undefined && PLANO[k]?.v === n)) out[k] = n; } try { await call('/admin/custos', { method: 'PUT', headers, body: JSON.stringify(out) }); setSaved(out); setMsg('Custos salvos.'); } catch (err) { setError((err as Error).message); } };
+  const save = async (e: React.FormEvent) => { e.preventDefault(); setMsg(''); setError(''); const out: Record<string, number> = {}; for (const [k] of [...STICKER, ...KIT, ...FIXED, ...PCT, ...VOL]) { const n = read(k); if (n !== null && !(saved[k] === undefined && PLANO[k]?.v === n)) out[k] = n; } try { await call('/admin/custos', { method: 'PUT', headers, body: JSON.stringify(out) }); setSaved(out); setMsg('Custos salvos.'); } catch (err) { setError((err as Error).message); } };
   const block = (title: string, list: [Key, string][], total?: number, unit = 'R$') => <fieldset className="pn-card"><legend className="sr-only">{title}</legend><div className="mb-1 flex items-baseline justify-between gap-3"><h2>{title}</h2>{total !== undefined && total > 0 && <b className="whitespace-nowrap">{money(total)}</b>}</div>{list.map(([k, label]) => <label key={k} className="flex items-center gap-3 border-b border-border py-2.5 last:border-0"><span className="min-w-0 flex-1 text-[15px]">{label}{PLANO[k] && saved[k] === undefined && <small className="block text-[12.5px] leading-snug text-muted-foreground"><b className="font-semibold">{ORIGEM[PLANO[k].de]}.</b> {PLANO[k].url ? <a className="underline underline-offset-2" href={PLANO[k].url} target="_blank" rel="noreferrer">{PLANO[k].nota}</a> : PLANO[k].nota}</small>}</span>{unit === 'R$' && <span className="text-[14px] text-muted-foreground">R$</span>}<input className="pn-in w-[104px] text-right font-semibold" inputMode={unit === 'n' ? 'numeric' : 'decimal'} value={v[k] ?? ''} placeholder={unit === 'n' ? '0' : '0,00'} onChange={e => { setMsg(''); setV({ ...v, [k]: e.target.value.replace(unit === 'n' ? /\D/g : /[^\d.,]/g, '') }); }} data-testid={`cost-${k}`} />{unit === '%' && <b>%</b>}</label>)}</fieldset>;
   const line = (label: string, cents: number, strong = false) => <div className={`flex justify-between gap-4 py-1.5 text-[15px] ${strong ? 'mt-1 border-t border-border pt-2.5 text-[17px] font-bold' : ''}`}><span className={strong ? '' : 'text-muted-foreground'}>{label}</span><span className={`whitespace-nowrap ${cents < 0 && strong ? 'text-destructive' : ''}`}>{cents < 0 ? `− ${money(-cents)}` : money(cents)}</span></div>;
   return <form onSubmit={save}><Head title="Custos" text="Custos planejados do ELO. Troque cada um pelo valor da nota fiscal."><button className="pn-btn" data-testid="cost-save">Salvar custos</button></Head>
     {error && <p className="pn-err mb-3" role="alert">{error}</p>}{msg && <p className="mb-3 text-[14.5px] font-semibold text-primary" role="status">{msg}</p>}
     {R.miss.length > 0 && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] text-[#7a4b00]" data-testid="cost-miss"><b>Falta preencher:</b> {R.miss.join(', ')}. Enquanto isso, a sobra aparece maior do que é.</p>}
     <div className="grid items-start gap-4 lg:grid-cols-3">
-      <div className="grid gap-4">{block('Por família', BAND, R.band)}{block('Descontos', PCT, undefined, '%')}{block('Adesivo do motorista', STICKER, R.sticker)}</div>
+      <div className="grid gap-4">{block('Descontos', PCT, undefined, '%')}{block('Adesivo do motorista', STICKER, R.sticker)}</div>
       <div className="grid gap-4">{block('Kit do motorista', KIT, R.kit)}{block('Gastos do mês', FIXED, R.fixed)}</div>
       <div className="grid gap-4">
-        <div className="pn-card"><h2>Primeiro mês da criança</h2>{line('Família paga', PRIMEIRO)}{line(`Motorista (${rules.motorista}%)`, -R.first.partner)}{line('Taxa e imposto', -R.first.fee)}{line('Pulseira e envio', -R.band)}{line('Sobra no 1º mês', R.firstLeft, true)}</div>
-        <div className="pn-card"><h2>Meses seguintes</h2>{line('Família paga', MENSAL)}{line(`Motorista (${rules.motorista}%)`, -R.later.partner)}{line('Taxa e imposto', -R.later.fee)}{line('Sobra por mês', R.laterLeft, true)}</div>
+        <div className="pn-card"><h2>Cada criança, por mês</h2>{line('Família paga', MENSAL)}{line(`Motorista (${rules.motorista}%)`, -R.later.partner)}{line('Taxa e imposto', -R.later.fee)}{line('Sobra por mês', R.laterLeft, true)}</div>
         <div className="pn-card"><h2>Motorista ativo</h2>{line('Paga no mês', FEE)}{line('Taxa e imposto', -Math.round(FEE * R.pct))}{rules.escolaMotorista !== null ? line(`Escola (${rules.escolaMotorista}%)`, -R.school) : <p className="py-1.5 text-[14px] text-muted-foreground">Parte da escola ainda não definida.</p>}{line('Sobra no mês', R.driver, true)}{R.kitReady && R.kit > 0 && R.driver > 0 && <p className="mt-2 text-[14px] text-muted-foreground">O kit se paga com {Math.ceil((R.kit + R.sticker) / R.driver)} {Math.ceil((R.kit + R.sticker) / R.driver) === 1 ? 'mensalidade' : 'mensalidades'} do motorista.</p>}</div>
         {block('Simular o mês', VOL, undefined, 'n')}
-        {R.any && <div className="pn-card"><h2>Resultado do mês</h2>{line('Sobra depois dos gastos', R.month, true)}<p className="mt-2 text-[13.5px] text-muted-foreground">Sem contar o primeiro mês de cada criança. Todas as famílias contam como indicadas por motorista.</p></div>}
+        {R.any && <div className="pn-card"><h2>Resultado do mês</h2>{line('Sobra depois dos gastos', R.month, true)}<p className="mt-2 text-[13.5px] text-muted-foreground">Todas as famílias contam como indicadas por motorista.</p></div>}
       </div></div></form>;
 }

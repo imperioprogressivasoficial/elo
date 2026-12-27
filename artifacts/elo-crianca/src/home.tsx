@@ -70,7 +70,7 @@ export function HomePage() {
   if (isLoading) return <LoadingPage />;
   if (!data) return <ErrorState onRetry={() => refetch()} />;
   const kid = kids.find(k => k.id === activeId);
-  if (!kid) return <div className="space-y-6"><h1 className="text-[27px] font-bold tracking-[-.035em]">Olá{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</h1><Card><p className="text-[21px] font-bold tracking-[-.025em]">Comece pelo seu filho</p><p className="mt-1.5 text-[16px] leading-relaxed text-muted-foreground">São poucos passos: a criança, os endereços, o transporte e a pulseira.</p><Link href="/onboarding" className="mt-5 inline-flex rounded-full bg-foreground px-6 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Continuar o cadastro</Link></Card></div>;
+  if (!kid) return <div className="space-y-6"><h1 className="text-[27px] font-bold tracking-[-.035em]">Olá{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</h1><Card><p className="text-[21px] font-bold tracking-[-.025em]">Comece pelo seu filho</p><p className="mt-1.5 text-[16px] leading-relaxed text-muted-foreground">São poucos passos: a criança, os endereços, o transporte e o plano.</p><Link href="/onboarding" className="mt-5 inline-flex rounded-full bg-foreground px-6 py-3.5 text-[16px] font-semibold text-background" data-testid="link-create-first-child">Continuar o cadastro</Link></Card></div>;
 
   const name = kidName(kid), trip = tripStatus(van, events, kid, now);
   const lista = new Map<number, Onde>((family ?? []).map(f => [f.kid.id, onde(f.events, null, f.portao)]));
@@ -91,7 +91,7 @@ export function HomePage() {
       <FaltaLiberar l={libera} />
       <ConviteAvisos />
       <section><h2 className="mb-3 text-[19px] font-bold tracking-[-.025em]">Para você</h2>
-        <div className="objs"><ObjLink nome="mapa" href="/trajeto" label="Mapa" redondo test="foryou-mapa" /><ObjLink nome="historico" href="/rotina" label="Histórico" redondo test="foryou-historico" /><ObjLink nome="documentos" href={`/criancas/${kid.id}?aba=documentos`} label="Documentos" redondo test="foryou-documentos" /><ObjLink nome="pulseira" href="/pulseira" label="Pulseira" redondo test="foryou-pulseira" /></div>
+        <div className="objs"><ObjLink nome="mapa" href="/trajeto" label="Mapa" redondo test="foryou-mapa" /><ObjLink nome="historico" href="/rotina" label="Histórico" redondo test="foryou-historico" /><ObjLink nome="documentos" href={`/criancas/${kid.id}?aba=documentos`} label="Documentos" redondo test="foryou-documentos" /><ObjLink nome="enderecos" href="/enderecos" label="Lugares" redondo test="foryou-enderecos" /></div>
       </section>
     </div>
     <div className="min-w-0 space-y-7">

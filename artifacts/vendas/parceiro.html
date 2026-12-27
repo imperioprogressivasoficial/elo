@@ -212,7 +212,7 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
     const msg = driver
       ? `Pais, agora a van tem o ELO: vocês recebem um aviso no celular quando a criança embarca e desembarca, e acompanham o trajeto ao vivo. Assinem pelo meu link: ${d.shareUrl}`
       : p.kind === 'escola'
-        ? `Famílias, a escola indica o ELO: pulseira com aviso de embarque e desembarque e o trajeto ao vivo no celular. Assinem pelo link da escola: ${d.shareUrl}`
+        ? `Famílias, a escola indica o ELO: aviso de embarque e desembarque e o trajeto ao vivo no celular. Assinem pelo link da escola: ${d.shareUrl}`
         : `Uso o ELO para saber quando meu filho embarca e desembarca. Assine pelo meu link: ${d.shareUrl}`;
     $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('copy').onclick = async () => { try { await navigator.clipboard.writeText(d.shareUrl); } catch { $('share').select(); document.execCommand('copy'); } $('copy').textContent = 'Copiado'; setTimeout(() => $('copy').textContent = 'Copiar', 1600); };
@@ -239,12 +239,12 @@ footer.ln{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem 1.6rem;pa
       return `<tr><td><b>${mes(m.month)}</b><small class="sub">${st}</small></td><td>${money(earned)}${extra}${fee}</td><td><b>${money(earned - m.feeCents)}</b></td></tr>`;
     }).join('');
 
-    $('people').innerHTML = d.people.length ? d.people.map(x => `<li><span class="av">${esc(x.name.slice(0, 1))}</span><span class="tx"><b>${esc(x.name)}</b><small>Família ${esc(x.family)} · plano ${x.plan}${driver ? (x.bippedThisMonth ? ' · embarcou este mês' : ' · ainda não embarcou este mês') : ''}${x.linked ? '' : ' · pulseira a caminho'}</small></span><span class="v">${money(x.totalCents)}</span></li>`).join('')
+    $('people').innerHTML = d.people.length ? d.people.map(x => `<li><span class="av">${esc(x.name.slice(0, 1))}</span><span class="tx"><b>${esc(x.name)}</b><small>Família ${esc(x.family)} · plano ${x.plan}${driver ? (x.bippedThisMonth ? ' · embarcou este mês' : ' · ainda não embarcou este mês') : ''}${x.linked ? '' : ' · plano ainda não ativo'}</small></span><span class="v">${money(x.totalCents)}</span></li>`).join('')
       : `<li class="empty">Ainda não há famílias. Mande o seu link: quem assinar por ele aparece aqui.</li>`;
     $('rules').textContent = driver
-      ? 'Você fica com ' + p.sharePct + '% da mensalidade (sem o valor da pulseira e do cartão) de cada criança que assinou pelo seu código e que embarcou com você no mês, na sua van. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
+      ? 'Você fica com ' + p.sharePct + '% da mensalidade de cada criança que assinou pelo seu código e que embarcou com você no mês, na sua van. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
       : p.kind === 'escola'
-        ? 'A escola fica com ' + p.sharePct + '% da mensalidade (sem o valor da pulseira e do cartão) de cada família que assinou pelo código. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
+        ? 'A escola fica com ' + p.sharePct + '% da mensalidade de cada família que assinou pelo código. Cada pagamento rende depois de 30 dias. Pagamento por Pix, todo mês.'
         : 'Você ganha ' + p.sharePct + '% da mensalidade de cada família que assinou pelo seu código, em crédito.';
   }
 

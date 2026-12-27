@@ -3,7 +3,7 @@ import { and, eq, gte, inArray, notLike } from "drizzle-orm";
 import { childrenTable, db, gatesTable, orgsTable, partnersTable, routinesTable, settingsTable, usersTable, vanHelpersTable, vansTable } from "@workspace/db";
 import { covers, paidOrders, planState, type Cover } from "../lib/plano";
 import { period, plusDays } from "../lib/periodo";
-import { BAND_READS, brTime, DEMO_DOMAIN } from "./elo";
+import { brTime, DEMO_DOMAIN } from "./elo";
 import { statement } from "./parceiros";
 
 /** Análise do administrador: só conta o que está no banco, sem previsão. A chave é conferida em admin.ts (/admin). */
@@ -55,7 +55,7 @@ router.get("/admin/analise", async (req, res): Promise<void> => {
     series, total,
     people: { familias: families.length, responsaveis: users.length, criancas: kids.length, pagantes: paying.size, motoristas: vans.length, auxiliares: helpers.length, escolas: orgs.filter((o) => o.kind === "escola").length, empresas: orgs.filter((o) => o.kind === "empresa").length, portarias: gates.length },
     hours,
-    how: { pulseira: inPeriod.filter((r) => BAND_READS.includes(r.how)).length, manual: inPeriod.filter((r) => !BAND_READS.includes(r.how)).length },
+    registros: inPeriod.length,
     drivers: vans.map((v) => { const mine = kids.filter((k) => k.vanId === v.id), ids = new Set(mine.map((k) => k.id)); return { id: v.id, name: v.driverName, org: v.orgId ? orgName.get(v.orgId) ?? null : null, children: mine.length, paying: mine.filter((k) => paying.has(k.id)).length, brought: brought.get(v.id) ?? 0, days: new Set(inPeriod.filter((r) => ids.has(r.childId)).map((r) => r.date)).size }; }).sort((a, b) => b.children - a.children || a.name.localeCompare(b.name)).slice(0, 50),
     schools: orgs.filter((o) => o.kind === "escola").map((o) => { const mine = kids.filter((k) => k.schoolId === o.id); return { id: o.id, name: o.name, children: mine.length, paying: mine.filter((k) => paying.has(k.id)).length, drivers: new Set(mine.map((k) => k.vanId).filter(Boolean)).size }; }).sort((a, b) => b.children - a.children).slice(0, 50),
     plans: { ativo: kids.filter((k) => planOf(k)).length, sem: kids.filter((k) => !planOf(k)).length },

@@ -1,11 +1,11 @@
 /** Sons do ELO, feitos só para o app (scripts/som/gera.py). Tocam com o app aberto; fechado, o aviso usa o som do aparelho. */
 const FILES = import.meta.glob('./assets/som/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-export type Som = 'abertura' | 'van_saiu' | 'chegando' | 'embarcou' | 'desembarcou' | 'nao_embarcou' | 'alerta' | 'ocorrencia' | 'encontrada' | 'chamada' | 'aviso' | 'pagamento' | 'leitura_ok' | 'leitura_erro' | 'proxima_parada' | 'chegou_parada' | 'portaria' | 'sucesso' | 'toque' | 'botao';
+export type Som = 'abertura' | 'van_saiu' | 'chegando' | 'embarcou' | 'desembarcou' | 'nao_embarcou' | 'alerta' | 'ocorrencia' | 'aviso' | 'pagamento' | 'leitura_ok' | 'leitura_erro' | 'proxima_parada' | 'chegou_parada' | 'portaria' | 'sucesso' | 'toque' | 'botao';
 export const urlDoSom = (s: Som) => FILES[`./assets/som/${s}.mp3`];
 
 /* ---------- volume ---------- */
 /** Volume de cada som, de 0 a 1. Discreto por padrão; mais presente só onde precisa ser ouvido: criança na van e leitura com o motor ligado. */
-const VOLUME: Partial<Record<Som, number>> = { alerta: .6, encontrada: .6, leitura_ok: .45, leitura_erro: .45, chamada: .42, proxima_parada: .42, chegou_parada: .42, portaria: .36, chegando: .26, abertura: .26 };
+const VOLUME: Partial<Record<Som, number>> = { alerta: .6, leitura_ok: .45, leitura_erro: .45, proxima_parada: .42, chegou_parada: .42, portaria: .36, chegando: .26, abertura: .26 };
 const volumeDe = (s: Som) => VOLUME[s] ?? .32;
 
 /* ---------- motor ---------- */
@@ -47,7 +47,6 @@ export function tocar(s: Som, o: { laco?: boolean; sempre?: boolean; volume?: nu
 /** Qual som combina com cada aviso que chega. A ordem importa: o mais urgente primeiro. */
 const REGRAS: [RegExp, Som][] = [
   [/não desembarcou|ainda está|constam? a bordo|esquecid/i, 'alerta'],
-  [/encontrou/i, 'encontrada'],
   [/não embarcou|não vai hoje|não liberou|cobrança|venceu|vence/i, 'nao_embarcou'],
   [/está chegando|próxima parada|chegou na escola|chegou para buscar/i, 'chegando'],
   [/ainda não saiu/i, 'aviso'],
@@ -58,13 +57,12 @@ const REGRAS: [RegExp, Som][] = [
 ];
 export function somDoAviso(n: { title: string; type?: string }): Som | null {
   if (n.type === 'onboard') return 'alerta';
-  if (/^chamada de vídeo/i.test(n.title)) return null; // a chamada toca sozinha
   for (const [re, s] of REGRAS) if (re.test(n.title)) return s;
   return n.type === 'vanlog' || n.type === 'vanalert' ? 'ocorrencia' : 'aviso';
 }
-const PESO: Som[] = ['alerta', 'encontrada', 'nao_embarcou', 'chegando', 'embarcou', 'desembarcou', 'van_saiu', 'ocorrencia', 'pagamento', 'aviso'];
-/** Criança que ficou na van ou foi encontrada: avisa sempre, mesmo com as notificações desligadas. */
-export const urgente = (n: { title: string; type?: string }) => n.type === 'onboard' || n.type === 'found' || ['alerta', 'encontrada'].includes(somDoAviso(n) ?? '');
+const PESO: Som[] = ['alerta', 'nao_embarcou', 'chegando', 'embarcou', 'desembarcou', 'van_saiu', 'ocorrencia', 'pagamento', 'aviso'];
+/** Criança que ficou na van: avisa sempre, mesmo com as notificações desligadas. */
+export const urgente = (n: { title: string; type?: string }) => n.type === 'onboard' || somDoAviso(n) === 'alerta';
 /** Chegaram vários avisos juntos: toca só o mais importante. */
 export function tocarAvisos(list: { title: string; type?: string }[]) {
   const s = list.map(somDoAviso).filter((x): x is Som => !!x).sort((a, b) => PESO.indexOf(a) - PESO.indexOf(b))[0];
@@ -77,19 +75,17 @@ export const GRUPOS: { titulo: string; itens: [Som, string, string][] }[] = [
     ['abertura', 'Abertura do ELO', 'Quando a pessoa entra no app'],
     ['van_saiu', 'A van saiu', 'Doze estalos, o sino e a frase do ELO'],
     ['chegando', 'A van está chegando', 'Uns minutos antes de parar na porta'],
-    ['embarcou', 'Embarcou', 'O fecho da pulseira e o sino subindo'],
+    ['embarcou', 'Embarcou', 'Um encaixe e o sino subindo'],
     ['desembarcou', 'Desembarcou', 'A mesma frase descendo: chegou bem'],
-    ['nao_embarcou', 'Não embarcou', 'A van passou e a pulseira não foi lida'],
+    ['nao_embarcou', 'Não embarcou', 'A van passou e ninguém marcou o embarque'],
     ['alerta', 'Criança ainda na van', 'Alguém ficou a bordo no fim do trajeto'],
-    ['encontrada', 'Encontraram a criança', 'Alguém leu a pulseira e mandou a localização'],
     ['ocorrencia', 'Recado do motorista', 'Atraso, objeto esquecido e outros registros'],
-    ['chamada', 'Chamada de vídeo', 'Toca em sequência até atender'],
     ['pagamento', 'Pagamento confirmado', 'Plano pago ou renovado'],
     ['aviso', 'Aviso comum', 'Os demais avisos'],
   ] },
   { titulo: 'Para o motorista', itens: [
-    ['leitura_ok', 'Pulseira lida', 'Curto e forte, para ouvir com o motor ligado'],
-    ['leitura_erro', 'Pulseira não reconhecida', 'Grave, impossível confundir com o certo'],
+    ['leitura_ok', 'Registrado', 'Curto e forte, para ouvir com o motor ligado'],
+    ['leitura_erro', 'Não registrou', 'Grave, impossível confundir com o certo'],
     ['proxima_parada', 'Próxima parada', 'Antes da voz falar o nome da criança'],
     ['chegou_parada', 'Chegou na parada', 'A van está na porta'],
   ] },

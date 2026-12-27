@@ -1,15 +1,15 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { childrenTable, db, notificationsTable, ordersTable, partnersTable, usersTable, vansTable } from "@workspace/db";
-import { covers, paidOrders, planState, type Cover } from "../lib/plano";
+import { covers, ligaPlanos, novoCodigoDoPlano, paidOrders, planState, type Cover } from "../lib/plano";
 import { sessionOrg } from "../lib/painel";
 import { sendEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 import { addNotification, brTime, DEMO_DOMAIN, familyOwnerId, ownerId, vanByCode } from "./elo";
-import { FIRST_CENTS, MONTHLY_CENTS } from "../lib/precos";
+import { MONTHLY_CENTS } from "../lib/precos";
 import { createOrder, kiwifyOn, type Customer } from "./loja";
 import { kiwifyData, MAX_KIDS } from "../lib/kiwify";
-import { statement } from "./parceiros";
+import { referralPartnerId, statement } from "./parceiros";
 
 /**
  * Recorrência: situação do plano de cada criança, renovação pelo app, avisos antes de vencer e mensalidade do motorista.
@@ -20,7 +20,7 @@ const router: IRouter = Router();
 type Order = typeof ordersTable.$inferSelect;
 const group = (list: Cover[]) => { const m = new Map<string, Cover[]>(); for (const c of list) m.set(c.bandCode, [...(m.get(c.bandCode) ?? []), c]); return m; };
 
-/** Pulseiras pela situação da última assinatura paga: ativa cobra sozinha; atrasada espera o pagamento pelo link da Kiwify. */
+/** Crianças (pelo código do plano) pela situação da última assinatura paga: ativa cobra sozinha; atrasada espera o pagamento pelo link da Kiwify. */
 function bandsBy(orders: Order[], situacao: "active" | "late") {
   const last = new Map<string, Order>();
   for (const o of [...orders].sort((a, b) => a.paidAt!.getTime() - b.paidAt!.getTime())) for (const i of o.items) if (i.bandCode && !i.onlyCard) last.set(i.bandCode, o);
@@ -34,48 +34,50 @@ async function familyKids(userId: number) {
 
 router.get("/plano", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
-  const { rootId, kids } = await familyKids(userId);
+  const { rootId } = await familyKids(userId), sobrando = await ligaPlanos(rootId), { kids } = await familyKids(userId);
   const orders = await paidOrders();
   const byBand = group(covers(orders)), auto = bandsBy(orders, "active"), late = bandsBy(orders, "late");
   const bands = new Set(kids.map((k) => k.bandCode).filter(Boolean));
   const paid = orders.filter((o) => o.items.some((i) => bands.has(i.bandCode))).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
-  // Pagou e a pulseira ainda não foi ativada no perfil: não falta plano, falta a pulseira chegar. Só a contagem, sem o código dela.
-  const donos = await db.select({ email: usersTable.email }).from(usersTable).where(inArray(usersTable.id, [...new Set([rootId, userId])]));
-  const emails = new Set(donos.map((u) => u.email.toLowerCase()));
-  const novas = orders.filter((o) => emails.has(o.email.toLowerCase())).flatMap((o) => o.items.filter((i) => i.bandCode && !i.onlyCard && !i.renew).map((i) => ({ band: i.bandCode, status: o.status })));
-  const ligadas = new Set(novas.length ? (await db.select({ band: childrenTable.bandCode }).from(childrenTable).where(inArray(childrenTable.bandCode, novas.map((n) => n.band)))).map((k) => k.band) : []);
-  const caminho = novas.filter((n) => !ligadas.has(n.band));
   res.json({
-    aCaminho: caminho.length, chegou: caminho.length > 0 && caminho.every((n) => n.status === "delivered"),
-    prices: { primeiro: FIRST_CENTS, mensal: MONTHLY_CENTS },
+    // Pago no site com um nome que não bate com nenhuma criança: a família escolhe de quem é.
+    sobrando, prices: { mensal: MONTHLY_CENTS },
     children: kids.map((k) => ({ id: k.id, name: k.preferredName || k.name, photoUrl: k.photoUrl, auto: !!k.bandCode && auto.has(k.bandCode), late: !!k.bandCode && late.has(k.bandCode), ...planState(k.bandCode ? byBand.get(k.bandCode) ?? [] : []) })),
     payments: paid.slice(0, 24).map((o) => ({ code: o.code, at: o.paidAt, cents: o.totalCents, method: o.captureMethod, receiptUrl: o.receiptUrl })),
   });
 });
 
+/** Plano pago no site que ficou sem criança: a família diz de quem é. */
+router.post("/plano/usar", async (req, res): Promise<void> => {
+  const userId = await ownerId(req, res); if (!userId) return;
+  const { rootId, kids } = await familyKids(userId), id = Number(req.body?.childId);
+  if (!kids.some((k) => k.id === id)) { res.status(404).json({ error: "Criança não encontrada" }); return; }
+  const antes = await ligaPlanos(rootId);
+  if (!antes || (await ligaPlanos(rootId, id)) === antes) { res.status(409).json({ error: "Esta criança já tem plano, ou não há plano pago esperando." }); return; }
+  res.json({ ok: true });
+});
+
+/** Assinar ou renovar pelo app: a criança já está escolhida, então o plano entra nela assim que o pagamento cai. */
 router.post("/plano/renovar", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
-  if (!user || user.role === "caregiver") { res.status(403).json({ error: "Só os pais renovam o plano." }); return; }
-  const wanted = new Set((Array.isArray(req.body?.childIds) ? req.body.childIds : []).map(Number));
-  const kids = (await familyKids(userId)).kids.filter((k) => wanted.has(k.id) && k.bandCode);
+  if (!user || user.role === "caregiver") { res.status(403).json({ error: "Só os pais cuidam do plano." }); return; }
+  const wanted = new Set((Array.isArray(req.body?.childIds) ? req.body.childIds : []).map(Number)), { kids: todas } = await familyKids(userId);
+  const kids = todas.filter((k) => wanted.has(k.id));
   if (!kids.length) { res.status(400).json({ error: "Escolha a criança." }); return; }
-  const orders = (await paidOrders()).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime());
-  if (kids.length > MAX_KIDS) { res.status(400).json({ error: `Renove até ${MAX_KIDS} crianças por vez.` }); return; }
-  const auto = bandsBy(orders, "active"), late = bandsBy(orders, "late");
-  if (kids.some((k) => auto.has(k.bandCode!))) { res.status(409).json({ error: "Este plano já renova sozinho. Não precisa pagar de novo." }); return; }
+  if (kids.length > MAX_KIDS) { res.status(400).json({ error: `Até ${MAX_KIDS} crianças por vez.` }); return; }
+  const orders = (await paidOrders()).sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime()), auto = bandsBy(orders, "active"), late = bandsBy(orders, "late");
+  if (kids.some((k) => k.bandCode && auto.has(k.bandCode))) { res.status(409).json({ error: "Este plano já renova sozinho. Não precisa pagar de novo." }); return; }
   // A assinatura segue aberta na Kiwify: um pedido novo cobraria a família duas vezes.
-  if (kids.some((k) => late.has(k.bandCode!))) { res.status(409).json({ error: "O pagamento deste mês está em aberto. Use o link que a Kiwify mandou por e-mail." }); return; }
-  const of = (band: string) => orders.find((o) => o.items.some((i) => i.bandCode === band && !i.onlyCard));
-  const last = kids.map((k) => of(k.bandCode!));
-  if (last.some((o) => !o)) { res.status(400).json({ error: "Esta criança ainda não tem plano. Peça a pulseira primeiro." }); return; }
-  // Quem indicou continua ganhando na renovação. Indicações diferentes vão em pagamentos separados.
-  const partners = new Set(last.map((o) => o!.partnerId));
-  if (partners.size > 1) { res.status(409).json({ error: "Renove uma criança por vez: elas entraram por códigos diferentes." }); return; }
-  const from = last[0]!;
-  const customer: Customer = { customerName: user.name, phone: user.phone.replace(/[^\d+]/g, ""), email: user.email, cep: from.cep, street: from.street, number: from.number, complement: from.complement, neighborhood: from.neighborhood, city: from.city, state: from.state };
-  const items = kids.map((k) => ({ childName: k.preferredName || k.name, color: k.bandColor ?? "tiffany", size: k.bandSize ?? "", bandCode: k.bandCode!, card: false, plan: "mensal" as const, renew: true }));
-  res.status(201).json(await createOrder(customer, items, from.partnerId));
+  if (kids.some((k) => k.bandCode && late.has(k.bandCode))) { res.status(409).json({ error: "O pagamento deste mês está em aberto. Use o link que a Kiwify mandou por e-mail." }); return; }
+  for (const k of kids) if (!k.bandCode) { k.bandCode = novoCodigoDoPlano(); await db.update(childrenTable).set({ bandCode: k.bandCode }).where(eq(childrenTable.id, k.id)); }
+  const last = kids.map((k) => orders.find((o) => o.items.some((i) => i.bandCode === k.bandCode && !i.onlyCard)));
+  // Quem indicou continua ganhando na renovação. Na primeira vez, vale o código do convite ou o transporte da família. Indicações diferentes vão em pagamentos separados.
+  const nova = last.some((o) => !o) ? await referralPartnerId(req.body?.ref, user.email) : null, partners = new Set(last.map((o) => (o ? o.partnerId : nova)));
+  if (partners.size > 1) { res.status(409).json({ error: "Faça uma criança por vez: elas entraram por códigos diferentes." }); return; }
+  const customer: Customer = { customerName: user.name, phone: user.phone.replace(/[^\d+]/g, ""), email: user.email };
+  const items = kids.map((k, n) => ({ childName: k.preferredName || k.name, bandCode: k.bandCode!, plan: "mensal" as const, ...(last[n] ? { renew: true } : {}) }));
+  res.status(201).json(await createOrder(customer, items, [...partners][0] ?? null));
 });
 
 /* ---------- Mensalidade do motorista: descontada dos ganhos. A Kiwify só cobra valor fixo, então não há link para a diferença. ---------- */

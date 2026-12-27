@@ -10,7 +10,7 @@ import { clean } from "./loja";
  */
 const router: IRouter = Router();
 type KitRules = { adesivoMeta: number; kitMeta: number | null; itens: string[] };
-const DEFAULTS: KitRules = { adesivoMeta: 1, kitMeta: 10, itens: ["Crachá", "Blusa", "Pulseira", "Caneta", "Caderno"] };
+const DEFAULTS: KitRules = { adesivoMeta: 1, kitMeta: 10, itens: ["Crachá", "Blusa", "Caneta", "Caderno"] };
 const LEVELS = ["adesivo", "kit"] as const;
 type Level = (typeof LEVELS)[number];
 

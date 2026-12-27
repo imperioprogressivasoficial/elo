@@ -46,7 +46,7 @@ class WidgetTeste {
         tudo("pais", "viagem", s(hero("Lucas", "Na van", "Embarcou às 11:31", "", "/demo/lucas.jpg", "Lucas").put("viagem", viagem()), *dois))
         tudo("pais", "um", s(hero("Lucas", "Na escola", "Desembarcou às 06:55", "Sai da escola às 12:00", "/demo/lucas.jpg", "Lucas"), dois[0]))
         tudo("pais", "dois", s(hero("Lucas", "Na escola", "Desembarcou às 06:55", "Sai da escola às 12:00", "/demo/lucas.jpg", "Lucas"), linha("Lucas", "Na escola desde as 06:55", "ok", "/demo/lucas.jpg"), dois[1]))
-        tudo("pais", "semleitura", s(hero("Maria Eduarda", "Sem leitura hoje", "Aparece quando a pulseira for lida", "", "", "Maria Eduarda"), dois[0])); tudo("pais", "entrar", Situacao(entrar = true))
+        tudo("pais", "semleitura", s(hero("Maria Eduarda", "Sem embarque hoje", "Aparece quando o motorista marcar", "", "", "Maria Eduarda"), dois[0])); tudo("pais", "entrar", Situacao(entrar = true))
     }
     @Test fun motorista() {
         val dia = arrayOf(linha("Ida para a escola", "Feito", "ok", hora = "07:00"), linha("Volta para casa", "8 alunos, 1 não vai", hora = "12:00"), linha("Ida para a escola", "6 alunos", hora = "13:00"), linha("Volta para casa", "6 alunos", hora = "17:30"))

@@ -20,7 +20,7 @@ import { useDark } from '@/tema';
 import { api, bahiaToday, kidName, kmText, photoSrc, type Kid, type Place } from '@/trajeto';
 
 export type Marcas = { veiculos?: Record<string, Veiculo>; sentidos: Record<string, 'ida' | 'volta'>; ocultas: number[]; notas: Record<string, number> };
-type Leitura = { id: number; title: string; time: string; how: 'pulseira' | 'botao'; byName: string | null; lat: number | null; lng: number | null };
+type Leitura = { id: number; title: string; time: string; byName: string | null; lat: number | null; lng: number | null };
 type Pedido = { id: number; kind: 'objeto' | 'seguranca'; note: string; status: string; answeredBy: string | null };
 type Info = { id: number; childId: number; date: string; sentido: 'ida' | 'volta'; leituras: Leitura[]; path: [number, number][] | null; van: { driverName: string; driverPhotoUrl: string | null; model: string | null; plate: string | null; tipo?: Veiculo; verified?: boolean; nota?: NotaPublica } | null; casa: Place | null; escola: Place | null; estrelas: number | null; motivos: string[]; oculta: boolean; ocorrencias: { id: number; label: string; note: string; time: string }[]; pedidos: Pedido[]; motoristaVe: { conectada: boolean; casa: boolean; ficha: boolean; alergias: boolean; observacoes: boolean; telefone: boolean; documentos: number } };
 type Ponto = { lat: number; lng: number };
@@ -81,12 +81,11 @@ export function ViagemPage() {
     const [perto, qual] = ([[v.casa, 'de casa'], [v.escola, 'da escola']] as [Place | null, string][]).filter(x => x[0]).map(x => [meters(l as Ponto, x[0]!), x[1]] as const).sort((a, b) => a[0] - b[0])[0] ?? [];
     return perto === undefined || perto < 400 ? '' : `A ${kmText(perto)} ${qual}`;
   };
-  const lado = (l: 'casa' | 'escola') => { const r = l === comeco ? sobe : desce, verbo = l === comeco ? 'Subiu' : 'Desceu', p = l === 'casa' ? v.casa : v.escola; return <div data-testid={`viagem-${l}`}><b>{l === 'casa' ? 'Casa' : 'Escola'}</b><small className="tabular-nums">{r ? `${verbo} às ${r.time}` : l === fim && agora ? 'A caminho' : 'Sem leitura'}</small><small className="line-clamp-2">{longe(r) || p?.label}</small></div>; };
+  const lado = (l: 'casa' | 'escola') => { const r = l === comeco ? sobe : desce, verbo = l === comeco ? 'Subiu' : 'Desceu', p = l === 'casa' ? v.casa : v.escola; return <div data-testid={`viagem-${l}`}><b>{l === 'casa' ? 'Casa' : 'Escola'}</b><small className="tabular-nums">{r ? `${verbo} às ${r.time}` : l === fim && agora ? 'A caminho' : 'Não marcado'}</small><small className="line-clamp-2">{longe(r) || p?.label}</small></div>; };
   const de = sobe?.lat != null ? (sobe as Ponto) : saida, ate = desce?.lat != null ? (desce as Ponto) : chegada;
   const dia = DATA.format(new Date(`${v.date}T12:00:00Z`)), tempo = sobe && desce ? minutos(sobe.time, desce.time) : '';
   const v2 = fala(v.van?.tipo);
-  const frase = sobe && desce ? 'Subida e descida registradas.' : sobe ? (agora ? `${nome} está ${v2.no}.` : 'A pulseira não foi lida na descida.') : 'A pulseira não foi lida na subida.';
-  const como = v.leituras.every(l => l.how === 'pulseira') ? 'Leituras feitas pela pulseira' : v.leituras.every(l => l.how === 'botao') ? 'Registrada no botão do motorista' : 'Uma leitura pela pulseira e outra no botão';
+  const frase = sobe && desce ? 'Subida e descida registradas.' : sobe ? (agora ? `${nome} está ${v2.no}.` : 'A descida não foi marcada.') : 'A subida não foi marcada.';
   const marcar = async (b: { estrelas?: number; motivos?: string[]; oculta?: boolean }) => { const r = await api<{ estrelas: number | null; motivos: string[]; oculta: boolean }>(`/viagens/${id}`, { method: 'PUT', body: JSON.stringify(b) }); qc.setQueryData(['viagem', id], (x?: Info) => x && { ...x, ...r }); void qc.invalidateQueries({ queryKey: ['viagens'] }); };
   const guardar = async () => { try { await marcar({ oculta: !v.oculta }); tocar('toque'); setAviso(v.oculta ? 'mostrada' : 'oculta'); } catch (e) { setAviso((e as Error).message); } };
   const texto = `${nome}: ${nomeViagem(v.sentido).toLowerCase()}, ${dia}. ${sobe ? `Subiu ${v2.no} às ${sobe.time}. ` : ''}${desce ? `Desceu às ${desce.time}.` : ''}`.trim();
@@ -95,7 +94,7 @@ export function ViagemPage() {
   return <div className="max-w-2xl" data-testid="viagem"><TopoTela titulo={`Viagem de ${nome}`} onFechar={voltar} seta />
     <section className="elo-c mt-1"><h1 className="text-[25px] font-bold leading-tight tracking-[-.04em]">{nomeViagem(v.sentido)}</h1><p className="mb-5 mt-0.5 text-[15.5px] text-foreground/75"><span className="inline-block first-letter:uppercase">{dia}</span>{tempo && ` · ${tempo}`}</p>
       <Elos kid={kid} parado={!agora} onde={desce ? fim : sobe ? 'van' : null} feito={sobe && desce ? 'tudo' : sobe ? comeco : desce ? fim : ''} falta={!sobe ? comeco : !desce && !agora ? fim : ''} casa={lado('casa')} escola={lado('escola')} />
-      <p className={`vf ${sobe && desce ? 'ok' : agora ? 'van' : 'falta'}`} data-testid="viagem-situacao">{sobe && desce ? <Check size={18} strokeWidth={3} /> : <BusFront size={18} />}<span><b>{frase}</b><small>{como}</small></span></p></section>
+      <p className={`vf ${sobe && desce ? 'ok' : agora ? 'van' : 'falta'}`} data-testid="viagem-situacao">{sobe && desce ? <Check size={18} strokeWidth={3} /> : <BusFront size={18} />}<span><b>{frase}</b></span></p></section>
 
     {v.van && <section className="elo-c mt-3.5 !p-4"><div className="flex items-center gap-3.5" data-testid="viagem-motorista"><span className="grid h-[58px] w-[58px] shrink-0 place-items-center overflow-hidden rounded-[19px] bg-[#0f8f80]/15 text-[23px] font-bold text-[#0b7568] dark:text-[#6fe0d1]">{v.van.driverPhotoUrl ? <img src={photoSrc(v.van.driverPhotoUrl)} alt="" className="h-full w-full object-cover" /> : v.van.driverName.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><b className="block truncate text-[17px]">{v.van.driverName}</b><small className="block truncate text-[14.5px] text-foreground/70">{[v.van.model, v.van.plate].filter(Boolean).join(' · ') || v2.nome}</small><span className="mt-0.5 flex flex-wrap items-center gap-x-3">{v.van.nota && <NotaMedia nota={v.van.nota} />}</span></span>
       <button className="flex min-h-[44px] shrink-0 items-center text-[15px] font-bold text-[#0a7568] dark:text-[#6fe0d1]" onClick={() => setFolha('nota')} data-testid="viagem-avaliar">{v.estrelas ? <Estrelas n={v.estrelas} /> : 'Dar nota'}</button></div></section>}

@@ -48,7 +48,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Para ler o QR Code da pulseira e registrar ocorrências com foto.</string>
+	<string>Para conferir o seu rosto e o seu veículo, ler o QR Code de acesso e registrar ocorrências com foto.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Para falar com a família e com o transporte dentro do ELO.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

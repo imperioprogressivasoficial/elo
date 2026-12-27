@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Carrinho — ELO Criança</title>
+<title>Assinar o ELO Criança</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#ffffff">
@@ -23,77 +23,33 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;height:6
 .logo .sym{width:40px;height:20px;color:#04c6bf}.logo .nm{width:46px;height:18px;color:#04c6bf}
 .logo .cr{font-family:'Tsukimi Rounded',sans-serif;font-weight:700;font-size:.95rem;color:rgba(11,31,30,.7)}
 .back{font-weight:600;font-size:.95rem;text-decoration:none;color:var(--mut)}
-.hero{position:relative;overflow:hidden;background:linear-gradient(160deg,#9fe5de 0%,#81d8d0 45%,#5cc6bc 100%);padding:46px 0 0;text-align:center}
+.hero{position:relative;overflow:hidden;background:linear-gradient(160deg,#9fe5de 0%,#81d8d0 45%,#5cc6bc 100%);padding:52px 0 56px;text-align:center}
 .hero h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.035em;line-height:1.05}
-.hero p{color:#1d4d49;margin-top:.6rem;font-size:1.08rem}
-.hero img{display:block;width:min(720px,100%);height:auto;margin:16px auto -40px;filter:drop-shadow(0 30px 30px rgba(8,70,65,.25))}
-.grid{display:grid;grid-template-columns:1.25fr .9fr;gap:28px;align-items:start;margin:56px auto 120px}
+.hero p{text-wrap:balance;color:#1d4d49;margin-top:.6rem;font-size:1.08rem}
+.grid{display:grid;grid-template-columns:1.25fr .9fr;gap:28px;align-items:start;margin:48px auto 120px}
 h2{font-size:1.45rem;letter-spacing:-.02em;margin-bottom:.9rem;display:flex;align-items:center;gap:.6rem}
 h2 .n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:.85rem}
 .card{background:#fff;border-radius:24px;padding:20px;box-shadow:0 1px 2px rgba(11,31,30,.04),0 14px 34px -24px rgba(11,31,30,.4)}
 .card+.card{margin-top:14px}
-.item-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.item-h b{font-size:1.05rem}
 .rm{border:0;background:none;color:#c2362e;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer}
 label{display:block;font-size:.8rem;font-weight:600;color:rgba(11,31,30,.72);margin:12px 0 6px}
 input,select{width:100%;font:inherit;font-size:1rem;padding:.85rem 1rem;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none;transition:border .2s,box-shadow .2s}
 input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
-.sw{display:flex;flex-wrap:wrap;gap:8px}
-.sw button{display:flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:.45rem .85rem .45rem .45rem;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;transition:all .2s}
-.sw button i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18),inset 0 2px 3px rgba(255,255,255,.35)}
-.sw button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(11,31,30,.06);border-radius:14px;padding:4px}
-.seg button{border:0;background:none;font:inherit;font-weight:600;padding:.7rem 0;border-radius:11px;cursor:pointer;color:rgba(11,31,30,.6)}
-.seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(11,31,30,.12)}
 .add{width:100%;margin-top:14px;border:1.5px dashed rgba(11,31,30,.2);background:transparent;border-radius:20px;padding:1rem;font:inherit;font-weight:700;color:#1b8a80;cursor:pointer}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.row3{display:grid;grid-template-columns:1.4fr .6fr;gap:0 12px}
 .sum{position:sticky;top:84px}
 .line{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.line i{width:30px;height:30px;border-radius:50%;flex-shrink:0;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
 .line span{flex:1;min-width:0}.line small{display:block;color:var(--mut)}
 .line b{white-space:nowrap}
 .tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px}
 .tot b{font-size:1.9rem;letter-spacing:-.03em}
 .note{color:var(--mut);font-size:.9rem;margin-top:6px}
-.ref{margin:2px 0 14px}.ref summary{list-style:none;cursor:pointer;font-size:.88rem;font-weight:600;color:var(--mut)}.ref summary::-webkit-details-marker{display:none}
+.ref{margin:14px 0}.ref summary{list-style:none;cursor:pointer;font-size:.88rem;font-weight:600;color:var(--mut)}.ref summary::-webkit-details-marker{display:none}
 .ref summary::after{content:" ›";}.ref[open] summary::after{content:""}
 .ref .rin{display:flex;gap:8px;margin-top:8px}.ref input{text-transform:uppercase;letter-spacing:.14em;font-weight:600}
 .ref .rok{font-size:.86rem;margin-top:8px;color:#0f8f80;font-weight:600}.ref .rok.bad{color:#c0261a}
 .pay{width:100%;margin-top:18px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:700;font-size:1.08rem;padding:1.05rem;cursor:pointer;transition:transform .2s,opacity .2s;display:flex;align-items:center;justify-content:center;gap:.55rem}
 .pay:hover{transform:scale(1.02)}.pay:disabled{opacity:.5;cursor:default;transform:none}
 .safe{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:12px;color:var(--mut);font-size:.85rem}
-.addon{display:flex;align-items:center;gap:14px;margin-top:16px;padding:14px;border:1.5px solid var(--line);border-radius:18px;cursor:pointer;transition:border .2s,background .2s,box-shadow .2s}
-.addon:hover{border-color:rgba(11,31,30,.25)}
-.addon.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);background:linear-gradient(135deg,rgba(129,216,208,.14),rgba(255,255,255,0))}
-.mini{position:relative;width:68px;height:43px;border-radius:7px;flex-shrink:0;overflow:hidden;box-shadow:0 8px 16px -8px rgba(11,31,30,.55),inset 0 1px 0 rgba(255,255,255,.4);transform:rotate(-6deg);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.addon.on .mini{transform:rotate(0) scale(1.06)}
-.mini:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.38),rgba(255,255,255,0) 45%)}
-.mini svg{position:absolute;left:6px;top:6px;width:20px;height:10px;color:#fff}
-.mini em{position:absolute;right:6px;bottom:6px;width:15px;height:15px;border-radius:3px;background:#fff;background-image:linear-gradient(90deg,#0b1f1e 2px,transparent 2px),linear-gradient(#0b1f1e 2px,transparent 2px);background-size:5px 5px;background-position:2px 2px}
-.mini u{position:absolute;left:6px;bottom:6px;width:12px;height:9px;border-radius:2px;background:linear-gradient(135deg,#f6dd8b,#c9a64a)}
-.addon .tx{flex:1;min-width:0}.addon .tx b{display:block;font-size:.98rem}.addon .tx small{display:block;color:var(--mut);font-size:.84rem;line-height:1.35;margin-top:2px}
-.addon .pr{font-weight:700;white-space:nowrap;font-size:.92rem}
-.tg{width:44px;height:26px;border-radius:99px;background:rgba(11,31,30,.16);position:relative;flex-shrink:0;transition:background .25s}
-.tg:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
-.addon.on .tg{background:#1b8a80}.addon.on .tg:after{transform:translateX(18px)}
-.free{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--mut);font-size:.84rem}
-.free b{color:#1b8a80}
-.line i.cd{width:30px;height:20px;border-radius:4px}
-@media(max-width:420px){.addon{gap:10px;padding:12px}.mini{width:56px;height:36px}.addon .pr{display:none}}
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.plan{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:22px;padding:18px 16px 16px;font:inherit;color:var(--ink)}
-.plan.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 14px 30px -20px rgba(11,31,30,.5)}
-.plan b{font-size:1.05rem}
-.plan .pv{font-size:1.55rem;font-weight:800;letter-spacing:-.03em;line-height:1.1}
-.plan .pv small{font-size:.85rem;font-weight:600;color:var(--mut);letter-spacing:0;margin-left:2px}
-.plan .pd{font-size:.86rem;color:var(--mut);line-height:1.35}
-.plan .pg{margin-top:8px;font-size:.8rem;font-weight:700;color:#1b8a80;background:var(--tf-l);border-radius:999px;padding:.25rem .6rem}
-.plan .pbadge{position:absolute;top:-10px;right:14px;background:var(--ink);color:#fff;font-size:.72rem;font-weight:700;border-radius:999px;padding:.22rem .6rem}
-.mini.band{background:none!important;box-shadow:none;transform:none;width:44px;height:43px}
-.mini.band:after{display:none}
-.mini.band img{width:100%;height:100%;object-fit:contain}
-@media(max-width:420px){.plans{gap:8px}.plan{padding:16px 12px 14px}.plan .pv{font-size:1.3rem}}
 .err{background:#fdecea;color:#b3261e;border-radius:14px;padding:.8rem 1rem;margin-top:12px;font-size:.92rem;display:none}
 .err.show{display:block}
 .track{display:block;text-align:center;margin-top:14px;font-size:.9rem;color:var(--mut)}
@@ -106,6 +62,10 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
   .bar .pay{width:auto;margin:0;padding:.9rem 1.4rem;font-size:1rem}
 }
 .dica{margin:.6rem 0 0;font-size:14px;line-height:1.5;color:#4a5f5f}
+.kids .kid+.kid{margin-top:14px}.kids .kid label{margin-top:0}.kl{display:flex;gap:10px;align-items:center}.kl input{flex:1;min-width:0}.kl .rm{flex:none}
+.kids .add{margin-top:14px}
+.line .av{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:var(--tf-l);color:#0f7f74;font-weight:700}
+.passos{list-style:none;counter-reset:p}.passos li{counter-increment:p;position:relative;padding:0 0 18px 44px}.passos li:last-child{padding-bottom:0}.passos li::before{content:counter(p);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--tf-l);color:#0f7f74;font-weight:700;font-size:.9rem}.passos li:not(:last-child)::after{content:"";position:absolute;left:13px;top:32px;bottom:4px;width:2px;background:var(--line)}.passos b{display:block;line-height:28px}.passos span{color:var(--mut);font-size:.95rem}
 </style>
 <script src="/vendas/origem.js"></script>
 </head>
@@ -117,44 +77,29 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
 </div></nav>
 
 <header class="hero"><div class="wrap">
-  <h1>Seu pedido</h1>
-  <p>O primeiro mês já inclui pulseira e frete.</p>
-  <img src="img/pulseiras-6-900.webp?v=2" width="900" height="460" alt="Pulseiras ELO nas 6 cores">
+  <h1>Assinar o ELO</h1>
+  <p>R$&nbsp;19,90 por mês para cada criança. O app é grátis.</p>
 </div></header>
 
 <main class="wrap grid">
   <div>
-    <h2><span class="n">1</span>Quanto custa</h2>
-    <div class="plans">
-      <div class="plan on"><b>Primeiro mês</b><span class="pv">R$&nbsp;49</span><span class="pd">O app e a pulseira.</span><span class="pg">Frete grátis</span></div>
-      <div class="plan"><b>Depois</b><span class="pv">R$&nbsp;19,90<small>/mês</small></span><span class="pd">Só o app. A pulseira já é sua.</span><span class="pg">Por criança</span></div>
-    </div>
+    <h2><span class="n">1</span>Crianças</h2>
+    <div class="card kids"><div id="items"></div><button class="add" id="add" type="button">+ Outra criança</button></div>
 
-    <h2 style="margin-top:40px"><span class="n">2</span>Pulseiras</h2>
-    <div id="items"></div>
-    <button class="add" id="add" type="button">+ Outra criança</button>
-
-    <h2 style="margin-top:40px"><span class="n">3</span>Entrega</h2>
+    <h2 style="margin-top:40px"><span class="n">2</span>Seus dados</h2>
     <form class="card" id="form" autocomplete="on" onsubmit="return false">
       <label for="name">Nome completo</label><input id="name" name="name" autocomplete="name" required>
-      <div class="row">
-        <div><label for="phone">Celular (WhatsApp)</label><input id="phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="(71) 9...." required></div>
-        <div><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
-      </div>
-      <div class="row">
-        <div><label for="cep">CEP</label><input id="cep" name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required></div>
-        <div><label for="city">Cidade</label><input id="city" name="city" autocomplete="address-level2" required></div>
-      </div>
-      <label for="street">Rua</label><input id="street" name="street" autocomplete="address-line1" required>
-      <div class="row3">
-        <div><label for="neighborhood">Bairro</label><input id="neighborhood" name="neighborhood" required></div>
-        <div><label for="number">Número</label><input id="number" name="number" required></div>
-      </div>
-      <div class="row3">
-        <div><label for="complement">Complemento</label><input id="complement" name="complement" placeholder="Apto, bloco (opcional)"></div>
-        <div><label for="state">UF</label><input id="state" name="state" maxlength="2" autocomplete="address-level1" required></div>
-      </div>
+      <label for="phone">Celular (WhatsApp)</label><input id="phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="(71) 9...." required>
+      <label for="email">E-mail</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="emailDica">
+      <p class="dica" id="emailDica">Use o mesmo e-mail da sua conta no app. É por ele que o plano é liberado.</p>
     </form>
+
+    <h2 style="margin-top:40px"><span class="n">3</span>Depois de pagar</h2>
+    <ol class="card passos">
+      <li><b>Entre no app</b><span>Com o e-mail deste pedido.</span></li>
+      <li><b>Envie rosto e documento</b><span>A conferência sai em até 2 dias.</span></li>
+      <li><b>Conecte a van</b><span>Com o código que o motorista passar.</span></li>
+    </ol>
   </div>
 
   <aside class="sum">
@@ -165,94 +110,65 @@ input:focus,select:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,
         <div class="rin"><input id="refCode" maxlength="6" placeholder="Ex.: K7M2QX" autocomplete="off" aria-label="Código de indicação"></div>
         <p class="rok" id="refOk" hidden></p>
       </details>
-      <div class="tot"><span>Total hoje</span><b id="total">R$&nbsp;49,00</b></div>
+      <div class="tot"><span>Total por mês</span><b id="total">R$&nbsp;19,90</b></div>
       <p class="note" id="note"></p>
       <div class="err" id="err" role="alert"></div>
       <button class="pay" id="pay" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Ir para o pagamento</button>
       <p class="safe">Pix ou cartão · pagamento pela Kiwify</p>
-      <p class="safe">Para ver a criança no mapa, o app confere o seu documento e o seu rosto. A resposta sai em até 2 dias.</p>
     </div>
-    <a class="track" href="pedido">Já comprou? Acompanhe o pedido ›</a>
+    <a class="track" href="pedido">Já assinou? Veja o pedido ›</a>
   </aside>
 </main>
 
-<div class="bar"><div><small>Total hoje</small><b id="total2">R$&nbsp;49,00</b></div><button class="pay" id="pay2" type="button">Pagar</button></div>
+<div class="bar"><div><small>Total por mês</small><b id="total2">R$&nbsp;19,90</b></div><button class="pay" id="pay2" type="button">Pagar</button></div>
 
 <script>
 (() => {
-  const PRIMEIRO = 4900, MENSAL = 1990; // por criança; iguais aos do servidor
+  const MENSAL = 1990; // por criança; igual ao do servidor
   const MAX = 3; // planos da Kiwify vão até 3 crianças por pedido
-  const COLORS = [['tiffany','Tiffany','#3fd8d4'],['azul','Azul','#1769e8'],['verde','Verde','#3ed62a'],['amarelo','Amarelo','#ffd21f'],['vermelho','Vermelho','#ee1f1f'],['preto','Preto','#1d1d1f']];
-  const SIZES = ['180','202','210'];
-  const hex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
-  const label = c => (COLORS.find(x => x[0] === c) || COLORS[0])[1];
-  const shade = h => '#' + h.slice(1).match(/../g).map(x => Math.max(0, Math.round(parseInt(x, 16) * .62)).toString(16).padStart(2, '0')).join('');
   const money = c => 'R$\u00a0' + (c / 100).toFixed(2).replace('.', ',');
   const KEY = 'elo.carrinho';
-  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { /* carrinho antigo ilegível: começa do zero */ }
   const params = new URLSearchParams(location.search);
-  const state = saved || { items: [{ childName: '', color: params.get('cor') || 'tiffany', size: '180' }], customer: {} };
-  delete state.plan;
-  state.items = state.items.slice(0, MAX).map(({ childName, color, size }) => ({ childName, color, size }));
+  const fields = ['name', 'phone', 'email'];
+  const old = (saved && saved.customer) || {};
+  // Só o que ainda vale: o carrinho antigo podia trazer campos de entrega.
+  const state = { ref: (saved && saved.ref) || '', items: ((saved && saved.items) || []).slice(0, MAX).map(x => ({ childName: String((x && x.childName) || '') })), customer: Object.fromEntries(fields.map(f => [f, old[f] || ''])) };
+  if (!state.items.length) state.items.push({ childName: '' });
   const $ = id => document.getElementById(id);
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function renderItems() {
     $('items').innerHTML = state.items.map((it, i) => `
-      <div class="card" data-i="${i}">
-        <div class="item-h"><b>Pulseira ${state.items.length > 1 ? i + 1 : ''}</b>${state.items.length > 1 ? `<button class="rm" type="button" data-rm="${i}">Remover</button>` : ''}</div>
-        <label for="kid${i}">Nome da criança</label>
-        <input id="kid${i}" data-kid="${i}" value="${esc(it.childName)}" placeholder="Ex.: Pedro" maxlength="60" autocomplete="off">
-        <label>Cor</label>
-        <div class="sw">${COLORS.map(c => `<button type="button" class="${it.color === c[0] ? 'on' : ''}" data-color="${i}:${c[0]}" aria-pressed="${it.color === c[0]}"><i style="background:${c[2]}"></i>${c[1]}</button>`).join('')}</div>
-        <label>Tamanho</label>
-        <div class="seg">${SIZES.map(s => `<button type="button" class="${it.size === s ? 'on' : ''}" data-size="${i}:${s}" aria-pressed="${it.size === s}">${s}&nbsp;mm</button>`).join('')}</div>
-        <p class="dica">É a volta da pulseira. Passe um barbante no pulso da criança, meça na régua e escolha a primeira medida maior.</p>
-        <p class="free"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>Cartão no celular: <b>grátis</b> no app</span></p>
-      </div>`).join('');
+      <div class="kid"><label for="kid${i}">${state.items.length > 1 ? `Nome da ${i + 1}ª criança` : 'Nome da criança'}</label>
+        <div class="kl"><input id="kid${i}" data-kid="${i}" value="${esc(it.childName)}" placeholder="Ex.: Pedro" maxlength="60" autocomplete="off">${state.items.length > 1 ? `<button class="rm" type="button" data-rm="${i}" aria-label="Tirar a ${i + 1}ª criança">Tirar</button>` : ''}</div></div>`).join('');
     $('add').hidden = state.items.length >= MAX;
     renderSummary();
   }
   function renderSummary() {
-    $('lines').innerHTML = state.items.map(it => `<div class="line"><i style="background:${hex(it.color)}"></i><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>1º mês com a pulseira ${label(it.color)} ${it.size}&nbsp;mm</small></span><b>${money(PRIMEIRO)}</b></div>`).join('');
-    const t = money(PRIMEIRO * state.items.length);
-    $('note').textContent = `Hoje é mais porque a pulseira${state.items.length > 1 ? ' de cada criança' : ''} e a entrega estão incluídas. A partir do segundo mês, ${money(MENSAL * state.items.length)} por mês. No cartão, a cobrança se repete sozinha. No Pix, a cobrança nova chega por e-mail. Dá para cancelar quando quiser, pelo e-mail da compra.`;
+    const n = state.items.length;
+    $('lines').innerHTML = state.items.map(it => `<div class="line"><span class="av">${esc((it.childName.trim() || 'C').slice(0, 1).toUpperCase())}</span><span><b style="font-weight:600">${esc(it.childName || 'Criança')}</b><small>Plano mensal</small></span><b>${money(MENSAL)}</b></div>`).join('');
+    const t = money(MENSAL * n);
+    $('note').textContent = 'O mesmo valor todo mês, já no primeiro. No cartão, a cobrança se repete sozinha. No Pix, a cobrança nova chega por e-mail. Dá para cancelar quando quiser, pelo e-mail da compra.';
     $('total').textContent = t; $('total2').textContent = t;
   }
   $('items').addEventListener('input', e => { const i = e.target.dataset.kid; if (i !== undefined) { state.items[i].childName = e.target.value; save(); renderSummary(); } });
-  $('items').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.rm) { state.items.splice(+b.dataset.rm, 1); }
-    else if (b.dataset.color) { const [i, c] = b.dataset.color.split(':'); state.items[i].color = c; }
-    else if (b.dataset.size) { const [i, s] = b.dataset.size.split(':'); state.items[i].size = s; }
-    else return;
-    save(); renderItems();
-  });
-  $('add').onclick = () => { if (state.items.length >= MAX) return; state.items.push({ childName: '', color: 'tiffany', size: '180' }); save(); renderItems(); $('kid' + (state.items.length - 1)).focus(); };
+  $('items').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; state.items.splice(+b.dataset.rm, 1); save(); renderItems(); });
+  $('add').onclick = () => { if (state.items.length >= MAX) return; state.items.push({ childName: '' }); save(); renderItems(); $('kid' + (state.items.length - 1)).focus(); };
 
-  const fields = ['name', 'phone', 'email', 'cep', 'street', 'number', 'complement', 'neighborhood', 'city', 'state'];
-  fields.forEach(f => { $(f).value = state.customer[f] || ''; $(f).addEventListener('input', () => { state.customer[f] = $(f).value; save(); }); });
+  fields.forEach(f => { $(f).value = state.customer[f]; $(f).addEventListener('input', () => { state.customer[f] = $(f).value; save(); }); });
   $('phone').addEventListener('input', () => { const d = $('phone').value.replace(/\D/g, '').slice(0, 11); $('phone').value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d; state.customer.phone = $('phone').value; save(); });
-  $('cep').addEventListener('input', async () => {
-    const d = $('cep').value.replace(/\D/g, '').slice(0, 8);
-    $('cep').value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d;
-    state.customer.cep = $('cep').value; save();
-    if (d.length !== 8) return;
-    try {
-      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`); const a = await r.json();
-      if (a.erro) return;
-      const fill = { street: a.logradouro, neighborhood: a.bairro, city: a.localidade, state: a.uf };
-      Object.entries(fill).forEach(([k, v]) => { if (v) { $(k).value = v; state.customer[k] = v; } });
-      save(); $('number').focus();
-    } catch (_) { /* sem internet para o CEP: a pessoa preenche */ }
-  });
 
   async function pay() {
     const err = $('err'); err.classList.remove('show');
     const missing = state.items.findIndex(it => (it.childName || '').trim().length < 2);
     if (missing >= 0) { $('kid' + missing).focus(); err.textContent = 'Escreva o nome de cada criança.'; err.classList.add('show'); return; }
-    const body = { items: state.items, ref: state.ref || undefined, origem: localStorage.getItem('elo.origem') || undefined, ...Object.fromEntries(fields.map(f => [f, $(f).value.trim()])) };
+    const falta = (id, texto) => { $(id).focus(); err.textContent = texto; err.classList.add('show'); };
+    if ($('name').value.trim().length < 3) return falta('name', 'Escreva o seu nome completo.');
+    if ($('phone').value.replace(/\D/g, '').length < 10) return falta('phone', 'Escreva o celular com DDD.');
+    if (!/^\S+@\S+\.\S+$/.test($('email').value.trim())) return falta('email', 'Confira o e-mail. É ele que libera o plano no app.');
+    const body = { items: state.items.map(it => ({ childName: it.childName.trim() })), ref: state.ref || undefined, origem: localStorage.getItem('elo.origem') || undefined, ...Object.fromEntries(fields.map(f => [f, $(f).value.trim()])) };
     [$('pay'), $('pay2')].forEach(b => { b.disabled = true; });
     $('pay').lastChild.textContent = 'Criando o pedido…';
     try {

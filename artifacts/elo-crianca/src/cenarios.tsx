@@ -10,16 +10,16 @@ type Source = 'seu' | 'plano' | 'exemplo';
 type K = keyof Cenario;
 const PCT: K[] = ['taxaFamilia', 'taxaMotorista', 'imposto'];
 /** Ponto de partida: o modelo do ELO com os custos planejados. O que ainda não é nota fiscal aparece marcado na tela. */
-const BASE: Cenario = { mensal: PRECO.mensal, primeiro: PRECO.primeiro, motorista: PRECO.motorista, taxaFamilia: 21.5, taxaMotorista: 15, imposto: PLANO.imposto!.v / 100, pulseira: plano('pulseira', 'embalagem', 'freteFamilia'), adesivo: plano('adesivo', 'freteAdesivo'), kit: plano('cracha', 'blusa', 'pulseiraKit', 'caneta', 'caderno', 'caixa', 'freteKit'), fixo: plano('servidor', 'sms', 'lojas', 'equipe', 'outros'), comMotorista: 30, comEscola: 20, escolas: 50, motoristas: 10, familias: 15, meta: 10 };
-const EXAMPLE: K[] = ['escolas', 'motoristas', 'familias', 'meta'], PLANNED: K[] = ['imposto', 'pulseira', 'adesivo', 'kit', 'fixo'];
+const BASE: Cenario = { mensal: PRECO.mensal, motorista: PRECO.motorista, taxaFamilia: 21.5, taxaMotorista: 15, imposto: PLANO.imposto!.v / 100, adesivo: plano('adesivo', 'freteAdesivo'), kit: plano('cracha', 'blusa', 'caneta', 'caderno', 'caixa', 'freteKit'), fixo: plano('servidor', 'sms', 'lojas', 'equipe', 'outros'), comMotorista: 30, comEscola: 20, escolas: 50, motoristas: 10, familias: 15, meta: 10 };
+const EXAMPLE: K[] = ['escolas', 'motoristas', 'familias', 'meta'], PLANNED: K[] = ['imposto', 'adesivo', 'kit', 'fixo'];
 /** Mesma base do cenário, para a página do modelo de negócio. */
 export { BASE as MODELO };
 const CHANNEL: [number, string][] = [[21.5, 'Kiwify'], [15, 'Apple e Google']];
 const MODELS: { id: string; name: string; text: string; set: Partial<Cenario> }[] = [
-  { id: 'elo', name: 'Modelo do ELO', text: 'R$\u00a049 no 1º mês, R$\u00a019,90 depois', set: { mensal: PRECO.mensal, primeiro: PRECO.primeiro, motorista: PRECO.motorista, comMotorista: 30, comEscola: 20 } },
-  { id: 'hoje', name: 'Preço anterior', text: 'R$\u00a059,80 no 1º mês, R$\u00a029,90 depois', set: { mensal: 2990, primeiro: 5980, motorista: PRECO.motorista, comMotorista: 30, comEscola: 20 } },
-  { id: 'entrada', name: 'App grátis ao motorista', text: 'Sem mensalidade, comissão de 20%', set: { mensal: PRECO.mensal, primeiro: PRECO.primeiro, motorista: 0, comMotorista: 20, comEscola: 0 } },
-  { id: 'maior', name: 'Família paga mais', text: 'R$\u00a024,90 por mês, motorista 40%', set: { mensal: 2490, primeiro: PRECO.primeiro, motorista: PRECO.motorista, comMotorista: 40, comEscola: 20 } },
+  { id: 'elo', name: 'Modelo do ELO', text: 'R$\u00a019,90 por mês, por criança', set: { mensal: PRECO.mensal, motorista: PRECO.motorista, comMotorista: 30, comEscola: 20 } },
+  { id: 'hoje', name: 'Mensalidade maior', text: 'R$\u00a029,90 por mês, motorista 30%', set: { mensal: 2990, motorista: PRECO.motorista, comMotorista: 30, comEscola: 20 } },
+  { id: 'entrada', name: 'App grátis ao motorista', text: 'Sem mensalidade, comissão de 20%', set: { mensal: PRECO.mensal, motorista: 0, comMotorista: 20, comEscola: 0 } },
+  { id: 'maior', name: 'Família paga mais', text: 'R$\u00a024,90 por mês, motorista 40%', set: { mensal: 2490, motorista: PRECO.motorista, comMotorista: 40, comEscola: 20 } },
 ];
 const signed = (n: number) => { const v = Math.round(n); return v < 0 ? `− ${money(-v)}` : money(v); };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -33,7 +33,7 @@ export function CenariosTab({ headers, goTo }: { headers: Record<string, string>
     for (const k of Object.keys(saved) as K[]) if (k in next) { next[k] = PCT.includes(k) ? saved[k]! / 100 : saved[k]!; from[k] = 'seu'; }
     const sum = (...keys: string[]) => (keys.some(k => costs[k] !== undefined) ? keys.reduce((n, k) => n + (costs[k] ?? PLANO[k]!.v), 0) : null);
     const put = (k: K, v: number | null) => { if (v !== null) { next[k] = v; from[k] = 'seu'; } };
-    put('pulseira', sum('pulseira', 'embalagem', 'freteFamilia')); put('adesivo', sum('adesivo', 'freteAdesivo')); put('kit', sum('cracha', 'blusa', 'pulseiraKit', 'caneta', 'caderno', 'caixa', 'freteKit')); put('fixo', sum('servidor', 'sms', 'lojas', 'equipe', 'outros')); if (costs.imposto !== undefined) put('imposto', costs.imposto / 100);
+    put('adesivo', sum('adesivo', 'freteAdesivo')); put('kit', sum('cracha', 'blusa', 'caneta', 'caderno', 'caixa', 'freteKit')); put('fixo', sum('servidor', 'sms', 'lojas', 'equipe', 'outros')); if (costs.imposto !== undefined) put('imposto', costs.imposto / 100);
     setRules(r); setC(next); setSrc(from);
   } catch (e) { setError((e as Error).message); } })(); }, []);
   const r = useMemo(() => (c ? calc(c) : null), [c]);
@@ -60,14 +60,14 @@ export function CenariosTab({ headers, goTo }: { headers: Record<string, string>
     <p className="sc-float" aria-hidden><span>{r.month < 0 ? 'Falta por mês' : 'Sobra por mês'}</span><b>{signed(r.month)}</b></p>
     <div className="pn-grid items-start">
       <div className="w4 grid grid-cols-1 gap-4">
-        <section className="pn-card"><h2>Família</h2>{coin('primeiro', 'Primeiro mês, com pulseira')}{coin('mensal', 'Meses seguintes')}{slide('comMotorista', 'Parte do motorista', 60, '%')}{channel('taxaFamilia', 'Paga por')}</section>
+        <section className="pn-card"><h2>Família</h2>{coin('mensal', 'Por criança, por mês')}{slide('comMotorista', 'Parte do motorista', 60, '%')}{channel('taxaFamilia', 'Paga por')}</section>
         <section className="pn-card"><h2>Motorista</h2>{coin('motorista', 'Mensalidade')}{slide('comEscola', 'Parte da escola', 50, '%')}{slide('escolas', 'Vieram por escola', 100, '%')}{channel('taxaMotorista', 'Paga por')}</section>
-        <section className="pn-card"><h2>Custos</h2>{coin('pulseira', 'Pulseira entregue')}{coin('adesivo', 'Adesivo entregue')}{coin('kit', 'Kit do motorista')}{coin('fixo', 'Gastos fixos do mês')}<label className="flex items-center justify-between gap-3 py-2.5 text-[15px]"><span>Imposto{tag('imposto')}</span><select className="pn-in !py-2" value={c.imposto} onChange={e => set('imposto', Number(e.target.value))}>{[...new Set([0, 4, 6, 8, 11.2, 15.5, c.imposto])].sort((a, b) => a - b).map(v => <option key={v} value={v}>{num(v)}%</option>)}</select></label></section>
+        <section className="pn-card"><h2>Custos</h2>{coin('adesivo', 'Adesivo entregue')}{coin('kit', 'Kit do motorista')}{coin('fixo', 'Gastos fixos do mês')}<label className="flex items-center justify-between gap-3 py-2.5 text-[15px]"><span>Imposto{tag('imposto')}</span><select className="pn-in !py-2" value={c.imposto} onChange={e => set('imposto', Number(e.target.value))}>{[...new Set([0, 4, 6, 8, 11.2, 15.5, c.imposto])].sort((a, b) => a - b).map(v => <option key={v} value={v}>{num(v)}%</option>)}</select></label></section>
         <section className="pn-card"><h2>Tamanho</h2>{slide('motoristas', 'Motoristas ativos', 200, '', 1)}{slide('familias', 'Crianças por motorista', 40, '', 1)}{slide('meta', 'Quero que sobre', 50, '%')}</section>
       </div>
       <div className="w8 grid grid-cols-1 gap-4 min-[1100px]:sticky min-[1100px]:top-4">
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <section className="pn-card"><h2>Cada família, por mês</h2><p className="sub">{money(Math.round(f.price + f.entry))} de média no primeiro ano, por criança</p><Split name="Família por mês" format={n => money(Math.round(n))} total={f.price + f.entry} parts={[{ label: 'Fica no ELO', value: f.left, color: 'var(--c1)', strong: true }, { label: `Motorista (${c.comMotorista}%)`, value: f.driver, color: 'var(--c2)' }, { label: 'Taxa do pagamento', value: f.fee, color: 'var(--c3)' }, { label: 'Pulseira e entrega', value: f.band, color: 'var(--c4)' }, { label: 'Imposto', value: f.tax, color: 'var(--c5)' }]} /><p className="mt-3 text-[14.5px]">Quando renova, sem pulseira nova: <b>{signed(f.renew)}</b> por mês.</p></section>
+          <section className="pn-card"><h2>Cada família, por mês</h2><p className="sub">{money(f.price)} por criança</p><Split name="Família por mês" format={n => money(Math.round(n))} total={f.price} parts={[{ label: 'Fica no ELO', value: f.left, color: 'var(--c1)', strong: true }, { label: `Motorista (${c.comMotorista}%)`, value: f.driver, color: 'var(--c2)' }, { label: 'Taxa do pagamento', value: f.fee, color: 'var(--c3)' }, { label: 'Imposto', value: f.tax, color: 'var(--c5)' }]} /></section>
           <section className="pn-card"><h2>Cada motorista, por mês</h2><p className="sub">{money(c.motorista)} de mensalidade</p><Split name="Motorista por mês" format={n => money(Math.round(n))} total={c.motorista} parts={[{ label: 'Fica no ELO', value: d.afterGifts, color: 'var(--c1)', strong: true }, { label: `Escola (${c.comEscola}%)`, value: d.school, color: 'var(--c2)' }, { label: 'Taxa do pagamento', value: d.fee, color: 'var(--c3)' }, { label: 'Adesivo e kit, em 12 meses', value: d.gifts, color: 'var(--c4)' }, { label: 'Imposto', value: d.tax, color: 'var(--c5)' }]} />{c.comEscola > 0 && c.escolas < 100 && <p className="mt-3 text-[14px] text-muted-foreground">A escola recebe {money(Math.round(r.schoolPerDriver))} por motorista que trouxe. A barra mostra a média.</p>}</section>
         </div>
         <section className="pn-card"><h2>O que o motorista ganha</h2><p className="mt-2 text-[16px] leading-relaxed">Com {plural(c.familias, 'criança', 'crianças')}, ele recebe <b>{money(Math.round(r.earns))}</b> por mês e paga <b>{money(c.motorista)}</b>. {r.net >= 0 ? <>Ficam <b>{money(Math.round(r.net))}</b> no bolso dele.</> : <>O ELO custa <b>{money(Math.round(-r.net))}</b> por mês para ele.</>} {r.freeAt !== null && c.motorista > 0 && <>A mensalidade sai de graça com <b>{plural(r.freeAt, 'criança', 'crianças')}</b>.</>}</p></section>

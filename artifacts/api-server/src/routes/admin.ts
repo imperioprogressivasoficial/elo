@@ -50,7 +50,7 @@ router.patch("/admin/orgs/:id", async (req, res): Promise<void> => {
 
 /**
  * Zera o que aconteceu nas contas de teste (viagens, recados, avisos, posição da van e endereço de casa) e mantém login,
- * crianças, pulseiras e vínculo. Só age em e-mail de teste e em van que não leva nenhuma criança de família real.
+ * crianças e vínculo. Só age em e-mail de teste e em van que não leva nenhuma criança de família real.
  */
 const TESTE = "@teste.elocrianca.app";
 router.post("/admin/teste/zerar", async (_req, res): Promise<void> => {

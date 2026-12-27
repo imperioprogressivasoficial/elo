@@ -6,7 +6,7 @@ import { getUser } from "../lib/auth";
 import { addNotification, brTime, familyOwnerId, ownerId, sentidoDe, vanByCode, type DriverAccess } from "./elo";
 import { absencesOn, isAbsent } from "../lib/faltas";
 import { comTrajeto } from "../lib/trajetos";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { objectStorage, sendPhoto } from "./storage";
 
 /**

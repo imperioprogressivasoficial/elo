@@ -15,7 +15,7 @@ export function IconHome({ filled, ...p }: P) {
   </Svg>;
 }
 
-/** Rastreio: alfinete de localização com o anel da pulseira. */
+/** Rastreio: alfinete de localização com o anel do ELO. */
 export function IconTrack({ filled, ...p }: P) {
   return <Svg {...p}>{filled
     ? <><path d="M12 2.6a7.4 7.4 0 0 0-7.4 7.4c0 5.4 6.2 10.9 6.5 11.1.5.4 1.3.4 1.8 0 .3-.2 6.5-5.7 6.5-11.1A7.4 7.4 0 0 0 12 2.6z" fill="currentColor" stroke="none" /><circle cx="12" cy="10" r="3" fill="#fff" stroke="none" /><circle cx="12" cy="10" r="1.3" fill="currentColor" stroke="none" /></>
@@ -85,14 +85,14 @@ export function IconShield(p: P) {
   return <Svg {...p}><path d="M12 3.2 19 6v5.4c0 4.6-3 8-7 9.4-4-1.4-7-4.8-7-9.4V6z" /><path d="m9 12 2.1 2.1L15.2 10" /></Svg>;
 }
 
-/** Pulseira com QR Code, o produto. */
-export function IconBand(p: P) {
-  return <Svg {...p}><path d="M5 8.6c0-2.8 3.1-4.6 7-4.6s7 1.8 7 4.6v6.8c0 2.8-3.1 4.6-7 4.6s-7-1.8-7-4.6z" /><rect x="9.2" y="8.8" width="5.6" height="5.6" rx="1.2" /><path d="M11.2 10.8h.01M12.8 12.4h.01" strokeWidth="2.2" /></Svg>;
+/** Registro sem lugar: os dois elos do ELO. */
+export function IconElos(p: P) {
+  return <Svg {...p}><circle cx="8.4" cy="12" r="4.9" /><circle cx="15.6" cy="12" r="4.9" /></Svg>;
 }
 
 export type ReadKind = 'board' | 'alight' | 'school' | 'trip' | 'other';
 
-/** Que tipo de leitura da pulseira é o registro: embarque, desembarque, escola ou passeio. */
+/** Que tipo de registro é: embarque, desembarque, escola ou passeio. */
 export function readKind(title = ''): ReadKind {
   const t = title.toLowerCase();
   if (t.startsWith('embarcou')) return 'board';
@@ -107,7 +107,7 @@ const KIND_STYLE: Record<ReadKind, { bg: string; Icon: (p: P) => React.ReactElem
   alight: { bg: 'bg-[linear-gradient(160deg,#27403e,#0b1f1e)] text-white', Icon: IconBus },
   school: { bg: 'bg-[linear-gradient(160deg,#7aa7ff,#3f6fe0)] text-white', Icon: IconSchool },
   trip: { bg: 'bg-[linear-gradient(160deg,#ffb067,#f26b3a)] text-white', Icon: IconTrip },
-  other: { bg: 'bg-foreground/[.06] text-foreground/70', Icon: IconBand },
+  other: { bg: 'bg-foreground/[.06] text-foreground/70', Icon: IconElos },
 };
 
 export function ReadIcon({ title, size = 40 }: { title?: string; size?: number }) {

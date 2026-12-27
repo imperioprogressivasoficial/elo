@@ -3,7 +3,7 @@ import { Router, type IRouter } from "express";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { childDocumentsTable, childrenTable, db, routinesTable, tripMarksTable, tripRequestsTable, usersTable, vanLogTable, vansTable } from "@workspace/db";
 import { getUser } from "../lib/auth";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { addNotification, brTime, contaVerificada, driverPhotoUrl, familyOwnerId, meters, ownedChild, ownerId, vanByCode, withSchool, type DriverAccess } from "./elo";
 import { clean, isAdmin } from "./loja";
 import { ELOGIOS, notaDoMotorista, notaPublica, PROBLEMAS } from "../lib/nota";
@@ -84,7 +84,7 @@ router.get("/viagens/:id", async (req, res): Promise<void> => {
   ]);
   const day = await db.select(readCols).from(routinesTable).where(and(eq(routinesTable.childId, kid.id), eq(routinesTable.date, start.date), eq(routinesTable.category, "transport")));
   const place = (lat: number | null, lng: number | null, label: string | null, fallback: string) => (lat == null || lng == null ? null : { lat, lng, label: label || fallback });
-  const read = (r: typeof start) => ({ id: r.id, title: r.title, time: r.time, how: r.description === "Registrado pelo motorista" ? "botao" : "pulseira", byName: r.byName, lat: r.lat, lng: r.lng });
+  const read = (r: typeof start) => ({ id: r.id, title: r.title, time: r.time, byName: r.byName, lat: r.lat, lng: r.lng });
   res.json({
     id: start.id, childId: kid.id, date: start.date, sentido: directions([placed], day)[start.id] ?? (start.time < "12:00" ? "ida" : "volta"), leituras: [read(start), ...(end ? [read(end)] : [])], path: end?.path ?? null,
     van: same ? { driverName: same.driverName, driverPhotoUrl: driverPhotoUrl(same), model: same.model, plate: same.plate, tipo: same.tipo, verified: contaVerificada(same), nota: await notaPublica(same.id) } : null,

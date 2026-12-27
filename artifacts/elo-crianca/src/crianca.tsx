@@ -10,7 +10,6 @@ import { ParentFicha } from '@/ficha';
 import { SO_TRANSPORTE } from '@/foco';
 import { CriancaExtra } from '@/crianca-extra';
 import { enviarFoto } from '@/foto';
-import { PulseiraDe } from '@/pulseira';
 import { tocar } from '@/som';
 import { api, Face, Foto, kidName, photoSrc, PlacesEditor, type Kid, type Places } from '@/trajeto';
 
@@ -57,8 +56,8 @@ export function CriancasPage() {
   </div>;
 }
 
-const ABAS = [['perfil', 'Perfil'], ['documentos', 'Documentos'], ['pulseira', 'Pulseira']] as const;
-/** Tudo da criança em um lugar: foto, dados, documentos e pulseira. */
+const ABAS = [['perfil', 'Perfil'], ['documentos', 'Documentos']] as const;
+/** Tudo da criança em um lugar: foto, dados e documentos. */
 export function CriancaPage() {
   const { id } = useParams<{ id: string }>(), childId = Number(id), [, go] = useLocation(), busca = useSearch(), qc = useQueryClient();
   const aba = ABAS.find(a => a[0] === new URLSearchParams(busca).get('aba'))?.[0] ?? 'perfil';
@@ -87,7 +86,6 @@ export function CriancaPage() {
       <button className="lin mt-7 text-destructive" onClick={() => { if (window.confirm(`Remover o perfil de ${nome}? O histórico e os documentos saem junto.`)) del.mutate({ childId }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListChildrenQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); go('/criancas', { replace: true }); }, onError: () => setMsg('Não deu para remover agora') }); }} data-testid="button-delete-child"><Trash2 />Remover perfil</button>
     </div>}
     {aba === 'documentos' && <div className="pg [&>*]:!mt-0" key="documentos"><ChildDocs childId={childId} documents={(child as unknown as { documents?: Doc[] }).documents ?? []} onChanged={refaz} /></div>}
-    {aba === 'pulseira' && <div className="pg" key="pulseira"><PulseiraDe key={childId} kid={kid} kids={kids.length ? kids : [kid]} /></div>}
     {msg && <p className="fixed bottom-[110px] left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-5 py-3 text-[15px] font-semibold text-background shadow-xl" role="status">{msg}</p>}
   </div>;
 }

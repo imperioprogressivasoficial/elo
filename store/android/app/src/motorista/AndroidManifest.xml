@@ -5,7 +5,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-    <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <application>
         <activity android:name="com.google.androidbrowserhelper.locationdelegation.PermissionRequestActivity" />
         <!-- O site chama aqui quando o motorista toca em Iniciar. Só vale com o segredo que este app entregou ao site. -->

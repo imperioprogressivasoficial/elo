@@ -1,21 +1,22 @@
 # ELO Criança
 
-> Plataforma brasileira de segurança no transporte escolar. A criança usa uma pulseira com NFC e QR Code. O motorista aproxima o celular da pulseira no embarque e no desembarque, e os pais recebem o aviso e acompanham o trajeto ao vivo no mapa.
+> Plataforma brasileira de segurança no transporte escolar. O motorista pega a criança e arrasta pro lado na tela, como quem desbloqueia o celular. Quando deixa a criança, arrasta de novo. Os pais recebem o aviso na hora e acompanham o trajeto ao vivo no mapa.
 
 O ELO tem três apps ligados à mesma viagem: Pais, Motorista e Escola. Hoje eles funcionam pelo navegador, no celular e no computador. As versões para Google Play e App Store estão em preparação. O produto está em fase alfa.
 
 ## Como funciona
 
 - Pais: veem a van no mapa durante o trajeto, recebem aviso de embarque, desembarque e chegada, e avisam quando a criança não vai.
-- Motorista: recebe a rota com as paradas em ordem, guia por voz, faz a chamada pela pulseira e vê alergias e contatos que a família liberou.
-- Escola: vê qual van chegou, quem embarcou e quem não veio, na tela da portaria e da secretaria.
+- Motorista: recebe a rota com as paradas em ordem, guia por voz, marca cada embarque arrastando pro lado com o dedão e vê alergias e contatos que a família liberou.
+- Escola: vê qual van chegou, quem embarcou e quem não veio, na tela da portaria e da secretaria. O porteiro escolhe o aluno, vê com quem ele pode ir e arrasta para registrar a saída.
 - A localização só é enviada durante o trajeto. Quando o motorista encerra, ela para.
 - Cada família vê só o próprio filho. Das outras paradas aparecem apenas a rua e o bairro.
-- A pulseira não tem GPS nem bateria: ela é lida por aproximação ou pelo QR Code. O mapa usa o celular do motorista.
+- Não há aparelho para comprar. O mapa usa o GPS do celular do motorista.
+- Para ver o mapa, o responsável passa pela conferência de rosto e documento, em até 2 dias.
 
 ## Preços
 
-- Família: R$ 49,00 na primeira cobrança de cada criança, com pulseira e frete incluídos. Depois, R$ 19,90 por mês por criança.
+- Família: R$ 19,90 por mês por criança, já no primeiro mês. Baixar o app é grátis.
 - Motorista: R$ 49,00 por mês, descontados do que ele ganha. Recebe 30% da mensalidade de cada família que indicar.
 - Escola: não paga.
 

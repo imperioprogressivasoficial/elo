@@ -3,7 +3,6 @@ import { ScanFace, Camera, Check, ChevronLeft, ChevronRight, Plus } from 'lucide
 import { useLocation } from 'wouter';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { AvisosRow } from '@/conta';
-import { PulseiraDe } from '@/pulseira';
 import { pronto } from '@/abertura';
 import { ThemeSwitch } from '@/tema';
 import { enviarFoto } from '@/foto';
@@ -16,7 +15,7 @@ import { tocar } from '@/som';
 import { Face, PlacesEditor, type Places } from '@/trajeto';
 import { SO_TRANSPORTE } from '@/foco';
 import { convitePendente, escolaConvidou, esqueceConvite, leCodigo, useConvite } from '@/convite-dados';
-import { real } from '@/plano';
+import { assina, DeQuem, real, type Plano } from '@/plano';
 import { CaregiverForm, STARTER, createStarterRoutine } from '@/casa';
 
 type Kid = { id: number; name: string; preferredName?: string | null; photoUrl?: string | null };
@@ -29,8 +28,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-const STEPS = SO_TRANSPORTE ? ['Criança', 'Endereços', 'Transporte', 'Você', 'Pulseira', 'Avisos'] : ['Criança', 'Endereços', 'Transporte', 'Você', 'Pulseira', 'Casa', 'Avisos'];
-const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos'), PULSEIRA = STEPS.indexOf('Pulseira'), VOCE = STEPS.indexOf('Você');
+const STEPS = SO_TRANSPORTE ? ['Criança', 'Endereços', 'Transporte', 'Você', 'Plano', 'Avisos'] : ['Criança', 'Endereços', 'Transporte', 'Você', 'Plano', 'Casa', 'Avisos'];
+const CASA = STEPS.indexOf('Casa'), AVISOS = STEPS.indexOf('Avisos'), PLANO = STEPS.indexOf('Plano'), VOCE = STEPS.indexOf('Você');
 
 /** A escola que usa o ELO manda um código. Com ele, a criança aparece no painel dela e o endereço já vem marcado. */
 function CodigoEscola({ kids, onLigou }: { kids: Kid[]; onLigou: () => void }) {
@@ -43,14 +42,16 @@ function CodigoEscola({ kids, onLigou }: { kids: Kid[]; onLigou: () => void }) {
     {erro && <p className="mt-2 text-[15px] font-semibold text-destructive" role="alert">{erro}</p>}</form>;
 }
 
-/** Primeiros passos: apresentação → criança com foto → casa e escola → código da van → pulseira → avisos e sons. */
+/** Primeiros passos: apresentação → criança com foto → casa e escola → código da van → você → plano → avisos. */
 export function OnboardingFlow() {
   const [, setLocation] = useLocation();
-  // Sai para pedir a pulseira e volta no mesmo passo.
+  // Sai para pagar o plano e volta no mesmo passo.
   const [step, setStep] = useState(() => Number(localStorage.getItem('elo.passo')) || 0);
   useEffect(() => { localStorage.setItem('elo.passo', String(step)); }, [step]);
-  const convite = useConvite(convitePendente()?.code), [plano, setPlano] = useState<{ aCaminho?: number; children: { id: number; state: string }[]; prices: { primeiro: number; mensal: number } } | null>(null);
-  useEffect(() => { if (step === PULSEIRA) api<NonNullable<typeof plano>>('/plano').then(setPlano).catch(() => undefined); }, [step]);
+  const convite = useConvite(convitePendente()?.code), [plano, setPlano] = useState<Plano | null>(null), [pedido, setPedido] = useState('');
+  useEffect(() => { if (step === PLANO) verPlano(); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const verPlano = () => { api<Plano>('/plano').then(setPlano).catch(e => setError((e as Error).message)); };
+  const semPlano = plano?.children.filter(c => c.state === 'sem' || (c.state === 'vencido' && !c.auto && !c.late)) ?? [], vez1 = semPlano.slice(0, 3);
   const [eu, setEu] = useState<Estado | null>(null), [verifica, setVerifica] = useState(false), vejaEu = () => api<Estado>('/identidade').then(setEu).catch(() => undefined);
   useEffect(() => { if (step === VOCE) void vejaEu(); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntro] = useState(() => !jaViu());
@@ -134,7 +135,7 @@ export function OnboardingFlow() {
       <p className="mt-6 text-[14px] font-semibold text-foreground/70">Passo {vez + 1} de {passos.length} · {STEPS[step]}</p>
 
       {step === 0 && <section className="mt-2 flex flex-1 flex-col">
-        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Quem vai usar a pulseira?</h1>
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">Quem você vai acompanhar?</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com a foto, o motorista reconhece a criança na hora. Só você e o transporte dela veem.</p>
         {convite && <div className="mt-5 flex items-center gap-3 rounded-[20px] bg-[#04C6BF]/12 p-3" data-testid="onb-convite"><span className="cv-rosto pq">{convite.foto ? <img src={convite.foto} alt="" /> : convite.motorista.slice(0, 1)}</span><p className="text-[15px] leading-snug"><b>{convite.motorista}</b> já fica como transporte de quem você cadastrar aqui.</p></div>}
         {kids.length > 0 && <div className="group-ios mt-6">{kids.map(k => <div key={k.id} className="flex items-center gap-3 px-4 py-3" data-testid={`onb-kid-${k.id}`}><Face kid={k} size={46} /><strong className="flex-1 text-[16px]">{k.preferredName || k.name}</strong><Check size={18} className="text-[#0f9a88]" /></div>)}</div>}
@@ -180,12 +181,14 @@ export function OnboardingFlow() {
         {verifica && <EnvioIdentidade base="" nome={eu?.nome ?? ''} onClose={() => setVerifica(false)} onFeito={() => { setVerifica(false); void vejaEu(); }} />}
       </section>}
 
-      {step === PULSEIRA && <section className="mt-2 flex flex-1 flex-col">
-        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">A pulseira já chegou?</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Se ela está com você, ative agora. Se não, faça isso quando receber, em Pulseira.</p>
-        <div className="mt-6 space-y-9">{kids.map(k => <PulseiraDe key={k.id} kid={k} kids={kids} comNome />)}</div>
-        {plano && plano.children.filter(c => c.state === 'sem').length > (plano.aCaminho ?? 0) && <a href={`/vendas/carrinho${convite?.ref ? `?ref=${convite.ref}` : ''}`} className="mt-6 flex items-center gap-3 rounded-[22px] bg-card p-4 ring-1 ring-foreground/10" data-testid="onb-pedir"><span className="min-w-0 flex-1"><b className="block text-[16.5px]">Ainda não pedi</b><small className="mt-0.5 block text-[14.5px] leading-snug text-muted-foreground">{real(plano.prices.primeiro)} no primeiro mês de cada criança, com a pulseira e o frete. Depois, {real(plano.prices.mensal)} por mês.</small></span><ChevronRight size={20} className="shrink-0 text-foreground/40" /></a>}
-        <div className="mt-auto pt-8"><Button className="w-full py-4 text-[16px]" onClick={() => setStep(PULSEIRA + 1)} data-testid="button-onb-next">Continuar <ChevronRight size={18} /></Button></div>
+      {step === PLANO && <section className="mt-2 flex flex-1 flex-col">
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.03em]">{plano && !semPlano.length ? 'Plano ativo' : 'Ative o plano'}</h1>
+        <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">Com ele, você recebe os avisos e vê o transporte no mapa. Não precisa comprar nenhum aparelho.</p>
+        {plano ? <div className="mt-6 space-y-4"><DeQuem d={plano} onFeito={verPlano} />
+          <div className="group-ios">{plano.children.map(c => <div key={c.id} className="flex items-center gap-3 px-4 py-3"><Face kid={c} size={42} /><b className="min-w-0 flex-1 truncate text-[16.5px]">{c.name}</b>{semPlano.includes(c) ? <span className="whitespace-nowrap text-[15.5px]"><b>{real(plano.prices.mensal)}</b> por mês</span> : <Check size={20} className="text-[#0f9a88]" />}</div>)}</div>
+          {pedido && <p className="rounded-[18px] bg-foreground/[.06] p-4 text-[15.5px]" role="status">Pedido <b>{pedido}</b> criado. O ELO entra em contato para combinar o pagamento.</p>}</div> : <div className="skeleton mt-6 h-32 rounded-[22px]" />}
+        {error && <p className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
+        <div className="mt-auto space-y-2 pt-8">{vez1.length > 0 && !pedido && <Button className="w-full py-4 text-[16px]" disabled={busy} onClick={() => { setBusy(true); setError(''); assina(vez1.map(c => c.id)).then(c => { if (c) setPedido(c); }).catch(e => setError((e as Error).message)).finally(() => setBusy(false)); }} data-testid="onb-pagar">{busy ? 'Aguarde…' : `Ativar por ${real(plano!.prices.mensal * vez1.length)} por mês`}</Button>}<Button variant={vez1.length && !pedido ? 'secondary' : undefined} className="w-full py-4 text-[16px]" onClick={() => setStep(PLANO + 1)} data-testid="button-onb-next">{vez1.length && !pedido ? 'Fazer depois' : 'Continuar'} <ChevronRight size={18} /></Button></div>
       </section>}
 
       {step === CASA && <section className="mt-2 flex flex-1 flex-col">

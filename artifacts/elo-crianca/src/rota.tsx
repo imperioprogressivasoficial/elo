@@ -1,15 +1,16 @@
-import { desliza, lugarNoMapa, paraVan, ritmo, rostos3d, van3d } from '@/mapa3d';
+import { desliza as andaMarca, lugarNoMapa, paraVan, ritmo, rostos3d, van3d } from '@/mapa3d';
 import type { Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
-import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, QrCode, RotateCw, Undo2, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
+import { ArrowUp, Building2, Check, CornerUpLeft, CornerUpRight, GraduationCap, House, List, LocateFixed, MapPinOff, MoveUpLeft, MoveUpRight, Navigation, Phone, RotateCw, Undo2, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
 import { telHref } from '@/ficha';
 import { BotaoCamadas, ligaCamadas } from '@/camadas';
 import { api, isDark, photoSrc } from '@/trajeto';
 import { fatia, km, loadPlan, mins, type LL, type Plan, type Step, type Stop } from '@/rota-dados';
 import { BotoesMapa, ligaGiro } from '@/giro';
 import { inclinacao, ligaRelevo } from '@/relevo';
+import { Desliza } from '@/desliza';
 import './rota.css';
 
 export { km, loadPlan, mins, type Plan };
@@ -70,12 +71,12 @@ function Turn({ step, size = 34 }: { step?: Step; size?: number }) {
 const horaEm = (s: number) => new Date(Date.now() + s * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' });
 let pulados: { code: string; way: string; t: number; ids: number[] } = { code: '', way: '', t: 0, ids: [] };
 /** Navegação do motorista dentro do ELO: paradas em ordem, curva a curva com voz, sem sair do app. */
-export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, onWay, fix, kids, scanning, semNet, onManual, onDesfaz, onAtraso, onScan, onEncerrar, onClose } : { semNet?: boolean; /** Todos entregues: encerra daqui mesmo. */ onEncerrar?: () => void; code: string; tipo?: Veiculo; cor?: string | null; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; scanning?: string | null; onManual: (id: number, type: 'board' | 'alight') => Promise<boolean>; onDesfaz: (id: number) => Promise<void>; onAtraso?: (min: number) => Promise<boolean>; onScan: (ids: number[]) => void; onClose: () => void }) {
+export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, onWay, fix, kids, dito, semNet, onManual, onDesfaz, onAtraso, onEncerrar, onClose } : { semNet?: boolean; /** Todos entregues: encerra daqui mesmo. */ onEncerrar?: () => void; code: string; tipo?: Veiculo; cor?: string | null; trajeto?: { id: number; texto: string } | null; badge?: string; way: 'ida' | 'volta'; onWay: (w: 'ida' | 'volta') => void; fix: Fix | null; kids: RouteKid[]; /** Quem acabou de embarcar ou descer: a voz fala o nome. */ dito?: string | null; /** Devolve quem foi registrado. */ onManual: (ids: number[], type: 'board' | 'alight') => Promise<number[]>; onDesfaz: (id: number) => Promise<void>; onAtraso?: (min: number) => Promise<boolean>; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState(''), [falhas, setFalhas] = useState(0);
   const [busy, setBusy] = useState(false);
   const [list, setList] = useState(false);
-  // Ler uma pulseira fecha e abre esta tela: quem não apareceu continua fora da rota enquanto o trajeto for o mesmo.
+  // Fechar e abrir esta tela não perde nada: quem não apareceu continua fora da rota enquanto o trajeto for o mesmo.
   const [skipped, setSkipped] = useState<number[]>(() => (pulados.code === code && pulados.way === way && pulados.t === (trajeto?.id ?? 0) ? pulados.ids : []));
   useEffect(() => { pulados = { code, way, t: trajeto?.id ?? 0, ids: skipped }; }, [code, way, skipped, trajeto?.id]);
   const [first, setFirst] = useState<string | undefined>();
@@ -129,7 +130,7 @@ export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, 
   const place = useCallback((point: LL, heading: number, ms: number) => {
     const m = map.current, ml = lib.current; if (!m || !ml) return;
     if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; el.innerHTML = van3d(tipo, cor) + aBordo.current; car.current = new ml.Marker({ element: el }).setLngLat([point[1], point[0]]).addTo(m); }
-    desliza(car.current, [point[1], point[0]], heading, ms, () => m.getBearing());
+    andaMarca(car.current, [point[1], point[0]], heading, ms, () => m.getBearing());
     if (live.current.free) return;
     const h = m.getContainer().clientHeight;
     m.easeTo({ center: [point[1], point[0]], bearing: heading, pitch: inclinacao(56), zoom: 16.8, padding: { top: h * 0.34, bottom: h * 0.16, left: 0, right: 0 }, duration: ms, easing: t => t });
@@ -227,7 +228,7 @@ export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, 
     else fala(phase === 'aqui' ? next.text : `Em ${spoken(toNext)}, ${next.text.charAt(0).toLowerCase()}${next.text.slice(1)}`);
   }, [plan, next, toNext, arrived, fix]); // eslint-disable-line react-hooks/exhaustive-deps
   // O motorista ouve o nome de quem embarcou ou desceu: ele olha para a criança, não para a tela.
-  useEffect(() => { if (!scanning) return; clearTimeout(sayAfter.current); segura.current = Date.now() + 2600; say(`${scanning}.`); }, [scanning]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!dito) return; clearTimeout(sayAfter.current); segura.current = Date.now() + 2600; say(`${dito}.`); }, [dito]); // eslint-disable-line react-hooks/exhaustive-deps
   const cartao = useRef<HTMLDivElement>(null), raiz = useRef<HTMLDivElement>(null);
   // Os botões do mapa ficam sempre logo acima do cartão, do tamanho que ele estiver.
   useEffect(() => { const c = cartao.current; if (!c || !('ResizeObserver' in window)) return; const o = new ResizeObserver(() => raiz.current?.style.setProperty('--rt-h', `${c.offsetHeight}px`)); o.observe(c); return () => o.disconnect(); }, []);
@@ -235,13 +236,17 @@ export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, 
   const flip = () => setMuted(v => { try { localStorage.setItem('elo.voz', v ? '1' : '0'); } catch { /* modo privado */ } if (!v && 'speechSynthesis' in window) speechSynthesis.cancel(); return !v; });
 
   const kidOf = (id: number) => kids.find(k => k.id === id);
-  // Dois toques sem querer com a van balançando: o botão do mesmo aluno descansa 4 s depois de marcar.
-  const [parado, setParado] = useState<number[]>([]);
-  const manual = async (id: number, type: 'board' | 'alight') => {
-    if (type === 'alight' && !arrived && plan?.route && !window.confirm(`Você ainda não chegou na parada. Marcar que ${kidOf(id)?.name ?? 'o aluno'} desceu aqui?`)) return;
-    setBusy(true); setParado(v => [...v, id]); window.setTimeout(() => setParado(v => v.filter(x => x !== id)), 4000); if (await onManual(id, type)) setRecente({ ids: [id], nomes: kidOf(id)?.name ?? '', fez: type }); setBusy(false);
+  // Um gesto resolve a parada inteira. Em casa vêm todos marcados; na saída da escola o motorista toca em quem entrou, para ninguém constar a bordo sem estar.
+  const acao = target?.kids[0]?.action ?? 'board', grupo = (target?.kids ?? []).filter(k => k.action === acao), chave = `${target?.key}|${acao}`, conta = target?.kind === 'school' && acao === 'board';
+  const [marca, setMarca] = useState<{ chave: string; ids: number[] }>({ chave: '', ids: [] });
+  const marcados = grupo.length === 1 ? [grupo[0].id] : grupo.map(k => k.id).filter(id => (marca.chave === chave ? marca.ids.includes(id) : !conta));
+  const troca = (id: number) => setMarca({ chave, ids: marcados.includes(id) ? marcados.filter(x => x !== id) : [...marcados, id] });
+  const verbo = acao === 'board' ? ['embarcou', 'embarcaram'] : ['desceu', 'desceram'];
+  const desliza = async () => {
+    const foi = await onManual(marcados, acao); if (!foi.length) return false;
+    setMarca({ chave, ids: [] }); setRecente({ ids: foi, nomes: foi.length > 2 ? `${foi.length} crianças` : foi.map(id => kidOf(id)?.name ?? '').join(' e '), fez: acao }); return true;
   };
-  // Toque sem querer: por 20 s o aviso fica na tela com o Desfazer. Sem mais paradas, ele não some.
+  // Gesto errado: por 20 s o aviso fica na tela com o Desfazer. Sem mais paradas, ele não some.
   const [recente, setRecente] = useState<{ ids: number[]; nomes: string; fez?: 'board' | 'alight' } | null>(null), [atraso, setAtraso] = useState('');
   useEffect(() => { if (!recente || !target) return; const t = window.setTimeout(() => setRecente(null), 20_000); return () => clearTimeout(t); }, [recente, target]);
   const noShow = () => { if (target) { const quem = target.kids.filter(k => k.action === 'board'); setFirst(undefined); setSkipped(v => [...v, ...quem.map(k => k.id)]); setRecente({ ids: quem.map(k => k.id), nomes: quem.map(k => k.name).join(', ') }); } };
@@ -266,7 +271,7 @@ export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, 
       {free && <button onClick={() => { setFree(false); live.current.free = false; move(live.current.along, 500); }} aria-label="Centralizar" data-testid="rota-center"><LocateFixed size={21} /></button>}
     </div>
     <div ref={cartao} className="rt-card" data-testid="rota-card">
-      {scanning && <p className="rt-ok" role="status"><Check size={17} strokeWidth={3} />{scanning}</p>}
+      {dito && <p className="rt-ok" role="status"><Check size={17} strokeWidth={3} />{dito}</p>}
       {target ? <>
         <div className="flex items-center gap-3">
           <span className={`rt-badge ${target.kind}`}>{target.kind === 'school' ? <GraduationCap size={21} /> : <House size={20} />}</span>
@@ -276,15 +281,16 @@ export default function RotaPage({ code, tipo, cor, trajeto = null, badge, way, 
         {target.kind === 'home' && <p className="rt-end" data-testid="rota-endereco"><b>{target.label}</b>{arrived && target.kids.some(k => k.action === 'board') && <small>A família já recebeu o aviso de que você chegou</small>}</p>}
         {target.gate && <div className={`rt-gate ${target.gate.status}`} data-testid="rota-gate"><Building2 size={19} /><span className="min-w-0 flex-1"><b>{target.gate.name}</b><small>{target.gate.status === 'liberado' ? `Entrada liberada${target.gate.byName ? ` por ${target.gate.byName}` : ''}` : target.gate.status === 'negado' ? 'A portaria não liberou. Fale com a família.' : target.gate.status === 'chegando' ? 'A portaria já foi avisada' : 'A portaria é avisada quando você chegar perto'}</small></span>{badge && <a href={`/cracha/${badge}`} target="_blank" rel="noreferrer">Crachá</a>}</div>}
         {target.spot && target.spot !== 'casa' && <p className="rt-spot">{target.spot}</p>}
-        <div className="rt-kids">{target.kids.length <= 4 ? target.kids.map(k => { const kid = kidOf(k.id); return <div key={k.id} className="rt-kid"><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{k.unit && <small>{k.unit}</small>}{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>{kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>}<button disabled={busy || parado.includes(k.id)} onClick={() => void manual(k.id, k.action)} data-testid={`rota-manual-${k.id}`}>{k.action === 'board' ? 'Embarcou' : 'Desceu'}</button></div>; })
-          : <p className="mt-3 text-[14.5px] text-muted-foreground">{target.kids.length} crianças para {target.kids[0].action === 'board' ? 'embarcar' : 'desembarcar'} aqui. Aproxime cada pulseira.</p>}</div>
-        <div className="mt-3 flex gap-2">
-          <button className="rt-main" onClick={() => onScan(target.kids.map(k => k.id))} data-testid="rota-scan"><QrCode size={20} />Ler pulseira</button>
-          {target.kids.some(k => k.action === 'board') && arrived && <button className="rt-alt" onClick={noShow} data-testid="rota-skip">Não apareceu</button>}
-        </div>
+        {grupo.length > 1 && <div className="rt-quem"><span>{conta ? 'Toque em quem entrou' : `${marcados.length} de ${grupo.length}`}</span>{(conta || marcados.length < grupo.length) && <button type="button" onClick={() => setMarca({ chave, ids: marcados.length === grupo.length ? [] : grupo.map(k => k.id) })} data-testid="rota-todos">{marcados.length === grupo.length ? 'Nenhum' : 'Marcar todos'}</button>}</div>}
+        <div className="rt-kids">{grupo.map(k => { const kid = kidOf(k.id), on = marcados.includes(k.id), nome = <span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b>{k.unit && <small className="un">{k.unit}</small>}{kid?.ficha?.allergies && <small>Alergia: {kid.ficha.allergies}</small>}</span>, liga = kid?.ficha?.phone && <a href={telHref(kid.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`}><Phone size={17} /></a>;
+          if (grupo.length === 1) return target.kind === 'school' || k.unit || kid?.ficha?.allergies || liga ? <div key={k.id} className="rt-kid">{nome}{liga}</div> : null;
+          return <div key={k.id} className="rt-kid marca"><button type="button" aria-pressed={on} onClick={() => troca(k.id)} data-testid={`rota-marca-${k.id}`}><i aria-hidden="true">{on && <Check size={16} strokeWidth={3.4} />}</i>{nome}</button>{liga}</div>; })}</div>
+        <Desliza key={chave} className="mt-3" disabled={!marcados.length} texto={!marcados.length ? `Toque em quem ${verbo[0]}` : marcados.length > 1 ? `${marcados.length} ${verbo[1]}` : `${kidOf(marcados[0])?.name ?? grupo[0]?.name ?? 'Aluno'} ${verbo[0]}`} onFim={desliza} test="rota-desliza" />
+        {acao === 'alight' && !arrived && !!plan?.route && <p className="rt-longe">Você ainda não chegou nesta parada.</p>}
+        {acao === 'board' && arrived && <button className="rt-alt mt-2 w-full" onClick={noShow} data-testid="rota-skip">Não apareceu</button>}
       </> : <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-[18px] font-bold">{busy && !plan ? 'Montando a rota' : plan?.done ? 'Paradas concluídas' : 'Trajeto sem paradas'}</p><p className="text-[14px] text-muted-foreground">{plan?.done ? `${plan.done} ${plan.done === 1 ? 'criança já fez' : 'crianças já fizeram'} este trajeto.` : plan?.missing.length ? 'Faltam endereços. Veja a lista.' : 'As paradas aparecem quando os pais conectarem as crianças.'}</p></div><button onClick={onClose} className="rt-x" aria-label="Voltar para a lista" data-testid="rota-close"><X size={19} /></button></div>}
-      {recente && <div className="rt-volta" role="status" data-testid="rota-desfaz"><span className="min-w-0 flex-1 truncate"><b>{recente.nomes}</b> {recente.fez ? (recente.fez === 'board' ? 'embarcou' : 'desceu') : `não ${recente.ids.length === 1 ? 'apareceu' : 'apareceram'}`}</span><button onClick={() => { const { fez, ids } = recente; if (fez) { setRecente(null); setParado([]); void onDesfaz(ids[0]); return; } setSkipped(v => v.filter(id => !recente.ids.includes(id))); setRecente(null); }}>Desfazer</button></div>}
-      {!target && !busy && !!plan?.done && onEncerrar && <button className="rt-main mt-3 w-full" onClick={onEncerrar} data-testid="rota-encerrar">Encerrar trajeto</button>}
+      {recente && <div className="rt-volta" role="status" data-testid="rota-desfaz"><span className="min-w-0 flex-1 truncate"><b>{recente.nomes}</b> {recente.fez ? (recente.fez === 'board' ? (recente.ids.length > 1 ? 'embarcaram' : 'embarcou') : recente.ids.length > 1 ? 'desceram' : 'desceu') : `não ${recente.ids.length === 1 ? 'apareceu' : 'apareceram'}`}</span><button onClick={() => { const { fez, ids } = recente; if (fez) { setRecente(null); void (async () => { for (const id of ids) await onDesfaz(id); })(); return; } setSkipped(v => v.filter(id => !recente.ids.includes(id))); setRecente(null); }}>Desfazer</button></div>}
+      {!target && !busy && !!plan?.done && onEncerrar && <Desliza className="mt-3" texto="Arraste para encerrar" onFim={onEncerrar} test="rota-encerrar" />}
     </div>
     {list && <><div className="rt-veil" onClick={() => setList(false)} /><div className="rt-list" role="dialog" aria-label="Paradas" data-testid="rota-stops">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-[22px] font-bold">Paradas</h2><button onClick={() => setList(false)} className="rt-x" aria-label="Fechar"><X size={19} /></button></div>

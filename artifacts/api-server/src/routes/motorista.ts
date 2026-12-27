@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { db, vansTable } from "@workspace/db";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { cortaAvisos } from "../lib/acessos";
-import { allowed, ipOf } from "./achados";
+import { allowed, ipOf } from "../lib/limite";
 import { newBandCode, newDriverKey, newVanCode, vanByCode } from "./elo";
 import { clean } from "./loja";
 

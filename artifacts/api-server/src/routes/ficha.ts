@@ -1,5 +1,5 @@
 import { buscaValida } from "../lib/busca";
-import { allowed, ipOf } from "./achados";
+import { allowed, ipOf } from "../lib/limite";
 import { getUser } from "../lib/auth";
 import { Router, type IRouter } from "express";
 import { and, eq } from "drizzle-orm";

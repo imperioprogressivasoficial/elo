@@ -47,7 +47,7 @@ export function LiveMap({ lat, lng, accuracy, at, height = 240, dark = false, co
       {at && <span className={`live-map-tag${ago.live ? ' is-live' : ''}`}>{ago.live && <i aria-hidden="true" />}{ago.live ? `Ao vivo · ${ago.text}` : `Atualizado ${ago.text}`}</span>}
     </div>
     <div className="live-map-bar">
-      {!compact && <small>{accuracy ? `Precisão de cerca de ${Math.round(accuracy)} m` : 'Localização do celular de quem leu a pulseira'}</small>}
+      {!compact && <small>{accuracy ? `Precisão de cerca de ${Math.round(accuracy)} m` : 'Localização do celular do motorista'}</small>}
       <div className="live-map-btns">
         <a href={gmapsOpen(lat, lng)} target="_blank" rel="noreferrer" className="live-map-btn" data-testid={`${testId}-open`}><MapPin size={16} />Google Maps</a>
         <a href={gmapsRoute(lat, lng)} target="_blank" rel="noreferrer" className="live-map-btn live-map-go" data-testid={`${testId}-route`}><Navigation size={16} />Como chegar</a>

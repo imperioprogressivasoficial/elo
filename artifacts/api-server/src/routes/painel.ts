@@ -11,9 +11,9 @@ import { absencesOn } from "../lib/faltas";
 import { previsoes } from "../lib/previsao";
 import { comTrajeto } from "../lib/trajetos";
 import { createOrgSession, dayBoard, destroyOrgSession, orgScope, orgSessionIdOf, sessionOrg, type Org } from "../lib/painel";
-import { allowed, cheio, ipOf } from "./achados";
+import { allowed, cheio, ipOf } from "../lib/limite";
 import { cortaAvisos } from "../lib/acessos";
-import { addNotification, BAND_READ, brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, parseBandCode, sendDocument, umaPorVez, vanByCode } from "./elo";
+import { brTime, DEMO_DOMAIN, DEMO_ON, geocode, newBandCode, newDriverKey, newVanCode, REGISTRADO, sendDocument, textoAtual, umaPorVez, vanByCode } from "./elo";
 import { garagemDe, guardaGaragem, pontoNoMapa } from "./rota";
 import { ENTRADA, portaHoje, registraPorta, SAIDA } from "../lib/porta";
 import { DEMO_ROUTE } from "./demo-route";
@@ -155,7 +155,7 @@ async function chegadas(kids: { id: number; vanId: number | null }[], vans: (typ
   return new Map(r.flat());
 }
 
-/** Aluno sem pulseira: a escola marca a entrada ou a saída na ficha, e a família recebe o mesmo aviso. */
+/** Pela ficha do aluno, a escola marca a entrada ou a saída na ficha, e a família recebe o mesmo aviso. */
 router.post("/painel/criancas/:id/passou", async (req, res): Promise<void> => {
   const org = await sessionOrg(req, res); if (!org) return;
   const tipo = req.body?.tipo;
@@ -167,7 +167,7 @@ router.post("/painel/criancas/:id/passou", async (req, res): Promise<void> => {
   const [van] = child.vanId ? await db.select({ nome: vansTable.driverName }).from(vansTable).where(eq(vansTable.id, child.vanId)) : [];
   const quem = clean(req.body?.com, 80), com = tipo === "saida" && [van?.nome, ...buscaHoje(child.busca).map((b) => b.nome)].includes(quem) ? quem : undefined;
   if (quem && tipo === "saida" && !com) { res.status(403).json({ error: `${quem} não está na lista de quem pode buscar.` }); return; }
-  res.json(await umaPorVez(child.id, () => registraPorta(org, child, { manual: tipo, com })));
+  res.json(await umaPorVez(child.id, () => registraPorta(org, child, tipo, { com })));
 });
 
 /** A escola separa os alunos por turma. Só ela vê e só ela escreve. */
@@ -178,18 +178,6 @@ router.put("/painel/criancas/:id/turma", async (req, res): Promise<void> => {
   const [k] = await db.update(childrenTable).set({ turma }).where(and(eq(childrenTable.id, Number(req.params.id) || 0), eq(childrenTable.schoolId, org.id))).returning({ id: childrenTable.id });
   if (!k) { res.status(404).json({ error: "Aluno não encontrado" }); return; }
   res.json({ turma });
-});
-
-/** Saída na porta da escola: a pulseira lida (QR Code ou NFC) avisa a família na hora. Só para crianças ligadas a esta escola. */
-router.post("/painel/saida", async (req, res): Promise<void> => {
-  const org = await sessionOrg(req, res); if (!org) return;
-  if (org.kind !== "escola") { res.status(403).json({ error: "Só a escola registra a saída." }); return; }
-  if (org.isDemo) { res.status(403).json({ error: "Na demonstração os dados não mudam." }); return; }
-  const code = parseBandCode(req.body?.code);
-  const [child] = code ? await db.select().from(childrenTable).where(and(eq(childrenTable.bandCode, code), eq(childrenTable.schoolId, org.id))) : [];
-  if (!child) { res.status(404).json({ error: code ? "Esta pulseira não é de um aluno ligado à escola." : "Este QR Code não é de uma pulseira ELO." }); return; }
-  const photoUrl = child.photoUrl ? (child.photoUrl.startsWith("/objects/") ? `/api/painel/criancas/${child.id}/foto` : child.photoUrl) : null;
-  res.json({ ...await umaPorVez(child.id, () => registraPorta(org, child)), photoUrl });
 });
 
 router.get("/painel/criancas/:id/foto", async (req, res): Promise<void> => {
@@ -220,7 +208,7 @@ router.get("/painel/historico", async (req, res): Promise<void> => {
   const school = org.kind === "escola";
   const arrivals = vans.length ? await db.select().from(vanArrivalsTable).where(and(inArray(vanArrivalsTable.vanId, vans.map((v) => v.id)), eq(vanArrivalsTable.date, date), ...(school ? [eq(vanArrivalsTable.schoolId, org.id)] : []))) : [];
   const items = [
-    ...reads.map((r) => ({ id: `r${r.id}`, time: r.time, kind: r.title === SAIDA || r.title === ENTRADA ? "portao" : r.title.startsWith("Embarcou") ? "embarque" : r.title.startsWith("Desembarcou") ? "desembarque" : "outro", title: r.title, note: [r.description, r.byName ? `por ${r.byName}` : ""].filter(Boolean).join(" · "), child: name.get(r.childId) ?? null, van: null as string | null })),
+    ...reads.map((r) => ({ id: `r${r.id}`, time: r.time, kind: r.title === SAIDA || r.title === ENTRADA ? "portao" : r.title.startsWith("Embarcou") ? "embarque" : r.title.startsWith("Desembarcou") ? "desembarque" : "outro", title: r.title, note: [textoAtual(r.description), r.byName ? `por ${r.byName}` : ""].filter(Boolean).join(" · "), child: name.get(r.childId) ?? null, van: null as string | null })),
     ...arrivals.map((a) => ({ id: `c${a.id}`, time: brTime(a.arrivedAt).time, kind: "chegada", title: school ? "Transporte chegou" : `Chegou em ${a.label}`, note: a.onboard ? `${a.onboard} a bordo · marcado pelo GPS` : "Marcado pelo GPS", child: null as string | null, van: vanOf.get(a.vanId)?.driverName ?? null })),
     ...[...absent.values()].flatMap((a) => [a, ...a.antes.map((x, i) => ({ id: `${a.id}-${i}`, childId: a.childId, period: x.period, note: x.note, createdAt: new Date(x.at) }))]).map((a) => ({ id: `f${a.id}`, time: brTime(a.createdAt).date === date ? brTime(a.createdAt).time : "00:00", kind: "falta", title: a.period === "dia" ? "Não vai hoje" : a.period === "ida" ? "Não vai na ida" : "Não vai na volta", note: a.note ?? "", child: name.get(a.childId) ?? null, van: null as string | null })),
     // A escola só vê ocorrência de aluno dela ou do veículo inteiro.
@@ -372,8 +360,8 @@ router.post("/painel/demo", async (req, res): Promise<void> => {
   const rows: { childId: number; title: string; description: string; min: number }[] = [];
   kids.forEach((k, i) => {
     if (i === 2) return;
-    if (!morning) { rows.push({ childId: k.id, title: "Embarcou no transporte", description: BAND_READ, min: 380 + i * 2 }, { childId: k.id, title: "Desembarcou do transporte", description: BAND_READ, min: 425 + (i % 3) }); }
-    if (i % 6 !== 5 && i !== 6 && i !== 9) rows.push({ childId: k.id, title: "Embarcou no transporte", description: BAND_READ, min: Math.max(morning ? 0 : 720, now - 14 + (i % 7)) });
+    if (!morning) { rows.push({ childId: k.id, title: "Embarcou no transporte", description: REGISTRADO, min: 380 + i * 2 }, { childId: k.id, title: "Desembarcou do transporte", description: REGISTRADO, min: 425 + (i % 3) }); }
+    if (i % 6 !== 5 && i !== 6 && i !== 9) rows.push({ childId: k.id, title: "Embarcou no transporte", description: REGISTRADO, min: Math.max(morning ? 0 : 720, now - 14 + (i % 7)) });
   });
   await db.insert(routinesTable).values(rows.sort((x, y) => x.min - y.min).map((r, i) => ({ childId: r.childId, title: r.title, description: r.description, date, time: at(r.min), category: "transport", status: "confirmed", place: "Transporte", createdAt: new Date(Date.now() - (rows.length - i) * 1000) })));
   await db.insert(absencesTable).values({ childId: kids[2].id, date, period: "dia", note: "Consulta médica", byName: "Responsável", seenAt: new Date() });

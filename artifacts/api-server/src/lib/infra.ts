@@ -1,4 +1,3 @@
-import { rotinaLoja } from "../routes/envios";
 import { falaVeiculo } from "./veiculo";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
@@ -88,7 +87,7 @@ function rodouDaUltimaVez(t: { dias: number[]; feitoEm: string | null }, dia: st
 async function avisaFamilias(van: typeof vansTable.$inferSelect, t: Trajeto, emOutro: boolean, dia: string, faltam: { childId: number; period: string }[]) {
   const vao = t.kids.filter((id) => !faltam.some((f) => f.childId === id && (f.period === "dia" || f.period === t.sentido)));
   if (!vao.length) return;
-  // Pulseira lida há pouco: ele está rodando, só não tocou em iniciar.
+  // Embarque marcado há pouco: ele está rodando, só não tocou em iniciar.
   const lidas = await db.select({ id: routinesTable.childId }).from(routinesTable).where(and(inArray(routinesTable.childId, vao), eq(routinesTable.vanId, van.id), eq(routinesTable.category, "transport"), gte(routinesTable.createdAt, new Date(Date.now() - 90 * MIN)))).limit(1);
   if (lidas.length) return;
   const O = falaVeiculo(van).O, quem = van.driverName.split(" ")[0], quando = t.sentido === "ida" ? "A ida" : "A volta";
@@ -152,7 +151,6 @@ const ROTINAS: { nome: string; titulo: string; cada: number; faz: () => Promise<
   { nome: "trajetos", titulo: "Avisos do trajeto", cada: MIN, faz: trajetos },
   { nome: "renovacao", titulo: "Aviso de renovação do plano", cada: HORA, faz: async () => { await planReminders(); return "Planos conferidos"; } },
   { nome: "semana", titulo: "Resumo da semana para os pais", cada: HORA, faz: semanal },
-  { nome: "loja", titulo: "Vendas e envios", cada: 15 * MIN, faz: rotinaLoja },
   { nome: "copia", titulo: "Cópia de segurança", cada: 24 * HORA, faz: copia },
   { nome: "limpeza", titulo: "Limpeza de acessos vencidos", cada: 24 * HORA, faz: limpeza },
 ];

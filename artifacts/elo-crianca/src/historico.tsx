@@ -26,7 +26,7 @@ export function emViagens(kid: Kid, itens: Routine[]): Viagem[] {
 }
 const MES = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
 const data = (d: string) => new Date(`${d}T12:00:00Z`);
-const situacao = (v: Viagem) => (v.subiu && v.desceu ? { t: 'Concluída', c: 'ok' } : v.subiu ? (v.dia === bahiaToday() ? { t: 'A bordo agora', c: 'van' } : { t: 'Sem leitura na saída', c: 'falta' }) : { t: 'Sem leitura na entrada', c: 'falta' });
+const situacao = (v: Viagem) => (v.subiu && v.desceu ? { t: 'Concluída', c: 'ok' } : v.subiu ? (v.dia === bahiaToday() ? { t: 'A bordo agora', c: 'van' } : { t: 'Descida não marcada', c: 'falta' }) : { t: 'Subida não marcada', c: 'falta' });
 
 const hora = (v: Viagem) => v.subiu?.time ?? v.desceu?.time ?? '';
 /** O dia ao lado e o cartão com a van. Tocar em qualquer parte abre as informações da viagem. */
@@ -74,7 +74,7 @@ export function HistoricoPage({ recados = false }: { recados?: boolean }) {
       : !kids.length ? <EmptyState title="Cadastre seu filho" text="As viagens de van aparecem aqui, com dia e horário." action={<Link href="/criancas?nova=1" className="inline-flex rounded-full bg-foreground px-5 py-3 font-semibold text-background" data-testid="link-routine-children">Adicionar criança</Link>} />
         : <>{verOcultas && <p className="mb-4 text-[15.5px] text-foreground/75">Abra uma viagem oculta para mostrar de novo no histórico.</p>}
           {vistas.length ? <>{grupo('Hoje', na.filter(v => v.dia === hoje))}{grupo(na.some(v => v.dia === hoje) ? 'Anteriores' : 'Viagens', na.filter(v => v.dia !== hoje))}{vistas.length > max && <button className="w-full rounded-full bg-foreground/[.07] py-3.5 text-[16px] font-semibold" onClick={() => setMax(m => m + 30)}>Ver mais</button>}</>
-            : <EmptyState title="Nenhuma viagem aqui" text={filtro ? 'Troque os filtros para ver outras viagens.' : 'Quando a pulseira for lida no embarque e na chegada, a viagem aparece com dia e horário.'} action={filtro ? <button className="pil" onClick={() => { setQuem('todos'); setOp('tudo'); setDias(null); }} data-testid="hist-limpar">Limpar filtros</button> : undefined} />}
+            : <EmptyState title="Nenhuma viagem aqui" text={filtro ? 'Troque os filtros para ver outras viagens.' : 'Quando o motorista marcar o embarque e a chegada, a viagem aparece com dia e horário.'} action={filtro ? <button className="pil" onClick={() => { setQuem('todos'); setOp('tudo'); setDias(null); }} data-testid="hist-limpar">Limpar filtros</button> : undefined} />}
           {(escondidas > 0 || verOcultas) && <button className="mt-2 w-full py-3 text-[15.5px] font-semibold text-foreground/75" onClick={() => setVerOcultas(x => !x)} data-testid="hist-ocultas">{verOcultas ? 'Voltar ao histórico' : `Ver ${escondidas} ${escondidas === 1 ? 'viagem oculta' : 'viagens ocultas'}`}</button>}</>}
   </div>;
 }

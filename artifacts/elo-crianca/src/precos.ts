@@ -1,5 +1,5 @@
 /** Preços do ELO, em centavos. Iguais aos do servidor (api-server/src/lib/precos.ts). */
-export const PRECO = { primeiro: 4900, mensal: 1990, motorista: 4900, cartao: 2990, extra: 3990 };
+export const PRECO = { mensal: 1990, motorista: 4900 };
 export const reais = (cents: number) => `R$\u00a0${(cents / 100).toFixed(2).replace('.', ',')}`;
 
 /**
@@ -8,14 +8,10 @@ export const reais = (cents: number) => `R$\u00a0${(cents / 100).toFixed(2).repl
  */
 export type Origem = 'cotado' | 'pago' | 'limite';
 export const PLANO: Record<string, { v: number; de: Origem; nota: string; url?: string }> = {
-  pulseira: { v: 2000, de: 'limite', nota: 'Com chip e sem impressão sai R$ 12,00 no Brasil, em lote de 100', url: 'https://www.kabum.com.br/produto/1018171/pulseira-rfid-13-56-mhz-silicone-slim-preto-100-unidades' },
-  embalagem: { v: 300, de: 'limite', nota: 'Envelope e cartão de boas-vindas' },
-  freteFamilia: { v: 200, de: 'limite', nota: 'Vai em lote: o motorista entrega às famílias' },
   adesivo: { v: 1291, de: 'cotado', nota: 'Vinil para carro, lote de 10', url: 'https://www.printi.com.br/adesivo-para-carro/' },
-  freteAdesivo: { v: 200, de: 'limite', nota: 'Vai junto com as pulseiras' },
+  freteAdesivo: { v: 200, de: 'limite', nota: 'Vai por carta' },
   cracha: { v: 1216, de: 'limite', nota: 'Cordão de R$ 7,16 mais o cartão impresso', url: 'https://www.printi.com.br/cordao-para-cracha/' },
   blusa: { v: 5406, de: 'cotado', nota: 'Camiseta com silk, lote de 25', url: 'https://www.printi.com.br/camiseta-unissex-classica/' },
-  pulseiraKit: { v: 2000, de: 'limite', nota: 'Mesma pulseira das famílias' },
   caneta: { v: 447, de: 'cotado', nota: 'Lote de 50', url: 'https://www.printi.com.br/caneta-plastica-color/' },
   caderno: { v: 4171, de: 'cotado', nota: 'Caderneta grande, lote de 25', url: 'https://www.printi.com.br/caderneta-grande/' },
   caixa: { v: 1298, de: 'cotado', nota: 'Lote de 25', url: 'https://www.printi.com.br/embalagem-correios/' },
@@ -30,4 +26,4 @@ export const PLANO: Record<string, { v: number; de: Origem; nota: string; url?: 
 };
 export const plano = (...keys: string[]) => keys.reduce((n, k) => n + PLANO[k]!.v, 0);
 /** O que precisa existir antes do primeiro cliente. O lote de kits só é comprado quando o primeiro motorista bate a meta. */
-export const LOTE = { pulseiras: 100, adesivos: 10, kits: 25, metaKit: 10 };
+export const LOTE = { adesivos: 10, kits: 25, metaKit: 10 };

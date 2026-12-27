@@ -3,7 +3,7 @@ import { and, eq, gte, inArray } from "drizzle-orm";
 import { absencesTable, childrenTable, db, orgsTable, partnersTable, routinesTable, vanArrivalsTable, vanLogTable, vansTable } from "@workspace/db";
 import { orgScope, sessionOrg } from "../lib/painel";
 import { period } from "../lib/periodo";
-import { BAND_READS, brTime, vanByCode } from "./elo";
+import { brTime, vanByCode } from "./elo";
 import { clean } from "./loja";
 import { KINDS } from "./ocorrencias";
 
@@ -44,7 +44,7 @@ async function performance(kids: Kid[], vans: Van[], dias: unknown, schoolId?: n
   for (const l of issues.filter((x) => x.date >= from)) byKind.set(l.kind, (byKind.get(l.kind) ?? 0) + 1);
   return {
     step, from, to, series, total,
-    how: { pulseira: now.filter((r) => BAND_READS.includes(r.how)).length, manual: now.filter((r) => !BAND_READS.includes(r.how)).length },
+    registros: now.length,
     arrival: { mean: mean(arrivals), days: new Set(arrivals.map((a) => a.date)).size },
     missed,
     issues: [...byKind].map(([kind, n]) => ({ label: KINDS[kind as keyof typeof KINDS]?.label ?? "Outro", n })).sort((a, b) => b.n - a.n),
@@ -52,7 +52,7 @@ async function performance(kids: Kid[], vans: Van[], dias: unknown, schoolId?: n
       const kidsOf = kids.filter((k) => k.vanId === v.id), own = now.filter((r) => vanOf.get(r.childId) === v.id);
       return { id: v.id, name: v.driverName, plate: v.plate, children: kidsOf.length, days: new Set(own.map((r) => r.date)).size, boards: own.filter((r) => r.title.startsWith("Embarcou")).length, issues: issues.filter((l) => l.vanId === v.id && l.date >= from).length, arrival: mean(arrivals.filter((a) => a.vanId === v.id)) };
     }).sort((a, b) => b.boards - a.boards || b.children - a.children),
-    children: { total: kids.length, withVan: kids.filter((k) => k.vanId).length, withBand: kids.filter((k) => k.bandCode).length },
+    children: { total: kids.length, withVan: kids.filter((k) => k.vanId).length },
   };
 }
 

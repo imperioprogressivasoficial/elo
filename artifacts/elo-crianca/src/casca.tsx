@@ -4,7 +4,7 @@ import { Link, useLocation } from 'wouter';
 import { ArrowLeft, CircleAlert, Bell, HandCoins, LayoutGrid, LogOut, CreditCard, MapPinned, House, Map as MapIcon, ReceiptText, X } from 'lucide-react';
 import { ThemeSwitch } from '@/tema';
 import { Logo } from '@/components/elo-ui';
-import { IconBand, IconBell, IconHeart, IconHome, IconPeople, IconUser } from '@/components/icons';
+import { IconBell, IconHeart, IconHome, IconPeople, IconUser } from '@/components/icons';
 import { TabBar } from '@/components/tab-bar';
 import { AbaAtiva } from '@/ativa';
 import { tocar } from '@/som';
@@ -28,7 +28,7 @@ const acesa = (path: string, lista: Item[]) => {
   if (path.startsWith('/configuracoes')) return tem('/configuracoes');
   return tem('/menu');
 };
-const paiDe = (path: string) => (path.startsWith('/rotina/viagem') ? '/rotina' : /^\/criancas\/\d+\/cartao/.test(path) ? path.replace('/cartao', '?aba=pulseira') : /^\/criancas\/\d+/.test(path) ? '/criancas' : path.startsWith('/configuracoes/') ? '/configuracoes' : path.startsWith('/trajeto') ? '/' : '/menu');
+const paiDe = (path: string) => (path.startsWith('/rotina/viagem') ? '/rotina' : /^\/criancas\/\d+/.test(path) ? '/criancas' : path.startsWith('/configuracoes/') ? '/configuracoes' : path.startsWith('/trajeto') ? '/' : '/menu');
 
 /* ---------- Voltar ---------- */
 let passos = 0;
@@ -98,7 +98,7 @@ function Sininho({ avisos, naoLidas, lerTudo, ler }: { avisos: Aviso[]; naoLidas
 }
 
 /* ---------- Moldura ---------- */
-const LADO: [string, string, React.ElementType, string][] = [['/', 'Início', IconHome, 'inicio'], ['/trajeto', 'Mapa', MapIcon, 'mapa'], ['/rotina', 'Histórico', ReceiptText, 'historico'], ['/criancas', 'Crianças', IconHeart, 'criancas'], ['/pulseira', 'Pulseira', IconBand, 'pulseira'], ['/enderecos', 'Lugares', House, 'enderecos'], ['/embarque', 'Embarque', MapPinned, 'embarque'], ['/pessoas', 'Pessoas', IconPeople, 'pessoas'], ['/plano', 'Plano', CreditCard, 'plano'], ['/indique', 'Indique e ganhe', HandCoins, 'indique'], ['/configuracoes', 'Conta', IconUser, 'conta']];
+const LADO: [string, string, React.ElementType, string][] = [['/', 'Início', IconHome, 'inicio'], ['/trajeto', 'Mapa', MapIcon, 'mapa'], ['/rotina', 'Histórico', ReceiptText, 'historico'], ['/criancas', 'Crianças', IconHeart, 'criancas'], ['/enderecos', 'Lugares', House, 'enderecos'], ['/embarque', 'Embarque', MapPinned, 'embarque'], ['/pessoas', 'Pessoas', IconPeople, 'pessoas'], ['/plano', 'Plano', CreditCard, 'plano'], ['/indique', 'Indique e ganhe', HandCoins, 'indique'], ['/configuracoes', 'Conta', IconUser, 'conta']];
 const LADO_CUIDADOR = ['/trajeto', '/rotina', '/criancas', '/configuracoes'];
 
 export function Casca({ nome, foto, cuidador, avisos, lerTudo, ler, onSair, semTopo, semMenu = false, children }: { nome: string; foto: string; cuidador: boolean; avisos: Aviso[]; lerTudo: () => void; ler: (id: number) => void; onSair: () => void; semTopo: boolean; semMenu?: boolean; children: React.ReactNode }) {

@@ -1,8 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
-import { and, asc, desc, eq, inArray, like, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, ne, sql, isNotNull, or } from "drizzle-orm";
 import { childrenTable, db, embarquesPagosTable, ordersTable, orgsTable, partnerPayoutsTable, partnersTable, payeesTable, routinesTable, usersTable, vansTable } from "@workspace/db";
-import { BAND_READS, brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
+import { brTime, DEMO_DOMAIN, ownerId, vanByCode } from "./elo";
 import { commissionRules } from "../lib/comissao";
 import { pixMascara } from "../lib/documento";
 import { sendPushVan } from "../lib/push";
@@ -13,8 +13,8 @@ import { contaDoParceiro } from "./recebedor";
 
 /**
  * Indique e Ganhe. Quem indica (motorista, escola ou pai) fica com sharePct% da mensalidade das famílias que entraram pelo
- * código dele, mês a mês, enquanto elas pagam. O que o primeiro mês cobra a mais, o cartão e a pulseira extra ficam com o ELO (pagam a pulseira e o frete).
- * Regras: o motorista só ganha pela criança que embarcou com a pulseira na van dele dentro do mês pago pela família; ninguém
+ * código dele, mês a mês, enquanto elas pagam.
+ * Regras: o motorista só ganha pela criança que embarcou na van dele, com o trajeto iniciado, dentro do mês pago pela família; ninguém
  * recebe antes de 30 dias do pagamento; um plano anual antigo é repartido em 12 meses. O motorista paga R$ 49 por mês pelo
  * app, a partir do mês seguinte ao que ligou os ganhos ao veículo, descontados dos ganhos. O pai não recebe dinheiro: vira crédito.
  * O percentual de cada pagamento é o do dia em que a família pagou. Mudança em mês já acertado entra no saldo como ajuste.
@@ -109,18 +109,19 @@ const pagaDesde = (p: Partner) => { const em = p.ligadoEm ?? (p.vanId ? p.create
 type EntryStatus = "liberado" | "andamento" | "por-embarcar" | "aguardando" | "sem-bipe";
 type Entry = { month: string; cents: number; status: EntryStatus; /** Dia em que o valor deixa de esperar. */ livre?: string };
 
-/** Antes de apagar o perfil: guarda em que dias a pulseira embarcou e em qual veículo, para o ganho do motorista não sumir junto. */
+/** Antes de apagar o perfil: guarda em que dias a criança embarcou e em qual veículo, para o ganho do motorista não sumir junto. */
 export async function guardaEmbarques(childIds: number[]) {
   if (!childIds.length) return;
   const kids = (await db.select({ id: childrenTable.id, band: childrenTable.bandCode, van: childrenTable.vanId }).from(childrenTable).where(inArray(childrenTable.id, childIds))).filter((k) => k.band);
   const pagas = new Set((await paidOrders()).filter((o) => o.partnerId).flatMap((o) => o.items.map((i) => i.bandCode)));
   const por = new Map(kids.filter((k) => pagas.has(k.band!)).map((k) => [k.id, k]));
   if (!por.size) return;
-  const lidas = await db.selectDistinct({ childId: routinesTable.childId, date: routinesTable.date, vanId: routinesTable.vanId }).from(routinesTable).where(comPulseira([...por.keys()]));
+  const lidas = await db.selectDistinct({ childId: routinesTable.childId, date: routinesTable.date, vanId: routinesTable.vanId }).from(routinesTable).where(valeGanho([...por.keys()]));
   const linhas = lidas.map((r) => ({ bandCode: por.get(r.childId)!.band!, vanId: r.vanId ?? por.get(r.childId)!.van, date: r.date })).filter((l): l is typeof l & { vanId: number } => l.vanId != null);
   for (let i = 0; i < linhas.length; i += 500) await db.insert(embarquesPagosTable).values(linhas.slice(i, i + 500)).onConflictDoNothing();
 }
-const comPulseira = (ids: number[]) => and(inArray(routinesTable.childId, ids), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), inArray(routinesTable.description, BAND_READS));
+/** Embarque que vale ganho: marcado com o trajeto iniciado, ou seja, com o lugar da van naquele momento. Marcar da garagem, sem GPS, não conta. Os de 2026 com pulseira continuam valendo. */
+const valeGanho = (ids: number[]) => and(inArray(routinesTable.childId, ids), eq(routinesTable.category, "transport"), like(routinesTable.title, "Embarcou%"), or(isNotNull(routinesTable.lat), like(routinesTable.description, "Pulseira %")));
 
 /** Comprovante de um mês acertado. */
 const recibo = (x: typeof partnerPayoutsTable.$inferSelect) => ({ em: x.createdAt, pixId: x.pixId, para: x.pixPara, chave: x.pixChave });
@@ -136,14 +137,14 @@ export async function statement(p: Partner, now = new Date()) {
   const kids = codes.length ? await db.select().from(childrenTable).where(inArray(childrenTable.bandCode, codes)) : [];
   const kidByCode = new Map(kids.map((k) => [k.bandCode!, k])), kidById = new Map(kids.map((k) => [k.id, k]));
 
-  // Dias em que cada pulseira embarcou com este motorista (leitura da pulseira, não o botão manual).
+  // Dias em que cada criança embarcou com este motorista.
   const dias = new Map<string, Set<string>>();
   const marca = (band: string, date: string) => { const d = dias.get(band) ?? new Set<string>(); d.add(date); dias.set(band, d); };
   if (p.kind === "motorista" && p.vanId && codes.length)
     for (const e of await db.select().from(embarquesPagosTable).where(and(inArray(embarquesPagosTable.bandCode, codes), eq(embarquesPagosTable.vanId, p.vanId)))) marca(e.bandCode, e.date);
   if (p.kind === "motorista" && kids.length) {
     const rows = await db.select({ childId: routinesTable.childId, date: routinesTable.date, vanId: routinesTable.vanId }).from(routinesTable)
-      .where(comPulseira(kids.map((k) => k.id)));
+      .where(valeGanho(kids.map((k) => k.id)));
     // Vale a van que leu naquele dia, mesmo que a criança tenha mudado de transporte depois.
     for (const r of rows) if (p.vanId && (r.vanId ?? kidById.get(r.childId)?.vanId) === p.vanId) marca(kidById.get(r.childId)!.bandCode!, r.date);
   }

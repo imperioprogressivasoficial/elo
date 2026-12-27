@@ -1,23 +1,17 @@
 /** Conta dos cenários: dado um custo, quanto cobrar e quanto dá para pagar de comissão. Dinheiro em centavos, porcentagens inteiras ou com decimais. */
 export type Cenario = {
-  mensal: number; primeiro: number; motorista: number;
+  mensal: number; motorista: number;
   taxaFamilia: number; taxaMotorista: number; imposto: number;
-  pulseira: number; adesivo: number; kit: number; fixo: number;
+  adesivo: number; kit: number; fixo: number;
   comMotorista: number; comEscola: number; escolas: number;
   motoristas: number; familias: number; meta: number;
 };
-/** Parte percentual da Kiwify sobre o que o primeiro mês cobra a mais. A parte fixa (R$ 2,49) já está na taxa da mensalidade. */
-export const CARTAO = 8.99;
 
 export function calc(c: Cenario) {
   const p = (n: number) => n / 100;
   const com = p(c.comMotorista), fee = p(c.taxaFamilia), tax = p(c.imposto);
   const price = c.mensal;
-  const entry = Math.max(0, c.primeiro - c.mensal), // paga a pulseira e a entrega
-     entryFee = entry * (p(CARTAO) + tax);
-  const family = { price, fee: price * fee + entry * p(CARTAO) / 12, tax: price * tax + entry * tax / 12, driver: price * com, band: Math.max(0, c.pulseira) / 12, entry: entry / 12, left: 0, renew: 0 };
-  family.renew = price * (1 - fee - tax - com);
-  family.left = family.renew + (entry - entryFee - c.pulseira) / 12;
+  const family = { price, fee: price * fee, tax: price * tax, driver: price * com, left: price * (1 - fee - tax - com) };
   const school = c.motorista * p(c.comEscola) * p(c.escolas);
   const driver = { price: c.motorista, fee: c.motorista * p(c.taxaMotorista), tax: c.motorista * tax, school, gifts: (c.adesivo + c.kit) / 12, left: 0, afterGifts: 0 };
   driver.left = c.motorista - driver.fee - driver.tax - school;
@@ -26,7 +20,7 @@ export function calc(c: Cenario) {
   const month = c.motoristas * van - c.fixo;
   const earns = c.familias * price * com;
   // Meta sobre tudo que entra no mês. Cada resposta muda só um número e mantém os outros.
-  const kids = c.motoristas * c.familias, revenue = kids * (price + entry / 12) + c.motoristas * c.motorista;
+  const kids = c.motoristas * c.familias, revenue = kids * price + c.motoristas * c.motorista;
   const slack = month - revenue * p(c.meta), room = kids * (1 - fee - tax - com - p(c.meta));
   const need = room > 0 && price > 0 ? Math.max(0, price - slack / room) : null;
   const limit = (now: number, base: number) => (base > 0 ? Math.max(0, Math.min(100, now + slack / base * 100)) : null);

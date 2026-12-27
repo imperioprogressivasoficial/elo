@@ -6,7 +6,7 @@ import { cortaAvisos } from "../lib/acessos";
 import { hashPassword } from "../lib/auth";
 import { emailConfig, saveEmailConfig, sendEmail, type EmailConfig } from "../lib/email";
 import { logger } from "../lib/logger";
-import { allowed, ipOf } from "./achados";
+import { allowed, ipOf } from "../lib/limite";
 import { addNotification, DEMO_DOMAIN, newDriverKey } from "./elo";
 import { clean, isAdmin } from "./loja";
 import { siteOrigin } from "./parceiros";

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Acompanhar pedido — ELO Criança</title>
+<title>Meu pedido — ELO Criança</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#ffffff">
@@ -31,7 +31,7 @@ h1{font-size:clamp(1.9rem,6vw,2.6rem);letter-spacing:-.035em;line-height:1.05}
 .hero.wait{background:linear-gradient(150deg,#3c5552,#0b1f1e)}
 .hero.cancel{background:linear-gradient(150deg,#ff7b6f,#c2362e)}
 .hero small{display:block;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
-.hero b{display:block;font-size:1.7rem;letter-spacing:-.025em;margin-top:.2rem;line-height:1.1}
+.hero b{display:block;font-size:1.7rem;letter-spacing:-.025em;margin-top:.7rem;line-height:1.1}
 .hero p{opacity:.88;margin-top:.4rem}
 .hero .code{position:absolute;right:20px;top:22px;font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:.12em;background:rgba(255,255,255,.18);padding:.3rem .6rem;border-radius:10px;font-size:.85rem}
 .hero .pulse{position:absolute;right:-40px;bottom:-40px;width:180px;height:180px;border-radius:50%;border:2px solid rgba(255,255,255,.25);animation:pl 2.6s ease-out infinite}
@@ -53,14 +53,10 @@ h1{font-size:clamp(1.9rem,6vw,2.6rem);letter-spacing:-.035em;line-height:1.05}
 .steps .todo b{color:rgba(11,31,30,.45)}
 .line{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .line:last-child{border-bottom:0}
-.line i{width:30px;height:30px;border-radius:50%;flex-shrink:0;box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
 .line span{flex:1}.line small{display:block;color:var(--mut)}
 .btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:700;font-size:1.05rem;padding:1rem;cursor:pointer;text-decoration:none;margin-top:16px}
 .btn.tf{background:var(--tf);color:var(--ink)}
 .btn.light{background:rgba(11,31,30,.06);color:var(--ink)}
-.trk{display:flex;align-items:center;gap:10px;margin-top:12px;background:var(--tf-l);border-radius:16px;padding:12px 14px}
-.trk code{flex:1;font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:.08em;font-size:1.05rem}
-.trk button{border:0;background:#fff;border-radius:999px;padding:.45rem .9rem;font:inherit;font-weight:600;cursor:pointer}
 label{display:block;font-size:.8rem;font-weight:600;color:rgba(11,31,30,.72);margin:16px 0 6px}
 input{width:100%;font:inherit;font-size:1.15rem;letter-spacing:.12em;text-transform:uppercase;padding:.9rem 1rem;border-radius:14px;border:1.5px solid var(--line);background:#fff;outline:none}
 input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
@@ -69,6 +65,8 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
 .muted{color:var(--mut);font-size:.92rem}
 .skel{height:140px;border-radius:28px;background:linear-gradient(90deg,#e7efee,#f3f8f7,#e7efee);background-size:200% 100%;animation:sk 1.2s infinite}
 @keyframes sk{to{background-position:-200% 0}}
+.line .av{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:var(--tf-l);color:#0f7f74;font-weight:700}
+.passos .dot{border:0;background:var(--tf-l);color:#0f7f74;font-weight:700;font-size:.9rem}.passos+.btn{margin-top:22px}.passos~.btn.light{margin-top:10px}
 </style>
 </head>
 <body>
@@ -84,9 +82,8 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
   const params = new URLSearchParams(location.search);
   const paidNow = params.get('pago') === '1';
   const code = (params.get('c') || (paidNow && localStorage.getItem('elo.ultimoPedido')) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const HEX = { tiffany: '#3fd8d4', azul: '#1769e8', verde: '#3ed62a', amarelo: '#ffd21f', vermelho: '#ee1f1f', preto: '#1d1d1f' };
-  const NAME = { tiffany: 'Tiffany', azul: 'Azul', verde: 'Verde', amarelo: 'Amarelo', vermelho: 'Vermelho', preto: 'Preto' };
-  const STEPS = [['pending', 'Pedido feito'], ['paid', 'Pagamento aprovado'], ['production', 'Gravando o chip'], ['shipped', 'A caminho'], ['delivered', 'Entregue']];
+  const STEPS = [['pending', 'Pedido feito'], ['delivered', 'Pagamento aprovado e plano ativo']];
+  const PAGO = ['paid', 'production', 'shipped', 'delivered']; // pedidos antigos tinham etapas de entrega
   const money = c => 'R$\u00a0' + (c / 100).toFixed(2).replace('.', ',');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const when = iso => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' }).format(new Date(iso));
@@ -94,42 +91,41 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
 
   function ask(message) {
     const last = localStorage.getItem('elo.ultimoPedido') || '';
-    app.innerHTML = `<h1>Acompanhe seu pedido</h1><p class="lead">Digite o código que aparece no fim da compra.</p>
+    app.innerHTML = `<h1>Veja seu pedido</h1><p class="lead">Digite o código que aparece no fim da compra.</p>
       <form class="card" id="f"><label for="c">Código do pedido</label><input id="c" maxlength="8" value="${esc(last)}" placeholder="Ex.: K7M2Q9XA" autocomplete="off" required>
       ${message ? `<div class="err">${esc(message)}</div>` : ''}<button class="btn" type="submit">Ver pedido</button></form>
-      <a class="btn light" href="carrinho">Fazer um pedido</a>`;
+      <a class="btn light" href="carrinho">Assinar o ELO</a>`;
     document.getElementById('f').onsubmit = e => { e.preventDefault(); const v = document.getElementById('c').value.trim().toUpperCase(); if (v) location.search = '?c=' + encodeURIComponent(v); };
   }
 
   function render(o) {
-    const idx = STEPS.findIndex(s => s[0] === o.status);
-    const at = st => (o.history || []).find(h => h.status === st)?.at;
-    const cls = o.status === 'canceled' ? 'cancel' : o.status === 'pending' ? 'wait' : '';
-    const sub = {
-      pending: paidNow ? 'Estamos confirmando o pagamento. Esta página atualiza sozinha.' : o.checkoutUrl ? 'Falta só o pagamento. Pix ou cartão.' : 'Recebemos seu pedido. Vamos chamar no seu celular para combinar o pagamento.',
-      paid: 'Agora vamos gravar o chip NFC com o código da criança.',
-      production: 'Os chips estão sendo gravados e conferidos.',
-      shipped: o.trackingCode ? 'Use o código de rastreio abaixo para acompanhar a entrega.' : 'A pulseira já saiu para entrega.',
-      delivered: 'Crie a conta no app e encoste o celular na pulseira para vincular.',
-      canceled: 'Este pedido foi cancelado.',
-    }[o.status] || '';
+    const pago = PAGO.includes(o.status), n = o.items.length;
+    const at = (...st) => o.history?.find(h => st.includes(h.status))?.at;
+    const cls = o.status === 'canceled' ? 'cancel' : pago ? '' : 'wait';
+    const titulo = pago ? 'Plano ativo' : o.status === 'canceled' ? 'Cancelado' : paidNow ? 'Confirmando o pagamento' : 'Aguardando pagamento';
+    const sub = pago ? (o.items.every(it => it.renew) ? 'Renovação confirmada. Continue usando o app.' : 'Entre no app com o e-mail deste pedido.')
+      : o.status === 'canceled' ? 'Este pedido foi cancelado.'
+      : paidNow ? 'Esta página atualiza sozinha.' : o.checkoutUrl ? 'Falta só o pagamento. Pix ou cartão.' : 'Recebemos seu pedido. Vamos chamar no seu celular para combinar o pagamento.';
+    const hora = [at('pending') || o.createdAt, at('paid', 'delivered') || o.paidAt];
     const steps = o.status === 'canceled' ? '' : `<div class="card"><p class="h3">Andamento</p><ol class="steps">${STEPS.map((s, i) => {
-      const state = i < idx || o.status === 'delivered' ? 'done' : i === idx ? 'now' : 'todo';
-      const t = at(s[0]);
-      return `<li class="${state === 'now' && i === 0 ? 'done' : state}"><span class="dot">${state === 'done' || (state === 'now' && i === 0) ? check : ''}</span><div><b>${s[1]}</b><small>${t ? when(t) : state === 'todo' ? 'Em breve' : state === 'done' ? 'Concluído' : 'Agora'}</small></div></li>`;
-    }).join('')}</ol>${o.trackingCode ? `<div class="trk"><code>${esc(o.trackingCode)}</code><button type="button" id="cp">Copiar</button></div><a class="btn light" href="https://rastreamento.correios.com.br/app/index.php" target="_blank" rel="noopener">Rastrear nos Correios ›</a>` : ''}</div>`;
+      const state = i === 0 || pago ? 'done' : 'now';
+      return `<li class="${state}"><span class="dot">${state === 'done' ? check : ''}</span><div><b>${s[1]}</b><small>${state === 'done' ? (hora[i] ? when(hora[i]) : 'Concluído') : 'Esperando o pagamento'}</small></div></li>`;
+    }).join('')}</ol></div>`;
     app.innerHTML = `
       <div class="hero ${cls}"><span class="pulse"></span><span class="pulse b"></span><span class="code">${esc(o.code)}</span>
-        <small>Pedido de ${esc(o.firstName)}</small><b>${esc(o.statusLabel)}</b><p>${esc(sub)}</p></div>
+        <small>Pedido de ${esc(o.firstName)}</small><b>${titulo}</b><p>${sub}</p></div>
       ${o.status === 'pending' && o.checkoutUrl && !paidNow ? `<a class="btn tf" href="${esc(o.checkoutUrl)}">Pagar agora · ${money(o.totalCents)}</a>` : ''}
+      ${pago && o.items.every(it => it.renew) ? '<a class="btn" href="/login">Entrar no app</a>' : pago ? `<div class="card"><p class="h3">Agora, no app</p><ol class="steps passos">
+        <li><span class="dot">1</span><div><b>Entre com o e-mail deste pedido</b><small>Ainda não tem conta? Crie com o mesmo e-mail.</small></div></li>
+        <li><span class="dot">2</span><div><b>Envie rosto e documento</b><small>A conferência sai em até 2 dias.</small></div></li>
+        <li><span class="dot">3</span><div><b>Conecte a van</b><small>Com o código que o motorista passar.</small></div></li></ol>
+        <a class="btn" href="/login">Entrar no app</a><a class="btn light" href="/cadastro">Criar conta</a></div>` : ''}
       ${steps}
-      <div class="card"><p class="h3">Itens</p>${o.items.map(it => `<div class="line"><i style="background:${HEX[it.color] || '#3fd8d4'}"></i><span><b style="font-weight:600">${esc(it.childName)}</b><small>${it.onlyCard ? 'Cartão de documentos' : `${it.plan === 'mensal' ? 'Plano mensal' : it.plan === 'anual' ? 'Plano anual' : 'Pulseira'} · pulseira ${NAME[it.color] || it.color} ${esc(it.size)}&nbsp;mm${it.card ? ' + cartão de documentos' : ''}${it.extra ? ' + pulseira extra' : ''}`}</small></span></div>`).join('')}
+      <div class="card"><p class="h3">${n > 1 ? 'Crianças' : 'Criança'}</p>${o.items.map(it => `<div class="line"><span class="av">${esc((it.childName || 'C').slice(0, 1).toUpperCase())}</span><span><b style="font-weight:600">${esc(it.childName)}</b><small>${it.renew ? 'Renovação do plano mensal' : 'Plano mensal'}</small></span></div>`).join('')}
         <div class="line"><span>Total</span><b>${money(o.totalCents)}</b></div>
-        <p class="muted" style="margin-top:6px">Entrega em ${esc(o.city)}/${esc(o.state)}${o.receiptUrl ? ` · <a href="${esc(o.receiptUrl)}" target="_blank" rel="noopener">Comprovante</a>` : ''}</p></div>
-      ${o.status !== 'pending' && o.status !== 'canceled' ? `<div class="card"><p class="h3">Enquanto a pulseira chega</p><p class="muted">Crie sua conta no app ELO e cadastre os filhos. Quando a pulseira chegar, é só encostar o celular nela para vincular.</p><a class="btn" href="/cadastro">Criar conta no app</a></div>` : ''}
-      <p class="muted" style="text-align:center;margin-top:18px">Guarde o código <b>${esc(o.code)}</b> para acompanhar.</p>`;
-    const cp = document.getElementById('cp');
-    if (cp) cp.onclick = () => navigator.clipboard?.writeText(o.trackingCode).then(() => { cp.textContent = 'Copiado'; });
+        ${o.receiptUrl ? `<p class="muted" style="margin-top:6px"><a href="${esc(o.receiptUrl)}" target="_blank" rel="noopener">Ver comprovante</a></p>` : ''}</div>
+      ${o.status === 'canceled' ? '<a class="btn" href="carrinho">Assinar de novo</a>' : ''}
+      <p class="muted" style="text-align:center;margin-top:18px">Guarde o código <b>${esc(o.code)}</b> para ver este pedido depois.</p>`;
   }
 
   async function load(first) {
@@ -139,7 +135,7 @@ input:focus{border-color:var(--tf-d);box-shadow:0 0 0 4px rgba(129,216,208,.3)}
       if (!r.ok) { ask(data.error); return; }
       localStorage.setItem('elo.ultimoPedido', data.code);
       render(data);
-      if (['pending', 'paid', 'production', 'shipped'].includes(data.status)) setTimeout(() => load(false), data.status === 'pending' ? 8000 : 30000);
+      if (data.status === 'pending') setTimeout(() => load(false), 8000);
     } catch (_) { if (first) ask('Sem conexão agora. Tente de novo.'); }
   }
   code ? load(true) : ask('');

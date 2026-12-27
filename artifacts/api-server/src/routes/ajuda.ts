@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { ajudaTable, db, orgsTable, usersTable, vansTable } from "@workspace/db";
 import { sessionOrg } from "../lib/painel";
 import { sendPushVan } from "../lib/push";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { addNotification, familyOwnerId, ownerId, vanByCode } from "./elo";
 import { clean } from "./loja";
 

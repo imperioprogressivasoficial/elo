@@ -3,7 +3,7 @@ import { ligaRelevo } from '@/relevo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { ArrowLeft, ChevronDown, ChevronUp, LocateFixed, Navigation } from 'lucide-react';
-import { IconBand, ReadIcon, readSentence } from '@/components/icons';
+import { ReadIcon, readSentence } from '@/components/icons';
 import { useDark } from '@/tema';
 import { useAtiva } from '@/ativa';
 import { BuscaEndereco } from '@/endereco';
@@ -457,9 +457,9 @@ function DriverRoute({ van, events, places, route, live, kmh, now }: { van: Van;
   const dest = route?.to ? places[route.to] : null;
   const destName = route?.to === 'home' ? 'Casa' : route?.to === 'school' ? 'Escola' : '';
   if (!live && !boarded && !dest) return null;
-  const from = boarded ? (boarded.description || 'Embarque').replace(/^Pulseira lida (em |na |no )?/i, '') : null;
+  const from = boarded?.description ?? '';
   const stops: { key: string; dot: 'done' | 'now' | 'next'; title: string; text: string; side: string }[] = [];
-  if (boarded) stops.push({ key: 'from', dot: 'done', title: 'Embarque', text: from ? from.charAt(0).toUpperCase() + from.slice(1) : 'Pulseira lida', side: boarded.time });
+  if (boarded) stops.push({ key: 'from', dot: 'done', title: 'Embarque', text: from || 'Registrado pelo motorista', side: boarded.time });
   if (live) stops.push({ key: 'now', dot: 'now', title: 'Agora', text: kmh ? `Em movimento · ${kmh} km/h` : 'Parado agora', side: van.locationAt ? `há ${ago(van.locationAt, now)}` : '' });
   if (dest && route) stops.push({ key: 'to', dot: 'next', title: destName, text: dest.label, side: route.kind === 'live' ? `faltam ${kmText(route.distance)}` : kmText(route.distance) });
   return <div className="mt-4 rounded-[20px] bg-foreground/[.045] px-4 py-3.5" data-testid="card-driver-route">
@@ -473,7 +473,7 @@ function DriverRoute({ van, events, places, route, live, kmh, now }: { van: Van;
 }
 
 function Timeline({ events }: { events: Routine[] }) {
-  if (!events.length) return <p className="text-[15px] text-muted-foreground">Nenhuma leitura da pulseira hoje.</p>;
+  if (!events.length) return <p className="text-[15px] text-muted-foreground">Nenhum embarque hoje.</p>;
   return <ol className="space-y-0">{events.map((item, i) => {
     return <li key={item.id} className="relative flex gap-3.5 pb-4 last:pb-0">
       {i < events.length - 1 && <span className="absolute left-[15px] top-9 h-[calc(100%-30px)] w-px bg-foreground/12" />}
@@ -601,7 +601,7 @@ function TrajetoKid({ onAll }: { onAll?: () => void }) {
           {childId !== null && !onboard && <FaltaCard compact childId={childId} name={name} faltas={faltas} />}
         </div>
         {(!places.home || !places.school) && childId !== null && <div className="mt-4 rounded-2xl bg-foreground/[.04] px-4 pt-2"><p className="pt-1 text-[14px] font-semibold">Mostre casa e escola no mapa</p><PlacesEditor childId={childId} places={places} onSaved={reload} /></div>}
-        <button onClick={() => setOpen(v => !v)} className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-foreground/10 pt-2 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Leituras de hoje</span><span className="flex items-center gap-1 text-muted-foreground">{events.length}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
+        <button onClick={() => setOpen(v => !v)} className="mt-3 flex min-h-[44px] w-full items-center justify-between border-t border-foreground/10 pt-2 text-[15px] font-semibold" data-testid="button-toggle-today"><span>Embarques de hoje</span><span className="flex items-center gap-1 text-muted-foreground">{events.length}{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span></button>
         {open && <div className="mt-3 max-h-[40dvh] space-y-4 overflow-y-auto lg:max-h-none">
           <NotaParadas rota={rota} />{where && <div className="grid grid-cols-2 gap-2">
           <a className="flex items-center justify-center gap-2 rounded-2xl bg-foreground py-3.5 text-[15px] font-semibold text-background" href={`https://www.google.com/maps/search/?api=1&query=${where}`} target="_blank" rel="noreferrer" data-testid="link-google-maps"><Navigation size={16} />Google Maps</a>

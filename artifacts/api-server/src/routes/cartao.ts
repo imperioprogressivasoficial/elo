@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { and, eq, inArray } from "drizzle-orm";
 import { aparelhosTable, db } from "@workspace/db";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { driverAccess, ownerId, vanByCode } from "./elo";
 import { sendPhoto } from "./storage";
 import { isAdmin } from "./loja";

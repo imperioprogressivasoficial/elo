@@ -20,7 +20,7 @@ const TEXTO = {
   ganhos: ['Ligue seus ganhos', 'Gere seu código antes de convidar. Assim cada família que entrar já conta para você.', 'Gerar meu código'],
   convite: ['Convide a primeira família', 'Um link só, pelo WhatsApp. Ela toca e já entra conectada a você.', 'Mandar convite'],
   trajeto: ['Monte o trajeto', 'Quem vai, em que dias e a hora da escola. A rota sai pronta.', 'Montar trajeto'],
-  viagem: ['Faça o primeiro embarque', 'Escolha o trajeto, toque em iniciar e aproxime o celular da pulseira.', ''],
+  viagem: ['Faça o primeiro embarque', 'Arraste para iniciar o trajeto. Quando a criança entrar, arraste de novo.', ''],
 } as const;
 
 /** Lista curta no Início do motorista. O próximo passo fica aberto com o botão; o que já foi feito encolhe. Some sozinha. */

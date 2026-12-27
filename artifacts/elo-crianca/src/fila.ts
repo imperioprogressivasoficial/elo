@@ -1,6 +1,6 @@
 /**
- * Leituras de pulseira: primeiro ficam guardadas no celular, com a hora, e só depois são enviadas, sempre na ordem.
- * Sinal fraco, página fechada no meio ou servidor reiniciando não perdem leitura nem trocam embarque por desembarque.
+ * Embarques, descidas e passagens pelo portão: primeiro ficam guardados no celular, com a hora, e só depois são enviados, sempre na ordem.
+ * Sinal fraco, página fechada no meio ou servidor reiniciando não perdem registro nem trocam embarque por desembarque.
  */
 type Item = { id?: string; at: string };
 export type Fim<R> = { tipo: 'ok'; r: R } | { tipo: 'guardada'; hora: string } | { tipo: 'recusada'; erro: Error & { motivo?: string } };
@@ -18,7 +18,7 @@ export function criaFila<T extends object, R>(onde: string, regras: () => Regras
   let memoria: string | null = null, rodando: Promise<boolean> | null = null; // memoria: navegador com o armazenamento bloqueado
   const espera = new Map<string, (f: Fim<R>) => void>(), ouvem = new Set<() => void>();
   const avisa = () => ouvem.forEach(f => f());
-  // A página da pulseira pode ter guardado uma leitura em outra aba.
+  // O app pode estar aberto em outra aba.
   window.addEventListener('storage', e => { if (e.key?.startsWith(onde)) avisa(); });
   const pega = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
   const le = (): I[] => { try { return JSON.parse(memoria ?? pega(onde) ?? '[]') as I[]; } catch { return []; } };

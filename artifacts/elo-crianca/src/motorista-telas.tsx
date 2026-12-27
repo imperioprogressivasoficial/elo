@@ -1,3 +1,4 @@
+import { Desliza } from '@/desliza';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { BadgeCheck, Camera, Check, ChevronRight, Copy, FileText, Gift, Headset, IdCard, KeyRound, LogOut, Phone, Search, School, ShieldCheck, Star, TriangleAlert, UserRound, Landmark, Warehouse } from 'lucide-react';
@@ -29,7 +30,7 @@ export function Peca({ nome, label, sub, href, onClick, test, conta }: { nome: O
 type Estado = 'todos' | 'aguardando' | 'bordo' | 'desceu' | 'falta' | 'outro';
 /** Aba Alunos: quem está a bordo, quem falta e o que fazer com cada um. */
 export function AlunosTela({ code, trajetos, atual, kids, out, onFicha, onManual }: { code: string; trajetos: Trajeto[]; atual: Trajeto | null; kids: DriverKid[]; out: DriverKid[]; onFicha: (k: DriverKid) => void; onManual: (k: DriverKid) => Promise<unknown> }) {
-  const [filtro, setFiltro] = useState<Estado>('todos'), [busca, setBusca] = useState(''), [indo, setIndo] = useState(0);
+  const [filtro, setFiltro] = useState<Estado>('todos'), [busca, setBusca] = useState('');
   const de = (k: DriverKid): Estado => (k.last?.type === 'board' ? 'bordo' : k.fora ? 'outro' : out.includes(k) ? 'falta' : k.last ? 'desceu' : 'aguardando');
   const n = (e: Estado) => kids.filter(k => de(k) === e).length, vao = kids.filter(k => !k.fora && !out.includes(k)).length, bordo = n('bordo');
   const limpa = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -46,11 +47,11 @@ export function AlunosTela({ code, trajetos, atual, kids, out, onFicha, onManual
         {falta ? <small className="falta-tag" data-testid={`falta-kid-${k.id}`}>{absentText(k.absent!)}{k.absent?.note ? ` · ${k.absent.note}` : ''}</small> : <small className={`sit ${e}`}>{e === 'bordo' ? `A bordo desde ${k.last?.time}` : e === 'desceu' ? `Desceu às ${k.last?.time}` : e === 'outro' ? vai(k) : 'Aguardando embarque'}</small>}
         {k.ficha?.allergies && <small className="alergia" data-testid={`allergy-${k.id}`}><TriangleAlert size={14} />Alergia: {k.ficha.allergies}</small>}
         {!falta && k.absent?.period === 'volta' && e !== 'bordo' && <small className="falta-next">Na volta não vai</small>}{k.absentTomorrow && <small className="falta-next">Amanhã não vai{k.absentTomorrow === 'ida' ? ' na ida' : k.absentTomorrow === 'volta' ? ' na volta' : ''}</small>}</span><ChevronRight size={20} className="shrink-0 opacity-45" /></button>
-      <div className="dv-aluno-a"><button className={`pri ${e === 'bordo' ? 'desce' : ''}`} disabled={indo === k.id} onClick={async () => { if (falta && !window.confirm(`${k.name}: ${absentText(k.absent!).toLowerCase()}. Marcar que embarcou mesmo assim? A família recebe o aviso.`)) return; setIndo(k.id); await onManual(k); setIndo(0); }} data-testid={`button-manual-${k.id}`}>{e === 'bordo' ? 'Desceu' : 'Embarcou'}</button>
+      <div className="dv-aluno-a"><Desliza key={e} menor tom={e === 'bordo' ? 'fim' : 'ir'} texto={e === 'bordo' ? 'Desceu' : 'Embarcou'} onFim={() => (falta && !window.confirm(`${k.name}: ${absentText(k.absent!).toLowerCase()}. Marcar que embarcou mesmo assim? A família recebe o aviso.`) ? false : onManual(k))} test={`button-manual-${k.id}`} />
         {k.ficha?.phone && <a href={telHref(k.ficha.phone)} aria-label={`Ligar para o responsável de ${k.name}`} data-testid={`call-${k.id}`}><Phone size={18} />Ligar</a>}
         {!!k.documents?.length && <button onClick={() => onFicha(k)} aria-label={`Documentos de ${k.name}`} data-testid={`button-docs-${k.id}`}><FileText size={18} />Documentos</button>}</div></article>; })}</div>
     {!vistos.length && <p className="dv-nota py-8 text-center">Ninguém por aqui agora.</p>}
-    <p className="dv-nota">Embarcou e Desceu servem para quando a pulseira não está à mão. Os pais recebem o aviso do mesmo jeito.</p>
+    <p className="dv-nota">Arraste para o lado para marcar. Os pais recebem o aviso na hora.</p>
     </div>;
 }
 /** Anel com quantos já estão a bordo. */
@@ -87,8 +88,8 @@ export function ContaTela({ code, info, equipe, onChanged, onSair }: { code: str
       <div className="min-w-0 flex-1"><h1 className="break-words text-[25px] font-bold leading-[1.08] tracking-[-.04em]">{v.driverName}</h1><p className="mt-1 text-[15px] text-white/85">{[info.model, info.plate].filter(Boolean).join(' · ') || 'Motorista cadastrado no ELO'}</p>{!demo && <Link href={`${base}/identidade`} className="mt-1.5 inline-flex" data-testid="conta-selo"><SeloConta claro ok={v.verified} analise={info.conta?.analise} /></Link>}</div></div>
       <div className="mt-5 flex items-center justify-between gap-3"><span className="min-w-0 text-[14.5px] text-white/85">Código <b className="font-data text-[17px] tracking-[.1em] text-white">{v.code}</b></span>{info.badge && <Link href={`/cracha/${info.badge}`} className="cart-b" data-testid="link-badge">Ver crachá</Link>}</div></section>
     {msg && <p className="dv-nota" role="status">{msg}</p>}
-    <div className="dv-pecas"><Peca nome="pessoas" label="Auxiliares" sub={equipe.helpers.length ? equipe.helpers.map(h => h.name).join(', ') : 'Divida a leitura'} onClick={() => setFolha('aux')} test="button-helpers" />
-      <Peca nome="chegou" label="Brindes" sub={brinde ? brinde.nome : 'Ganhe com famílias'} onClick={() => setFolha('kit')} test="button-kit" />
+    <div className="dv-pecas"><Peca nome="pessoas" label="Auxiliares" sub={equipe.helpers.length ? equipe.helpers.map(h => h.name).join(', ') : 'Divida o trabalho'} onClick={() => setFolha('aux')} test="button-helpers" />
+      <Peca nome="indique" label="Brindes" sub={brinde ? brinde.nome : 'Ganhe com famílias'} onClick={() => setFolha('kit')} test="button-kit" />
       <Peca nome="historico" label="Meus números" sub="Embarques e faltas" href={`${base}/numeros`} test="conta-numeros" /><Peca nome="seguranca" label="Segurança" sub="Alergias e emergência" href={`${base}/seguranca`} test="conta-seguranca" /></div>
     <div className="dv-menu">{!demo && <Link href={`${base}/nota`} className="lin" data-testid="conta-nota"><Star /><span>Minha nota<small>O que as famílias acham da viagem</small></span><ChevronRight size={20} className="ir" /></Link>}{!demo && <Link href={`${base}/identidade`} className="lin" data-testid="conta-identidade"><BadgeCheck /><span>{v.verified ? 'Conta verificada' : info.conta?.analise ? 'Conta em análise' : 'Verificar minha conta'}<small>{v.verified ? 'Rosto e veículo conferidos' : info.conta?.analise ? 'O ELO responde em até 2 dias' : info.conta?.rosto ? 'Falta o veículo' : info.conta?.veiculo ? 'Falta o seu rosto' : 'Seu rosto e seu veículo'}</small></span><ChevronRight size={20} className="ir" /></Link>}{!demo && <Link href={`${base}/garagem`} className="lin" data-testid="conta-garagem"><Warehouse /><span>Garagem e horários<small>{info.garagem ? 'Os pais sabem quando você sai' : 'Marque para avisar os pais quando sair'}</small></span><ChevronRight size={20} className="ir" /></Link>}{!demo && !info.company && <Link href={`${base}/receber`} className="lin" data-testid="conta-banco"><Landmark /><span>Conta para receber<small>CPF ou CNPJ, endereço e Pix</small></span><ChevronRight size={20} className="ir" /></Link>}<button className="lin" onClick={() => setFolha('dados')} data-testid="conta-dados"><UserRound /><span>Meus dados<small>{info.company ? 'Nome e veículo são da empresa' : 'Nome, veículo e placa'}</small></span><ChevronRight size={20} className="ir" /></button>
       <button className="lin" onClick={() => setFolha('acesso')} data-testid="conta-acesso"><KeyRound /><span className="min-w-0">E-mail e senha<small className="truncate">{info.loginEmail ?? 'Crie para entrar em qualquer celular'}</small></span><ChevronRight size={20} className="ir" /></button>

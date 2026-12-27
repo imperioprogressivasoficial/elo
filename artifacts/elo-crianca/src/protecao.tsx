@@ -13,7 +13,7 @@ export function Protecao({ van, kid, rota, live, subiu }: { van: Van; kid?: Kid;
   const itens: [boolean, string, string][] = [
     [!!van.verified, van.verified ? 'Motorista e veículo conferidos' : 'Motorista ainda em conferência', van.verified ? `Rosto, CNH, documento e placa${van.plate ? ` ${van.plate}` : ''}` : 'O ELO ainda não terminou de conferir os documentos'],
     [live || !!van.naGaragem, live ? `${v.O} está com o GPS ligado` : van.naGaragem ? `${v.O} ainda está na garagem` : sinal ? `Último sinal às ${sinal}` : 'GPS desligado, sem trajeto agora', live ? 'A posição chega a cada poucos segundos' : van.naGaragem ? 'Você recebe um aviso quando sair' : sinal ? van.ultimaRua ? `Perto de ${van.ultimaRua}` : 'O mapa mostra o último lugar conhecido' : 'Liga quando o motorista inicia'],
-    [!!subiu, subiu ? `${nome} embarcou às ${subiu}` : `${nome} ainda não embarcou`, subiu ? 'Registrado pela pulseira, com hora e lugar' : 'Quando a pulseira encostar, você recebe a hora'],
+    [!!subiu, subiu ? `${nome} embarcou às ${subiu}` : `${nome} ainda não embarcou`, subiu ? 'Registrado pelo motorista, com hora e lugar' : 'Quando o motorista marcar, você recebe a hora'],
     [true, 'Ninguém fica para trás', 'Para encerrar, o motorista confere quem ainda está a bordo'],
     ...(rota?.comGaragem ? [] : [[false, 'Garagem ainda não marcada', 'Sem ela, o app não avisa a hora em que o motorista sai'] as [boolean, string, string]]),
   ], bons = itens.filter(i => i[0]).length;

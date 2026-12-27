@@ -17,17 +17,19 @@ Trajetos, alunos e rota da sua van escolar em um só app, com os pais avisados.
 ## Descrição completa (máx. 4.000 caracteres)
 
 ```
+Pegou a criança, arrasta pro lado. Deixou a criança, arrasta pro lado. É só isso, com o dedão, como desbloquear o celular.
+
 O ELO Motorista organiza o dia de quem faz transporte escolar.
 
 SEUS TRAJETOS
 • Monte a ida e a volta de cada turno, com alunos, dias e horários.
-• Escolha o trajeto e toque em Iniciar. Só então os pais veem a van no mapa.
+• Escolha o trajeto e arraste para iniciar. Só então os pais veem a van no mapa.
 • Receba um lembrete quando a hora do trajeto estiver chegando.
 
 EMBARQUE SEM PAPEL
-• Leia a pulseira da criança pela câmera ou por aproximação, nos celulares com NFC.
-• O horário fica registrado e a família é avisada.
-• Sem internet, a leitura fica guardada e é enviada depois.
+• Arraste pro lado quando a criança entra e quando ela desce.
+• O horário fica registrado e a família é avisada na hora.
+• Sem internet, o registro fica guardado e é enviado depois.
 • Ao encerrar, o app confere se alguém ainda está a bordo.
 
 ROTA NO MAPA
@@ -41,7 +43,7 @@ SEUS ALUNOS
 SUA CARTEIRA
 • Acompanhe quantas famílias assinam pelo seu código e quanto você tem a receber.
 
-Trabalha com auxiliar? Dê a ele um acesso só para ler as pulseiras.
+Trabalha com auxiliar? Dê a ele um acesso só para marcar embarque e desembarque.
 ```
 
 ## Dados de apoio

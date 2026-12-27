@@ -4,7 +4,7 @@ import { db, identitiesTable, orgsTable, partnersTable, payeesTable, vansTable }
 import { cnpjOk, consultaCep, consultaCnpj, cpfOk, docBonito, docMascara, limpaDoc, limpaPix, mesmoNome, pixMascara } from "../lib/documento";
 import { sessionOrg } from "../lib/painel";
 import { sendPushVan } from "../lib/push";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { vanByCode } from "./elo";
 import { clean } from "./loja";
 

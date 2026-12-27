@@ -14,7 +14,7 @@ type Acesso = { code: string; key: string };
 export const guardaAcesso = ({ code, key }: Acesso) => { try { localStorage.setItem(`elo.chave.${code}`, key); localStorage.setItem('elo.motorista', code); } catch { /* modo privado */ } };
 export const esqueceAcesso = (code: string) => { try { localStorage.removeItem(`elo.chave.${code}`); localStorage.removeItem('elo.motorista'); } catch { /* modo privado */ } };
 const aberto = () => { try { const c = localStorage.getItem('elo.motorista')?.toUpperCase(); return c && driverKey(c) ? c : null; } catch { return null; } };
-const MOLDE = { selo: 'Motorista', foto: '/inicio/foto-na-van.webp', frase: 'Sua van, organizada.' };
+const MOLDE = { selo: 'Motorista', foto: '/inicio/embarque.webp', frase: 'Sua van, organizada.' };
 const botao = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 
 /** Código de ganhos e escola que indicou vêm no link da página de vendas e só são usados quando ele liga os ganhos, na Carteira. */

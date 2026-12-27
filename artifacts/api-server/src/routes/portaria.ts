@@ -3,7 +3,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { childrenTable, db, gatesTable, gateVisitsTable, orgsTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
-import { allowed, ipOf } from "./achados";
+import { allowed, ipOf } from "../lib/limite";
 import { addNotification, brTime, driverPhotoUrl, meters, ownedChild, ownerId, paraFamilia, type Point } from "./elo";
 import { clean } from "./loja";
 import { siteOrigin } from "./parceiros";

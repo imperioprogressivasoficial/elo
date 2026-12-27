@@ -21,27 +21,24 @@ Veja o transporte escolar ao vivo no mapa e o horário de embarque do seu filho.
 Com o ELO Criança, você acompanha o transporte escolar do seu filho ao vivo, no mapa, e sabe a hora exata em que ele embarcou e desembarcou.
 
 COMO FUNCIONA
-• Cada criança usa uma pulseira com QR Code.
-• No embarque e no desembarque, o QR Code da pulseira é lido e o horário fica registrado.
-• O horário aparece na hora no seu app.
+• O motorista pega a criança e arrasta pro lado no app dele. Quando deixa a criança, arrasta de novo.
+• Você recebe o aviso na hora, com o horário.
 • Durante o trajeto, você vê o transporte andando no mapa.
 
 PARA OS PAIS
 • Mapa ao vivo do transporte durante o trajeto.
 • Embarque e desembarque registrados com dia e horário.
 • Histórico de todos os embarques do seu filho.
-• Uma pulseira por criança.
+• Avise com um toque quando ele não vai.
 
 PARA A EMPRESA DE TRANSPORTE
 • O app da empresa de transporte é gratuito. Só os pais assinam.
 • Ao iniciar o trajeto, a localização do veículo passa a aparecer para os pais.
 • Serve para van e ônibus escolar.
 
-A PULSEIRA
-Fica no pulso da criança durante o trajeto: coloca no embarque e tira quando chega em casa. A leitura do QR Code registra o horário certinho.
-
 PLANO DOS PAIS
-Por criança: R$ 49 no primeiro mês, com a pulseira e o frete, e R$ 19,90 por mês depois.
+R$ 19,90 por mês por criança, já no primeiro mês. Baixar o app é grátis. Não há nada para comprar além do plano.
+Para ver o mapa, você envia uma foto do rosto e do documento. A conferência leva até 2 dias.
 
 Baixe o ELO Criança e acompanhe o caminho do seu filho até a escola e de volta para casa.
 ```

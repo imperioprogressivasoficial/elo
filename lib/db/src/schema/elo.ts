@@ -112,7 +112,7 @@ export const orgsTable = pgTable("elo_orgs", {
   lng: doublePrecision("lng"),
   addressLabel: text("address_label"),
   passwordHash: text("password_hash").notNull(),
-  /** Ponto do portão: chave do aparelho fixo que só lê pulseiras. Com pontoEntrada, ele também marca a chegada. */
+  /** Ponto do portão: chave do celular do porteiro, que só mostra os alunos e registra o portão. Com pontoEntrada, ele também marca a chegada. */
   pontoKey: text("ponto_key"),
   pontoEntrada: boolean("ponto_entrada").notNull().default(false),
   pixKey: text("pix_key"),
@@ -124,7 +124,7 @@ export const orgsTable = pgTable("elo_orgs", {
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
-/** Número de fábrica do chip de cada pulseira. O leitor USB do ponto só enxerga esse número; o celular ensina qual é a pulseira. */
+/** Sem uso desde 2026-12-27 (não existe mais pulseira). Fica para não apagar dado antigo. */
 export const bandChipsTable = pgTable("elo_band_chips", {
   chip: text("chip").primaryKey(),
   bandCode: text("band_code").notNull(),
@@ -357,27 +357,27 @@ export const childrenTable = pgTable("elo_children", {
   schoolLat: doublePrecision("school_lat"),
   schoolLng: doublePrecision("school_lng"),
   schoolLabel: text("school_label"),
-  /** Código impresso no QR da pulseira (8 caracteres aleatórios). O motorista bipa e o app identifica a criança. */
+  /** Código do plano da criança (8 caracteres aleatórios): liga a criança aos pagamentos dela. O nome da coluna é antigo. */
   bandCode: text("band_code"),
-  /** Cor e tamanho da pulseira escolhidos pelos pais (amarelo, verde, preto, azul, vermelho, tiffany · 180, 202, 210 mm). */
+  /** Sem uso desde 2026-12-27. */
   bandColor: text("band_color"),
   bandSize: text("band_size"),
-  /** Quando os pais ativaram no app a pulseira que receberam. */
+  /** Sem uso desde 2026-12-27. */
   bandLinkedAt: timestamp("band_linked_at", { withTimezone: true }),
-  /** Cartão físico de documentos (fica com os pais): código próprio, diferente da pulseira. O QR leva a /d/CÓDIGO. */
+  /** Cartão físico de documentos: sem uso desde 2026-12-27. */
   cardCode: text("card_code"),
   /** PIN de 6 dígitos (scrypt) que abre os documentos marcados "no cartão". Sem PIN, o cartão não mostra nada. */
   docPinHash: text("doc_pin_hash"),
   cardFails: integer("card_fails").notNull().default(0),
   cardLockedUntil: timestamp("card_locked_until", { withTimezone: true }),
-  /** Modo perdido: ligado pelos pais. Enquanto ligado, quem lê a pulseira vê nome, foto, recado e o botão de ligar. */
+  /** Modo perdido: sem uso desde 2026-12-27. */
   lostSince: timestamp("lost_since", { withTimezone: true }),
   lostPhone: text("lost_phone"),
   lostNote: text("lost_note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Avisos de quem encontrou a criança: leu a pulseira num celular de fora e avisou a família (com ou sem localização). */
+/** Avisos de quem encontrou a criança: sem uso desde 2026-12-27. */
 export const foundReportsTable = pgTable("elo_found_reports", {
   id: serial("id").primaryKey(),
   childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
@@ -424,7 +424,7 @@ export const routinesTable = pgTable("elo_routines", {
   place: text("place"),
   /** Quem fez a leitura (motorista ou auxiliar). */
   byName: text("by_name"),
-  /** Leitura da pulseira: em qual veículo, onde ele estava e, no desembarque, o caminho que fez com a criança. */
+  /** Embarque e desembarque: em qual veículo, onde ele estava e, no desembarque, o caminho que fez com a criança. */
   vanId: integer("van_id").references(() => vansTable.id, { onDelete: "set null" }),
   lat: doublePrecision("lat"),
   lng: doublePrecision("lng"),
@@ -590,7 +590,7 @@ export const homeLogsTable = pgTable("elo_home_logs", {
   doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("elo_home_logs_task_day").on(t.taskId, t.day)]);
 
-/** Pedidos da loja (página de vendas): pulseira + 1º mês. Pagamento pelo Checkout InfinitePay. */
+/** Planos vendidos pelo site e pelo app. Pagamento pela Kiwify. */
 export const ordersTable = pgTable("elo_orders", {
   id: serial("id").primaryKey(),
   code: text("code").notNull().unique(),
@@ -617,12 +617,12 @@ export const ordersTable = pgTable("elo_orders", {
   /** Quem indicou (Indique e Ganhe): motorista, escola ou pai. O pai paga o mesmo preço com ou sem código. */
   partnerId: integer("partner_id"),
   history: jsonb("history").$type<{ status: string; at: string; note?: string }[]>().notNull().default([]),
-  /** Onde vendeu: site ou mercadolivre. externo é o número da venda lá, para a mesma venda não entrar duas vezes. */
+  /** Venda e envio de produto: sem uso desde 2026-12-27. */
   canal: text("canal").notNull().default("site"),
   externo: text("externo"),
   /** De onde a pessoa veio (instagram, google, indicação…), quando dá para saber. */
   origem: text("origem"),
-  /** Etiqueta comprada no Melhor Envio ou envio do Mercado Livre. */
+  /** Sem uso desde 2026-12-27. */
   envio: jsonb("envio").$type<{ via: "melhorenvio" | "mercadolivre"; id: string; estado: string; servico?: string; cents?: number; protocolo?: string; em: string } | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -630,7 +630,7 @@ export const ordersTable = pgTable("elo_orders", {
 
 /**
  * Indique e Ganhe: motoristas, escolas e pais com código próprio. Quem indica fica com sharePct% da mensalidade (sem adesão,
- * cartão ou pulseira extra) das famílias que entraram pelo código, mês a mês. Motorista e escola recebem por Pix; o pai ganha
+ * cobranças de 2026) das famílias que entraram pelo código, mês a mês. Motorista e escola recebem por Pix; o pai ganha
  * crédito no próprio plano. O motorista paga monthlyFeeCents de mensalidade pelo app, descontada dos ganhos.
  * token abre o extrato pelo link (sem login), como o link do motorista.
  */
@@ -702,7 +702,7 @@ export const payeesTable = pgTable("elo_payees", {
 });
 
 /**
- * Dias em que uma pulseira paga embarcou em cada veículo, guardados quando o perfil da criança é apagado. Sem nome nem foto:
+ * Dias em que uma criança com plano pago embarcou em cada veículo, guardados quando o perfil da criança é apagado. Sem nome nem foto:
  * é o que comprova o ganho do motorista daquele período.
  */
 export const embarquesPagosTable = pgTable("elo_embarques_pagos", {

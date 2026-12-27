@@ -1,27 +1,20 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { FIRST_CENTS, MONTHLY_CENTS } from "./precos";
+import { MONTHLY_CENTS } from "./precos";
 
 /**
  * Kiwify: assinatura "ELO Criança". Cada plano tem preço fixo lá dentro, então existe um link por quantidade de crianças.
  * A Kiwify não troca o preço de um plano pronto: preço novo pede planos novos aqui e lá.
- * "novo" cobra o primeiro mês com a pulseira e depois a mensalidade. "volta" é de quem já tem a pulseira: só a mensalidade.
  */
-type Kind = "novo" | "volta";
-export type KiwifyPlan = { id: string; link: string; kind: Kind; kids: number; plan: "mensal"; firstCents: number };
-const plan = (kind: Kind, kids: number, link: string, id: string): KiwifyPlan => ({
-  id, link, kind, kids, plan: "mensal", firstCents: kids * (kind === "novo" ? FIRST_CENTS : MONTHLY_CENTS),
-});
+export type KiwifyPlan = { id: string; link: string; kids: number; plan: "mensal"; firstCents: number };
+const plan = (kids: number, link: string, id: string): KiwifyPlan => ({ id, link, kids, plan: "mensal", firstCents: kids * MONTHLY_CENTS });
 const PLANS: KiwifyPlan[] = [
-  plan("novo", 1, "sdoE566", "f779320e-f2fd-415e-8bf9-46f3a3f22eb2"),
-  plan("novo", 2, "qTqjkXZ", "52542cc9-6c44-48fa-ab94-5e26b64cd9b8"),
-  plan("novo", 3, "l9IJcZk", "d84eb3b9-d289-44cc-8f6a-3bafcd4093ae"),
-  plan("volta", 1, "SQ1t4yS", "d7e3e14e-115c-40e0-bbe6-3683572cf9d4"),
-  plan("volta", 2, "ec8rlH4", "10cc8cf1-eda7-411b-bc6b-b32738b69373"),
-  plan("volta", 3, "lCHhDEb", "4b9200b4-a3b7-4cd0-94fa-1afd7ee63c32"),
+  plan(1, "SQ1t4yS", "d7e3e14e-115c-40e0-bbe6-3683572cf9d4"),
+  plan(2, "ec8rlH4", "10cc8cf1-eda7-411b-bc6b-b32738b69373"),
+  plan(3, "lCHhDEb", "4b9200b4-a3b7-4cd0-94fa-1afd7ee63c32"),
 ];
 export const MAX_KIDS = 3;
 export const planById = (id: unknown) => PLANS.find((p) => p.id === id) ?? null;
-export const planFor = (kind: Kind, kids: number) => PLANS.find((p) => p.kind === kind && p.kids === kids) ?? null;
+export const planFor = (kids: number) => PLANS.find((p) => p.kids === kids) ?? null;
 
 /** O código do pedido vai em s1 e sck e volta no aviso de pagamento. Nome, e-mail e celular já chegam preenchidos. */
 export function checkoutUrl(p: KiwifyPlan, code: string, c: { customerName: string; email: string; phone: string }) {
@@ -42,5 +35,5 @@ export type KiwifyEvent = {
   TrackingParameters?: { s1?: string | null; sck?: string | null };
 };
 /** O que fica guardado em checkoutData do pedido pago pela Kiwify. */
-export type KiwifyData = { provider: "kiwify"; planId: string; subscriptionId?: string; subscription?: "active" | "late" | "canceled"; nextPayment?: string | null; /** CPF de quem comprou, só até a etiqueta sair: a transportadora exige. */ cpf?: string };
+export type KiwifyData = { provider: "kiwify"; planId: string; subscriptionId?: string; subscription?: "active" | "late" | "canceled"; nextPayment?: string | null; };
 export const kiwifyData = (v: unknown) => ((v as KiwifyData | null)?.provider === "kiwify" ? (v as KiwifyData) : null);

@@ -5,7 +5,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { childrenTable, db, orgsTable, vanHelpersTable, vansTable } from "@workspace/db";
 import { absencesOn, isAbsent } from "../lib/faltas";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { enderecoDoPonto } from "../lib/enderecos";
 import { naGaragem } from "../lib/garagem";
 import { liberacaoRapida, oQueFalta } from "../lib/liberado";

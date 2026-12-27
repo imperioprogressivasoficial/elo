@@ -14,7 +14,7 @@ import { MarcaApple, MarcaGoogle } from '@/marcas';
 import { esquecerViagens } from '@/trajeto';
 import { convitePendente, escolaConvidou } from '@/convite-dados';
 
-export function Quadro({ titulo, texto, children, selo, foto = '/inicio/foto-embarque.webp', frase = 'Saiba onde seu filho está.' }: { titulo: string; texto: string; children: React.ReactNode; selo?: string; foto?: string; frase?: string }) {
+export function Quadro({ titulo, texto, children, selo, foto = '/inicio/embarque.webp', frase = 'Saiba onde seu filho está.' }: { titulo: string; texto: string; children: React.ReactNode; selo?: string; foto?: string; frase?: string }) {
   useEffect(() => { pronto(); }, []);
   return <div className="grid min-h-[100dvh] bg-background lg:grid-cols-[.9fr_1.1fr]">
     <div className="relative hidden overflow-hidden lg:block"><img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_72%]" /><span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(200deg,rgba(6,34,38,.3)_0%,rgba(6,34,38,.1)_40%,rgba(6,34,38,.86)_92%)]" /><div className="absolute inset-x-10 bottom-10"><p className="brand-font max-w-[11ch] text-[56px] font-bold leading-[1] tracking-[-.05em] text-white">{frase}</p></div></div>

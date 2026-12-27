@@ -3,12 +3,12 @@ import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
 import { EnviarConvite } from '@/convite-envio';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { BadgeCheck, BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Headset, Map as MapIcon, MapPin, Nfc, QrCode, Route as RotaIcone, Settings, Wallet, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bus, ChevronRight, ClipboardList, GraduationCap, Headset, Map as MapIcon, MapPin, DoorOpen, QrCode, Route as RotaIcone, Settings, Wallet, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { Erro, Quadro } from '@/entrar';
 import { FichaBody, fmtPhone, telHref, type Busca, type Ficha } from '@/ficha';
-import { LerPulseira } from '@/ler-pulseira';
+import { Passou } from '@/passou';
 import './motorista.css';
 import { EscolheVeiculo, type Veiculo } from '@/veiculo';
 import { tocar } from '@/som';
@@ -39,7 +39,7 @@ const portaText = (p: NonNullable<KidRow['porta']>) => `${p.tipo === 'entrada' ?
 /** Vai para a escola, mas não volta na van: o selo não pode dizer que a criança não vem. */
 const selo = (k: KidRow) => (k.status === 'falta' && k.absent?.period === 'volta' ? 'Não volta na van' : k.status === 'falta' && k.absent?.period === 'ida' ? 'Não vai na ida' : STATUS[k.status]);
 const naoVolta = (k: KidRow) => !!k.absent && k.absent.period !== 'ida' && (k.status === 'escola' || k.status === 'aguardando');
-const lastText = (k: KidRow) => (k.porta && (k.status === 'saiu' || (k.status === 'escola' && !k.last)) ? portaText(k.porta) : k.absent && k.status === 'falta' ? `${k.absent.period === 'dia' ? 'Dia todo' : k.absent.period === 'ida' ? 'Na ida' : 'Na volta'}${k.absent.note ? ` · ${k.absent.note}` : ''}` : k.last ? `${k.last.type === 'board' ? 'Embarcou' : 'Desembarcou'} às ${k.last.time}` : 'Sem leitura hoje');
+const lastText = (k: KidRow) => (k.porta && (k.status === 'saiu' || (k.status === 'escola' && !k.last)) ? portaText(k.porta) : k.absent && k.status === 'falta' ? `${k.absent.period === 'dia' ? 'Dia todo' : k.absent.period === 'ida' ? 'Na ida' : 'Na volta'}${k.absent.note ? ` · ${k.absent.note}` : ''}` : k.last ? `${k.last.type === 'board' ? 'Embarcou' : 'Desembarcou'} às ${k.last.time}` : 'Sem registro hoje');
 
 export default function PainelPage() {
   const { tab = 'agora' } = useParams<{ tab?: string }>();
@@ -72,7 +72,7 @@ function Gate({ onIn }: { onIn: (o: Org) => void }) {
   };
   const input = (k: 'name' | 'contactName' | 'email' | 'phone' | 'city' | 'password' | 'escola', label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={label} value={f[k]} onChange={set(k)} data-testid={`gate-${k}`} {...props} />;
   const titulo = forgot ? 'Senha nova' : mode === 'entrar' ? 'Entre no painel' : 'Crie sua conta';
-  return <Quadro selo="Escola" foto="/inicio/foto-escola.webp" frase="A saída, sem correria." titulo={titulo} texto={forgot ? 'Diga o e-mail da conta para criar outra senha.' : mode === 'entrar' ? 'Quem embarcou, quem chegou e onde cada van está.' : 'Leva um minuto. Depois é só conectar os motoristas.'}>
+  return <Quadro selo="Escola" foto="/inicio/escola-2.webp" frase="A saída, sem correria." titulo={titulo} texto={forgot ? 'Diga o e-mail da conta para criar outra senha.' : mode === 'entrar' ? 'Quem embarcou, quem chegou e onde cada van está.' : 'Leva um minuto. Depois é só conectar os motoristas.'}>
     {forgot ? <div className="mt-7"><Forgot kind="painel" email={f.email} onBack={() => setForgot(false)} /></div> : <>
       <form className="mt-7 space-y-4" onSubmit={send}>
         {mode === 'criar' && <><div className="pn-seg"><button type="button" className={kind === 'escola' ? 'on' : ''} aria-pressed={kind === 'escola'} onClick={() => setKind('escola')} data-testid="gate-escola">Escola</button><button type="button" className={kind === 'empresa' ? 'on' : ''} aria-pressed={kind === 'empresa'} onClick={() => setKind('empresa')} data-testid="gate-empresa">Transporte</button></div>
@@ -106,7 +106,7 @@ function Panel({ org, setOrg, tab, onLogout }: { org: Org; setOrg: (o: Org | nul
       <dl className="mb-4 grid gap-2.5 text-[15px]">{[...(open.last || !open.porta ? [['Hoje', open.last ? `${open.last.type === 'board' ? 'Embarcou' : 'Desembarcou'} às ${open.last.time}` : lastText(open)]] : []), ...(open.porta ? [['Portão', portaText(open.porta)]] : []), ...(naoVolta(open) ? [['Hoje na volta', `Não vai na van${open.absent?.note ? ` · ${open.absent.note}` : ''}`]] : []), ['Veículo', (() => { const v = data.vans.find(x => x.id === open.vanId); return v ? `${v.driverName}${v.plate ? ` · ${v.plate}` : ''}` : 'Sem transporte conectado'; })()], ...(open.school ? [['Escola', open.school]] : [])].map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-border pb-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
       {!school && data.vans.length > 1 && <TrocaVan kid={open} vans={data.vans} onMudou={reload} />}
       {school && !org.isDemo && <Turma key={open.id} kid={open} turmas={turmasDe(data.children)} onMudou={reload} />}
-      {school && !org.isDemo && <SemPulseira key={`p${open.id}`} kid={open} motorista={data.vans.find(v => v.id === open.vanId)?.driverName} onMudou={reload} />}
+      {school && !org.isDemo && <div className="mb-4"><Passou key={`p${open.id}`} nome={open.name.split(' ')[0]} chegada quem={[...(!naoVolta(open) && open.vanId ? data.vans.filter(v => v.id === open.vanId).map(v => ({ nome: v.driverName, sub: 'Transporte' })) : []), ...(open.busca ?? []).map(b => ({ nome: b.nome, sub: b.quem }))]} marca={async (tipo, com) => { const r = await call<{ time: string; repeated: boolean }>(`/painel/criancas/${open.id}/passou`, { method: 'POST', body: JSON.stringify({ tipo, com: com || undefined }) }); tocar('leitura_ok'); void reload(); return r.repeated ? `Já registrado às ${r.time}.` : `Registrado às ${r.time}. A família foi avisada.`; }} /></div>}
       <FichaBody busca={open.busca} ficha={open.ficha} docs={open.documents} />
     </Drawer>}
   </PanelFrame>;
@@ -116,26 +116,18 @@ function KidLine({ k, van, onOpen }: { k: KidRow; van?: VanRow; onOpen: (id: num
   return <button className="pn-row" onClick={() => onOpen(k.id)} data-testid={`kid-${k.id}`}><Face kid={k} size={40} /><span className="tx"><b>{k.name}</b><small>{k.turma ? `${k.turma} · ` : ''}{lastText(k)}{van && !naoVolta(k) && k.status !== 'saiu' ? ` · ${van.driverName}` : ''}</small>{naoVolta(k) && <small className="av">Não volta na van{k.absent?.note ? `: ${k.absent.note}` : ''}</small>}{k.ficha?.allergies && <small className="al">Alergia: {k.ficha.allergies}</small>}</span><span className={`pn-st ${k.status}`}>{selo(k)}</span></button>;
 }
 
-/** Aluno que esqueceu a pulseira: a escola marca aqui e a família recebe o mesmo aviso. */
-function SemPulseira({ kid, motorista, onMudou }: { kid: KidRow; motorista?: string; onMudou: () => void }) {
-  const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [sai, setSai] = useState(false);
-  const quem = [...(kid.busca ?? []).map(b => ({ nome: b.nome, sub: b.quem })), ...(motorista ? [{ nome: motorista, sub: 'Transporte' }] : [])];
-  const marca = async (tipo: 'entrada' | 'saida', com?: string) => { setBusy(true); setMsg(''); setSai(false); try { const r = await call<{ time: string; repeated: boolean; tipo: string }>(`/painel/criancas/${kid.id}/passou`, { method: 'POST', body: JSON.stringify({ tipo, com }) }); tocar('leitura_ok'); setMsg(r.repeated ? `Já registrado às ${r.time}.` : `Registrado às ${r.time}. A família foi avisada.`); onMudou(); } catch (e) { setMsg(e instanceof TypeError ? 'Sem internet. Nada foi registrado; tente de novo.' : (e as Error).message); } finally { setBusy(false); } };
-  return <div className="mb-4" data-testid="sem-pulseira"><p className="mb-2 text-[13.5px] font-semibold">Marcar sem a pulseira</p><div className="flex gap-2"><button className="pn-btn alt flex-1" disabled={busy} onClick={() => void marca('entrada')} data-testid="marca-entrada">Marcar entrada</button><button className="pn-btn alt flex-1" disabled={busy} aria-expanded={sai} onClick={() => quem.length ? setSai(!sai) : void marca('saida')} data-testid="marca-saida">Marcar saída</button></div>{sai && <div className="mt-2 grid gap-2" role="group" aria-label="Com quem saiu" data-testid="saiu-com"><p className="mt-1 text-[13.5px] font-semibold">Com quem?</p>{quem.map(q => <button key={q.nome} className="pn-btn alt !justify-between" disabled={busy} onClick={() => void marca('saida', q.nome)}><span>{q.nome}</span><small className="font-medium text-muted-foreground">{q.sub}</small></button>)}<button className="pn-btn alt" disabled={busy} onClick={() => void marca('saida')}>Sozinho</button></div>}{msg && <p className="mt-2 text-[14px] font-semibold" role="status">{msg}</p>}</div>;
-}
-
-/** Ponto do portão: liga um aparelho que fica parado e só lê pulseiras. */
+/** Portão: libera o celular do porteiro, que só vê os alunos e registra quem chegou e quem saiu. */
 function PontoPortao() {
   const [aberto, setAberto] = useState(false);
   const [p, setP] = useState<{ url: string; entrada: boolean } | null>(null); const [img, setImg] = useState(''); const [erro, setErro] = useState('');
   const pede = (corpo: { nova?: boolean; entrada?: boolean } = {}) => { setErro(''); return call<{ url: string; entrada: boolean }>('/painel/ponto', { method: 'POST', body: JSON.stringify(corpo) }).then(async r => { setImg(await QRCode.toDataURL(r.url, { margin: 1, width: 560, color: { dark: '#0b1f1e', light: '#ffffff' } })); setP(r); }).catch(e => setErro((e as Error).message)); };
-  return <><button className="pn-saida portao" onClick={() => { setAberto(true); void pede(); }} data-testid="abrir-ponto"><Nfc size={24} /><span className="min-w-0 flex-1 text-left"><b className="block">Ponto do portão</b><small>Para a hora da saída: o porteiro abre pelo link e só encosta a pulseira</small></span><ChevronRight size={20} /></button>
-    {aberto && <Drawer x label="Ponto do portão" onClose={() => setAberto(false)}><h2 className="text-[22px] font-bold">Ponto do portão</h2><p className="mt-1.5 text-[15px] text-muted-foreground">Serve o celular do porteiro. Mande o link ou aponte a câmera dele para o QR Code: abre direto, sem senha, e só lê pulseiras. Dinheiro e configurações ficam fora.</p>
-      {img && p ? <img src={img} alt="QR Code do ponto do portão" className="mx-auto my-5 w-full max-w-[260px] rounded-2xl bg-white p-3" data-testid="ponto-qr" data-url={p.url} /> : <div className="skeleton mx-auto my-5 aspect-square w-full max-w-[260px] rounded-2xl" />}
+  return <><button className="pn-saida portao" onClick={() => { setAberto(true); void pede(); }} data-testid="abrir-ponto"><DoorOpen size={24} /><span className="min-w-0 flex-1 text-left"><b className="block">Portão</b><small>O porteiro abre pelo link, acha o aluno e arrasta para o lado</small></span><ChevronRight size={20} /></button>
+    {aberto && <Drawer x label="Portão" onClose={() => setAberto(false)}><h2 className="text-[22px] font-bold">Portão</h2><p className="mt-1.5 text-[15px] text-muted-foreground">Serve o celular do porteiro. Mande o link ou aponte a câmera dele para o QR Code: abre direto, sem senha, só com os alunos e quem pode buscar cada um. Dinheiro e configurações ficam fora.</p>
+      {img && p ? <img src={img} alt="QR Code do portão" className="mx-auto my-5 w-full max-w-[260px] rounded-2xl bg-white p-3" data-testid="ponto-qr" data-url={p.url} /> : <div className="skeleton mx-auto my-5 aspect-square w-full max-w-[260px] rounded-2xl" />}
       {erro && <p className="pn-err" role="alert">{erro}</p>}
-      {p && <><div className="leitura mb-4" data-modo={p.entrada ? 'nfc' : 'qr'} role="group" aria-label="O que o ponto registra"><button type="button" aria-pressed={!p.entrada} onClick={() => void pede({ entrada: false })} data-testid="ponto-saida">Só a saída</button><button type="button" aria-pressed={p.entrada} onClick={() => void pede({ entrada: true })} data-testid="ponto-entrada">Entrada e saída</button></div>
-        <div className="grid gap-2"><a className="pn-btn" href={p.url} target="_blank" rel="noreferrer">Abrir neste aparelho</a><a className="pn-btn alt" href={`https://wa.me/?text=${encodeURIComponent(`Ponto do portão. Abra neste celular e toque em Começar: ${p.url}`)}`} target="_blank" rel="noreferrer" data-testid="ponto-zap">Mandar para o porteiro</a><CopyButton text={p.url} label="Copiar o link" /></div>
-        <button className="mt-5 text-[14.5px] font-semibold text-muted-foreground underline" onClick={() => { if (confirm('O aparelho que está no portão para de funcionar até ler o QR Code novo. Trocar o acesso?')) void pede({ nova: true }); }}>Trocar o acesso (aparelho perdido)</button></>}
+      {p && <><div className="leitura mb-4" data-modo={p.entrada ? '2' : '1'} role="group" aria-label="O que o portão registra"><button type="button" aria-pressed={!p.entrada} onClick={() => void pede({ entrada: false })} data-testid="ponto-saida">Só a saída</button><button type="button" aria-pressed={p.entrada} onClick={() => void pede({ entrada: true })} data-testid="ponto-entrada">Entrada e saída</button></div>
+        <div className="grid gap-2"><a className="pn-btn" href={p.url} target="_blank" rel="noreferrer">Abrir neste aparelho</a><a className="pn-btn alt" href={`https://wa.me/?text=${encodeURIComponent(`Portão da escola. Abra este link no celular que fica com você: ${p.url}`)}`} target="_blank" rel="noreferrer" data-testid="ponto-zap">Mandar para o porteiro</a><CopyButton text={p.url} label="Copiar o link" /></div>
+        <button className="mt-5 text-[14.5px] font-semibold text-muted-foreground underline" onClick={() => { if (confirm('O celular que está no portão para de funcionar até abrir o link novo. Trocar o acesso?')) void pede({ nova: true }); }}>Trocar o acesso (celular perdido)</button></>}
     </Drawer>}</>;
 }
 

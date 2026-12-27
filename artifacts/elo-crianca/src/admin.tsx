@@ -46,7 +46,7 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
     { id: 'agora', label: 'Ao vivo', icon: MapIcon, grupo: 'Operação' }, { id: 'identidade', label: 'Verificações', icon: BadgeCheck, grupo: 'Operação', n: pend?.verificacoes }, { id: 'atendimento', label: 'Atendimento', icon: Headset, grupo: 'Operação', n: pend?.atender }, { id: 'avisos', label: 'Avisos', icon: Megaphone, grupo: 'Operação' },
     { id: 'clientes', label: 'Clientes', icon: Users, grupo: 'Pessoas' }, { id: 'motoristas', label: 'Motoristas', icon: CarFront, grupo: 'Pessoas' }, { id: 'contas', label: 'Escolas', icon: Building2, grupo: 'Pessoas' },
     { id: 'recorrencia', label: 'Recorrência', icon: Repeat, grupo: 'Dinheiro', n: pend?.cobrar }, { id: 'pagamentos', label: 'Pagamentos', icon: Send, grupo: 'Dinheiro' }, { id: 'investimento', label: 'Investimento', icon: TrendingUp, grupo: 'Dinheiro' }, { id: 'cenarios', label: 'Cenários', icon: Wallet, grupo: 'Dinheiro' },
-    { id: 'pedidos', label: 'Pedidos', icon: Package, grupo: 'Loja', n: pend?.despachar }, { id: 'brindes', label: 'Brindes', icon: Gift, grupo: 'Loja' }, { id: 'conexoes', label: 'Conexões', icon: Plug, grupo: 'Loja' },
+    { id: 'pedidos', label: 'Pedidos', icon: Package, grupo: 'Loja' }, { id: 'brindes', label: 'Brindes', icon: Gift, grupo: 'Loja' }, { id: 'conexoes', label: 'Conexões', icon: Plug, grupo: 'Loja' },
     { id: 'relatorios', label: 'Relatórios', icon: FileDown, grupo: 'Empresa' }, { id: 'documento', label: 'Documento', icon: FileText, grupo: 'Empresa' }, { id: 'negocio', label: 'Negócio', icon: Briefcase, grupo: 'Empresa' }, { id: 'ajustes', label: 'Ajustes', icon: Settings, grupo: 'Empresa' }];
   const MONEY: [string, string][] = [['cenarios', 'Cenários'], ['custos', 'Custos'], ['comissao', 'Comissão']];
   const has = (...v: (string | null)[]) => !q || v.some(x => x && norm(x).includes(norm(q)));
@@ -71,10 +71,10 @@ function Panel({ k, tab, onOut, onDenied }: { k: string; tab: string; onOut: () 
   return <PanelFrame base="/admin" tabs={tabs} barra={['resumo', 'agora', 'recorrencia', 'pedidos']} tab={MONEY.some(([id]) => id === tab) ? 'cenarios' : tab === 'familias' ? 'clientes' : tab === 'criancas' ? 'recorrencia' : tab} title="Administrador" name="ELO" detail="Administrador" onLogout={onOut}>{offline && <p className="mb-4 rounded-2xl bg-[#fff4dc] px-4 py-3 text-[14.5px] font-semibold text-[#7a4b00]" role="status">Sem conexão. Mostrando a última atualização.</p>}{body()}</PanelFrame>;
 }
 
-type Pendencias = { verificacoes: number; atrasadas: number; despachar: number; cobrar: number; contatos: number; atender: number };
+type Pendencias = { verificacoes: number; atrasadas: number; cobrar: number; contatos: number; atender: number };
 /** O que espera por alguém hoje. Some quando está tudo feito. */
 function Espera({ p }: { p: Pendencias }) {
-  const l = ([[p.atender, p.atender === 1 ? 'pessoa espera resposta' : 'pessoas esperam resposta', '/admin/atendimento', ''], [p.verificacoes, p.verificacoes === 1 ? 'conta para conferir' : 'contas para conferir', '/admin/identidade', p.atrasadas ? `${p.atrasadas} ${p.atrasadas === 1 ? 'passou' : 'passaram'} de 2 dias` : ''], [p.despachar, p.despachar === 1 ? 'pedido para despachar' : 'pedidos para despachar', '/admin/pedidos', ''], [p.cobrar, p.cobrar === 1 ? 'plano sem pagamento' : 'planos sem pagamento', '/admin/recorrencia', ''], [p.contatos, p.contatos === 1 ? 'pediu contato na semana' : 'pediram contato na semana', '/admin/clientes', '']] as const).filter(([n]) => n > 0);
+  const l = ([[p.atender, p.atender === 1 ? 'pessoa espera resposta' : 'pessoas esperam resposta', '/admin/atendimento', ''], [p.verificacoes, p.verificacoes === 1 ? 'conta para conferir' : 'contas para conferir', '/admin/identidade', p.atrasadas ? `${p.atrasadas} ${p.atrasadas === 1 ? 'passou' : 'passaram'} de 2 dias` : ''], [p.cobrar, p.cobrar === 1 ? 'plano sem pagamento' : 'planos sem pagamento', '/admin/recorrencia', ''], [p.contatos, p.contatos === 1 ? 'pediu contato na semana' : 'pediram contato na semana', '/admin/clientes', '']] as const).filter(([n]) => n > 0);
   return l.length ? <div className="pg-num" data-testid="pendencias">{l.map(([n, t, h, d]) => <Link key={h} href={h} className={d ? 'al' : ''}><b>{n}</b><small>{t}{d && <><br />{d}</>}</small></Link>)}</div> : null;
 }
 

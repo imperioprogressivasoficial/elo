@@ -1,0 +1,25 @@
+/* Deslizar para a direita: um anel anda e encaixa no outro. Só transform e opacity, para acompanhar o dedo sem engasgar. */
+.dz { --h: 60px; --g: 5px; --x: 0px; --p: 0; --cor: #04c6bf; --cor2: #0a9d97; --na: #03282b; --tr: color-mix(in srgb, #04c6bf 20%, hsl(var(--card))); --tx: hsl(var(--foreground));
+  position: relative; display: block; width: 100%; min-width: 0; height: var(--h); flex: none; overflow: hidden; border-radius: 999px; background: var(--tr); color: var(--tx); font-weight: 700; font-size: 16.5px; text-align: center; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; isolation: isolate; }
+.dz.menor { --h: 48px; --g: 4px; font-size: 14.5px; }
+.dz.fim { --cor: hsl(var(--foreground)); --cor2: hsl(var(--foreground)); --na: hsl(var(--background)); --tr: color-mix(in srgb, hsl(var(--foreground)) 11%, hsl(var(--card))); }
+.dz.alerta { --cor: #d0352a; --cor2: #a8231a; --na: #fff; --tr: color-mix(in srgb, #d0352a 16%, hsl(var(--card))); }
+.dz.claro { --cor: #fff; --cor2: #fff; --na: #b81a50; --tr: rgba(255, 255, 255, .24); --tx: #fff; }
+.dz:disabled { opacity: .5; cursor: default; }
+.dz:focus-visible { outline: 3px solid var(--cor); outline-offset: 3px; }
+.dz-anel { position: absolute; z-index: 3; top: var(--g); left: var(--g); display: grid; width: calc(var(--h) - 2 * var(--g)); height: calc(var(--h) - 2 * var(--g)); place-items: center; border-radius: 50%; background: linear-gradient(140deg, var(--cor), var(--cor2)); color: var(--na); box-shadow: 0 6px 16px -7px rgba(0, 0, 0, .6); transform: translate3d(var(--x), 0, 0); transition: transform .38s cubic-bezier(.22, 1.25, .36, 1); will-change: transform; }
+.dz-anel svg { width: 46%; height: 46%; }
+/* O outro elo, esperando o encaixe. */
+.dz-alvo { position: absolute; z-index: 1; top: calc(var(--g) + 5px); right: calc(var(--g) + 5px); width: calc(var(--h) - 2 * var(--g) - 10px); height: calc(var(--h) - 2 * var(--g) - 10px); border: 3px solid var(--cor); border-radius: 50%; opacity: calc(.38 + var(--p) * .62); transform: scale(calc(.8 + var(--p) * .2)); }
+.dz-cheio { position: absolute; z-index: 0; inset: 0; width: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--cor) 16%, transparent), color-mix(in srgb, var(--cor) 52%, transparent)); transform: translate3d(calc(-100% + var(--h) + var(--x)), 0, 0); transition: transform .38s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
+.dz-t, .dz-f, .dz-s { position: absolute; z-index: 2; inset: 0 calc(var(--h) + 4px); display: flex; align-items: center; justify-content: center; overflow: hidden; line-height: 1.15; pointer-events: none; }
+.dz-t { opacity: calc(1 - var(--p) * 1.7); } .dz-f, .dz-s { opacity: 0; transition: opacity .16s; } .dz.basta .dz-s { opacity: 1; } .dz.basta .dz-t { opacity: 0; }
+.dz-t > *, .dz-t { min-width: 0; }
+.dz.puxa { cursor: grabbing; } .dz.puxa .dz-anel, .dz.puxa .dz-cheio { transition: none; } .dz.basta .dz-alvo { transform: scale(1.08); }
+.dz.indo .dz-t, .dz.feito .dz-t { opacity: 0; } .dz.feito .dz-f { opacity: 1; } .dz.indo, .dz.feito { cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .dz.solto:not(.puxa):not(:disabled):not(.menor) .dz-anel svg { animation: dz-chama 3.4s ease-in-out infinite; }
+  .dz.dica .dz-anel { animation: dz-dica .7s cubic-bezier(.3, .7, .3, 1); }
+}
+@keyframes dz-chama { 0%, 62%, 100% { transform: none; } 74% { transform: translateX(4px); } 86% { transform: none; } }
+@keyframes dz-dica { 0%, 100% { transform: none; } 45% { transform: translate3d(46px, 0, 0); } }

@@ -26,8 +26,8 @@ export const VINCULOS = ['Mãe', 'Pai', 'Avó/Avô', 'Tutor(a)', 'Outro respons�
 
 const TOPICS: { key: keyof Prefs; icon: React.ElementType; title: string; text: string }[] = [
   { key: 'van', icon: Bus, title: 'O transporte saiu e está chegando', text: 'Quando o trajeto começa e uns 5 minutos antes de chegar.' },
-  { key: 'band', icon: ScanLine, title: 'Embarque e desembarque', text: 'Cada leitura da pulseira, com o horário.' },
-  { key: 'missed', icon: CircleAlert, title: 'Não embarcou', text: 'O transporte passou pelo ponto e a pulseira não foi lida.' },
+  { key: 'band', icon: ScanLine, title: 'Embarque e desembarque', text: 'Na hora em que acontece, com o horário.' },
+  { key: 'missed', icon: CircleAlert, title: 'Não embarcou', text: 'O transporte passou pelo ponto e o motorista não marcou o embarque.' },
   { key: 'access', icon: FileText, title: 'Acessos e documentos', text: 'Quando alguém abre o que você liberou.' },
   { key: 'routine', icon: CalendarClock, title: 'Lembretes e rotina', text: 'Os lembretes que você criou.' },
 ];
@@ -63,12 +63,12 @@ function usePronto() {
   useEffect(() => {
     if (!data || !ativa) return; let off = false; const kids = data as Kid[];
     (async () => {
-      const [vans, bands, av] = await Promise.all([Promise.all(kids.map(k => api<{ van: Van | null; places?: Places }>(`/children/${k.id}/van`))), Promise.all(kids.map(k => api<{ active: boolean }>(`/children/${k.id}/band`))), estadoAvisos().catch(() => 'off' as EstadoAvisos)]);
+      const [vans, plano, av] = await Promise.all([Promise.all(kids.map(k => api<{ van: Van | null; places?: Places }>(`/children/${k.id}/van`))), api<{ children: { id: number; state: string }[] }>('/plano'), estadoAvisos().catch(() => 'off' as EstadoAvisos)]);
       const todos = (f: (i: number) => boolean) => kids.length > 0 && kids.every((_, i) => f(i)), falta = (f: (i: number) => boolean) => kids[Math.max(0, kids.findIndex((_, i) => !f(i)))];
-      const foto = (i: number) => !!kids[i].photoUrl, end = (i: number) => !!vans[i].places?.home && !!vans[i].places?.school, van = (i: number) => !!vans[i].van, pul = (i: number) => bands[i].active;
+      const foto = (i: number) => !!kids[i].photoUrl, end = (i: number) => !!vans[i].places?.home && !!vans[i].places?.school, van = (i: number) => !!vans[i].van, pago = (i: number) => ['ativo', 'vencendo'].includes(plano.children.find(c => c.id === kids[i].id)?.state ?? '');
       if (!off) setItens([
         { t: 'Foto da criança', ok: todos(foto), href: kids.length ? `/criancas/${falta(foto).id}` : '/criancas?nova=1' }, { t: 'Casa e escola', ok: todos(end), href: '/enderecos' }, { t: 'Transporte conectado', ok: todos(van), href: '/trajeto' },
-        { t: 'Pulseira ativada', ok: todos(pul), href: '/pulseira' }, { t: 'Notificações ligadas', ok: av === 'on', href: '/configuracoes/notificacoes' }]);
+        { t: 'Plano ativo', ok: todos(pago), href: '/plano' }, { t: 'Notificações ligadas', ok: av === 'on', href: '/configuracoes/notificacoes' }]);
     })().catch(() => undefined);
     return () => { off = true; };
   }, [data, ativa]);
@@ -160,7 +160,7 @@ function Seguranca({ me }: { me: User }) {
     {outros.slice(0, todos ? 99 : 4).map(a => <button key={a.id} className="lin !py-[17px] !px-[18px]" onClick={() => setFolha(a)} data-testid="aparelho-outro"><IconeAp a={a} /><span className="min-w-0"><b className="block text-[17px] font-semibold">{a.nome}</b><small className="!text-[15px]">{[a.onde, usado(a.visto)].filter(Boolean).join(' • ')}</small></span><ChevronRight size={20} className="ir" /></button>)}
     {outros.length > 4 && !todos && <button className="lin !px-[18px] !py-[17px] font-semibold" onClick={() => setTodos(true)}>Ver mais {outros.length - 4}</button>}
     {outros.length > 0 && <button className="lin !px-[18px] !py-[17px]" onClick={() => setFolha('todos')} data-testid="sair-todos"><LogOut /><span><b className="block text-[17px] font-semibold">Sair em todos os aparelhos</b><small className="!text-[15px]">Todos, menos este</small></span></button>}
-    {!cuidador && <><h2 className="mc-h mb-1 mt-9">Pulseira e acessos</h2><Linha icon={ScanLine} href="/pulseira" t="Perdi a pulseira" s="Bloqueie a antiga na hora" /><Linha icon={UsersRound} href="/pessoas" t="Quem tem acesso" s="Veja e remova pessoas" /></>}
+    {!cuidador && <><h2 className="mc-h mb-1 mt-9">Acessos</h2><Linha icon={UsersRound} href="/pessoas" t="Quem tem acesso" s="Veja e remova pessoas" /></>}
     {folha === 'senha' && <TrocaSenha tem={tem} onFeito={() => { setFim({ ok: true, text: 'Senha salva.' }); void qc.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }); }} onClose={() => setFolha(null)} />}
     {folha && folha !== 'senha' && <SairDe alvo={folha} sair={sair} onClose={() => setFolha(null)} />}</>;
 }

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ELO Criança",
   "short_name": "ELO",
-  "description": "Transporte escolar com segurança: a pulseira registra o embarque e o desembarque, e os pais acompanham a van ao vivo no mapa.",
+  "description": "Transporte escolar com segurança: o motorista arrasta para o lado no embarque e no desembarque, e os pais recebem o aviso e veem a van no mapa.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",

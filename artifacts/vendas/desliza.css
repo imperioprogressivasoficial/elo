@@ -1,0 +1,53 @@
+/* Mesmo gesto do app (elo-crianca/src/desliza.css), para as páginas de venda. Arrastar para a direita: um anel anda e encaixa no outro. Só transform e opacity, para acompanhar o dedo sem engasgar. */
+.dz { border: 0; padding: 0; font-family: inherit; --h: 60px; --g: 5px; --x: 0px; --p: 0; --cor: #04c6bf; --cor2: #0a9d97; --na: #03282b; --tr: color-mix(in srgb, #04c6bf 20%, var(--dz-fundo, #fff)); --tx: var(--dz-tinta, #0b1f1e);
+  position: relative; display: block; width: 100%; min-width: 0; height: var(--h); flex: none; overflow: hidden; border-radius: 999px; background: var(--tr); color: var(--tx); font-weight: 700; font-size: 16.5px; text-align: center; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; isolation: isolate; }
+.dz.menor { --h: 48px; --g: 4px; font-size: 14.5px; }
+.dz.fim { --cor: var(--dz-tinta, #0b1f1e); --cor2: var(--dz-tinta, #0b1f1e); --na: var(--dz-fundo, #fff); --tr: color-mix(in srgb, var(--dz-tinta, #0b1f1e) 11%, var(--dz-fundo, #fff)); }
+.dz.alerta { --cor: #d0352a; --cor2: #a8231a; --na: #fff; --tr: color-mix(in srgb, #d0352a 16%, var(--dz-fundo, #fff)); }
+.dz.claro { --cor: #fff; --cor2: #fff; --na: #b81a50; --tr: rgba(255, 255, 255, .24); --tx: #fff; }
+.dz:disabled { opacity: .5; cursor: default; }
+.dz:focus-visible { outline: 3px solid var(--cor); outline-offset: 3px; }
+.dz-anel { position: absolute; z-index: 3; top: var(--g); left: var(--g); display: grid; width: calc(var(--h) - 2 * var(--g)); height: calc(var(--h) - 2 * var(--g)); place-items: center; border-radius: 50%; background: linear-gradient(140deg, var(--cor), var(--cor2)); color: var(--na); box-shadow: 0 6px 16px -7px rgba(0, 0, 0, .6); transform: translate3d(var(--x), 0, 0); transition: transform .38s cubic-bezier(.22, 1.25, .36, 1); will-change: transform; }
+.dz-anel svg { width: 46%; height: 46%; }
+/* O outro elo, esperando o encaixe. */
+.dz-alvo { position: absolute; z-index: 1; top: calc(var(--g) + 5px); right: calc(var(--g) + 5px); width: calc(var(--h) - 2 * var(--g) - 10px); height: calc(var(--h) - 2 * var(--g) - 10px); border: 3px solid var(--cor); border-radius: 50%; opacity: calc(.38 + var(--p) * .62); transform: scale(calc(.8 + var(--p) * .2)); }
+.dz-cheio { position: absolute; z-index: 0; inset: 0; width: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--cor) 16%, transparent), color-mix(in srgb, var(--cor) 52%, transparent)); transform: translate3d(calc(-100% + var(--h) + var(--x)), 0, 0); transition: transform .38s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
+.dz-t, .dz-f, .dz-s { position: absolute; z-index: 2; inset: 0 calc(var(--h) + 4px); display: flex; align-items: center; justify-content: center; overflow: hidden; line-height: 1.15; pointer-events: none; }
+.dz-t { opacity: calc(1 - var(--p) * 1.7); } .dz-f, .dz-s { opacity: 0; transition: opacity .16s; } .dz.basta .dz-s { opacity: 1; } .dz.basta .dz-t { opacity: 0; }
+.dz-t > *, .dz-t { min-width: 0; }
+.dz.puxa { cursor: grabbing; } .dz.puxa .dz-anel, .dz.puxa .dz-cheio { transition: none; } .dz.basta .dz-alvo { transform: scale(1.08); }
+.dz.indo .dz-t, .dz.feito .dz-t { opacity: 0; } .dz.feito .dz-f { opacity: 1; } .dz.indo, .dz.feito { cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .dz.solto:not(.puxa):not(:disabled):not(.menor) .dz-anel svg { animation: dz-chama 3.4s ease-in-out infinite; }
+  .dz.dica .dz-anel { animation: dz-dica .7s cubic-bezier(.3, .7, .3, 1); }
+}
+@keyframes dz-chama { 0%, 62%, 100% { transform: none; } 74% { transform: translateX(4px); } 86% { transform: none; } }
+@keyframes dz-dica { 0%, 100% { transform: none; } 45% { transform: translate3d(46px, 0, 0); } }
+
+.dz svg { display: block; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .dz .gira { animation: dz-gira .8s linear infinite; } @keyframes dz-gira { to { transform: rotate(1turn); } }
+.dz.rosa { --cor: #ee3a6b; --cor2: #d11f55; --na: #fff; --tr: #fde0e8; --tx: #4a0b22; }
+.dz.auto .dz-anel, .dz.auto .dz-cheio { transition: transform 1.15s cubic-bezier(.45, .05, .25, 1); }
+/* O dedo que mostra o caminho uma vez, para quem ainda não tocou. */
+.dz-dedo { position: absolute; z-index: 4; top: 50%; left: calc(var(--h) / 2); width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1.5px rgba(3, 40, 43, .35), 0 6px 14px -4px rgba(3, 40, 43, .5); opacity: 0; transform: translate3d(var(--x), 0, 0) scale(1.5); transition: transform 1.15s cubic-bezier(.45, .05, .25, 1), opacity .25s; pointer-events: none; }
+.dz.auto .dz-dedo { opacity: 1; transform: translate3d(var(--x), 0, 0); }
+
+/* Prova viva: em cima o celular dos pais, embaixo o do motorista (ou do porteiro). */
+.pv { --dz-fundo: #fff; --dz-tinta: #0b1f1e; position: relative; display: grid; gap: 14px; width: min(400px, 100%); margin: 0 auto; text-align: left; color: var(--dz-tinta); }
+.pv-l { display: block; margin: 0 0 7px 6px; font-size: .84rem; font-weight: 600; opacity: .8; }
+.pv-aviso { position: relative; height: 74px; }
+.pv-vazio, .pv-n { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; border-radius: 22px; padding: 0 16px; }
+.pv-vazio { justify-content: center; border: 1.5px dashed currentColor; font-size: .92rem; font-weight: 600; opacity: .5; }
+.pv-n { background: rgba(255, 255, 255, .95); box-shadow: 0 22px 40px -22px rgba(3, 40, 43, .6); color: #0b1f1e; opacity: 0; transform: translate3d(0, -16px, 0) scale(.95); transition: opacity .3s, transform .55s cubic-bezier(.2, 1.3, .35, 1); }
+.pv-n.on { opacity: 1; transform: none; } .pv-n.sai { opacity: 0; transform: translate3d(0, -10px, 0) scale(.97); transition: opacity .2s, transform .2s; }
+.pv-n .lg { display: grid; width: 42px; height: 42px; flex: none; place-items: center; border-radius: 12px; background: var(--pv-lg, #04c6bf); color: #fff; } .pv-n .lg svg { width: 28px; height: 13px; }
+.pv-vazio:has(+ .pv-n.on) { visibility: hidden; }
+.pv-n b, .pv-c b { display: block; font-size: 1.04rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; } .pv-n small, .pv-c small { display: block; margin-top: 2px; font-size: .88rem; font-weight: 400; line-height: 1.3; opacity: .72; } .pv-n time { align-self: flex-start; margin: 17px 0 0 auto; font-size: .8rem; opacity: .6; }
+.pv-c { border-radius: 30px; background: var(--dz-fundo); padding: 16px; box-shadow: 0 40px 60px -38px rgba(3, 40, 43, .75); }
+.pv-q { display: flex; align-items: center; gap: 13px; margin-bottom: 15px; min-height: 56px; } .pv-q img { width: 56px; height: 56px; flex: none; border-radius: 50%; object-fit: cover; } .pv-q b { font-size: 1.16rem; }
+.pv-q > div { transition: opacity .2s; } .pv.troca .pv-q > div { opacity: 0; }
+.pv-van { display: none; width: 56px; height: 56px; flex: none; place-items: center; border-radius: 50%; background: linear-gradient(150deg, #04c6bf, #078b8b); color: #fff; } .pv-van svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .pv.pv-rota .pv-van { display: grid; } .pv.pv-rota .pv-q img { display: none; }
+.pv-com { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0 0 14px; } .pv-com button { border: 2px solid transparent; border-radius: 18px; background: color-mix(in srgb, var(--dz-tinta) 7%, var(--dz-fundo)); padding: 11px 12px; color: inherit; font: inherit; text-align: left; cursor: pointer; } .pv-com button[aria-pressed=true] { border-color: #ee3a6b; background: #fff1f5; } .pv-com b { font-size: .96rem; } .pv-com small { font-size: .8rem; }
+.pv.preto { --dz-fundo: #15191a; --dz-tinta: #f2f7f7; } .pv.preto .pv-l { color: #cfe3e0; } .pv.preto .pv-c { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 40px 60px -38px #000; } .pv.preto .dz { --tr: #1d3b3b; --tx: #eafffc; } .pv.preto .dz.fim { --tr: #2c3436; }
+.pv .dz-t, .pv .dz-f { white-space: nowrap; } .pv.esc .dz-t { font-size: .95rem; } @media (max-width: 420px) { .pv .dz-t { font-size: .95rem; } } @media (max-width: 350px) { .pv .dz-t, .pv.esc .dz-t { font-size: .8rem; } .pv-c { padding: 12px; } }
+.pv > div, .pv-q > div, .pv-n > div, .pv-com button { min-width: 0; } .pv > div { width: 100%; } .pv { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) { .pv-n { transition: none; } }

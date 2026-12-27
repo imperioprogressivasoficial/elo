@@ -24,8 +24,8 @@ AO VIVO
 • Quem está na van, quem já chegou à escola e quem avisou falta.
 
 NA PORTARIA
-• Leia a pulseira na saída e confira quem está autorizado a buscar.
-• Registre a chegada e a saída com dia e horário.
+• Escolha o aluno e veja quem está autorizado a buscar.
+• Arraste pro lado para registrar a saída, com dia e horário. A família recebe o aviso na hora.
 
 ALUNOS
 • Transporte de cada aluno e os documentos que os pais liberaram para a escola.

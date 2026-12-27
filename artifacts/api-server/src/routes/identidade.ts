@@ -6,7 +6,7 @@ import { sendPush, sendPushVan } from "../lib/push";
 import { randomInt } from "node:crypto";
 import { liberacao, liberaMotorista, oQueFalta, prazoDe } from "../lib/liberado";
 import { salvaTrafego, trafego, trafegoChave, trafegoUso } from "../lib/trafego";
-import { allowed } from "./achados";
+import { allowed } from "../lib/limite";
 import { familyOwnerId, ownerId, vanByCode } from "./elo";
 import { getUser } from "../lib/auth";
 import { clean } from "./loja";
@@ -102,11 +102,11 @@ router.post("/identidade", async (req, res): Promise<void> => {
   await envia({ userId }, req.body ?? {}, res);
 });
 
-/** O que falta para a família acompanhar ao vivo: identidade conferida e pulseira paga, criança por criança. */
+/** O que falta para a família acompanhar ao vivo: identidade conferida e plano pago, criança por criança. */
 router.get("/liberacao", async (req, res): Promise<void> => {
   const userId = await ownerId(req, res); if (!userId) return;
   const rootId = await familyOwnerId(userId), kids = await db.select().from(childrenTable).where(eq(childrenTable.familyId, rootId)).orderBy(childrenTable.id), l = await liberacao(rootId, kids);
-  res.json({ exige: l.exige, identidade: l.identidade, prazo: l.prazo, motivo: l.motivo, aCaminho: l.pulseirasACaminho, chegou: l.chegaram, criancas: kids.map((k) => ({ id: k.id, nome: k.preferredName || k.name, falta: oQueFalta(l, k.id), paga: l.paga.has(k.id), van: !!k.vanId })) });
+  res.json({ exige: l.exige, identidade: l.identidade, prazo: l.prazo, motivo: l.motivo, sobrando: l.sobrando, criancas: kids.map((k) => ({ id: k.id, nome: k.preferredName || k.name, falta: oQueFalta(l, k.id), paga: l.paga.has(k.id), van: !!k.vanId })) });
 });
 
 /* ---------- Administrador (a chave é conferida em senha.ts, que vem antes) ---------- */
