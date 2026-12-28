@@ -31,26 +31,29 @@ function Dentro({ plan, van, tipo, cor, rostos, dark, foco, fundo, centro, onMex
     const { plan: pl, van: v, tipo, cor, rostos: r, fundo: f } = agora.current, stops = pl?.stops ?? [], coords = (pl?.route?.coords ?? []).map(([y, x]) => [x, y] as [number, number]);
     (m.getSource('rota') as unknown as { setData: (d: unknown) => void })?.setData(trechos(coords, stops[0]));
     (m.getSource('lento') as unknown as { setData: (d: unknown) => void })?.setData({ type: 'FeatureCollection', features: (pl?.trafego?.trechos ?? []).map(t => ({ type: 'Feature', properties: { forte: t.forte ? 1 : 0 }, geometry: { type: 'LineString', coordinates: fatia(pl?.route?.coords ?? [], t.de, t.ate).map(([y, x]) => [x, y]) } })).filter(f => f.geometry.coordinates.length > 1) });
-    const chave = `${stops.map(s => `${s.key}${s.lat}${s.lng}`).join()}|${coords.length}|${stops[0]?.seconds ?? ''}`, onde = v ?? pl?.start ?? null;
+    const chave = `${stops.map(s => `${s.key}${s.lat}${s.lng}`).join()}|${coords.length}|${stops[0]?.seconds ?? ''}`, onde = v ?? null, achou = !!onde && !car.current;
     if (chave !== vista.current) {
       pins.current.forEach(x => x.remove());
       pins.current = stops.map((s, i) => { const el = document.createElement('div'); el.innerHTML = lugarNoMapa(s.kind, stops.length > 1 ? `<b>${i + 1}</b>` : '') + ((i === 0 || i === stops.length - 1) && s.seconds ? `<span class="dv-tempo">${mins(s.seconds)}</span>` : ''); el.classList.add('dv-pino'); if (i && i === stops.length - 1) el.classList.add('fim'); el.dataset.key = s.key; return new ml.Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(m); });
     }
+    if (!onde && car.current) { paraVan(car.current); car.current.remove(); car.current = null; }
     if (onde) {
       if (!car.current) { const el = document.createElement('div'); el.className = 'm3-carro'; car.current = new ml.Marker({ element: el }).setLngLat([onde.lng, onde.lat]).addTo(m); }
       const el = car.current.getElement(); if (el.dataset.r !== r + tipo + cor) { el.dataset.r = r + tipo + cor; el.innerHTML = van3d(tipo, cor) + r; }
       desliza(car.current, [onde.lng, onde.lat], v?.heading ?? NaN);
     }
     // Enquadra as paradas e a van. Reenquadra quando a rota muda ou a van sai da parte visível.
-    const q = onde && m.project([onde.lng, onde.lat]), c = m.getContainer(), fora = !!q && (q.x < 30 || q.y < 70 || q.x > c.clientWidth - 30 || q.y > c.clientHeight - f - 24);
+    const q = onde && m.project([onde.lng, onde.lat]), c = m.getContainer(), meio = (74 + c.clientHeight - f) / 2, longeDoMeio = !!q && !stops.length && Math.hypot(q.x - c.clientWidth / 2, q.y - meio) > 46, fora = longeDoMeio || !!q && (q.x < 30 || q.y < 70 || q.x > c.clientWidth - 30 || q.y > c.clientHeight - f - 24);
     // Depois que o motorista mexe no mapa, ele fica como está até tocar em centralizar.
-    if (chave !== vista.current || ((fora || f !== base.current) && !solto.current)) {
-      const primeira = !vista.current; vista.current = chave; base.current = f; if (solto.current && !primeira) return;
+    if (achou || chave !== vista.current || ((fora || f !== base.current) && !solto.current)) {
+      const primeira = !vista.current; vista.current = chave; base.current = f; if (solto.current && !primeira && !achou) return;
       // Com pouco mapa à vista, mostra a van e a próxima parada. Com o painel embaixo, a rota inteira.
       const perto = c.clientHeight - f - 128 < 210 && !!onde && stops.length > 0;
       // Já parado na primeira: o que interessa é o caminho até a próxima.
       const alvo = perto && stops.length > 1 && (stops[0].meters ?? 999) < 120 ? 1 : 0;
       const todos: [number, number][] = [...(perto ? stops.slice(alvo, alvo + 1) : stops).map(s => [s.lng, s.lat] as [number, number]), ...(perto ? [] : coords), ...(onde ? [[onde.lng, onde.lat] as [number, number]] : [])];
+      // Sem paradas na tela, o mapa anda com a van, no meio da parte que o painel deixa à vista.
+      if (onde && !stops.length) { m.easeTo({ center: [onde.lng, onde.lat], zoom: Math.max(15.6, achou ? 0 : m.getZoom()), offset: [0, meio + 14 - c.clientHeight / 2], duration: primeira || achou ? 0 : 620 }); return; }
       // Janela pequena demais para enquadrar: centra entre a van e a parada, sem afastar até virar o mundo.
       if (perto && onde) {
         const [a, z] = [m.project([onde.lng, onde.lat]), m.project([stops[alvo].lng, stops[alvo].lat])], topo = 96, vista = Math.max(60, c.clientHeight - f - topo), escala = 2 ** m.getZoom();

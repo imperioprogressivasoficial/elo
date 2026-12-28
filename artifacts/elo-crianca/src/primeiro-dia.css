@@ -6,3 +6,4 @@
 .pd li.ok .pd-l > i { background: #04c6bf; color: #03282b; box-shadow: none; } .pd li.ok .pd-l b { font-weight: 500; color: hsl(var(--foreground) / .7); }
 .pd li.vez { margin: 5px 0; background: #04c6bf1f; padding-bottom: 12px; } .pd li.vez .pd-l { align-items: flex-start; padding-top: 12px; } .pd li.vez .pd-l > i { box-shadow: inset 0 0 0 6px #04c6bf; }
 .pd-b { display: flex; width: calc(100% - 59px); min-height: 46px; margin: 4px 12px 0 47px; align-items: center; justify-content: center; border-radius: 15px; background: #0a0a0a; color: #fff; font-size: 15.5px; font-weight: 600; } .pd-b:active { transform: scale(.98); } .dark .pd-b { background: #04c6bf; color: #03282b; }
+.pd-d { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: 15px; font-weight: 600; color: hsl(var(--foreground) / .72); }

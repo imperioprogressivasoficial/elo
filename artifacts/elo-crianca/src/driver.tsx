@@ -4,7 +4,7 @@ import { BotoesMapa } from '@/giro';
 import { TabBar } from '@/components/tab-bar';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { ArrowLeft, Check, ChevronRight, CircleAlert, GraduationCap, House, Navigation, Route, TriangleAlert, UserRound, UsersRound, Wallet, X, Gift } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, CircleAlert, GraduationCap, House, LocateFixed, Navigation, Route, TriangleAlert, UserRound, UsersRound, Wallet, X, Gift } from 'lucide-react';
 import { Logo } from '@/components/elo-ui';
 import { api, bahiaToday, Face, photoSrc, semResposta, type Van } from '@/trajeto';
 import type { SharedDoc } from '@/documentos';
@@ -92,6 +92,8 @@ export function DriverPage() {
   // Rota dentro do app: usa a mesma leitura de GPS que os pais acompanham.
   const [nav, setNav] = useState(false);
   const [fix, setFix] = useState<Fix | null>(null);
+  /** Como está a leitura do GPS: procurando, boa, só aproximada (Localização Precisa desligada) ou negada. */
+  const [local, setLocal] = useState<'busca' | 'ok' | 'larga' | 'negado'>('busca'), [tentaLocal, setTentaLocal] = useState(0);
   const last = useRef(0);
   const watch = useRef<number | null>(null), pulso = useRef<number | undefined>(undefined);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
@@ -235,9 +237,9 @@ export function DriverPage() {
     const envia = ({ coords: c }: GeolocationPosition) => {
       // Leitura ruim (torre de celular, prédio alto) logo depois de uma boa joga a van para outra rua: fica a boa.
       const ruim = c.accuracy > 80; if (ruim && ponto && Date.now() - bom < 15_000) return; if (!ruim) bom = Date.now();
-      visto = Date.now(); ponto = { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }; setFix(ponto); void manda(ponto); };
+      setLocal(c.accuracy > 700 ? 'larga' : 'ok'); visto = Date.now(); ponto = { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }; setFix(ponto); void manda(ponto); };
     // Só para quando o motorista nega a localização. Demora ou falta de sinal (garagem, túnel, van parada) não encerra o trajeto.
-    const falha = (e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) { esquece(VIAGEM(code)); stopGps(); setStatus('Permita o acesso à localização para iniciar'); } else if (ponto && Date.now() - visto < 120_000) void manda({ ...ponto, speed: 0 }); else setStatus('Procurando sinal de GPS…'); };
+    const falha = (e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) { esquece(VIAGEM(code)); stopGps(); setLocal('negado'); setStatus('Permita o acesso à localização para iniciar'); } else if (ponto && Date.now() - visto < 120_000) void manda({ ...ponto, speed: 0 }); else setStatus('Procurando sinal de GPS…'); };
     const gps = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
     watch.current = navigator.geolocation.watchPosition(envia, falha, gps); abrindo.current = false;
     // Parado, o celular pode ficar sem mandar posição nova: pede uma leitura a cada 10 s para os pais seguirem vendo ao vivo.
@@ -304,23 +306,33 @@ export function DriverPage() {
 
   // Paradas do trajeto escolhido, para o mapa e o cartão do Início. Refaz quando alguém embarca, desce ou falta.
   const [foco, setFoco] = useState<{ key: string; n: number } | null>(null);
-  const [plan, setPlan] = useState<Plan | null>(null), [refaz, setRefaz] = useState(0), [fixado, setFixado] = useState(false), sig = kids.map(k => `${k.id}${k.last?.type ?? '-'}${k.absent?.period ?? ''}${k.fora ? 'f' : ''}`).join(), posicao = useRef(fix); posicao.current = fix;
+  const [plan, setPlan] = useState<Plan | null>(null), [refaz, setRefaz] = useState(0), sig = kids.map(k => `${k.id}${k.last?.type ?? '-'}${k.absent?.period ?? ''}${k.fora ? 'f' : ''}`).join(), posicao = useRef(fix); posicao.current = fix;
   useEffect(() => {
     if (!dentro || tab || nav || !kids.length || !comTrajeto) return; let vale = true;
     const busca = () => { if (!document.hidden) loadPlan(code, { lat: posicao.current?.lat, lng: posicao.current?.lng, sentido }).then(p => { if (vale) setPlan(p); }).catch(() => undefined); };
     busca(); const t = window.setInterval(busca, sharing ? 45_000 : 90_000); return () => { vale = false; window.clearInterval(t); };
   }, [dentro, tab, nav, sig, sentido, info?.trajeto, sharing, code, !!fix, refaz, comTrajeto]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Se o motorista já liberou a localização, o mapa parte de onde ele está. Sem liberar, não pergunta nada antes de iniciar.
+  // A van fica sempre onde o celular está, com ou sem trajeto. Antes de iniciar, a posição só aparece aqui; os pais veem depois de iniciar.
+  const [ajudaLocal, setAjudaLocal] = useState(false), aoVivo = dentro && !tab && !sharing && !nav && !info?.isDemo;
   useEffect(() => {
-    if (!dentro || tab || sharing || nav || !navigator.geolocation) return; let id = 0, fim = false;
-    const segue = () => { if (fim || id) return; id = navigator.geolocation.watchPosition(({ coords: c }) => setFix(f => (f && Math.abs(f.lat - c.latitude) + Math.abs(f.lng - c.longitude) < 0.0003 ? f : { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed })), () => undefined, { maximumAge: 30_000, timeout: 20_000 }); };
-    navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' || fixado) segue(); }).catch(() => { if (fixado) segue(); });
-    return () => { fim = true; if (id) navigator.geolocation.clearWatch(id); };
-  }, [dentro, tab, sharing, nav, fixado]);
-  // Antes de iniciar, só pergunta a localização se o motorista pedir a rota de onde ele está.
-  const usaLocal = () => navigator.geolocation?.getCurrentPosition(({ coords: c }) => { setFix({ lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }); setFixado(true); }, () => show({ kind: 'error', message: 'Libere a localização do ELO nos ajustes do celular.' }), { enableHighAccuracy: true, timeout: 12_000 });
+    if (!aoVivo) return; if (!navigator.geolocation) { setLocal('negado'); return; }
+    let id: number | null = null, bom = 0;
+    const leu = ({ coords: c }: GeolocationPosition) => {
+      if (c.accuracy > 80 && Date.now() - bom < 15_000) return; if (c.accuracy <= 80) bom = Date.now();
+      setLocal(c.accuracy > 700 ? 'larga' : 'ok');
+      setFix(f => (f && Math.hypot(f.lat - c.latitude, f.lng - c.longitude) * 111_320 < 3 ? f : { lat: c.latitude, lng: c.longitude, heading: c.heading, speed: c.speed }));
+    };
+    const solta = () => { if (id !== null) navigator.geolocation.clearWatch(id); id = null; };
+    const segue = () => { solta(); id = navigator.geolocation.watchPosition(leu, e => { if (e.code === e.PERMISSION_DENIED) { solta(); setLocal('negado'); setFix(null); } else setLocal(l => (l === 'ok' || l === 'larga' ? l : 'busca')); }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15_000 }); };
+    // O celular que ficou no bolso para de ler o GPS: ao voltar para a tela, começa de novo.
+    const volta = () => { if (document.hidden) solta(); else segue(); };
+    segue(); document.addEventListener('visibilitychange', volta);
+    return () => { solta(); document.removeEventListener('visibilitychange', volta); };
+  }, [aoVivo, tentaLocal]);
+  const usaLocal = () => { if (local === 'negado' || local === 'larga') setAjudaLocal(true); else setTentaLocal(n => n + 1); };
   const guardados = useGuardados(code, dentro);
+  const [contaDepois, setContaDepois] = useState(() => readLocal(`elo.conta.depois.${code.toUpperCase()}`) === '1');
   const passos = usePassos(code, full && !info?.isDemo, `${tab}|${kids.length}|${trajetos.length}|${onboard}`);
   // Pedidos de objeto esquecido aparecem como número em Ocorrências.
   const [achados, setAchados] = useState(0);
@@ -339,12 +351,13 @@ export function DriverPage() {
 
   const largaTrajeto = () => { setEscolheu(false); setPlan(null); };
   const prox = plan?.stops[0], hora = new Date().getHours(), oi = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite', nome = (info.name ?? info.van.driverName).split(' ')[0];
-  const van = fix ?? (sharing && info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : plan?.start ?? (info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : null));
+  // Sem leitura do GPS, a van não aparece: o último lugar salvo parecia ser o de agora.
+  const van = fix ?? (sharing && info.van.locationAt && info.van.lat != null && info.van.lng != null ? { lat: info.van.lat, lng: info.van.lng, heading: info.van.heading } : null);
   const acao = prox ? acaoDe(prox) : '';
   const prazo = prazoDaRota(plan, sharing);
   // Enquanto falta preparar algo, a lista do primeiro dia vem na frente; quando só falta rodar, a escolha do trajeto é que manda.
-  const preparando = !!passos && passos.passos.some(p => p.id !== 'viagem' && (p.estado === 'falta' || p.estado === 'refazer'));
-  const guia = passos && !sharing ? <PrimeiroDia p={passos} base={base} onTrajeto={() => setMontando('novo')} /> : null;
+  const preparando = !!passos && !contaDepois && passos.passos.some(p => p.id !== 'viagem' && (p.estado === 'falta' || p.estado === 'refazer'));
+  const guia = passos && !sharing ? <PrimeiroDia p={passos} base={base} depois={contaDepois} onDepois={() => { guarda(`elo.conta.depois.${code.toUpperCase()}`, '1'); setContaDepois(true); }} onTrajeto={() => setMontando('novo')} /> : null;
   const alertas = <>
     {(offline || pending > 0) && <div className="flex items-center gap-3 rounded-[20px] bg-[#fff4dc] px-4 py-3.5 text-[#7a4b00] dark:bg-[#3a2a08] dark:text-[#ffd58a]" data-testid="offline-banner"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-[#e0a100]' : 'bg-[#1fbfa9] animate-pulse'}`} /><p className="text-[14.5px] font-semibold">{offline ? 'Sem internet. Pode continuar: os embarques ficam guardados.' : 'Internet de volta. Enviando o que ficou guardado…'}{pending > 0 && <span className="font-medium"> {pending} na fila.</span>}</p></div>}
     {recusas.length > 0 && <div className="flex items-start gap-3 rounded-[20px] bg-[#ffe5e2] px-4 py-3.5 text-[#8a1c12] dark:bg-[#3a1512] dark:text-[#ffb4aa]" role="status" data-testid="leituras-recusadas"><TriangleAlert size={20} className="mt-0.5 shrink-0" /><div className="min-w-0 flex-1 text-[14.5px] font-semibold">{recusas.slice(-3).map((r, i) => <p key={i}>O registro das {r.hora} não valeu: {r.motivo}</p>)}{recusas.length > 3 && <p>E mais {recusas.length - 3}.</p>}</div><button onClick={fila.esqueceRecusas} aria-label="Fechar" className="shrink-0"><X size={19} /></button></div>}
@@ -374,7 +387,8 @@ export function DriverPage() {
 
     {!tab && <>
       <Painel botao={<><BotoesMapa mapa="motorista" className="dv-giro" /><BotaoCamadas className="dv-mira dv-cam" transito={!!plan?.trafego} /></>} verMapa={foco?.n ?? 0} mapa={o => <Suspense fallback={null}><MapaMotorista {...o} foco={foco} plan={plan} van={van} tipo={info?.van.tipo} cor={info?.van.cor} rostos={rostos3d(kids.filter(k => k.last?.type === 'board').map(k => ({ name: k.name, src: photoSrc(k.photoUrl) })))} /></Suspense>}
-        topo={<div className="dv-cima"><Link href={full ? `${base}/conta` : `${base}/alunos`} className="dv-eu" data-testid="dv-eu">{driverPhoto ? <img src={driverPhoto} alt="" /> : <span>{nome.slice(0, 1)}</span>}<div><b><small>{oi}</small>{nome}</b></div></Link><Link href={`${base}/convidar`} className="dv-pres mapa" aria-label="Convidar famílias" data-testid="abrir-convite"><Gift size={20} /></Link></div>}
+        topo={<div className="dv-cima"><Link href={full ? `${base}/conta` : `${base}/alunos`} className="dv-eu" data-testid="dv-eu">{driverPhoto ? <img src={driverPhoto} alt="" /> : <span>{nome.slice(0, 1)}</span>}<div><b><small>{oi}</small>{nome}</b></div></Link><Link href={`${base}/convidar`} className="dv-pres mapa" aria-label="Convidar famílias" data-testid="abrir-convite"><Gift size={20} /></Link>{local !== 'ok' && !info.isDemo && <button type="button" className={`dv-local ${local}`} onClick={usaLocal} role="status" data-testid="dv-local"><LocateFixed size={17} /><span>{local === 'busca' ? 'Procurando sua localização…' : local === 'larga' ? 'Localização aproximada' : 'Localização desligada'}</span>{local !== 'busca' && <b>Ligar</b>}</button>}</div>}
+        onCentro={() => { if (!fix) usaLocal(); }}
         resumo={<><div className="min-w-0 flex-1"><b>{prox ? prox.label : !kids.length ? 'Conecte a primeira criança' : comTrajeto ? 'Sem paradas agora' : 'Escolha o trajeto'}</b><small>{prox ? [prox.seconds && mins(prox.seconds), plan?.trafego && plan.trafego.atraso >= 60 ? `trânsito +${mins(plan.trafego.atraso)}` : acao].filter(Boolean).join(' · ') : sharing ? status : 'Puxe para cima e veja o painel'}</small></div>
           {!!prox && (sharing || helper ? <button onClick={openRoute} data-testid="mini-rota"><Route size={19} />Rota</button> : <Desliza menor className="dv-mini" texto="Iniciar" onFim={inicia} test="mini-iniciar" />)}</>}>
         {kids.length > 0 ? <>
@@ -402,6 +416,7 @@ export function DriverPage() {
 
     {trocando && <Folha titulo="Outro trajeto" onClose={() => setTrocando(false)} test="folha-outro"><EscolheTrajeto solto lista={doDia.filter(t => t.id !== atual?.id)} kids={kids} montados onEscolhe={t => void escolheTrajeto(t)} /></Folha>}
     {montando !== null && <GerenciaTrajetos base={`/driver/${code}`} envia={api} lista={trajetos} kids={kids} inicial={montando === 'lista' ? undefined : montando} onClose={() => setMontando(null)} onMudou={async () => { setPlan(null); await load(); setRefaz(n => n + 1); }} />}
+    {ajudaLocal && <Folha titulo={local === 'larga' ? 'Ligue a localização exata' : 'Ligue a localização'} onClose={() => setAjudaLocal(false)} test="folha-local">{fechar => <><ol className="mb-5 grid gap-3 text-[16px] leading-relaxed text-foreground/80">{(/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? ['Abra os Ajustes do iPhone, depois Privacidade e Segurança e Serviços de Localização.', 'Deixe ligado e toque em Sites do Safari (ou no navegador que você usa).', 'Marque Durante o Uso do App e ligue a Localização Precisa.'] : ['Toque no ícone ao lado do endereço do site, no alto da tela.', 'Entre em Permissões e libere a Localização, com o local exato.', 'Confira se o GPS do celular está ligado.']).map((t, i) => <li key={t} className="flex gap-3"><b>{i + 1}.</b><span>{t}</span></li>)}</ol><button className="fol-b" onClick={() => fechar(() => { setLocal('busca'); setTentaLocal(n => n + 1); })} data-testid="local-tentar">Já liguei</button></>}</Folha>}
     {achei && <AcheiAlgo code={code} kids={ordered} onClose={() => setAchei(false)} onEnviado={() => void guardados.recarrega()} />}
     {bancos && <Folha titulo="Olhe os bancos" onClose={() => setBancos(false)} test="folha-bancos">{fechar => <><p className="mb-5 text-[16.5px] leading-relaxed text-foreground/75">Trajeto encerrado. Alguém esqueceu algo no transporte?</p><button className="fol-b" onClick={() => fechar(() => setAchei(true))} data-testid="bancos-achei">Achei algo</button><button className="fol-b claro mt-3" onClick={() => fechar()} data-testid="bancos-nada">Não ficou nada</button></>}</Folha>}
     {flash && (!nav || flash.kind !== 'ok') && <p className={`dv-aviso ${flash.kind}`} role="status" data-testid="dv-aviso">{flash.kind === 'ok' ? <><Check size={19} strokeWidth={3} /><span><b>{flash.result.name} {fez(flash.result)}</b> Os pais já foram avisados.</span></> : flash.kind === 'error' ? <><X size={19} strokeWidth={3} /><span>{flash.message}</span></> : <span>Guardado às {flash.time}. Envia quando a internet voltar.</span>}</p>}
