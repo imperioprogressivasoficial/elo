@@ -15,7 +15,7 @@ final class Entrada: NSObject, UIApplicationDelegate, UNUserNotificationCenterDe
         Aparelho.unico.confere()
         // Guardou o app: o widget já mostra o que mudou.
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in WidgetCenter.shared.reloadAllTimelines() }
-        #if !ESCOLA
+        #if !ESCOLA && !EDUCACAO
         Viagem.unica.escuta()
         #endif
         return true

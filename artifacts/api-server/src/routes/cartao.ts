@@ -16,7 +16,7 @@ import { fechouCartao, fotoConfere, tokenDoCartao } from "../lib/cartao";
 const router: IRouter = Router();
 
 /** "widget" não tem endereço da loja: só liga o celular à conta, para o widget da tela inicial saber o que mostrar. */
-const TIPOS = ["android", "ios", "ios-inicio", "widget"], APPS = ["pais", "motorista", "escola"];
+const TIPOS = ["android", "ios", "ios-inicio", "widget"], APPS = ["pais", "motorista", "escola", "educacao"];
 async function cadastra(req: Request, dono: { userId: number } | { vanId: number } | { orgId: number }) {
   const tipo = String(req.body?.tipo ?? ""), token = String(req.body?.token ?? ""), app = String(req.body?.app ?? "");
   if (!TIPOS.includes(tipo) || !APPS.includes(app) || !/^[A-Za-z0-9_:.-]{20,4096}$/.test(token)) return null;
@@ -81,11 +81,11 @@ router.get("/cartao/foto/*path", async (req, res): Promise<void> => {
   await sendPhoto(res, path);
 });
 
-const situacao = async () => ({ apple: !!(await chaveDaLoja("apple")), google: !!(await chaveDaLoja("google")) });
+const situacao = async () => ({ apple: !!(await chaveDaLoja("apple")), google: !!(await chaveDaLoja("google")), assinatura: (await chaveDaLoja("assinatura")) ?? {} });
 router.get("/admin/lojas", async (req, res): Promise<void> => { if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; } res.json(await situacao()); });
 router.put("/admin/lojas/:qual", async (req, res): Promise<void> => {
   if (!isAdmin(req)) { res.status(401).json({ error: "Chave inválida." }); return; }
-  const qual = String(req.params.qual); if (qual !== "apple" && qual !== "google") { res.sendStatus(404); return; }
+  const qual = String(req.params.qual); if (qual !== "apple" && qual !== "google" && qual !== "assinatura") { res.sendStatus(404); return; }
   const erro = await guardaChave(qual, req.body?.clear === true ? null : req.body ?? {}); if (erro) { res.status(400).json({ error: erro }); return; }
   res.json(await situacao());
 });

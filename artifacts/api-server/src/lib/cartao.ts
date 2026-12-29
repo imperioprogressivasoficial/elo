@@ -51,7 +51,7 @@ export async function soltaCartao(id: string, quem: () => Promise<Pessoa[]>, web
   await Promise.all((await quem()).map((p) => entrega(p, c, !e || e.texto !== c.texto, web)));
 }
 
-const BUNDLE: Record<string, string> = { pais: "br.com.imperioprogressivas.elo", motorista: "br.com.imperioprogressivas.elo.motorista", escola: "br.com.imperioprogressivas.elo.escola" };
+const BUNDLE: Record<string, string> = { pais: "br.com.imperioprogressivas.elo", motorista: "br.com.imperioprogressivas.elo.motorista", escola: "br.com.imperioprogressivas.elo.escola", educacao: "br.com.imperioprogressivas.elo.educacao" };
 const deles = (p: Pessoa) => ("userId" in p ? eq(aparelhosTable.userId, p.userId) : eq(aparelhosTable.vanId, p.vanId));
 const tira = (id: number) => db.delete(aparelhosTable).where(eq(aparelhosTable.id, id)).then(() => undefined, () => undefined);
 async function entrega(p: Pessoa, c: Cartao, urgente: boolean, web: boolean) {
@@ -86,7 +86,9 @@ export async function acordaWidget(orgId: number) {
 }
 /** Avisos comuns no iPhone com o app da loja: ali não existe o aviso do navegador. */
 export async function avisaIphone(userId: number, a: { title: string; body: string; url?: string; tag?: string }) {
-  const lista = await db.select().from(aparelhosTable).where(and(eq(aparelhosTable.userId, userId), eq(aparelhosTable.tipo, "ios")));
+  const todos = await db.select().from(aparelhosTable).where(and(eq(aparelhosTable.userId, userId), eq(aparelhosTable.tipo, "ios")));
+  // Aviso do Educação sai no app do Educação, e o do transporte no app do transporte. Só um dos dois instalado: sai nele.
+  const edu = !!a.url?.startsWith("/educacao"), certos = todos.filter((x) => (x.app === "educacao") === edu), lista = certos.length ? certos : todos;
   await Promise.all(lista.map(async (x) => { if ((await mandaApple({ token: x.token, bundle: BUNDLE[x.app] ?? BUNDLE.pais, teste: x.teste, tipo: "alert", urgente: true, corpo: { aps: { alert: { title: a.title, body: a.body }, sound: "default", "thread-id": a.tag ?? "elo" }, url: a.url ?? "/" } })) === "morto") await tira(x.id); }));
 }
 /** Token do cartão que o iPhone acabou de abrir, às vezes com o app fechado: quem prova que é ele é o segredo do cadastro. */

@@ -35,8 +35,14 @@ PARA A CRIANÇA
 SEMPRE ABERTOS
 Telefone, mensagens, câmera e os aplicativos que você marcar não pausam.
 
+CONTROLE DOS PAIS
+O ELO Educação é um aplicativo de controle dos pais. No celular da criança, ele registra quanto tempo cada aplicativo foi usado e mostra isso aos pais. Um aviso fixo na barra diz que ele está ligado. Só o responsável instala e autoriza.
+
 ACESSIBILIDADE
-O ELO Educação usa o serviço de acessibilidade do Android para saber qual aplicativo está aberto e pausar conforme as regras dos pais. Ele não lê mensagens, senhas nem o que aparece na tela.
+O ELO Educação usa o serviço de acessibilidade do Android para saber qual aplicativo está aberto e pausar conforme as regras dos pais. Ele não lê mensagens, senhas nem o que aparece na tela. As configurações e a loja de aplicativos do celular da criança pedem o PIN dos pais.
+
+UM APLICATIVO, DOIS CELULARES
+Instale no seu celular e no da criança. Na primeira tela, diga de quem é o celular.
 
 Sem anúncios e sem conversa com outras pessoas.
 ```
@@ -44,7 +50,13 @@ Sem anúncios e sem conversa com outras pessoas.
 **Dados de apoio**
 
 - Categoria: Educação. Ícone: `android/educacao/play-icon-512.png`. Imagem de destaque: `imagens-educacao/destaque-1024x500.png`.
-- Declarações no Console: uso da API de acessibilidade (controle dos pais, com vídeo do fluxo) e público-alvo. O app é instalado por um adulto no aparelho da criança.
+- Conferido nas regras do Google em 29/12/2026:
+  - **Marcação de controle dos pais:** `isMonitoringTool = child_monitoring` já está no app. Todo envio, em qualquer faixa de teste, precisa dela.
+  - **Aviso fixo na barra:** já existe ("ELO Educação ligado"). É obrigatório enquanto o app monitora.
+  - **Sem administrador do aparelho:** o Google proíbe usar esse recurso para impedir a remoção. A proteção é o PIN nas Configurações e na loja, permitida em app de controle dos pais.
+  - **Declaração de acessibilidade:** finalidade "funcionalidade do app". Enviar um vídeo com: abrir o app, a tela "Falta ligar o bloqueio" inteira, tocar em Agora não, voltar nela, tocar em Concordo, ligar a chave e o bloqueio funcionando.
+  - **Divulgação:** só como controle dos pais. Nunca como app para vigiar alguém, e sem link para baixar fora da loja.
+  - **Público-alvo:** o responsável responde ao questionário. A criança usa o app, então a resposta precisa dizer isso.
 - Segurança dos dados: aplicativos instalados, tempo de uso, aulas e acertos. Enviados com criptografia, usados só para o funcionamento, apagados quando os pais tiram o aparelho ou excluem a conta.
 
 ## App Store (Apple)

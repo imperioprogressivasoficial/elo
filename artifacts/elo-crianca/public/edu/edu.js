@@ -13,7 +13,7 @@
     if (q.get('tela') === 'ligar') Object.assign(sim, { ligado: false, motivo: null });
     if (q.get('tela') === 'proteger') Object.assign(sim, { protecao: false, motivo: null });
     window.Elo = {
-      estado: () => JSON.stringify(sim), parear: () => { sim.ligado = true; sim.protecao = false; setTimeout(() => eloPareou(null), 400); }, pin: v => (v === '1234' ? (sim.motivo = null, 'ok') : 'errado'), permitir: () => { sim.protecao = true; eloMudou(); }, detalhes() {}, voltar: () => { sim.motivo = null; eloMudou(); }, sair() { if (parent !== window) parent.postMessage('elo-edu-fim', location.origin); else history.back(); },
+      estado: () => JSON.stringify(sim), parear: () => { sim.ligado = true; sim.protecao = false; setTimeout(() => eloPareou(null), 400); }, pin: v => (v === '1234' ? (sim.motivo = null, 'ok') : 'errado'), permitir: () => { sim.protecao = true; eloMudou(); }, detalhes() {}, pais: () => { location.href = '/educacao'; }, voltar: () => { sim.motivo = null; eloMudou(); }, sair() { if (parent !== window) parent.postMessage('elo-edu-fim', location.origin); else history.back(); },
       terminou: j => { const o = JSON.parse(j); sim.feitas.push(o); if (sim.motivo !== 'aula') return false; sim.aula += o.segundos; if (sim.aula < sim.regras.aula * 60) return false; sim.aula = 0; sim.situacao = null; sim.falta = sim.regras.uso * 60; return true; },
       falar: t => { if (!window.speechSynthesis) return false; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; u.rate = .95; speechSynthesis.speak(u); return true; }, calar: () => window.speechSynthesis && speechSynthesis.cancel(),
     };
@@ -26,10 +26,17 @@
   const tempo = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
   const lapis = p => `<div class="lapis" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}"><i style="width:${Math.max(3, Math.min(100, p * 100))}%"></i><b></b></div>`;
 
+  /* ---------- De quem é o celular ---------- */
+  // O mesmo aplicativo da loja serve para os dois lados.
+  let daCrianca = false, depoisLiga = false;
+  function quem() {
+    poe('dono', `<h1>De quem é este celular?</h1><p class="p">O ELO Educação fica nos dois: no seu e no da criança.</p>${elozinho('oi')}<div class="fim"><button class="bt" data-a="pais">É meu, sou o responsável</button><button class="bt claro" data-a="filho">É da criança</button></div>`);
+    ao('[data-a=pais]', () => E.pais()); ao('[data-a=filho]', () => { daCrianca = true; ligar(estado()); });
+  }
   /* ---------- Ligar o aparelho ---------- */
   function ligar(e) {
     poe('ligar', `<h1>Ligar este celular</h1><p class="p">No celular dos pais, abra o ELO Educação e toque em Ligar o celular. Escreva aqui o código que aparecer.</p>
-      <input class="cod" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de 6 letras e números" value="${h(e.codigo || '')}"><p class="erro" role="alert"></p>${elozinho('oi')}<div class="fim"><button class="bt" disabled>Ligar</button></div>`);
+      <input class="cod" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de 6 letras e números" value="${h(e.codigo || '')}"><p class="erro" role="alert"></p>${elozinho('oi')}<div class="fim"><p class="p" style="margin:0 0 14px;font-size:15.5px">Ao ligar, os nomes dos aplicativos deste celular e o tempo de uso de cada um vão para a conta dos pais, para eles escolherem as regras.</p><button class="bt" disabled>Ligar</button></div>`);
     const c = $.querySelector('.cod'), b = $.querySelector('.bt'), v = () => c.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const vai = () => { b.disabled = true; b.textContent = 'Ligando...'; $.querySelector('.erro').textContent = ''; E.parear(v()); };
     c.addEventListener('input', () => { b.disabled = v().length !== 6; }); c.addEventListener('keydown', k => { if (k.key === 'Enter' && v().length === 6) vai(); }); ao('.bt', vai);
@@ -37,10 +44,10 @@
     if (v().length === 6) vai();
   }
   function proteger(e) {
-    poe('proteger', `<h1>Falta ligar o bloqueio</h1><p class="p">Este passo é do adulto. O Android pede a sua autorização em Acessibilidade.</p>
-      <ul class="lista"><li>${OLHO}<span>O ELO passa a saber qual aplicativo está aberto. Não lê mensagens, senhas nem o que aparece na tela.</span></li><li>${REL}<span>Com isso ele conta o tempo de diversão e abre a aula na hora da pausa. Os pais veem esse tempo no ELO.</span></li><li>${CAD}<span>Depois de ligado, as Configurações e a loja de aplicativos deste celular só abrem com o PIN dos pais.</span></li></ul>
-      <div class="fim"><p class="p" style="margin:0 0 14px;font-size:16.5px">Na lista, toque em <b>ELO Educação</b> e ligue a chave.</p><button class="bt">Concordo, ligar o bloqueio</button>${e.lojaFora ? '<button class="bt2">A chave está cinza?</button>' : ''}</div>`);
-    ao('.bt', () => E.permitir()); ao('.bt2', cinza);
+    poe('proteger', `<h1>Falta ligar o bloqueio</h1><p class="p">Este passo é do adulto. O bloqueio usa o serviço de acessibilidade do Android, e quem autoriza é você.</p>
+      <ul class="lista"><li>${OLHO}<span>O ELO passa a saber qual aplicativo está aberto. Não lê mensagens, senhas nem o que aparece na tela.</span></li><li>${REL}<span>Com isso ele conta o tempo de cada aplicativo e abre a aula na hora da pausa. O tempo vai para a conta dos pais e não é usado para mais nada.</span></li><li>${CAD}<span>Depois de ligado, as Configurações e a loja de aplicativos deste celular só abrem com o PIN dos pais.</span></li></ul>
+      <div class="fim"><p class="p" style="margin:0 0 14px;font-size:16.5px">Na lista, toque em <b>ELO Educação</b> e ligue a chave.</p><button class="bt">Concordo, ligar o bloqueio</button>${e.lojaFora ? '<button class="bt2" data-a="cinza">A chave está cinza?</button>' : ''}<button class="bt2" data-a="nao">Agora não</button></div>`);
+    ao('.bt', () => E.permitir()); ao('[data-a=cinza]', cinza); ao('[data-a=nao]', () => { depoisLiga = true; roteia(false); });
   }
   function cinza() {
     poe('cinza', `<h1>Se a chave estiver cinza</h1><p class="p">O Android segura essa autorização em aplicativos que não vieram da loja. Para soltar:</p>
@@ -56,7 +63,7 @@
       ${elozinho(s === 'aula' ? 'corre' : s ? 'coracao' : 'pisca')}<div class="resta">${s ? '' : `<strong>${f >= 100 ? tempo(e.falta) : f}${f >= 100 ? '' : '<small>min</small>'}</strong>${lapis(e.falta / (r.uso * 60))}`}<p class="hoje"><span>Diversão hoje <b>${tempo(e.hoje)}</b></span>${r.limite ? `<span>Limite <b>${tempo(r.limite * 60)}</b></span>` : ''}</p></div>
       ${e.protecao ? '' : '<div class="aviso"><b>O bloqueio está desligado</b>Peça para um adulto ligar de novo.<br><button>Ligar</button></div>'}
       <div class="fim"><button class="bt">${s === 'aula' ? 'Começar a aula' : 'Fazer uma aula'}</button></div>`, entra);
-    ao('.aviso button', () => proteger(e)); ao('.bt', () => comeca());
+    ao('.aviso button', () => { depoisLiga = false; proteger(e); }); ao('.bt', () => comeca());
   }
 
   /* O Elozinho faz uma cara para cada momento. */
@@ -141,15 +148,15 @@
   /* ---------- Quem decide a tela ---------- */
   function roteia(entra) {
     const e = estado(), p = $.firstChild && $.firstChild.dataset ? $.firstChild.dataset.p : '';
-    if (!e.ligado) { if (tela !== 'ligar' || e.codigo) ligar(e); return; }
+    if (!e.ligado) { if (tela === 'ligar' && !e.codigo) return; if (daCrianca || e.codigo || demo) ligar(e); else if (tela !== 'dono') quem(); return; }
     // No meio da aula nada troca a tela, a não ser o pedido de PIN.
     if (!entra && e.motivo !== 'pin' && (tela === 'aula' || (p === 'fim' && (e.motivo || '') === $.firstChild.dataset.m))) return;
     if (e.motivo === 'pin') { if (tela !== 'pin' || entra) pin(); return; }
     if (e.motivo) { if (tela !== 'capa' || entra || p === 'fim' || $.dataset.m !== e.motivo) capa(e); $.dataset.m = e.motivo; return; }
     if (e.cobriu && tela === 'capa' && !entra) { E.voltar(); return; }
-    if (!e.protecao) { if (tela !== 'proteger' && tela !== 'cinza') proteger(e); return; }
+    if (!e.protecao && !(depoisLiga && !entra)) { if (tela !== 'proteger' && tela !== 'cinza') proteger(e); return; }
     inicio(e, entra || tela !== 'ini');
   }
   window.eloMudou = () => roteia(false);
-  fetch('aulas.json').then(r => r.json()).then(j => { aulas = j.aulas; if (q.get('aula_id')) aulas = aulas.filter(a => a.id === q.get('aula_id')); }).catch(() => {}).finally(() => { roteia(true); setInterval(() => { if (!document.hidden && ['ini', 'capa'].includes(tela)) roteia(false); }, 4000); });
+  fetch('aulas.json').then(r => r.json()).then(j => { aulas = j.aulas; if (q.get('aula_id')) aulas = aulas.filter(a => a.id === q.get('aula_id')); }).catch(() => {}).finally(() => { roteia(true); setInterval(() => { if (!document.hidden && ['ini', 'capa', 'proteger'].includes(tela)) roteia(false); }, 4000); });
 })();

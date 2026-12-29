@@ -1,3 +1,4 @@
+import { chaveDaLoja } from "./lib/chaves";
 import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
@@ -86,11 +87,12 @@ function twaFingerprints(raw: string | undefined): string[] {
   return out;
 }
 
-app.get("/.well-known/assetlinks.json", (_req, res) => {
-  // Três apps na loja, cada um com a própria chave: Pais, Motorista e Escola.
+app.get("/.well-known/assetlinks.json", async (_req, res) => {
+  // Quatro apps na loja, cada um com a própria chave: Pais, Motorista, Escola e Educação. O código colado em /admin soma com o do servidor.
+  const banco = (await chaveDaLoja("assinatura").catch(() => null)) ?? {};
   const pais = process.env.TWA_PACKAGE?.trim() || "br.com.imperioprogressivas.elo";
-  const body = ([[pais, process.env.TWA_SHA256], [`${pais}.motorista`, process.env.TWA_SHA256_MOTORISTA], [`${pais}.escola`, process.env.TWA_SHA256_ESCOLA]] as const)
-    .map(([package_name, raw]) => ({ package_name, sha256_cert_fingerprints: twaFingerprints(raw) })).filter((app) => app.sha256_cert_fingerprints.length)
+  const body = ([[pais, process.env.TWA_SHA256, "pais"], [`${pais}.motorista`, process.env.TWA_SHA256_MOTORISTA, "motorista"], [`${pais}.escola`, process.env.TWA_SHA256_ESCOLA, "escola"], [`${pais}.educacao`, process.env.TWA_SHA256_EDUCACAO, "educacao"]] as const)
+    .map(([package_name, raw, app]) => ({ package_name, sha256_cert_fingerprints: twaFingerprints([raw, ...(banco[app] ?? [])].filter(Boolean).join(",")) })).filter((app) => app.sha256_cert_fingerprints.length)
     .map((app) => ({ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", ...app } }));
   res.setHeader("Cache-Control", "public, max-age=300");
   res.type("application/json").send(JSON.stringify(body));

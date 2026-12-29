@@ -1,13 +1,16 @@
 package edu
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
@@ -22,16 +25,18 @@ import java.util.Locale
 
 /** Uma tela só: ligar o aparelho, início, aula e avisos. O desenho é o de /edu, que vem dentro do app. */
 class Tela : Activity() {
-    private lateinit var w: WebView; private val d by lazy { Dados.de(this) }
+    private var w: WebView? = null; private val d by lazy { Dados.de(this) }
     private var motivo: String? = null; private var coberto: String? = null; private var voz: TextToSpeech? = null; private var vozPronta = false; private var foco: AudioFocusRequest? = null
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); le(intent)
+        if (codigo != null || intent.getBooleanExtra("crianca", false)) d.dosPais = false
+        if (d.dosPais && !d.ligado) { abrePais(); return }
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
         @Suppress("DEPRECATION") window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
-        w = WebView(this); w.setBackgroundColor(Color.parseColor("#FFF0BD")); setContentView(w)
+        val w = WebView(this); this.w = w; w.setBackgroundColor(Color.parseColor("#FFF0BD")); setContentView(w)
         w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.textZoom = 100
         w.webViewClient = object : WebViewClient() {
             // Nada vem da internet: só os arquivos de dentro do app.
@@ -48,16 +53,20 @@ class Tela : Activity() {
     }
     private fun le(i: Intent) { motivo = i.getStringExtra("motivo"); coberto = i.getStringExtra("app"); i.data?.getQueryParameter("c")?.let { codigo = it } }
     private var codigo: String? = null
+    private fun abrePais() { startActivity(Intent(this, Pais::class.java)); finish() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); val antes = motivo; setIntent(i); le(i); if (antes != motivo || codigo != null) muda() }
-    override fun onResume() { super.onResume(); aberta = true; muda(); Rede.sincroniza(this) { runOnUiThread { muda() } }; if (motivo != null) silencia() }
+    override fun onResume() { super.onResume(); aberta = true; muda(); Rede.sincroniza(this) { runOnUiThread { muda() } }; if (motivo != null) silencia(); pedeAviso() }
     override fun onPause() { super.onPause(); aberta = false; voz?.stop() }
-    override fun onDestroy() { voz?.shutdown(); foco?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; w.destroy(); super.onDestroy() }
+    override fun onDestroy() { voz?.shutdown(); foco?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; w?.destroy(); super.onDestroy() }
     /** Vídeo em janelinha ou música por baixo: pede o som para si, e o outro aplicativo pausa. */
     private fun silencia() {
         val f = foco ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).build().also { foco = it }
         getSystemService(AudioManager::class.java).requestAudioFocus(f)
     }
-    private fun muda() = w.evaluateJavascript("window.eloMudou&&eloMudou()", null)
+    private fun muda() = w?.evaluateJavascript("window.eloMudou&&eloMudou()", null)
+    /** O aviso fixo diz que o ELO está ligado. No Android 13 em diante ele precisa de permissão, pedida depois do bloqueio. */
+    private fun pedeAviso() { if (Build.VERSION.SDK_INT >= 33 && d.ligado && d.protecao && motivo == null && !pediuAviso && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) { pediuAviso = true; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) } }
+    private var pediuAviso = false
     private fun casa() = startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     /** Voltar não devolve o aplicativo fechado: vai para a tela inicial do celular. */
     @Deprecated("Deprecated in Java") override fun onBackPressed() = casa()
@@ -75,9 +84,11 @@ class Tela : Activity() {
         @JavascriptInterface fun terminou(j: String): Boolean = synchronized(d) {
             val o = JSONObject(j); val a = d.agora(); d.fez(o.put("em", a.ms)); val livre = d.motor.aprendeu(o.getInt("segundos"), d.regras, a); d.guarda(); Rede.sincroniza(this@Tela); livre
         }
-        @JavascriptInterface fun parear(c: String) { codigo = null; Rede.entra(this@Tela, c) { erro -> runOnUiThread { w.evaluateJavascript("eloPareou(${if (erro == null) "null" else JSONObject.quote(erro)})", null) } } }
+        @JavascriptInterface fun parear(c: String) { codigo = null; Rede.entra(this@Tela, c) { erro -> runOnUiThread { w?.evaluateJavascript("eloPareou(${if (erro == null) "null" else JSONObject.quote(erro)})", null) } } }
         @JavascriptInterface fun pin(v: String) = d.pin(v)
         @JavascriptInterface fun permitir() { d.abre(); pedindo = true; startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        /** Este é o celular de um dos pais. */
+        @JavascriptInterface fun pais() = runOnUiThread { d.dosPais = true; abrePais() }
         @JavascriptInterface fun detalhes() { d.abre(); startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         /** Volta para o aplicativo que estava coberto. */
         @JavascriptInterface fun voltar() { val i = coberto?.let { packageManager.getLaunchIntentForPackage(it) }; motivo = null; runOnUiThread { if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else casa() } }

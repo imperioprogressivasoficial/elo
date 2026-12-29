@@ -1,6 +1,6 @@
 # ELO nas lojas (Google Play e App Store)
 
-São **3 apps**, todos com o mesmo site por dentro (`https://elo.imperioacademyoficial.com`) e o mesmo desenho de logo. Muda a cor:
+São **4 apps** com o mesmo desenho de logo e cores diferentes. Os três da tabela têm o site por dentro (`https://elo.imperioacademyoficial.com`). O quarto é o **ELO Educação** (amarelo, `…elo.educacao`, módulo `android/educacao`): no celular dos pais abre a conta em `/educacao`; no da criança, conta o tempo, bloqueia e dá as aulas. Ficha em `ficha-educacao.md`. Todos são instalados só pelas lojas:
 
 | | Pais | Motorista | Escola |
 | --- | --- | --- | --- |
@@ -45,20 +45,20 @@ Projeto Kotlin único, com um sabor para cada app. Precisa de JDK 17+ e do Andro
 cd store/android
 ./gradlew testPaisDebugUnitTest        # confere o cartão
 ./gradlew assembleDebug                # três .apk para instalar e testar
-./gradlew bundleRelease                # três .aab para a Play Console, em app/build/outputs/bundle/
+./gradlew bundleRelease                # quatro .aab para a Play Console, em app/ e educacao/build/outputs/bundle/
 ```
 
 1. **Firebase:** criar um projeto, cadastrar os 3 pacotes e baixar **um** `google-services.json` para `store/android/app/`. Sem ele o app abre, mas não recebe o cartão.
 2. **Servidor:** no Firebase, Configurações → Contas de serviço → gerar chave. Enviar o `.json` em `/admin` → Ajustes → Apps das lojas.
 3. **Chave de upload:** criar a keystore e o arquivo `keystore.properties` com `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Nada disso vai para o Git. Perder a chave obriga a pedir troca ao Google.
-4. **Tela cheia:** depois do primeiro envio, copiar a SHA-256 em Play Console → Integridade do app → Assinatura e guardar na variável do servidor da tabela. Conferir em `/.well-known/assetlinks.json`. Sem isso o app abre com a barra de endereço.
+4. **Tela cheia:** depois do primeiro envio, copiar a SHA-256 em Play Console → Integridade do app → Assinatura e colar em `/admin` → Ajustes → Apps das lojas → Tela cheia no Android. Conferir em `/.well-known/assetlinks.json`. Sem isso o app abre com a barra de endereço.
 5. A cada envio, aumentar `versionCode` em `app/build.gradle.kts`.
 
 Na Play Console, o app **Motorista** declara o serviço em primeiro plano do tipo localização: "mostra aos pais onde está o transporte durante o trajeto, iniciado pelo motorista". Nenhum app usa ID de publicidade.
 
 ## iPhone (`store/ios`)
 
-Projeto Swift com 3 apps e 3 extensões (widget e cartão da viagem; a da Escola só tem o widget). O Xcode só roda em Mac (próprio, alugado na nuvem ou serviço de compilação).
+Projeto Swift com 4 apps e 3 extensões (widget e cartão da viagem; a da Escola só tem o widget). O Xcode só roda em Mac (próprio, alugado na nuvem ou serviço de compilação).
 
 ```bash
 brew install xcodegen
@@ -66,10 +66,12 @@ cd store/ios && xcodegen && open Elo.xcodeproj
 ```
 
 1. **Conta Apple Developer** da empresa. Colocar o Team ID em `DEVELOPMENT_TEAM` no `project.yml`.
-2. Criar os 3 identificadores e os 3 grupos (`group.br.com.imperioprogressivas.elo`, `….elo.motorista` e `….elo.escola`), com Push Notifications e Associated Domains.
+2. Criar os 4 identificadores e os 4 grupos (`group.br.com.imperioprogressivas.elo`, `….elo.motorista`, `….elo.escola` e `….elo.educacao`), com Push Notifications e Associated Domains.
 3. **Chave APNs:** Keys → Apple Push Notifications → baixar o `.p8`. Enviar em `/admin` → Ajustes → Apps das lojas, com o Key ID e o Team ID.
 4. Testar em iPhone de verdade: o simulador não recebe o cartão pela Apple.
 5. Para a revisão, o app tem o que a Apple cobra de um app nativo (diretriz 4.2): cartão na tela bloqueada, avisos e GPS próprio. O **ELO Escola** tem menos recursos nativos e é o que corre mais risco de recusa.
+
+O **ELO Educação** no iPhone é, por enquanto, só o lado dos pais. O bloqueio no iPhone da criança precisa da autorização *Family Controls (Distribution)*, pedida pelo dono da conta em https://developer.apple.com/contact/request/family-controls-distribution, e de uma parte do app que ainda não existe.
 
 Quando o login com Google for ligado, ele precisa abrir fora da tela do app no iPhone: o Google recusa login dentro de WebView.
 

@@ -1,5 +1,11 @@
 <resources>
     <string name="app">ELO Educação</string>
-    <string name="guarda">Conta o tempo de uso dos aplicativos de diversão e abre uma aula na hora da pausa, conforme as regras dos pais. O ELO vê só o nome do aplicativo aberto. Não lê mensagens, senhas nem o que aparece na tela.</string>
+    <string name="guarda">Conta o tempo de uso dos aplicativos de diversão e abre uma aula na hora da pausa, conforme as regras dos pais. O ELO usa só o nome do aplicativo aberto. Não lê mensagens, senhas nem o que aparece na tela.</string>
+    <string name="canal">ELO ligado</string>
+    <string name="ligado">ELO Educação ligado</string>
+    <string name="atalho">Celular da criança</string>
+    <color name="fundo_app">#FFD25A</color>
+    <color name="fundo_abertura">#FBB60F</color>
+    <style name="Abertura" parent="@android:style/Theme.Translucent.NoTitleBar" />
     <style name="Elo" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">#FFE9A8</item><item name="android:windowDrawsSystemBarBackgrounds">true</item></style>
 </resources>

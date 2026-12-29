@@ -1,4 +1,4 @@
-# Projeto do iPhone dos 3 apps. Em um Mac: brew install xcodegen && cd store/ios && xcodegen && open Elo.xcodeproj
+# Projeto do iPhone dos 4 apps. Em um Mac: brew install xcodegen && cd store/ios && xcodegen && open Elo.xcodeproj
 name: Elo
 options: { bundleIdPrefix: br.com.imperioprogressivas, deploymentTarget: { iOS: "16.4" }, createIntermediateGroups: true, developmentLanguage: pt-BR }
 settings:
@@ -32,3 +32,5 @@ targets:
     templateAttributes: { marca: escola, pacote: br.com.imperioprogressivas.elo.escola, condicao: ESCOLA }
     dependencies: [{ target: CartaoEscola }]
   CartaoEscola: { templates: [Cartao], templateAttributes: { marca: escola, pacote: br.com.imperioprogressivas.elo.escola, condicao: ESCOLA } }
+  # O lado dos pais. O bloqueio no iPhone da criança depende da autorização Family Controls da Apple.
+  EloEducacao: { templates: [App], templateAttributes: { marca: educacao, pacote: br.com.imperioprogressivas.elo.educacao, condicao: EDUCACAO } }

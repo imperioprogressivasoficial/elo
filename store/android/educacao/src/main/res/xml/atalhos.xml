@@ -1,0 +1,6 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Quem escolheu "É meu" por engano no celular da criança volta por aqui (segurar o ícone). -->
+    <shortcut android:shortcutId="crianca" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/atalho">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.com.imperioprogressivas.elo.educacao" android:targetClass="edu.Tela"><extra android:name="crianca" android:value="true" /></intent>
+    </shortcut>
+</shortcuts>

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.BatteryManager
+import android.os.Process
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.MediaStore
@@ -65,8 +67,13 @@ class Dados private constructor(private val c: Context) {
     /** Enquanto o serviço está desligado não há o que proteger: o adulto está ligando pela primeira vez. */
     fun abre() { if (!protecao) p.edit().putLong("aberto", System.currentTimeMillis() + 5 * 60_000).apply() }
 
-    /** O serviço de acessibilidade está ligado? Sem ele nada é contado nem bloqueado. */
-    val protecao: Boolean get() = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { it.startsWith("${c.packageName}/") }
+    /** O serviço está ligado e trabalhando? Alguns fabricantes derrubam o serviço e deixam a chave ligada: aí não há bloqueio. */
+    val protecao: Boolean get() = permitido && (Guarda.eu != null || SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() < 20_000)
+    /** A chave da acessibilidade está ligada nas Configurações? */
+    val permitido: Boolean get() = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { it.startsWith("${c.packageName}/") }
+
+    /** Celular de um dos pais: o app abre direto na conta. */
+    var dosPais: Boolean get() = p.getBoolean("dosPais", false); set(v) { p.edit().putBoolean("dosPais", v).apply() }
 
     /* Aplicativos da tela inicial. */
     private val pm = c.packageManager
@@ -91,7 +98,9 @@ class Dados private constructor(private val c: Context) {
 
     companion object {
         /** Onde dá para desligar ou apagar o ELO, ou instalar outro aplicativo: abre com o PIN dos pais. */
-        val PROTEGIDOS = setOf("com.android.settings", "com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller", "com.miui.packageinstaller", "com.miui.securitycenter", "com.android.vending", "com.sec.android.app.samsungapps", "com.xiaomi.mipicks")
+        val PROTEGIDOS = setOf("com.android.settings", "com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller", "com.miui.packageinstaller", "com.miui.securitycenter", "com.android.vending", "com.sec.android.app.samsungapps", "com.xiaomi.mipicks",
+            // Limpadores e gerentes de bateria dos fabricantes: também param aplicativos.
+            "com.samsung.android.lool", "com.samsung.android.sm", "com.coloros.safecenter", "com.coloros.phonemanager", "com.oplus.battery", "com.huawei.systemmanager", "com.transsion.phonemaster", "com.asus.mobilemanager")
         @Volatile private var um: Dados? = null
         fun de(c: Context) = um ?: synchronized(this) { um ?: Dados(c.applicationContext).also { um = it } }
     }

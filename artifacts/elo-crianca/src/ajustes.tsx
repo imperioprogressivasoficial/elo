@@ -44,12 +44,21 @@ function Transito({ headers }: { headers: Record<string, string> }) {
     {erro && <p className="pn-err" role="alert">{erro}</p>}{msg && <p className="text-[14.5px] font-semibold text-primary" role="status">{msg}</p>}<div className="flex flex-wrap gap-2"><button className="pn-btn" disabled={busy || !chave} data-testid="trafego-salvar">{busy ? 'Testando…' : 'Testar e ligar'}</button>{t?.ligado && <button type="button" className="pn-btn alt" onClick={() => confirm('Desligar o trânsito ao vivo?') && void manda({ clear: true }, 'Trânsito desligado.')}>Desligar</button>}</div></form>;
 }
 
-type Lojas = { apple: boolean; google: boolean };
+type Assina = Partial<Record<'pais' | 'motorista' | 'escola' | 'educacao', string[]>>;
+type Lojas = { apple: boolean; google: boolean; assinatura?: Assina };
+const QUATRO = [['pais', 'ELO Criança'], ['motorista', 'ELO Motorista'], ['escola', 'ELO Escola'], ['educacao', 'ELO Educação']] as const;
+/** Prova para o Android que o app e o site são do mesmo dono. Sem o código, o app abre com a barra de endereço. */
+function Assinaturas({ ja, busy, guarda }: { ja: Assina; busy: boolean; guarda: (v: Record<string, string>) => void }) {
+  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(QUATRO.map(([k]) => [k, (ja[k] ?? []).join(', ')])));
+  return <form className="grid gap-3" onSubmit={e => { e.preventDefault(); guarda(v); }}><div><h3 className="text-[16px] font-semibold">Tela cheia no Android</h3><p className="mt-1 text-[14.5px] text-muted-foreground">Depois do primeiro envio de cada app, copie o SHA-256 em Play Console, Integridade do app, Assinatura de apps.</p></div>
+    <div className="grid gap-3 lg:grid-cols-2">{QUATRO.map(([k, nome]) => <label key={k}><span className="mb-1.5 block text-[13.5px] font-semibold">{nome}</span><input className="pn-in w-full" autoComplete="off" spellCheck={false} placeholder="AA:BB:CC..." value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value })} data-testid={`lojas-sha-${k}`} /></label>)}</div>
+    <div><button className="pn-btn" disabled={busy} data-testid="lojas-assinatura">Guardar</button></div></form>;
+}
 /** Chaves das contas de desenvolvedor: ligam o cartão da viagem na tela bloqueada dos apps das lojas. */
 function ChavesLojas({ headers }: { headers: Record<string, string> }) {
   const [t, setT] = useState<Lojas | null>(null), [f, setF] = useState({ chave: '', id: '', time: '', conta: '' }), [msg, setMsg] = useState(''), [erro, setErro] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { call<Lojas>('/admin/lojas', { headers }).then(setT).catch(e => setErro((e as Error).message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const manda = async (qual: 'apple' | 'google', body: object, ok: string) => { setBusy(true); setMsg(''); setErro(''); try { setT(await call<Lojas>(`/admin/lojas/${qual}`, { method: 'PUT', headers, body: JSON.stringify(body) })); setF({ chave: '', id: '', time: '', conta: '' }); setMsg(ok); } catch (e) { setErro((e as Error).message); } setBusy(false); };
+  const manda = async (qual: 'apple' | 'google' | 'assinatura', body: object, ok: string) => { setBusy(true); setMsg(''); setErro(''); try { setT(await call<Lojas>(`/admin/lojas/${qual}`, { method: 'PUT', headers, body: JSON.stringify(body) })); setF({ chave: '', id: '', time: '', conta: '' }); setMsg(ok); } catch (e) { setErro((e as Error).message); } setBusy(false); };
   const arquivo = (k: 'chave' | 'conta', label: string, aceita: string) => <label><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input type="file" accept={aceita} className="pn-in w-full" onChange={async e => { const a = e.target.files?.[0]; if (a && a.size < 20_000) { const v = await a.text(); setF(x => ({ ...x, [k]: v })); } }} data-testid={`lojas-${k}`} /></label>;
   const campo = (k: 'id' | 'time', label: string) => <label className="flex-1"><span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span><input className="pn-in w-full" maxLength={10} autoCapitalize="characters" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value.trim().toUpperCase() })} data-testid={`lojas-${k}`} /></label>;
   const situacao = (on?: boolean) => <span className={`text-[14px] font-semibold ${on ? 'text-primary' : 'text-muted-foreground'}`}>{on ? 'Ligado' : 'Falta a chave'}</span>;
@@ -61,6 +70,7 @@ function ChavesLojas({ headers }: { headers: Record<string, string> }) {
       <form className="grid content-start gap-3" onSubmit={e => { e.preventDefault(); void manda('google', { conta: f.conta }, 'Conta do Google guardada.'); }}><h3 className="flex items-center justify-between text-[16px] font-semibold">Android {t && situacao(t.google)}</h3>
         {arquivo('conta', 'Arquivo .json (Firebase, Contas de serviço)', '.json')}
         <div className="flex gap-2"><button className="pn-btn" disabled={busy || !f.conta} data-testid="lojas-google">Guardar</button>{t?.google && <button type="button" className="pn-btn alt" onClick={() => confirm('Desligar o cartão nos Androids?') && void manda('google', { clear: true }, 'Conta do Google apagada.')}>Desligar</button>}</div></form></div>
+    {t && <Assinaturas ja={t.assinatura ?? {}} busy={busy} guarda={v => void manda('assinatura', v, 'Códigos guardados. Os apps do Android abrem em tela cheia em alguns minutos.')} />}
     {erro && <p className="pn-err" role="alert">{erro}</p>}{msg && <p className="text-[14.5px] font-semibold text-primary" role="status">{msg}</p>}</section>;
 }
 

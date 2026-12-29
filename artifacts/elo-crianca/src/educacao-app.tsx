@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LogOut, UserRound } from 'lucide-react';
 import { getGetCurrentUserQueryKey, useGetCurrentUser, useLogin, useLogout, useRegister } from '@workspace/api-client-react';
 import { pronto } from '@/abertura';
+import { cadastraAparelho, esqueceAparelho, ouveApp } from '@/app-loja';
+import { religaAvisos, soltaAvisos } from '@/avisos';
 import { Button, Field, Logo } from '@/components/elo-ui';
 import { Erro, Quadro } from '@/entrar';
 import EducacaoPage from '@/educacao';
@@ -21,12 +23,13 @@ export function EducacaoApp() {
   const { data: u, error } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false, staleTime: 60_000, refetchInterval: q => ((q.state.error as { status?: number } | null)?.status === 401 ? false : q.state.status === 'error' ? 4000 : false) } });
   const fora = (error as { status?: number } | null)?.status === 401;
   useEffect(() => { document.title = 'ELO Educação'; if (u || fora) pronto(); if (u) try { localStorage.setItem(JA, '1'); } catch { /* sem memória no navegador */ } }, [u, fora]);
+  useEffect(() => { if (!u) return; const f = () => void cadastraAparelho(); f(); void religaAvisos().catch(() => undefined); return ouveApp(f); }, [u?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (fora) return <Entrar depois={() => void qc.resetQueries()} />;
   if (!u) return <Carregando aviso={error ? 'Sem internet. Tentando de novo…' : undefined} />;
   return <div className="ea"><header className="topo"><div className="topo-in"><div className="logo-topo"><Logo alfa pequeno label="Educação" href="/educacao" /></div><div className="ml-auto flex items-center gap-2"><ThemeSwitch /><button type="button" className="topo-bt" aria-label="Conta" onClick={() => { tocar('toque'); setConta(true); }} data-testid="ea-conta"><UserRound size={20} /></button></div></div></header>
     <main><EducacaoPage /></main>
     {conta && <Folha titulo={u.name || 'Sua conta'} onClose={() => setConta(false)} test="f-conta"><p className="ed-p">{u.email}</p><p className="ed-p">É a mesma conta do ELO Criança. Senha, privacidade e exclusão ficam nela.</p>
-      <Link href="/configuracoes" className="ed-bt2">Abrir minha conta</Link><Link href="/privacidade" className="ed-bt2" style={{ marginTop: 0 }}>Política de privacidade</Link><button type="button" className="fol-b" style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} onClick={() => sai.mutate(undefined, { onSuccess: () => { window.location.replace('/educacao'); } })} data-testid="ea-sair"><LogOut size={18} />Sair</button></Folha>}
+      <Link href="/configuracoes" className="ed-bt2">Abrir minha conta</Link><Link href="/privacidade" className="ed-bt2" style={{ marginTop: 0 }}>Política de privacidade</Link><button type="button" className="fol-b" style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} onClick={() => void esqueceAparelho().then(soltaAvisos).catch(() => undefined).finally(() => sai.mutate(undefined, { onSuccess: () => { window.location.replace('/educacao'); } }))} data-testid="ea-sair"><LogOut size={18} />Sair</button></Folha>}
   </div>;
 }
 

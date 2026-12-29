@@ -1,4 +1,4 @@
-#if !ESCOLA
+#if !ESCOLA && !EDUCACAO
 import ActivityKit
 import Foundation
 import UIKit

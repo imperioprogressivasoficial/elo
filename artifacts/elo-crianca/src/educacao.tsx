@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppWindow, BookOpen, CalendarDays, ChevronRight, CircleAlert, Clock3, Eye, Hourglass, KeyRound, LockKeyhole, ListChecks, LockOpen, PenLine, Plus, Search, Smartphone, Sparkles, SunMedium } from 'lucide-react';
+import { BellRing, AppWindow, BookOpen, CalendarDays, ChevronRight, CircleAlert, Clock3, Eye, Hourglass, KeyRound, LockKeyhole, ListChecks, LockOpen, PenLine, Plus, Search, Smartphone, Sparkles, SunMedium } from 'lucide-react';
+import { ouveApp } from '@/app-loja';
+import { estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
 import { Folha, FolhaEscolha } from '@/folha';
 import { api, Face } from '@/trajeto';
 import { tocar } from '@/som';
@@ -86,6 +88,7 @@ export default function EducacaoPage() {
     </div>
     {!sem && <><h3>Aparelhos</h3>
       <div className="ed-c">
+        <Avisos />
         {f.aparelhos.map(a => { const c = calado(a), ruim = !a.estado.protecao; return <button key={a.id} type="button" className={`ed-l alto ${ruim ? 'ruim' : ''}`} disabled={!pais} onClick={() => setFolha(`aparelho-${a.id}`)} data-testid="ed-aparelho">{ruim ? <CircleAlert size={21} /> : <Smartphone size={21} />}<span>{a.nome}<small>{ruim ? 'Bloqueio desligado. Toque para ver como ligar.' : c < 180_000 ? 'Bloqueio ligado, em uso agora' : `Bloqueio ligado, último sinal há ${haQuanto(c)}`}</small></span>{pais && <ChevronRight size={18} />}</button>; })}
         {linha(AppWindow, 'Aplicativos', '', 'apps', 'ed-apps')}
         {linha(KeyRound, 'PIN dos pais', f.temPin ? 'Criado' : 'Falta criar', 'pin', 'ed-pin')}
@@ -168,6 +171,13 @@ function Ligar({ f, semPin, onClose }: { f: Filho; semPin: () => void; onClose: 
     <div className="ed-qr"><p className="ed-p">Abra a câmera do celular da criança e aponte para o código. Funciona em Android 8 ou mais novo.</p>
       {c && qr ? <><img src={qr} alt="QR Code para ligar o celular" width={260} height={260} /><p className="ed-cod" data-testid="ed-codigo">{c.codigo}</p><p className="ed-p">Se preferir, abra {location.host}/edu/parear.html nele e escreva este código. Vale até {hora(c.expiraEm)}.</p></> : e ? <><p className="ed-e">{e}</p><button type="button" className="fol-b" onClick={() => void gera()}>Tentar de novo</button></> : <div className="ed-esp" aria-label="Gerando o código" />}
       <p className="ed-p">No iPhone o bloqueio ainda não funciona: depende de uma autorização da Apple.</p></div></Folha>;
+}
+/** O aviso de bloqueio desligado só serve se chegar: enquanto está desligado neste celular, aparece aqui. */
+function Avisos() {
+  const [e, setE] = useState<EstadoAvisos>('on'), [erro, setErro] = useState('');
+  useEffect(() => { const f = () => void estadoAvisos().then(setE).catch(() => undefined); f(); return ouveApp(f); }, []);
+  if (e !== 'off' && e !== 'blocked') return null;
+  return <button type="button" className="ed-l alto" disabled={e === 'blocked'} onClick={() => { tocar('botao'); void ligarAvisos().then(setE).catch((x: Error) => setErro(x.message)); }} data-testid="ed-avisos"><BellRing size={21} /><span>{e === 'blocked' ? 'Avisos bloqueados neste celular' : 'Ligar os avisos neste celular'}<small>{erro || (e === 'blocked' ? 'Libere as notificações nas configurações do celular.' : 'Você fica sabendo se o bloqueio for desligado.')}</small></span>{e === 'off' && <ChevronRight size={18} />}</button>;
 }
 function UmAparelho({ f, a, depois, onClose }: { f: Filho; a: Aparelho; depois: () => void; onClose: () => void }) {
   const [certeza, setCerteza] = useState(false), [e, setE] = useState('');

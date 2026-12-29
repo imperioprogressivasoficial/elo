@@ -856,7 +856,7 @@ export const eduPerfisTable = pgTable("elo_edu_perfis", {
 });
 
 export type EduApp = { p: string; n: string; e?: boolean };
-export type EduEstado = { protecao: boolean; motivo?: string | null; falta?: number | null; bateria?: number | null };
+export type EduEstado = { protecao: boolean; sumiu?: boolean; motivo?: string | null; falta?: number | null; bateria?: number | null };
 export const eduAparelhosTable = pgTable("elo_edu_aparelhos", {
   id: serial("id").primaryKey(),
   childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),

@@ -1,11 +1,11 @@
 /** O ELO aberto pelos apps das lojas (Android e iPhone): quem desenha o cartão da viagem na tela bloqueada é o app. */
-type Dados = { app: 'pais' | 'motorista' | 'escola'; ios?: boolean; teste?: boolean; s: string; t?: string; inicio?: string; permitiu?: boolean };
+type Dados = { app: 'pais' | 'motorista' | 'escola' | 'educacao'; ios?: boolean; teste?: boolean; s: string; t?: string; inicio?: string; permitiu?: boolean };
 type Ponte = { postMessage: (m: object) => void };
 const KEY = 'elo.app';
 const ponte = (): Ponte | undefined => (window as unknown as { webkit?: { messageHandlers?: { elo?: Ponte } } }).webkit?.messageHandlers?.elo;
 let dados: Dados | null = null, avisa: (() => void)[] = [];
 
-const vale = (d: unknown): d is Dados => { const x = d as Dados | null; return !!x && ['pais', 'motorista', 'escola'].includes(x.app) && /^[A-Za-z0-9_-]{32}$/.test(x.s); };
+const vale = (d: unknown): d is Dados => { const x = d as Dados | null; return !!x && ['pais', 'motorista', 'escola', 'educacao'].includes(x.app) && /^[A-Za-z0-9_-]{32}$/.test(x.s); };
 const recebe = (d: unknown) => { if (!vale(d)) return; dados = { ...dados, ...d }; try { sessionStorage.setItem(KEY, JSON.stringify(dados)); } catch { /* modo privado */ } avisa.forEach(f => f()); };
 
 /** Antes da primeira tela: guarda o que o app entregou e limpa o endereço. Vale só nesta abertura: o site comum nunca se passa pelo app. */

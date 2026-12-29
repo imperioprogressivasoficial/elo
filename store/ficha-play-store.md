@@ -6,7 +6,7 @@ Tudo aqui descreve o que o app faz hoje. Sem números de uso, sem depoimentos.
 ## Nome do app (máx. 30 caracteres)
 
 ```
-ELO Criança: transporte escolar
+ELO Criança: van escolar
 ```
 
 ## Descrição curta (máx. 80 caracteres)

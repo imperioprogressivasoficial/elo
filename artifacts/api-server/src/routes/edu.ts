@@ -5,6 +5,7 @@ import { childrenTable, db, eduAparelhosTable, eduAulasTable, eduCodigosTable, e
 import { getSessionUserId, getUser } from "../lib/auth";
 import { allowed, ipOf } from "../lib/limite";
 import { sendPush } from "../lib/push";
+import { avisaIphone } from "../lib/cartao";
 import { emiteMudanca } from "../lib/vivo";
 
 /**
@@ -49,8 +50,20 @@ const mudou = (raiz: number) => { familia(raiz).then((l) => l.forEach((p) => emi
 async function avisa(raiz: number, title: string, message: string) {
   await Promise.all((await familia(raiz)).filter((p) => p.role !== "caregiver").map(async (p) => {
     await db.insert(notificationsTable).values({ userId: p.id, title, message, type: "educacao", link: "/educacao" });
-    if (p.prefs?.push !== false) sendPush(p.id, { title, body: message, url: "/educacao", tag: "educacao" }).catch(() => undefined);
+    if (p.prefs?.push === false) return; const a = { title, body: message, url: "/educacao", tag: "educacao" };
+    sendPush(p.id, a).catch(() => undefined); avisaIphone(p.id, a).catch(() => undefined);
   }));
+}
+
+/** Um dia inteiro sem sinal: o celular pode estar desligado ou o ELO pode ter sido apagado dele. Avisa uma vez, até o aparelho voltar. */
+export async function sumidos() {
+  const l = await db.select().from(eduAparelhosTable).where(and(lt(eduAparelhosTable.vistoEm, new Date(Date.now() - 24 * 3_600_000)), sql`${eduAparelhosTable.estado}->>'sumiu' is null`)).limit(200);
+  for (const a of l) {
+    await db.update(eduAparelhosTable).set({ estado: { ...a.estado, sumiu: true } }).where(eq(eduAparelhosTable.id, a.id));
+    const [k] = await db.select().from(childrenTable).where(eq(childrenTable.id, a.childId)); if (!k) continue;
+    await avisa(k.familyId, "Celular sem sinal há um dia", `${a.nome}, de ${k.preferredName || k.name}, não fala com o ELO desde ontem. Ele pode estar desligado ou sem internet. Confira também se o ELO Educação continua instalado nele.`);
+  }
+  return l.length ? `${l.length} ${l.length === 1 ? "celular sem sinal" : "celulares sem sinal"}` : "Tudo em dia";
 }
 
 /* ---------- Pais ---------- */
