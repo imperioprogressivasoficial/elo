@@ -20,7 +20,7 @@ export function EducacaoApp() {
   const qc = useQueryClient(), sai = useLogout(), [conta, setConta] = useState(false);
   const { data: u, error } = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false, staleTime: 60_000, refetchInterval: q => ((q.state.error as { status?: number } | null)?.status === 401 ? false : q.state.status === 'error' ? 4000 : false) } });
   const fora = (error as { status?: number } | null)?.status === 401;
-  useEffect(() => { document.title = 'ELO Educação'; if (u || fora) pronto(); }, [u, fora]);
+  useEffect(() => { document.title = 'ELO Educação'; if (u || fora) pronto(); if (u) try { localStorage.setItem(JA, '1'); } catch { /* sem memória no navegador */ } }, [u, fora]);
   if (fora) return <Entrar depois={() => void qc.resetQueries()} />;
   if (!u) return <Carregando aviso={error ? 'Sem internet. Tentando de novo…' : undefined} />;
   return <div className="ea"><header className="topo"><div className="topo-in"><div className="logo-topo"><Logo alfa pequeno label="Educação" href="/educacao" /></div><div className="ml-auto flex items-center gap-2"><ThemeSwitch /><button type="button" className="topo-bt" aria-label="Conta" onClick={() => { tocar('toque'); setConta(true); }} data-testid="ea-conta"><UserRound size={20} /></button></div></div></header>
@@ -30,9 +30,10 @@ export function EducacaoApp() {
   </div>;
 }
 
+const JA = 'elo.edu.conta', guardou = () => { try { return !!localStorage.getItem(JA); } catch { return false; } };
 const MOLDE = { selo: 'Educação', foto: '/edu/elozinho/oi.webp', frase: '' }, BT = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 function Entrar({ depois }: { depois: () => void }) {
-  const [tela, setTela] = useState<'entrar' | 'criar' | 'senha'>('entrar'), [f, setF] = useState({ email: '', password: '', name: '', phone: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), entra = useLogin(), cria = useRegister();
+  const [tela, setTela] = useState<'pergunta' | 'entrar' | 'criar' | 'senha'>(() => (guardou() ? 'entrar' : 'pergunta')), [f, setF] = useState({ email: '', password: '', name: '', phone: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), entra = useLogin(), cria = useRegister();
   const muda = (t: typeof tela) => { setErro(''); setTela(t); window.scrollTo(0, 0); }, st = (e: unknown) => (e as { status?: number }).status;
   const envia = (e: React.FormEvent) => {
     e.preventDefault(); setErro('');
@@ -41,8 +42,10 @@ function Entrar({ depois }: { depois: () => void }) {
     cria.mutate({ data: { ...f, name: f.name.trim(), relationship: 'Outro responsável', termsAccepted: true, ...({ origem: origem() } as object) } }, { onSuccess: () => { tocar('sucesso'); depois(); }, onError: x => setErro(st(x) === 409 ? 'Já existe uma conta com esse e-mail. Entre com ela.' : st(x) === 400 ? 'Confira os dados e tente de novo.' : 'Não deu para criar a conta agora. Tente de novo.') });
   };
   if (tela === 'senha') return <Quadro {...MOLDE} titulo="Senha nova" texto="Diga o e-mail da conta para criar outra senha."><div className="mt-7"><Forgot kind="familia" email={f.email} onBack={() => muda('entrar')} /></div></Quadro>;
+  if (tela === 'pergunta') return <Quadro {...MOLDE} titulo="Você já usa o ELO?" texto="O ELO Educação faz parte do Grupo ELO. Quem já usa o ELO Criança entra com o mesmo e-mail e a mesma senha, e os filhos já aparecem aqui.">
+    <div className="mt-7 grid gap-3"><Button className={BT} onClick={() => muda('entrar')} data-testid="ea-tenho">Já tenho conta</Button><button type="button" className="min-h-[54px] rounded-[14px] text-[17px] font-semibold shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/.2)]" onClick={() => muda('criar')} data-testid="ea-nao-tenho">Ainda não tenho</button></div></Quadro>;
   const novo = tela === 'criar';
-  return <Quadro {...MOLDE} titulo={novo ? 'Crie sua conta' : 'Entre no ELO Educação'} texto={novo ? 'Depois é só dizer quem vai aprender.' : 'Tempo de tela que vira aula, com você acompanhando cada matéria.'}>
+  return <Quadro {...MOLDE} titulo={novo ? 'Crie sua conta' : 'Entre no ELO Educação'} texto={novo ? 'Depois é só dizer quem vai aprender.' : 'Use o mesmo e-mail e a mesma senha do ELO Criança.'}>
     <form className="mt-6 space-y-4" onSubmit={envia} noValidate={novo}>{novo && <><Field label="Seu nome" autoComplete="name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Nome e sobrenome" data-testid="ea-nome" /><Field label="Celular" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} onBlur={() => setF(v => ({ ...v, phone: fmtPhone(v.phone) }))} placeholder="(71) 90000-0000" data-testid="ea-fone" /></>}
       <Field label="E-mail" type="email" autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} placeholder="voce@exemplo.com" required data-testid="ea-email" /><Field label="Senha" type="password" autoComplete={novo ? 'new-password' : 'current-password'} value={f.password} onChange={e => setF({ ...f, password: e.target.value })} placeholder={novo ? '6 caracteres ou mais' : 'Sua senha'} required data-testid="ea-senha" />
       {novo && <label className="flex items-start gap-3 pt-1 text-[15px] leading-relaxed text-foreground/80"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} className="mt-0.5 h-[21px] w-[21px] shrink-0 accent-[#0f8f80]" data-testid="ea-termos" /><span>Li e aceito os <Link href="/termos" className="font-semibold text-foreground underline underline-offset-4">termos de uso</Link> e a <Link href="/privacidade" className="font-semibold text-foreground underline underline-offset-4">política de privacidade</Link>.</span></label>}

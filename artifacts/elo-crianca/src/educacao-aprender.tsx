@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Folha } from '@/folha';
 import { api } from '@/trajeto';
 import { tocar } from '@/som';
@@ -19,18 +19,29 @@ const dia = (d: string) => new Date(d).toLocaleDateString('pt-BR', { day: 'numer
 const min = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
 
 /* ---------- As perguntas do começo ---------- */
+/** Minutos à escolha dos pais: mais, menos ou escrevendo o número. */
+export function Quanto({ t, v, de, ate, muda, teste }: { t: string; v: number; de: number; ate: number; muda: (m: number) => void; teste: string }) {
+  const [txt, setTxt] = useState<string | null>(null), cabe = (m: number) => Math.min(ate, Math.max(de, Math.round(m)));
+  const anda = (s: 1 | -1) => { tocar('toque'); setTxt(null); muda(cabe(s > 0 ? (v < 10 ? v + 1 : (Math.floor(v / 5) + 1) * 5) : v <= 10 ? v - 1 : (Math.ceil(v / 5) - 1) * 5)); };
+  return <div className="qt"><button type="button" aria-label={`Menos ${t.toLowerCase()}`} disabled={v <= de} onClick={() => anda(-1)} data-testid={`${teste}-menos`}><Minus size={22} /></button>
+    <label><input type="text" inputMode="numeric" maxLength={3} aria-label={`${t}, em minutos`} value={txt ?? String(v)} onFocus={e => { setTxt(String(v)); const c = e.currentTarget; requestAnimationFrame(() => c.select()); }} onChange={e => { const x = e.target.value.replace(/\D/g, ''); setTxt(x); if (Number(x) >= de) muda(cabe(Number(x))); }} onBlur={() => { if (txt) muda(cabe(Number(txt))); setTxt(null); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-testid={teste} /><small>{v < 60 ? 'min' : `min, ou ${min(v)}`}</small></label>
+    <button type="button" aria-label={`Mais ${t.toLowerCase()}`} disabled={v >= ate} onClick={() => anda(1)} data-testid={`${teste}-mais`}><Plus size={22} /></button></div>;
+}
+export const FAIXA_TEMPO = { uso: [1, 600], aula: [1, 120], limite: [5, 900], mais: [1, 720] } as const;
+export const combinado = (nome: string, uso: number, aula: number, limite: number) => (limite && limite <= uso ? `${nome} tem até ${min(limite)} de diversão por dia.` : `${nome} se diverte por ${min(uso)}, estuda ${min(aula)} e ganha mais ${min(uso)}. ${limite ? `No dia, até ${min(limite)} de diversão.` : 'Sem limite no dia.'}`);
+
 export function Comeco({ nome, r, salva, depois, sair }: { nome: string; r: Regras; salva: Salva; depois: () => void; sair: () => void }) {
   const [n, setN] = useState(0), [v, setV] = useState({ faixa: r.faixa, foco: r.foco ?? [], valores: r.valores ?? [], fe: r.fe, uso: r.uso, aula: r.aula, limite: r.limite }), [indo, setIndo] = useState(false);
   const troca = (k: 'foco' | 'valores', x: string) => { tocar('toque'); setV(a => ({ ...a, [k]: a[k].includes(x) ? a[k].filter(y => y !== x) : [...a[k], x] })); };
   const carta = (on: boolean, t: string, p: string, faz: () => void, teste: string) => <button key={t} type="button" className="ec-c" aria-pressed={on} onClick={() => { tocar('toque'); faz(); }} data-testid={teste}><span><b>{t}</b><small>{p}</small></span><i>{on && <Check size={17} strokeWidth={3} />}</i></button>;
   const fichas = (k: 'foco' | 'valores', l: [string, string][]) => <div className="ec-f">{l.map(([x, t]) => <button key={x} type="button" aria-pressed={v[k].includes(x)} onClick={() => troca(k, x)} data-testid={`${k}-${x}`}>{v[k].includes(x) && <Check size={17} strokeWidth={3} />}{t}</button>)}</div>;
-  const tempo = (t: string, k: 'uso' | 'aula' | 'limite', l: number[]) => <div className="ec-t"><p>{t}</p><div>{l.map(m => <button key={m} type="button" aria-pressed={v[k] === m} onClick={() => { tocar('toque'); setV(a => ({ ...a, [k]: m })); }}>{m ? min(m) : 'Livre'}</button>)}</div></div>;
+  const tempo = (t: string, k: 'uso' | 'aula' | 'limite') => <div className="ec-t"><p>{t}{k === 'limite' && <button type="button" onClick={() => { tocar('toque'); setV(a => ({ ...a, limite: a.limite ? 0 : 120 })); }} data-testid="ec-sem">{v.limite ? 'Deixar sem limite' : 'Colocar limite'}</button>}</p>{v[k] > 0 ? <Quanto t={t} v={v[k]} de={FAIXA_TEMPO[k][0]} ate={FAIXA_TEMPO[k][1]} muda={m => setV(a => ({ ...a, [k]: m }))} teste={`ec-${k}`} /> : <div className="qt nada">Sem limite</div>}</div>;
   const passos: { t: string; p: string; c: React.ReactNode; ok: boolean }[] = [
     { t: `Qual aula combina com ${nome}?`, p: 'Você pode mudar quando quiser.', ok: true, c: FAIXAS.map(([k, t, p]) => carta(v.faixa === Number(k), t, p, () => setV(a => ({ ...a, faixa: Number(k) })), `faixa-${k}`)) },
     { t: `Onde ${nome} precisa de mais ajuda?`, p: 'As matérias marcadas aparecem mais vezes. As outras continuam entrando.', ok: true, c: fichas('foco', TEMAS.filter(x => REFORCO.includes(x[0]))) },
     { t: 'Quais valores vocês querem reforçar?', p: 'Escolha os que mais importam para a sua casa agora.', ok: true, c: fichas('valores', VALORES) },
     { t: 'E a religião?', p: 'Cada família tem a sua. Você decide se ela entra nas aulas e como.', ok: !!v.fe, c: FE.map(([k, t, p]) => carta(v.fe === k, t, p, () => setV(a => ({ ...a, fe: k })), `fe-${k}`)) },
-    { t: 'Quanto tempo de tela?', p: 'Quando a diversão acaba, uma aula curta libera de novo, até o limite do dia.', ok: true, c: <>{tempo('Diversão até a pausa', 'uso', [15, 30, 45, 60])}{tempo('Aula para liberar', 'aula', [3, 5, 10, 15])}{tempo('Limite do dia', 'limite', [60, 120, 180, 0])}</> },
+    { t: 'Quanto de diversão e quanto de estudo?', p: 'Você decide. Use os botões ou toque no número e escreva quanto quiser.', ok: true, c: <>{tempo('Tempo de diversão', 'uso')}{tempo('Tempo de estudo', 'aula')}{tempo('Limite de diversão no dia', 'limite')}<p className="ed-dica" aria-live="polite" data-testid="ec-resumo">{combinado(nome, v.uso, v.aula, v.limite)}</p></> },
   ];
   const q = passos[n], fim = n === passos.length - 1;
   const segue = async () => {

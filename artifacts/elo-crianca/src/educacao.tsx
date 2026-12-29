@@ -5,7 +5,7 @@ import { api, Face } from '@/trajeto';
 import { tocar } from '@/som';
 import { vivoFamilia } from '@/vivo';
 import { Carregando } from '@/casca';
-import { Comeco, Evolucao, FAIXAS, Minhas, nomeTema, temasDe, TEMAS, type Regras, type Salva } from '@/educacao-aprender';
+import { combinado, Comeco, Evolucao, FAIXA_TEMPO, FAIXAS, Minhas, nomeTema, Quanto, temasDe, TEMAS, type Regras, type Salva } from '@/educacao-aprender';
 import '@/educacao.css';
 
 /* ELO Educação, lado dos pais: regras, bloqueio e liberação de longe, aparelhos e o que a criança aprendeu. */
@@ -16,7 +16,6 @@ type Relatorio = { dias: { dia: string; segundos: number; aulas: number }[]; app
 
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'], DIAS_L = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const tempo = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
-const minutos = (...l: number[]): [string, string][] => l.map(m => [String(m), m ? tempo(m * 60) : 'Sem limite']);
 const hora = (d: string) => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia' });
 const calado = (a: Aparelho) => Date.now() - Date.parse(a.vistoEm);
 const haQuanto = (ms: number) => { const m = Math.round(ms / 60_000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias`; };
@@ -72,8 +71,8 @@ export default function EducacaoPage() {
 
     <h3>Regras</h3>
     <div className="ed-c">
-      {linha(Hourglass, 'Diversão até a pausa', tempo(r.uso * 60), 'uso', 'ed-uso')}
-      {linha(BookOpen, 'Aula para liberar', tempo(r.aula * 60), 'aula', 'ed-aula')}
+      {linha(Hourglass, 'Tempo de diversão', tempo(r.uso * 60), 'uso', 'ed-uso')}
+      {linha(BookOpen, 'Tempo de estudo', tempo(r.aula * 60), 'aula', 'ed-aula')}
       {linha(SunMedium, 'Limite do dia', r.limite ? tempo(r.limite * 60) : 'Sem limite', 'limite', 'ed-limite')}
       {linha(CalendarDays, 'Dias e horário', `${r.inicio} às ${r.fim}`, 'horario', 'ed-horario')}
     </div>
@@ -99,11 +98,11 @@ export default function EducacaoPage() {
         {rel.apps.length > 0 && <><h4>Onde o tempo foi</h4><ul className="ed-ul">{rel.apps.slice(0, 5).map(a => <li key={a.nome}><span>{a.nome}</span><b>{tempo(a.segundos)}</b></li>)}</ul></>}
       </div></>}
 
-    {folha === 'uso' && <FolhaEscolha titulo="Diversão até a pausa" valor={String(r.uso)} opcoes={minutos(10, 15, 20, 30, 45, 60, 90)} onAplicar={v => void regra({ uso: Number(v) })} onClose={() => setFolha('')} test="f-uso" />}
-    {folha === 'aula' && <FolhaEscolha titulo="Aula para liberar" valor={String(r.aula)} opcoes={minutos(3, 5, 10, 15, 20)} onAplicar={v => void regra({ aula: Number(v) })} onClose={() => setFolha('')} test="f-aula" />}
-    {folha === 'limite' && <FolhaEscolha titulo="Limite do dia" valor={String(r.limite)} opcoes={minutos(30, 60, 90, 120, 180, 240, 0)} onAplicar={v => void regra({ limite: Number(v) })} onClose={() => setFolha('')} test="f-limite" />}
+    {folha === 'uso' && <FolhaTempo titulo="Tempo de diversão" texto={`Quanto tempo ${f.nome} usa jogos, vídeos e redes antes de estudar.`} valor={r.uso} k="uso" rapidas={[15, 30, 45, 60, 90]} conta={v => combinado(f.nome, v, r.aula, r.limite)} onAplicar={v => void regra({ uso: v })} onClose={() => setFolha('')} />}
+    {folha === 'aula' && <FolhaTempo titulo="Tempo de estudo" texto={`Quanto tempo ${f.nome} estuda para a diversão voltar.`} valor={r.aula} k="aula" rapidas={[5, 10, 15, 30, 60]} conta={v => combinado(f.nome, r.uso, v, r.limite)} onAplicar={v => void regra({ aula: v })} onClose={() => setFolha('')} />}
+    {folha === 'limite' && <FolhaTempo titulo="Limite do dia" texto="O máximo de diversão no dia, somando todos os aparelhos." valor={r.limite} k="limite" rapidas={[60, 120, 180, 240, 0]} conta={v => combinado(f.nome, r.uso, r.aula, v)} onAplicar={v => void regra({ limite: v })} onClose={() => setFolha('')} />}
     {folha === 'faixa' && <FolhaEscolha titulo="Idade das aulas" valor={String(r.faixa)} opcoes={FAIXAS.map(([k, t]) => [k, t] as [string, string])} onAplicar={v => void regra({ faixa: Number(v) })} onClose={() => setFolha('')} test="f-faixa" />}
-    {folha === 'mais' && <FolhaEscolha titulo="Dar tempo sem aula" valor="30" opcoes={minutos(15, 30, 60, 120)} onAplicar={v => void agora('liberar', Number(v))} onClose={() => setFolha('')} test="f-mais" />}
+    {folha === 'mais' && <FolhaTempo titulo="Dar tempo sem estudo" texto="A diversão abre agora por este tempo. Depois, as regras voltam sozinhas." valor={30} k="mais" rapidas={[15, 30, 60, 120]} onAplicar={v => void agora('liberar', v)} onClose={() => setFolha('')} />}
     {folha === 'horario' && <Horario r={r} salva={regra} onClose={() => setFolha('')} />}
     {folha === 'temas' && <Temas r={r} salva={regra} onClose={() => setFolha('')} />}
     {folha === 'minhas' && <Minhas id={f.id} r={r} irmaos={dados.filhos.length > 1} onClose={() => setFolha('')} />}
@@ -113,6 +112,15 @@ export default function EducacaoPage() {
     {f.aparelhos.filter(a => folha === `aparelho-${a.id}`).map(a => <UmAparelho key={a.id} f={f} a={a} depois={() => { void busca(); setFolha(''); }} onClose={() => setFolha('')} />)}
     {aviso && <p className="ed-aviso" role="alert">{aviso}</p>}
   </div>;
+}
+
+function FolhaTempo({ titulo, texto, valor, k, rapidas, conta, onAplicar, onClose }: { titulo: string; texto: string; valor: number; k: keyof typeof FAIXA_TEMPO; rapidas: number[]; conta?: (v: number) => string; onAplicar: (v: number) => void; onClose: () => void }) {
+  const [v, setV] = useState(valor), [de, ate] = FAIXA_TEMPO[k];
+  return <Folha titulo={titulo} onClose={onClose} test={`f-${k}`}>{fechar => <>
+    <p className="ed-p">{texto}</p>{v ? <Quanto t={titulo} v={v} de={de} ate={ate} muda={setV} teste={`q-${k}`} /> : <div className="qt nada">Sem limite</div>}
+    <div className="fol-op qt-r">{rapidas.map(m => <button key={m} type="button" aria-pressed={v === m} onClick={() => { tocar('toque'); setV(m); }} data-testid={`op-${m}`}>{m ? tempo(m * 60) : 'Sem limite'}</button>)}</div>
+    {conta && <p className="ed-dica" aria-live="polite">{conta(v)}</p>}
+    <button type="button" className="fol-b" style={{ marginTop: 16 }} onClick={() => { onAplicar(v); fechar(); }} data-testid="folha-aplicar">Aplicar</button></>}</Folha>;
 }
 
 function Horario({ r, salva, onClose }: { r: Regras; salva: Salva; onClose: () => void }) {

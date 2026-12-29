@@ -22,7 +22,7 @@
   let tela = '', aulas = [], lendo = false;
   const poe = (nome, html, entra = true) => { tela = nome; E.calar(); $.innerHTML = `<div class="t ${entra ? 'entra' : ''} ${nome}">${html}</div>`; };
   const ao = (sel, f) => $.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => f(b)));
-  const min = s => Math.max(1, Math.ceil(s / 60)), minutos = m => `${m} ${m === 1 ? 'minuto' : 'minutos'}`;
+  const min = s => Math.max(1, Math.ceil(s / 60)), minutos = m => (m < 60 ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
   const tempo = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
   const lapis = p => `<div class="lapis" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}"><i style="width:${Math.max(3, Math.min(100, p * 100))}%"></i><b></b></div>`;
 

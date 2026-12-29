@@ -25,6 +25,7 @@ O ELO tem três apps ligados à mesma viagem: Pais, Motorista e Escola. Hoje ele
 - [Para pais](https://elo.imperioacademyoficial.com/vendas/)
 - [Para motoristas e empresas de transporte escolar](https://elo.imperioacademyoficial.com/vendas/empresas)
 - [Para escolas](https://elo.imperioacademyoficial.com/vendas/escolas)
+- [ELO Educação](https://elo.imperioacademyoficial.com/vendas/educacao): app à parte, do mesmo grupo. A diversão no celular Android da criança pausa na hora que os pais escolhem e volta depois de uma aula curta. A conta é a mesma.
 - [Termos de uso](https://elo.imperioacademyoficial.com/termos)
 - [Privacidade](https://elo.imperioacademyoficial.com/privacidade)
 

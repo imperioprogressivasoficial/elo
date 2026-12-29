@@ -1,7 +1,8 @@
-/* Páginas de venda: pais, motorista e escola. Foto, texto direto e tabela simples; cada página troca só as cores. */
+/* Páginas de venda: pais, motorista, escola e educação. Foto, texto direto e tabela simples; cada página troca só as cores. */
 :root{--cor:#04c6bf;--cor-f:#03282b;--sobre:#fff;--fundo:#fff;--tinta:#03282b;--mut:#3f6163;--suave:#e6f7f5;--linha:#cfe6e4;--cartao:#fff;--acao:#03282b;--acao-t:#fff;--sombra:0 22px 50px -24px rgba(3,40,43,.45);--ease:cubic-bezier(.2,.8,.2,1)}
 .p-motorista{--cor-f:#04c6bf;--sobre:#03282b;--fundo:#0a0a0a;--tinta:#fff;--mut:#adc0c0;--suave:#121a1b;--linha:#263334;--cartao:#141d1e;--acao:#04c6bf;--acao-t:#03282b;--sombra:0 22px 50px -24px #000}
 .p-escola{--cor:#ee3a6b;--cor-f:#c81b4e;--tinta:#38091a;--mut:#7a4456;--suave:#fdeef3;--linha:#f4d3dd;--acao:#c81b4e;--sombra:0 22px 50px -24px rgba(120,10,50,.45)}
+.p-educacao{--cor:#f9a800;--mut:#5d5641;--suave:#fff6da;--linha:#efe3bd;--sombra:0 22px 50px -24px rgba(110,75,0,.4)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
 body{font:400 17px/1.55 Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--tinta);background:var(--fundo);-webkit-font-smoothing:antialiased;overflow-x:hidden}
@@ -49,12 +50,13 @@ nav .w{display:flex;align-items:center;justify-content:space-between;height:64px
 .p-escola{--porta:linear-gradient(150deg,#ff6d93,#ee3a6b 52%,#c81b4e);--porta-t:#fff}
 .p-escola #porta .tr{--tr-f:rgba(255,255,255,.2);--tr-l:rgba(255,255,255,.55);--tr-c:#fff;--tr-i:#c81b4e}
 
+.p-educacao{--porta:linear-gradient(150deg,#ffe08a,#ffd25a 50%,#fbb51c);--porta-t:#03282b}.p-educacao #porta{--tr-f:rgba(255,255,255,.5);--tr-l:rgba(255,255,255,.85);--tr-c:#03282b;--tr-i:#fff}
 #porta .sym{color:inherit}
 
 .ap{display:flex;justify-content:center;overflow:hidden}.ap img{flex:none;width:auto;max-width:none}
 .topo{background:var(--topo)}.topo .ap{height:min(112vw,520px)}.topo .ap img{height:min(172vw,800px)}
 .topo .tx{padding:36px 24px 0}.topo p{margin-top:14px;max-width:44ch}.topo .bt{margin-top:26px;width:100%}
-.p-pais{--topo:#8fe6e1}.p-motorista{--topo:#0e2a2a}.p-escola{--topo:#d4265d}
+.p-pais{--topo:#8fe6e1}.p-motorista{--topo:#0e2a2a}.p-escola{--topo:#d4265d}.p-educacao{--topo:#ffd25a;--faixa:#fff0c4;--faixa-t:#03282b;--fl:#e9d08a;--borda:#a08d56}.topo p{text-wrap:pretty}.topo .nota{margin-top:12px;font-size:.95rem}
 .p-escola .topo{color:#fff}.p-escola .topo .bt{background:#fff;color:#a81340}
 
 .como{display:grid}.como .ap{height:min(112vw,520px);background:var(--faixa)}.como .ap img{height:min(172vw,800px)}.p-motorista .como .ap{align-items:flex-end}

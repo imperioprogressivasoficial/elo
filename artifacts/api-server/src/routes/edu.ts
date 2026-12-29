@@ -79,7 +79,7 @@ router.get("/edu", async (req, res): Promise<void> => {
 router.put("/edu/:childId/regras", async (req, res): Promise<void> => {
   const f = await filho(req, res, true); if (!f) return;
   const atual = (await perfil(f.c)).regras, b = (req.body ?? {}) as Partial<EduRegras>, r: EduRegras = { ...atual };
-  const uso = inteiro(b.uso, 5, 180), aula = inteiro(b.aula, 1, 30), limite = inteiro(b.limite, 0, 720), faixa = inteiro(b.faixa, 0, 2);
+  const uso = inteiro(b.uso, 1, 600), aula = inteiro(b.aula, 1, 120), limite = inteiro(b.limite, 0, 900), faixa = inteiro(b.faixa, 0, 2);
   if (uso !== null) r.uso = uso; if (aula !== null) r.aula = aula; if (limite !== null) r.limite = limite; if (faixa !== null) r.faixa = faixa;
   if (Array.isArray(b.dias)) r.dias = [...new Set(b.dias.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
   if (typeof b.inicio === "string" && HORA.test(b.inicio)) r.inicio = b.inicio;
@@ -98,7 +98,7 @@ router.put("/edu/:childId/regras", async (req, res): Promise<void> => {
 router.post("/edu/:childId/agora", async (req, res): Promise<void> => {
   const f = await filho(req, res, true); if (!f) return;
   await perfil(f.c);
-  const acao = req.body?.acao, min = inteiro(req.body?.minutos, 5, 240) ?? 30;
+  const acao = req.body?.acao, min = inteiro(req.body?.minutos, 1, 720) ?? 30;
   const v = acao === "bloquear" ? { pausado: true, extraAte: null } : acao === "liberar" ? { pausado: false, extraAte: new Date(Date.now() + min * 60_000) } : acao === "normal" ? { pausado: false, extraAte: null } : null;
   if (!v) { res.status(400).json({ error: "Ação desconhecida" }); return; }
   await db.update(eduPerfisTable).set(v).where(eq(eduPerfisTable.childId, f.c.id));
