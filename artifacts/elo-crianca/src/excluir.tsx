@@ -22,7 +22,7 @@ export function ExcluirContaPage() {
   };
   return <div className="min-h-[100dvh] bg-background"><header className="mx-auto flex max-w-[680px] items-center justify-between px-5 pt-[calc(env(safe-area-inset-top)+22px)]"><Logo /><Link href="/login" className="text-[15px] font-semibold">Entrar</Link></header>
     <main className="mx-auto max-w-[680px] px-5 pb-20 pt-10">
-      <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-.04em] md:text-[46px]">Excluir a conta do ELO</h1>
+      <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-.04em] [text-wrap:balance] md:text-[46px]">Excluir a conta do ELO</h1>
       <p className="mt-3 text-[17px] leading-relaxed text-foreground/80">A conta do ELO Criança e do ELO Educação é a mesma. Você pode apagar por aqui ou no app, em Conta › Excluir conta. A exclusão é feita na hora e não dá para desfazer.</p>
       {gone ? <div className="mt-8 rounded-[24px] bg-[#e3f6f3] p-6 text-[#0b3a35]" role="status" data-testid="excluir-ok"><Check size={28} /><p className="mt-3 text-[20px] font-bold tracking-[-.02em]">Conta excluída.</p><p className="mt-1 text-[16px]">Seus dados saíram do ELO Criança e do ELO Educação.</p></div>
         : <form onSubmit={send} className="mt-8 space-y-4 rounded-[24px] bg-card p-5 shadow-[0_1px_2px_rgba(11,31,30,.04),0_22px_44px_-32px_rgba(11,31,30,.5)] md:p-7">
