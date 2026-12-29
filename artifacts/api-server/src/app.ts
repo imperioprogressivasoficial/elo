@@ -122,7 +122,7 @@ if (staticDir && existsSync(staticDir)) {
   app.use(...pasta(staticDir, { index: false }));
   app.get("/convite/:code", (req, res, next) => { paginaDoConvite(req, res, inicio).catch(next); });
   // Telas do app. O resto não existe e responde 404, com a tela de "não encontrado"; arquivo que falta nunca vira página.
-  const TELA = /^\/($|(access|acessos|admin|ajuda|cadastro|casa|configuracoes|cracha|criancas|demonstracao|documentos|embarque|enderecos|esquecido|excluir-conta|historico|indique|login|menu|motorista|notificacoes|nova-senha|ocorrencias|onboarding|painel|perfil|pessoas|plano|ponto|portaria|privacidade|rastreio|rotina|sons|termos|trajeto)(\/|$))/;
+  const TELA = /^\/($|(access|acessos|admin|ajuda|cadastro|casa|configuracoes|cracha|criancas|demonstracao|documentos|educacao|embarque|enderecos|esquecido|excluir-conta|historico|indique|login|menu|motorista|notificacoes|nova-senha|ocorrencias|onboarding|painel|perfil|pessoas|plano|ponto|portaria|privacidade|rastreio|rotina|sons|termos|trajeto)(\/|$))/;
   app.get(/^\/(?!api\/).*/, (req, res) => {
     if (/\.[a-z0-9]{2,11}$/i.test(req.path)) { res.status(404).setHeader("Cache-Control", "no-store"); res.type("text").send("Arquivo não encontrado"); return; }
     // Só o que é público aparece em buscadores.

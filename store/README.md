@@ -80,3 +80,13 @@ O cartão nativo e o widget foram conferidos por teste automático no Android, e
 ## Ícones
 
 `node store/tools/gerar-icones.cjs "$PWD"` e `node store/tools/gerar-android.cjs "$PWD"`, sempre a partir da logo oficial (`artifacts/elo-crianca/public/brand/elo-simbolo.svg`). As versões antigas e a configuração do Bubblewrap estão em `store/anterior/`.
+
+## ELO Educação (Android, no aparelho da criança)
+
+É um quarto app, separado dos três, em `android/educacao`. Pacote `br.com.imperioprogressivas.elo.educacao`, ícone amarelo com símbolo escuro.
+
+- **Como funciona:** o serviço de acessibilidade (`Guarda.kt`) recebe só o nome do aplicativo aberto. `Motor.kt` faz a conta do tempo no próprio aparelho, sem internet. `Tela.kt` mostra as telas e as aulas de `artifacts/elo-crianca/public/edu`, que vão dentro do app. `Rede.kt` leva o uso e as aulas e traz as regras (`/api/edu/aparelho/sync`).
+- **Compilar e testar:** `./gradlew :educacao:testDebugUnitTest :educacao:assembleRelease`. Para apontar a um servidor local: `-Psite=http://10.0.2.2:8081`.
+- **Aulas:** texto em `tools/aulas/aulas.py`, que gera `public/edu/aulas.json` (leitura e perguntas, 3 idades, 12 temas) e `exercicios.js` (matemática, português, inglês e lógica, criados na hora).
+- **Na Play Store:** a acessibilidade exige a declaração de uso no Console, um vídeo mostrando o fluxo e a ficha dizendo que é um app de controle dos pais. A tela de consentimento já existe no app.
+- **iPhone:** depende da autorização Family Controls, que se pede à Apple com a conta de desenvolvedor, e de compilar em um Mac. Ainda não existe.

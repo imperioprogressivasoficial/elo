@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#FFD25A"><meta name="robots" content="noindex">
+<title>Ligar o celular da criança | ELO Educação</title>
+<link rel="stylesheet" href="edu.css?v=1">
+<style>html,body{height:auto}body{overflow:auto;user-select:text;-webkit-user-select:text}main{height:auto;min-height:100vh;padding:calc(var(--topo) + 6px) 22px calc(var(--base) + 10px)}ol{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px}li{border-radius:24px;background:#fff;padding:18px}li b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}li p{margin:6px 0 14px;font-size:16.5px;line-height:1.45}.cx{font-size:30px;font-weight:750;letter-spacing:.16em;margin:2px 0 14px}a.bt{text-decoration:none}</style>
+</head>
+<body>
+<main>
+<h1>Ligar o celular da criança</h1>
+<p class="p" id="so" hidden></p>
+<ol id="passos">
+<li><b>1. Instale o ELO Educação</b><p>O celular pode avisar que o arquivo veio de fora da loja. É esperado: o aplicativo ainda está em teste. Permita e instale.</p><a class="bt" id="baixa" href="elo-educacao.apk" download>Baixar o aplicativo</a></li>
+<li><b>2. Abra com o seu código</b><p id="temc">O código entra sozinho.</p><div class="cx" id="cod"></div><a class="bt" id="abre" href="#">Abrir o ELO Educação</a></li>
+<li><b>3. Siga na tela do aplicativo</b><p style="margin-bottom:0">Ele mostra como ligar o bloqueio. Leva cerca de um minuto.</p></li>
+</ol>
+</main>
+<script>
+var c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+document.getElementById('cod').textContent = c; if (!c) document.getElementById('temc').textContent = 'Escreva nele o código que apareceu no ELO dos pais.';
+document.getElementById('abre').href = 'intent://parear' + (c ? '?c=' + c : '') + '#Intent;scheme=eloeducacao;package=br.com.imperioprogressivas.elo.educacao;end';
+if (ios || !/Android/.test(navigator.userAgent)) { var s = document.getElementById('so'); s.hidden = false; s.textContent = ios ? 'O bloqueio no iPhone e no iPad ainda não funciona. Ele depende de uma autorização da Apple. Por enquanto, use em um celular ou tablet Android.' : 'Abra esta página no celular ou tablet Android da criança.'; if (ios) document.getElementById('passos').hidden = true; }
+</script>
+</body>
+</html>

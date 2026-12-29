@@ -824,3 +824,93 @@ export const instalacoesTable = pgTable("elo_instalacoes", {
   sistema: text("sistema").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ---------- ELO Educação: tempo de tela que se libera com aula ---------- */
+export type EduRegras = {
+  /** Minutos de diversão até a pausa, minutos de aula para liberar e limite do dia (0 = sem limite). */
+  uso: number; aula: number; limite: number;
+  /** Dias (0 = domingo) e horas em que a diversão pode. */
+  dias: number[]; inicio: string; fim: string;
+  temas: string[];
+  /** 0: 4 a 6 anos, 1: 7 a 9, 2: 10 a 13. */
+  faixa: number;
+  /** Religião: histórias da Bíblia, só as aulas que a família escreveu, ou nenhuma. */
+  fe?: "crista" | "nossa" | "nenhuma";
+  /** Matérias e valores que os pais querem reforçar: aparecem mais vezes. */
+  foco?: string[]; valores?: string[];
+  /** Os pais já responderam às perguntas do começo. */
+  pronto?: boolean;
+  /** O que os pais mudaram: sempre aberto ou sempre fechado. O resto segue o padrão do aparelho. */
+  apps: Record<string, "livre" | "diversao" | "fechado">;
+};
+export const eduPerfisTable = pgTable("elo_edu_perfis", {
+  childId: integer("child_id").primaryKey().references(() => childrenTable.id, { onDelete: "cascade" }),
+  regras: jsonb("regras").$type<EduRegras>().notNull(),
+  /** Bloqueio na hora, até os pais tirarem. */
+  pausado: boolean("pausado").notNull().default(false),
+  extraAte: timestamp("extra_ate", { withTimezone: true }),
+  /** PIN dos pais no aparelho. O celular confere sem internet, por isso o resumo vai junto com as regras. */
+  pinSal: text("pin_sal"),
+  pinHash: text("pin_hash"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type EduApp = { p: string; n: string; e?: boolean };
+export type EduEstado = { protecao: boolean; motivo?: string | null; falta?: number | null; bateria?: number | null };
+export const eduAparelhosTable = pgTable("elo_edu_aparelhos", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  nome: text("nome").notNull(),
+  segredoHash: text("segredo_hash").notNull(),
+  versao: text("versao"),
+  /** Aplicativos instalados que aparecem na tela do celular. "e": essencial no padrão do aparelho. */
+  apps: jsonb("apps").$type<EduApp[]>().notNull().default([]),
+  estado: jsonb("estado").$type<EduEstado>().notNull().default({ protecao: false }),
+  vistoEm: timestamp("visto_em", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("elo_edu_aparelhos_segredo").on(t.segredoHash), index("elo_edu_aparelhos_child").on(t.childId)]);
+
+/** Código que liga um aparelho à criança. Vale uma vez, por 15 minutos. */
+export const eduCodigosTable = pgTable("elo_edu_codigos", {
+  codigo: text("codigo").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+});
+
+export const eduUsosTable = pgTable("elo_edu_usos", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  aparelhoId: integer("aparelho_id").notNull().references(() => eduAparelhosTable.id, { onDelete: "cascade" }),
+  dia: date("dia", { mode: "string" }).notNull(),
+  segundos: integer("segundos").notNull().default(0),
+  apps: jsonb("apps").$type<Record<string, number>>().notNull().default({}),
+}, (t) => [uniqueIndex("elo_edu_usos_dia").on(t.aparelhoId, t.dia), index("elo_edu_usos_child").on(t.childId, t.dia)]);
+
+export type EduErro = { p: string; m: string; c: string };
+export const eduAulasTable = pgTable("elo_edu_aulas", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  /** Criada no aparelho: a mesma aula enviada duas vezes conta uma. */
+  chave: text("chave").notNull(),
+  aula: text("aula").notNull(),
+  titulo: text("titulo").notNull(),
+  tema: text("tema").notNull(),
+  acertos: integer("acertos").notNull(),
+  total: integer("total").notNull(),
+  segundos: integer("segundos").notNull(),
+  /** O que a criança errou de primeira: pergunta, o que marcou e a certa. */
+  erros: jsonb("erros").$type<EduErro[]>().notNull().default([]),
+  em: timestamp("em", { withTimezone: true }).notNull(),
+}, (t) => [uniqueIndex("elo_edu_aulas_chave").on(t.childId, t.chave), index("elo_edu_aulas_em").on(t.childId, t.em)]);
+
+/** Aulas escritas pela família: religião, valores ou o que ela quiser, do jeito dela. */
+export type EduPergunta = { p: string; c: string; e: string[] };
+export const eduMinhasTable = pgTable("elo_edu_minhas", {
+  id: serial("id").primaryKey(),
+  childId: integer("child_id").notNull().references(() => childrenTable.id, { onDelete: "cascade" }),
+  tema: text("tema").notNull(),
+  titulo: text("titulo").notNull(),
+  texto: text("texto").notNull(),
+  perguntas: jsonb("perguntas").$type<EduPergunta[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("elo_edu_minhas_child").on(t.childId)]);

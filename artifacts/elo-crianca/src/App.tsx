@@ -268,6 +268,7 @@ function AccessStateMessage({ status, childName }: { status: string; childName: 
 function AccessSection({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) { return <section><h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold"><span className="text-primary"><Icon size={17} /></span>{title}</h2><div className="space-y-2">{Children.count(children) > 0 ? children : <p className="text-sm text-muted-foreground">Nenhuma informação compartilhada nesta categoria.</p>}</div></section>; }
 
 // Painéis (escola, empresa e administrador) carregam só quando alguém abre.
+const EducacaoApp = lazy(() => import('@/educacao-app').then(m => ({ default: m.EducacaoApp })));
 const PainelPage = lazy(() => import('@/painel'));
 // O que os pais quase nunca abrem também espera: o app deles entra mais leve.
 const DriverPage = lazy(() => import('@/driver').then(m => ({ default: m.DriverPage })));
@@ -337,7 +338,7 @@ function Router() {
   if (DE_DENTRO.test(location)) return <ErrorBoundary resetKey={location}><Moldura /></ErrorBoundary>;
   return <ErrorBoundary resetKey={location}><PorFora><Switch>
     <Route path="/cracha/:badge">{() => <Later><CrachaPage /></Later>}</Route><Route path="/convite/:code" component={ConvitePage} /><Route path="/painel/:tab?">{() => <Later><PainelPage /></Later>}</Route><Route path="/admin/:tab?">{() => <Later><AdminPage /></Later>}</Route><Route path="/login" component={LoginPage} /><Route path="/cadastro" component={CadastroPage} /><Route path="/onboarding" component={OnboardingPage} />
-    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/ponto/:code">{() => <Later><PontoPage /></Later>}</Route><Route path="/excluir-conta">{() => <Later><ExcluirContaPage /></Later>}</Route><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista">{() => <Later><MotoristaEntrar /></Later>}</Route><Route path="/motorista/:code/:aba?">{() => <Later><DriverPage /></Later>}</Route><Route path="/access/:token" component={AccessPage} />
+    <Route path="/demonstracao">{() => <Redirect to="/login" replace />}</Route><Route path="/portaria/:code" component={PortariaPage} /><Route path="/ponto/:code">{() => <Later><PontoPage /></Later>}</Route><Route path="/excluir-conta">{() => <Later><ExcluirContaPage /></Later>}</Route><Route path="/sons">{() => <Later><SonsPage /></Later>}</Route><Route path="/nova-senha" component={NovaSenhaPage} /><Route path="/motorista">{() => <Later><MotoristaEntrar /></Later>}</Route><Route path="/motorista/:code/:aba?">{() => <Later><DriverPage /></Later>}</Route><Route path="/educacao">{() => <Later><EducacaoApp /></Later>}</Route><Route path="/access/:token" component={AccessPage} />
     <Route path="/termos"><Later><LegalPage /></Later></Route><Route path="/privacidade"><Later><LegalPage privacidade /></Later></Route><Route component={NotFound} />
   </Switch></PorFora></ErrorBoundary>;
 }

@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/api') return;
-  if (url.pathname.startsWith('/vendas') || url.pathname.startsWith('/.well-known/')) return;
+  if (url.pathname.startsWith('/vendas') || url.pathname.startsWith('/edu/') || url.pathname.startsWith('/.well-known/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

@@ -35,12 +35,14 @@ import passosRouter from "./passos";
 import recebedorRouter from "./recebedor";
 import gestaoRouter from "./gestao";
 import ajudaRouter from "./ajuda";
+import eduRouter from "./edu";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(infraRouter);
 router.use(caregiverGuard);
+router.use(eduRouter);
 router.use(eloRouter);
 router.use(conviteRouter);
 router.use(casaRouter);
