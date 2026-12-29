@@ -62,7 +62,7 @@ class Guarda : AccessibilityService() {
     } }
 
     private fun diverte(p: String) = d.motor.tipo(p, d.essencial(p), d.regras) == "diversao"
-    /** O aplicativo da frente e o que divide a tela com ele: jogo ao lado da calculadora continua sendo jogo. */
+    /** O aplicativo da frente e o que divide a tela com ele: o que tem tempo continua contando ao lado do que é livre. */
     private fun naTela() = (listOfNotNull(app) + juntos).distinct()
     private var teimou = 0
     private fun olha() {
@@ -70,7 +70,7 @@ class Guarda : AccessibilityService() {
         val ws = runCatching { windows }.getOrNull()?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION } ?: return
         val solto = ws.any { it.isInPictureInPictureMode }; if (ws.size < 2 && !solto) { teimou = 0; return }
         val l = ws.mapNotNull { w -> runCatching { w.root?.packageName?.toString() }.getOrNull() }.filter { it != packageName && it in d.lancaveis && it !in d.casas && it !in Dados.PROTEGIDOS }
-        // Jogo em janela solta que ficou por cima da tela do ELO. Três segundos seguidos, para não confundir com a troca de tela.
+        // Aplicativo em janela solta que ficou por cima da tela do ELO. Três segundos seguidos, para não confundir com a troca de tela.
         if (Tela.aberta) { if (solto || l.none { diverte(it) }) { teimou = 0; return }; if (++teimou < 3) return }
         juntos = l; dividida = !solto && l.isNotEmpty()
     }

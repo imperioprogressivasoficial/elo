@@ -14,7 +14,7 @@ object Aviso {
         val n = c.getSystemService(NotificationManager::class.java)
         if (!d.ligado) { if (texto.isNotEmpty()) { n.cancel(1); texto = "" }; return }
         val a = d.agora(); val f = d.motor.falta(d.regras, a); val m = (f + 59) / 60
-        val t = when (d.motor.situacao(d.regras, a)) { Motivo.AULA -> "Hora de uma aula"; Motivo.LIMITE -> "O tempo de hoje acabou"; Motivo.HORARIO -> "Agora não é hora de diversão"; Motivo.PAIS -> "Seus pais pausaram a diversão"; else -> if (m >= 60) "Falta ${m / 60}h${if (m % 60 > 0) "%02d".format(m % 60) else ""} de diversão até a pausa" else if (m == 1) "Falta 1 minuto de diversão até a pausa" else "Faltam $m minutos de diversão até a pausa" }
+        val t = when (d.motor.situacao(d.regras, a)) { Motivo.AULA -> "Hora de uma aula"; Motivo.LIMITE -> "O tempo de hoje acabou"; Motivo.HORARIO -> "Os aplicativos estão fora do horário"; Motivo.PAIS -> "Seus pais pausaram os aplicativos"; else -> if (m >= 60) "Falta ${m / 60}h${if (m % 60 > 0) "%02d".format(m % 60) else ""} até a pausa" else if (m == 1) "Falta 1 minuto até a pausa" else "Faltam $m minutos até a pausa" }
         // Volta sozinho se alguém tirar da barra.
         if (t == texto && n.activeNotifications.any { it.id == 1 }) return
         if (a.ms - em < 5000) return

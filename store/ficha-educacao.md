@@ -13,16 +13,17 @@ ELO Educação: tela vira aula
 **Descrição curta (máx. 80):**
 
 ```
-A diversão pausa, a criança faz uma aula curta e o celular volta a funcionar.
+Os aplicativos pausam, a criança faz uma aula curta e o celular volta.
 ```
 
 **Descrição completa:**
 
 ```
-O ELO Educação transforma tempo de tela em aprendizado. Você escolhe quanto tempo a criança brinca. Quando o tempo acaba, os aplicativos de diversão pausam e o Elozinho chama para uma aula curta. Aula feita, o celular volta.
+O ELO Educação transforma tempo de tela em aprendizado. Você escolhe quanto tempo a criança usa os aplicativos. Quando o tempo acaba, eles pausam e o Elozinho chama para uma aula curta. Aula feita, o celular volta.
 
 PARA OS PAIS
-• Escolha o tempo de diversão, o tempo de aula, o limite do dia e o horário.
+• Escolha o tempo de uso, o tempo de aula, o limite do dia e o horário.
+• Diga, aplicativo por aplicativo, qual tem tempo, qual fica sempre aberto e qual fica bloqueado.
 • Bloqueie ou libere de longe, na hora.
 • Veja como está cada matéria: quantas certas, quantas erradas e o que a criança errou.
 • Escreva as suas próprias aulas sobre a fé e os valores da sua família.
@@ -82,7 +83,7 @@ controle dos pais,tempo de tela,filhos,aulas,português,matemática,inglês,valo
 **Texto promocional (máx. 170):**
 
 ```
-A diversão pausa, a criança aprende com o Elozinho e o celular volta. Você acompanha cada matéria, com o que ela acertou e o que errou.
+Os aplicativos pausam, a criança aprende com o Elozinho e o celular volta. Você acompanha cada matéria, com o que ela acertou e o que errou.
 ```
 
 - Ícone: `ios/educacao/app-icon-1024.png`. Categoria: Educação.

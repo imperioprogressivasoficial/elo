@@ -25,14 +25,14 @@ const diasTexto = (d: number[]) => (d.length === 7 ? 'Todos os dias' : d.join() 
 
 function situacao(f: Filho): { t: string; p: string; fechado: boolean } {
   const vivos = f.aparelhos.filter(a => calado(a) < 180_000 && a.estado.protecao), a = vivos.find(x => x.estado.motivo) ?? vivos[0];
-  if (f.pausado) return { t: 'Bloqueado por você', p: 'A diversão só volta quando você liberar.', fechado: true };
+  if (f.pausado) return { t: 'Bloqueado por você', p: 'Os aplicativos só voltam quando você liberar.', fechado: true };
   if (f.extraAte) return { t: `Liberado até ${hora(f.extraAte)}`, p: 'Depois disso, as regras voltam sozinhas.', fechado: false };
   if (!a) return f.aparelhos.some(x => !x.estado.protecao) ? { t: 'Bloqueio desligado', p: 'Falta ligar o bloqueio no celular da criança.', fechado: false } : { t: 'Celular fora de uso', p: 'As regras continuam valendo nele, até sem internet.', fechado: false };
   const m = a.estado.motivo;
   if (m === 'aula') return { t: 'Hora da aula', p: `O celular volta depois de ${tempo(f.regras.aula * 60)} de aula.`, fechado: true };
-  if (m === 'limite') return { t: 'Limite do dia usado', p: 'A diversão volta amanhã.', fechado: true };
-  if (m === 'horario') return { t: 'Fora do horário', p: `A diversão funciona das ${f.regras.inicio} às ${f.regras.fim}.`, fechado: true };
-  return { t: `Faltam ${tempo(Math.max(60, a.estado.falta ?? 0))}`, p: 'de diversão até a próxima pausa.', fechado: false };
+  if (m === 'limite') return { t: 'Limite do dia usado', p: 'Os aplicativos voltam amanhã.', fechado: true };
+  if (m === 'horario') return { t: 'Fora do horário', p: `Os aplicativos funcionam das ${f.regras.inicio} às ${f.regras.fim}.`, fechado: true };
+  return { t: `Faltam ${tempo(Math.max(60, a.estado.falta ?? 0))}`, p: 'de uso até a próxima pausa.', fechado: false };
 }
 
 export default function EducacaoPage() {
@@ -58,12 +58,12 @@ export default function EducacaoPage() {
     {dados.filhos.length > 1 && <div className="ed-f" role="tablist">{dados.filhos.map(k => <button key={k.id} type="button" role="tab" aria-selected={k.id === f.id} onClick={() => { tocar('toque'); setRel(null); setQual(k.id); }}><Face kid={{ id: k.id, name: k.nome, photoUrl: k.foto } as never} size={30} />{k.nome}</button>)}</div>}
 
     {sem ? <section className="ed-cap" data-testid="ed-comeco"><img src="/edu/elozinho/oi.webp" alt="" width={754} height={680} />
-      <h2>Tempo de tela que vira aula</h2><p>{f.nome} usa o celular, a diversão pausa na hora que você escolher e volta depois de uma aula curta.</p>
+      <h2>Tempo de tela que vira aula</h2><p>{f.nome} usa o celular, os aplicativos pausam na hora que você escolher e voltam depois de uma aula curta.</p>
       {pais && <button type="button" className="ed-bt" onClick={() => { tocar('botao'); setFolha(!r.pronto ? 'perguntas' : f.temPin ? 'ligar' : 'pin-ligar'); }} data-testid="ed-ligar">{r.pronto ? `Ligar o celular de ${f.nome}` : 'Começar'}</button>}
       <a className="ed-bt2" href={`/edu/index.html?faixa=${r.faixa}&aula=1&nome=${encodeURIComponent(f.nome)}`}>Ver como {f.nome} vai ver</a></section>
       : <section className={`ed-cap com ${s.fechado ? 'fechado' : ''}`} data-testid="ed-situacao">
         <h2>{s.t}</h2><p>{s.p}</p>
-        <dl><div><dt>Diversão hoje</dt><dd>{tempo(f.hoje.segundos)}{r.limite > 0 && <small> de {tempo(r.limite * 60)}</small>}</dd></div><div><dt>Aulas hoje</dt><dd>{f.hoje.aulas}</dd></div></dl>
+        <dl><div><dt>Uso hoje</dt><dd>{tempo(f.hoje.segundos)}{r.limite > 0 && <small> de {tempo(r.limite * 60)}</small>}</dd></div><div><dt>Aulas hoje</dt><dd>{f.hoje.aulas}</dd></div></dl>
         {pais && <div className="ed-ac">{f.pausado || f.extraAte
           ? <><button type="button" className="ed-bt" disabled={ocupado} onClick={() => void agora('normal')} data-testid="ed-normal"><LockOpen size={20} />Voltar às regras</button>{f.extraAte && <button type="button" className="ed-bt claro" disabled={ocupado} onClick={() => void agora('bloquear')} data-testid="ed-bloquear"><LockKeyhole size={20} />Bloquear</button>}</>
           : <><button type="button" className="ed-bt" disabled={ocupado} onClick={() => void agora('bloquear')} data-testid="ed-bloquear"><LockKeyhole size={20} />Bloquear agora</button><button type="button" className="ed-bt claro" disabled={ocupado} onClick={() => setFolha('mais')} data-testid="ed-mais"><Plus size={20} />Dar tempo</button></>}</div>}
@@ -73,7 +73,7 @@ export default function EducacaoPage() {
 
     <h3>Regras</h3>
     <div className="ed-c">
-      {linha(Hourglass, 'Tempo de diversão', tempo(r.uso * 60), 'uso', 'ed-uso')}
+      {linha(Hourglass, 'Tempo de uso', tempo(r.uso * 60), 'uso', 'ed-uso')}
       {linha(BookOpen, 'Tempo de estudo', tempo(r.aula * 60), 'aula', 'ed-aula')}
       {linha(SunMedium, 'Limite do dia', r.limite ? tempo(r.limite * 60) : 'Sem limite', 'limite', 'ed-limite')}
       {linha(CalendarDays, 'Dias e horário', `${r.inicio} às ${r.fim}`, 'horario', 'ed-horario')}
@@ -97,15 +97,15 @@ export default function EducacaoPage() {
 
     {rel && !sem && <><h3>Tempo de tela em 7 dias</h3>
       <div className="ed-c pad" data-testid="ed-relatorio">
-        <div className="ed-g" role="img" aria-label={`Diversão por dia: ${rel.dias.map(d => `${DIAS_L[new Date(`${d.dia}T12:00:00Z`).getUTCDay()]} ${tempo(d.segundos)}`).join(', ')}`}>{rel.dias.map(d => <div key={d.dia}><em>{d.segundos ? tempo(d.segundos) : ''}</em><i style={{ height: d.segundos ? Math.max(4, Math.round((d.segundos / maior) * 112)) : 0 }} /><span>{DIAS[new Date(`${d.dia}T12:00:00Z`).getUTCDay()]}</span></div>)}</div>
+        <div className="ed-g" role="img" aria-label={`Tempo de uso por dia: ${rel.dias.map(d => `${DIAS_L[new Date(`${d.dia}T12:00:00Z`).getUTCDay()]} ${tempo(d.segundos)}`).join(', ')}`}>{rel.dias.map(d => <div key={d.dia}><em>{d.segundos ? tempo(d.segundos) : ''}</em><i style={{ height: d.segundos ? Math.max(4, Math.round((d.segundos / maior) * 112)) : 0 }} /><span>{DIAS[new Date(`${d.dia}T12:00:00Z`).getUTCDay()]}</span></div>)}</div>
         {rel.apps.length > 0 && <><h4>Onde o tempo foi</h4><ul className="ed-ul">{rel.apps.slice(0, 5).map(a => <li key={a.nome}><span>{a.nome}</span><b>{tempo(a.segundos)}</b></li>)}</ul></>}
       </div></>}
 
-    {folha === 'uso' && <FolhaTempo titulo="Tempo de diversão" texto={`Quanto tempo ${f.nome} usa jogos, vídeos e redes antes de estudar.`} valor={r.uso} k="uso" rapidas={[15, 30, 45, 60, 90]} conta={v => combinado(f.nome, v, r.aula, r.limite)} onAplicar={v => void regra({ uso: v })} onClose={() => setFolha('')} />}
-    {folha === 'aula' && <FolhaTempo titulo="Tempo de estudo" texto={`Quanto tempo ${f.nome} estuda para a diversão voltar.`} valor={r.aula} k="aula" rapidas={[5, 10, 15, 30, 60]} conta={v => combinado(f.nome, r.uso, v, r.limite)} onAplicar={v => void regra({ aula: v })} onClose={() => setFolha('')} />}
-    {folha === 'limite' && <FolhaTempo titulo="Limite do dia" texto="O máximo de diversão no dia, somando todos os aparelhos." valor={r.limite} k="limite" rapidas={[60, 120, 180, 240, 0]} conta={v => combinado(f.nome, r.uso, r.aula, v)} onAplicar={v => void regra({ limite: v })} onClose={() => setFolha('')} />}
+    {folha === 'uso' && <FolhaTempo titulo="Tempo de uso" texto={`Quanto tempo ${f.nome} usa os aplicativos antes de estudar. Você escolhe quais contam em Aplicativos.`} valor={r.uso} k="uso" rapidas={[15, 30, 45, 60, 90]} conta={v => combinado(f.nome, v, r.aula, r.limite)} onAplicar={v => void regra({ uso: v })} onClose={() => setFolha('')} />}
+    {folha === 'aula' && <FolhaTempo titulo="Tempo de estudo" texto={`Quanto tempo ${f.nome} estuda para os aplicativos voltarem.`} valor={r.aula} k="aula" rapidas={[5, 10, 15, 30, 60]} conta={v => combinado(f.nome, r.uso, v, r.limite)} onAplicar={v => void regra({ aula: v })} onClose={() => setFolha('')} />}
+    {folha === 'limite' && <FolhaTempo titulo="Limite do dia" texto="O máximo de uso no dia, somando todos os aparelhos." valor={r.limite} k="limite" rapidas={[60, 120, 180, 240, 0]} conta={v => combinado(f.nome, r.uso, r.aula, v)} onAplicar={v => void regra({ limite: v })} onClose={() => setFolha('')} />}
     {folha === 'faixa' && <FolhaEscolha titulo="Idade das aulas" valor={String(r.faixa)} opcoes={FAIXAS.map(([k, t]) => [k, t] as [string, string])} onAplicar={v => void regra({ faixa: Number(v) })} onClose={() => setFolha('')} test="f-faixa" />}
-    {folha === 'mais' && <FolhaTempo titulo="Dar tempo sem estudo" texto="A diversão abre agora por este tempo. Depois, as regras voltam sozinhas." valor={30} k="mais" rapidas={[15, 30, 60, 120]} onAplicar={v => void agora('liberar', v)} onClose={() => setFolha('')} />}
+    {folha === 'mais' && <FolhaTempo titulo="Dar tempo sem estudo" texto="Os aplicativos abrem agora por este tempo. Depois, as regras voltam sozinhas." valor={30} k="mais" rapidas={[15, 30, 60, 120]} onAplicar={v => void agora('liberar', v)} onClose={() => setFolha('')} />}
     {folha === 'horario' && <Horario r={r} salva={regra} onClose={() => setFolha('')} />}
     {folha === 'temas' && <Temas r={r} salva={regra} onClose={() => setFolha('')} />}
     {folha === 'minhas' && <Minhas id={f.id} r={r} irmaos={dados.filhos.length > 1} onClose={() => setFolha('')} />}
@@ -129,7 +129,7 @@ function FolhaTempo({ titulo, texto, valor, k, rapidas, conta, onAplicar, onClos
 function Horario({ r, salva, onClose }: { r: Regras; salva: Salva; onClose: () => void }) {
   const [dias, setDias] = useState(r.dias), [ini, setIni] = useState(r.inicio), [fim, setFim] = useState(r.fim), ruim = !ini || !fim || ini >= fim;
   return <Folha titulo="Dias e horário" onClose={onClose} test="f-horario">{fechar => <>
-    <p className="ed-p">Em que dias e horas a diversão pode. Fora disso, só abrem os aplicativos essenciais.</p>
+    <p className="ed-p">Em que dias e horas os aplicativos abrem. Fora disso, só os que estão em Sempre aberto.</p>
     <div className="ed-dias">{DIAS.map((d, i) => <button key={i} type="button" aria-label={DIAS_L[i]} aria-pressed={dias.includes(i)} onClick={() => { tocar('toque'); setDias(x => (x.includes(i) ? x.filter(k => k !== i) : [...x, i].sort())); }}>{d}</button>)}</div><p className="ed-p">{diasTexto(dias)}</p>
     <div className="ed-hs"><label>Das<input type="time" className="campo" value={ini} onChange={e => setIni(e.target.value)} /></label><label>Até as<input type="time" className="campo" value={fim} onChange={e => setFim(e.target.value)} /></label></div>
     {ruim && <p className="ed-e">A hora de terminar precisa ser depois da hora de começar.</p>}
@@ -142,13 +142,13 @@ function Temas({ r, salva, onClose }: { r: Regras; salva: Salva; onClose: () => 
     {!t.length && <p className="ed-e">Deixe pelo menos um tema ligado.</p>}
     <button type="button" className="fol-b" disabled={!t.length} onClick={() => { void salva({ temas: t }); fechar(); }} data-testid="folha-aplicar">Aplicar</button></>}</Folha>;
 }
-const USOS: [Uso, string][] = [['livre', 'Sempre aberto'], ['diversao', 'Diversão'], ['fechado', 'Fechado']];
+const USOS: [Uso, string][] = [['livre', 'Sempre aberto'], ['diversao', 'Com tempo'], ['fechado', 'Bloqueado']];
 function Apps({ f, salva, onClose }: { f: Filho; salva: Salva; onClose: () => void }) {
   const [q, setQ] = useState(''), [m, setM] = useState(f.regras.apps);
   const todos = new Map(f.aparelhos.flatMap(a => a.apps.map(x => [x.p, x] as const)));
   const lista = [...todos.values()].filter(x => x.n.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'));
   return <Folha titulo="Aplicativos" onClose={onClose} test="f-apps">{fechar => <>
-    <p className="ed-p">Diversão conta o tempo e pausa. Sempre aberto não pausa nunca: telefone, mensagens e o que a criança precisa.</p>
+    <p className="ed-p">Vale para qualquer aplicativo do celular. Com tempo: conta e pausa para a aula. Sempre aberto: nunca pausa, como telefone e mensagens. Bloqueado: não abre.</p>
     <label className="ed-q"><Search size={18} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar aplicativo" /></label>
     <div className="ed-as">{lista.map(x => { const v = m[x.p] ?? (x.e ? 'livre' : 'diversao'); return <label key={x.p}><span>{x.n}</span><select value={v} onChange={e => { tocar('toque'); setM(k => ({ ...k, [x.p]: e.target.value as Uso })); }} data-v={v}>{USOS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>; })}{!lista.length && <p className="ed-p">{todos.size ? 'Nenhum aplicativo com esse nome.' : 'A lista chega assim que o celular da criança se conectar.'}</p>}</div>
     <button type="button" className="fol-b" onClick={() => { void salva({ apps: m }); fechar(); }} data-testid="folha-aplicar">Aplicar</button></>}</Folha>;

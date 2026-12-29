@@ -1,6 +1,6 @@
 <resources>
     <string name="app">ELO Educação</string>
-    <string name="guarda">Conta o tempo de uso dos aplicativos de diversão e abre uma aula na hora da pausa, conforme as regras dos pais. O ELO usa só o nome do aplicativo aberto. Não lê mensagens, senhas nem o que aparece na tela.</string>
+    <string name="guarda">Conta o tempo de uso dos aplicativos e abre uma aula na hora da pausa, conforme as regras dos pais. O ELO usa só o nome do aplicativo aberto. Não lê mensagens, senhas nem o que aparece na tela.</string>
     <string name="canal">ELO ligado</string>
     <string name="ligado">ELO Educação ligado</string>
     <string name="atalho">Celular da criança</string>

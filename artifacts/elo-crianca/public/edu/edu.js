@@ -58,9 +58,9 @@
 
   /* ---------- Início ---------- */
   function inicio(e, entra) {
-    const r = e.regras, s = e.situacao, f = min(e.falta), fr = { aula: 'Hora de uma aula', limite: 'Por hoje, o tempo acabou', horario: `A diversão abre às ${r.inicio}`, pais: 'Seus pais pausaram o celular' }[s];
-    poe('ini', `<h1>Oi${e.crianca ? `, ${h(e.crianca)}` : ''}</h1><p class="p">${s ? fr : 'Dá para brincar por mais'}</p>
-      ${elozinho(s === 'aula' ? 'corre' : s ? 'coracao' : 'pisca')}<div class="resta">${s ? '' : `<strong>${f >= 100 ? tempo(e.falta) : f}${f >= 100 ? '' : '<small>min</small>'}</strong>${lapis(e.falta / (r.uso * 60))}`}<p class="hoje"><span>Diversão hoje <b>${tempo(e.hoje)}</b></span>${r.limite ? `<span>Limite <b>${tempo(r.limite * 60)}</b></span>` : ''}</p></div>
+    const r = e.regras, s = e.situacao, f = min(e.falta), fr = { aula: 'Hora de uma aula', limite: 'Por hoje, o tempo acabou', horario: `Os aplicativos abrem às ${r.inicio}`, pais: 'Seus pais pausaram o celular' }[s];
+    poe('ini', `<h1>Oi${e.crianca ? `, ${h(e.crianca)}` : ''}</h1><p class="p">${s ? fr : 'Você pode usar os aplicativos por mais'}</p>
+      ${elozinho(s === 'aula' ? 'corre' : s ? 'coracao' : 'pisca')}<div class="resta">${s ? '' : `<strong>${f >= 100 ? tempo(e.falta) : f}${f >= 100 ? '' : '<small>min</small>'}</strong>${lapis(e.falta / (r.uso * 60))}`}<p class="hoje"><span>Uso hoje <b>${tempo(e.hoje)}</b></span>${r.limite ? `<span>Limite <b>${tempo(r.limite * 60)}</b></span>` : ''}</p></div>
       ${e.protecao ? '' : '<div class="aviso"><b>O bloqueio está desligado</b>Peça para um adulto ligar de novo.<br><button>Ligar</button></div>'}
       <div class="fim"><button class="bt">${s === 'aula' ? 'Começar a aula' : 'Fazer uma aula'}</button></div>`, entra);
     ao('.aviso button', () => { depoisLiga = false; proteger(e); }); ao('.bt', () => comeca());
@@ -72,7 +72,7 @@
   /* ---------- Fechado ---------- */
   function capa(e) {
     const r = e.regras, falta = Math.max(1, Math.ceil((r.aula * 60 - e.aula) / 60)), app = e.app ? h(e.app) : 'O aplicativo';
-    const [t, p] = { aula: ['Hora de aprender', e.aula ? `Você já começou. Faltam ${minutos(falta)} de aula para o celular voltar.` : `Foram ${minutos(r.uso)} de diversão. Agora é uma aula de ${minutos(r.aula)}, e o celular volta por mais ${minutos(r.uso)}.`], limite: ['Por hoje, chega de tela', 'O tempo de diversão acabou. Amanhã tem mais.'], horario: ['Agora não é hora de tela', `A diversão funciona das ${r.inicio} às ${r.fim}.`], pais: ['Seus pais pausaram o celular', 'Quando eles liberarem, abre sozinho.'], fechado: [`${app} está fechado`, 'Seus pais escolheram deixar este aplicativo fechado.'] }[e.motivo];
+    const [t, p] = { aula: ['Hora de aprender', e.aula ? `Você já começou. Faltam ${minutos(falta)} de aula para o celular voltar.` : `Foram ${minutos(r.uso)} de uso. Agora é uma aula de ${minutos(r.aula)}, e o celular volta por mais ${minutos(r.uso)}.`], limite: ['Por hoje, chega de tela', 'O tempo de uso acabou. Amanhã tem mais.'], horario: ['Agora não é hora de tela', `Os aplicativos funcionam das ${r.inicio} às ${r.fim}.`], pais: ['Seus pais pausaram o celular', 'Quando eles liberarem, abre sozinho.'], fechado: [`${app} está fechado`, 'Seus pais escolheram deixar este aplicativo fechado.'] }[e.motivo];
     poe('capa', `${elozinho(e.motivo === 'aula' ? (e.aula ? 'corre' : 'oi') : { limite: 'coracao', horario: 'amor', pais: 'oculos' }[e.motivo] || 'pensa')}<h1>${t}</h1><p class="p">${p}</p><div class="fim"><button class="bt">${e.motivo === 'aula' ? (e.aula ? 'Continuar' : 'Começar') : 'Fazer uma aula'}</button><button class="bt2">Ir para o início do celular</button></div>`);
     ao('.bt', () => comeca()); ao('.bt2', () => E.sair());
   }
@@ -137,7 +137,7 @@
       if (a.c.length && acertos / total < .5 && !a.revista) { a.revista = true; feito = 0; acertos = 0; total = 0; erros = []; fila = a.q.slice(); poe('capa', `${elozinho('pensa')}<h1>Vamos ver de novo?</h1><p class="p">Esta aula é mais difícil. Leia com calma e tente outra vez.</p><div class="fim"><button class="bt">Ver de novo</button></div>`); ao('.bt', () => cartao(0)); return; }
       const livre = E.terminou(JSON.stringify({ chave: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, aula: a.id, titulo: a.n, tema: a.t, acertos, total, erros, segundos: Math.max(1, seg) }));
       const d = estado(), resto = Math.max(1, Math.ceil((meta - d.aula) / 60)), ponto = `Você acertou ${acertos} de ${total} de primeira.`;
-      const [t, p, b1, b2] = livre ? ['Celular liberado', `${ponto} Agora são mais ${minutos(min(d.falta))} de diversão.`, d.app ? `Voltar para ${h(d.app)}` : 'Voltar', 'Fazer outra aula'] : pausa ? ['Aula concluída', `${ponto} ${resto === 1 ? 'Falta 1 minuto' : `Faltam ${minutos(resto)}`} de aula para o celular voltar.`, 'Próxima aula', ''] : ['Aula concluída', ponto, 'Fazer outra aula', 'Ir para o início'];
+      const [t, p, b1, b2] = livre ? ['Celular liberado', `${ponto} Você tem mais ${minutos(min(d.falta))}.`, d.app ? `Voltar para ${h(d.app)}` : 'Voltar', 'Fazer outra aula'] : pausa ? ['Aula concluída', `${ponto} ${resto === 1 ? 'Falta 1 minuto' : `Faltam ${minutos(resto)}`} de aula para o celular voltar.`, 'Próxima aula', ''] : ['Aula concluída', ponto, 'Fazer outra aula', 'Ir para o início'];
       poe('capa', `${elozinho(livre ? 'pisca' : 'senta')}<h1>${t}</h1><p class="p">${p}</p>${pausa ? `<div style="margin-top:22px">${lapis(livre ? 1 : d.aula / meta)}</div>` : ''}<div class="fim"><button class="bt">${b1}</button>${b2 ? `<button class="bt2">${b2}</button>` : ''}</div>`);
       $.firstChild.dataset.p = 'fim'; $.firstChild.dataset.m = d.motivo || ''; if (lendo) E.falar(`${t}. ${ponto}`);
       ao('.bt', () => (livre ? E.voltar() : comeca())); ao('.bt2', () => (livre ? comeca() : (tela = '', roteia(true))));

@@ -28,7 +28,7 @@ export function Quanto({ t, v, de, ate, muda, teste }: { t: string; v: number; d
     <button type="button" aria-label={`Mais ${t.toLowerCase()}`} disabled={v >= ate} onClick={() => anda(1)} data-testid={`${teste}-mais`}><Plus size={22} /></button></div>;
 }
 export const FAIXA_TEMPO = { uso: [1, 600], aula: [1, 120], limite: [5, 900], mais: [1, 720] } as const;
-export const combinado = (nome: string, uso: number, aula: number, limite: number) => (limite && limite <= uso ? `${nome} tem até ${min(limite)} de diversão por dia.` : `${nome} se diverte por ${min(uso)}, estuda ${min(aula)} e ganha mais ${min(uso)}. ${limite ? `No dia, até ${min(limite)} de diversão.` : 'Sem limite no dia.'}`);
+export const combinado = (nome: string, uso: number, aula: number, limite: number) => (limite && limite <= uso ? `${nome} usa os aplicativos por até ${min(limite)} no dia.` : `${nome} usa os aplicativos por ${min(uso)}, estuda ${min(aula)} e ganha mais ${min(uso)}. ${limite ? `No dia, até ${min(limite)}.` : 'Sem limite no dia.'}`);
 
 export function Comeco({ nome, r, salva, depois, sair }: { nome: string; r: Regras; salva: Salva; depois: () => void; sair: () => void }) {
   const [n, setN] = useState(0), [v, setV] = useState({ faixa: r.faixa, foco: r.foco ?? [], valores: r.valores ?? [], fe: r.fe, uso: r.uso, aula: r.aula, limite: r.limite }), [indo, setIndo] = useState(false);
@@ -41,7 +41,7 @@ export function Comeco({ nome, r, salva, depois, sair }: { nome: string; r: Regr
     { t: `Onde ${nome} precisa de mais ajuda?`, p: 'As matérias marcadas aparecem mais vezes. As outras continuam entrando.', ok: true, c: fichas('foco', TEMAS.filter(x => REFORCO.includes(x[0]))) },
     { t: 'Quais valores vocês querem reforçar?', p: 'Escolha os que mais importam para a sua casa agora.', ok: true, c: fichas('valores', VALORES) },
     { t: 'E a religião?', p: 'Cada família tem a sua. Você decide se ela entra nas aulas e como.', ok: !!v.fe, c: FE.map(([k, t, p]) => carta(v.fe === k, t, p, () => setV(a => ({ ...a, fe: k })), `fe-${k}`)) },
-    { t: 'Quanto de diversão e quanto de estudo?', p: 'Você decide. Use os botões ou toque no número e escreva quanto quiser.', ok: true, c: <>{tempo('Tempo de diversão', 'uso')}{tempo('Tempo de estudo', 'aula')}{tempo('Limite de diversão no dia', 'limite')}<p className="ed-dica" aria-live="polite" data-testid="ec-resumo">{combinado(nome, v.uso, v.aula, v.limite)}</p></> },
+    { t: 'Quanto tempo de uso e de estudo?', p: 'Você decide. Use os botões ou toque no número e escreva quanto quiser.', ok: true, c: <>{tempo('Tempo de uso', 'uso')}{tempo('Tempo de estudo', 'aula')}{tempo('Limite de uso no dia', 'limite')}<p className="ed-dica" aria-live="polite" data-testid="ec-resumo">{combinado(nome, v.uso, v.aula, v.limite)}</p></> },
   ];
   const q = passos[n], fim = n === passos.length - 1;
   const segue = async () => {
