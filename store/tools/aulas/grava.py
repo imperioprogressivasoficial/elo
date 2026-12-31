@@ -1,7 +1,6 @@
 # Grava as falas do ELO Educação: python grava.py <pasta do app /edu> <parte> <partes>. Cada fala vira som/<código>.m4a; o código sai da voz e do texto, igual ao edu.js.
 # Precisa de: pip install kokoro-onnx numpy, e ffmpeg. As vozes são sintéticas, de modelo aberto; nenhuma imita uma pessoa.
-import json,os,sys,time
-import os, re, subprocess, numpy as np
+import json, os, re, subprocess, sys, time, numpy as np
 from kokoro_onnx import Kokoro
 import onnxruntime as rt
 MODELO=os.environ.get('KOKORO','.') # pasta com k.onnx e voices.bin (kokoro-v1.0, licença Apache 2.0)
@@ -13,21 +12,30 @@ def motor(n=1):
     return K
 # voz base em português + outro timbre, tom e ritmo
 V=dict(narra=([('pf_dora',1)],1.0,.96),leo=([('pm_alex',.65),('am_puck',.35)],1.42,1.0),malu=([('pf_dora',.7),('af_heart',.3)],1.2,.93),beto=([('pm_alex',.6),('am_michael',.4)],1.33,.95),duda=([('pf_dora',.65),('af_kore',.35)],1.1,1.0),cica=([('pf_dora',.6),('af_bella',.4)],1.33,1.02),rafa=([('pf_dora',.65),('af_nova',.35)],1.27,.97),dani=([('pf_dora',.65),('af_sarah',.35)],1.15,1.03),lia=([('pf_dora',.65),('bf_emma',.35)],1.29,.9),theo=([('pm_alex',.5),('am_eric',.5)],1.5,.92),gabi=([('pf_dora',.6),('af_jessica',.4)],1.18,.98))
-TROCA=[(r'\bTheo\b','Téo'),(r'\bbonjour\b','bonjur'),(r'\bBonjour\b','Bonjur'),(r'Disque 100','Disque cem'),(r'\b190\b','um, nove, zero'),(r'\bprint\b','printe'),(r'\bonline\b','onláine'),(r'R\$ ?(\d+)(?:,00)?\b',r'\1 reais'),(r'["“”]',''),(r'\.\.\.',', '),(r'\bRG\b','érre gê')]
+SINAL={'.':'Ponto final','!':'Ponto de exclamação','?':'Ponto de interrogação',',':'Vírgula',':':'Dois pontos',';':'Ponto e vírgula'}
+TROCA=[(r'\bTheo\b','Téo'),(r'\bbonjour\b','bonjur'),(r'\bBonjour\b','Bonjur'),(r'Disque 100','Disque cem'),(r'\b190\b','um, nove, zero'),(r'\bprint\b','printe'),(r'\bonline\b','onláine'),(r'\bbullying\b','búlin'),(r'\blink\b','linque'),(r'\b123456\b','um, dois, três, quatro, cinco, seis'),
+ (r'(\d+)h\b',r'\1 horas'),(r' ?\+ ?',' mais '),(r' ?× ?',' vezes '),(r' ?− ?',' menos '),(r' ?= ?',' é igual a '),(r'(\d+)%',r'\1 por cento'),(r'\b2 (horas|maçãs|moedas|semanas|páginas|garrafas)',r'duas \1'),(r'\b1 na outra','uma na outra'),(r'moedas e ganho 1\b','moedas e ganho uma'),(r'R\$ ?(\d+)(?:,00)?\b',r'\1 reais'),(r'["“”]',''),(r'\.\.\.(?=.*\w)',', '),(r'\bRG\b','érre gê')]
+# Trechos em inglês das aulas de inglês: saem com a pronúncia certa, na mesma voz.
+EN=re.compile(r"(My name is Ana|I am eight years old|What is your name\??|Nice to meet you|My name is|I am eight|What is Ana|I study in the morning|She studies|He plays|I don't like coffee|She doesn't like coffee|Do you play soccer\??|He ___ soccer|She likes milk|She doesn't like milk|She don't like milk|She not like milk|Do you study in the morning\??|\bdoesn't\b|\bdon't\b|\bplaying\b|\bplays\b|\bplay\b|\bStudy\b|\bmorning\b|^Name\b|\b[Rr]ed\b|\b[Bb]lue\b|\b[Yy]ellow\b|(?<=com )do(?= ou does)|\bdoes\b|\bhe\b|\bshe\b|(?<= e )it\b)")
 def frases(t):
+    if re.fullmatch(r'[^\w]+',t): return [SINAL.get(t[0],t[0])]
     for a,b in TROCA: t=re.sub(a,b,t)
-    l=[x.strip() for x in re.findall(r'[^.!?]+[.!?]*',t) if x.strip()]; o=[]
+    l=[x.strip() for x in re.findall(r'[^.!?]+[.!?]*',t) if re.search(r'\w',x)]; o=[]
     for x in l:
         if o and len(o[-1])<9: o[-1]+=' '+x
         else: o.append(x)
-    if len(o)>1 and len(o[-1])<9: o[-2]+=' '+o.pop()
+    if len(o)>1 and len(o[-1])<9: x=o.pop(); o[-1]+=' '+x
     return o
+def limpa(a,sr):
+    n=np.where(np.abs(a)>.003)[0]; return a[max(0,n[0]-300):n[-1]+int(.1*sr)] if len(n) else a
 def fala(q,t,arq):
     k=motor(); m,tom,vel=V[q]; e=sum(k.get_voice_style(n)*p for n,p in m).astype(np.float32); P=[]
     for f in frases(t):
-        a,sr=k.create(f,voice=e,speed=max(.5,vel/tom),lang='pt-br'); n=np.where(np.abs(a)>.003)[0]
-        if len(n): a=a[max(0,n[0]-300):n[-1]+int(.1*sr)]
-        P+=[a,np.zeros(int(sr*tom*(.26 if f[-1] in '.!?' else .16)),np.float32)]
+        for j,x in enumerate(EN.split(f)):
+            if not re.search(r'\w',x): continue
+            a,sr=k.create(x.replace('___','...').strip(' ,') if j%2 else x,voice=e,speed=max(.5,vel/tom*(.9 if j%2 else 1)),lang='en-us' if j%2 else 'pt-br')
+            P+=[limpa(a,sr),np.zeros(int(sr*tom*.05),np.float32)]
+        P[-1]=np.zeros(int(sr*tom*(.26 if f[-1] in '.!?' else .16)),np.float32)
     a=np.concatenate(P[:-1]); r=int(sr*tom)
     subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(r),'-ac','1','-i','-','-af','aresample=24000:resampler=soxr,loudnorm=I=-18:TP=-2:LRA=9,aresample=24000,adelay=50,apad=pad_dur=0.1','-ac','1','-c:a','aac','-b:a','28k','-movflags','+faststart',arq+'.m4a'],input=a.astype(np.float32).tobytes(),check=True)
 
@@ -63,6 +71,8 @@ if p==0:
 t0=time.time(); k=0
 for i,(c,(q,t)) in enumerate(C.items()):
     if i%n!=p or os.path.exists(f'{B}/som/{c}.m4a'): continue
-    fala(q,t,f'/tmp/som-{p}'); os.replace(f'/tmp/som-{p}.m4a',f'{B}/som/{c}.m4a'); k+=1
+    try: fala(q,t,f'/tmp/som-{p}')
+    except Exception as x: print('FALHOU',q,t,repr(x),flush=True); continue
+    os.replace(f'/tmp/som-{p}.m4a',f'{B}/som/{c}.m4a'); k+=1
     if k%200==0: print(p,k,round(time.time()-t0),flush=True)
 print('fim',p,k,round(time.time()-t0),flush=True)
