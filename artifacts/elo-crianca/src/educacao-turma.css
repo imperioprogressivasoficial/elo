@@ -1,0 +1,5 @@
+.tur { margin-top: 6px; }
+.tur section { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; column-gap: 14px; padding: 14px 0 8px; } .tur section + section { box-shadow: 0 -1px 0 hsl(var(--foreground) / .09); }
+.tur img { width: 84px; height: 92px; object-fit: contain; } .tur h4 { font-size: 18px; font-weight: 700; letter-spacing: -.02em; } .tur p { font-size: 14.5px; line-height: 1.4; color: hsl(var(--foreground) / .76); } .tur b { font-weight: 600; color: hsl(var(--foreground)); }
+.tur a { display: flex; grid-column: 1 / -1; min-height: 44px; align-items: center; justify-content: space-between; margin-top: 8px; border-radius: 14px; background: hsl(var(--foreground) / .05); padding: 8px 14px; font-size: 15px; font-weight: 600; } .tur a svg { flex: none; opacity: .5; }
+.tur .fala img { animation: tur-fala .34s ease-in-out infinite alternate; } @keyframes tur-fala { from { transform: rotate(-1.4deg); } to { transform: scale(1.04, .97) rotate(1.4deg); } } @media (prefers-reduced-motion: reduce) { .tur .fala img { animation: none; } }

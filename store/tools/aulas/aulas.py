@@ -138,5 +138,10 @@ c={}
 for x in A:
     k=f"{x['t']}-{x['f']}"; c[k]=c.get(k,0)+1; x['id']=f"{k}-{c[k]}"
     assert len(x['q'])>=3 and all(len(q['r'])==3 and len(set(q['r']))==3 for q in x['q']),x['n']
-json.dump(dict(v=1,aulas=A),open(sys.argv[1],'w'),ensure_ascii=False,separators=(',',':'))
-print(len(A),sum(len(x['q']) for x in A),{k:v for k,v in c.items() if v<2 and k.split('-')[0] not in('matematica','portugues','ingles','logica')})
+# As histórias da turma vêm antes: é por elas que a criança conhece cada Elo.
+from elos import H
+for x in H:
+    x['id']=f"elo-{x['k']}-{x['t']}-{x['f']}"; assert len(x['q'])==3 and all(len(set(q['r']))==3 for q in x['q']) and sum(isinstance(k,dict) and 'e' in k for k in x['c'])==1,x['n']
+assert len({x['id'] for x in H})==len(H)==36 and all(sum(x['f']==f for x in H)==12 for f in (0,1,2)); A=H+A
+json.dump(dict(v=2,aulas=A),open(sys.argv[1],'w'),ensure_ascii=False,separators=(',',':'))
+print(len(A),len(H),sum(len(x['q']) for x in A),{k:v for k,v in c.items() if v<2 and k.split('-')[0] not in('matematica','portugues','ingles','logica')})

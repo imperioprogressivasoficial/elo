@@ -13,15 +13,15 @@ import { emiteMudanca } from "../lib/vivo";
  * O aparelho pergunta de tempos em tempos (/edu/aparelho/sync): leva o que aconteceu e traz as regras novas.
  */
 const router: IRouter = Router();
-export const TEMAS = ["biblia", "familia", "valores", "emocoes", "dinheiro", "matematica", "portugues", "ciencias", "ingles", "logica", "digital", "crescer"];
-const VALORES = ["honestidade", "respeito", "responsabilidade", "gratidao", "paciencia", "generosidade"], MAX_MINHAS = 60;
+export const TEMAS = ["biblia", "familia", "valores", "emocoes", "dinheiro", "matematica", "portugues", "ciencias", "ingles", "logica", "digital", "crescer", "conversa", "protecao"], DA_TURMA = ["conversa", "protecao"];
+const VALORES = ["honestidade", "respeito", "responsabilidade", "gratidao", "paciencia", "generosidade", "amizade", "gentileza"], MAX_MINHAS = 60;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/, PACOTE = /^[A-Za-z][\w.]{1,150}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const resumo = (s: string) => createHash("sha256").update(s).digest("hex");
 const diaBahia = (d = new Date()) => new Date(d.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
 const inteiro = (v: unknown, min: number, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : null);
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "");
 const anos = (nasc: string | null) => { if (!nasc) return null; const h = diaBahia(), a = Number(h.slice(0, 4)) - Number(nasc.slice(0, 4)); return h.slice(5) < nasc.slice(5) ? a - 1 : a; };
-const padrao = (nasc: string | null): EduRegras => { const a = anos(nasc); return { uso: 30, aula: 5, limite: 120, dias: [0, 1, 2, 3, 4, 5, 6], inicio: "07:00", fim: "20:30", temas: [...TEMAS], faixa: a === null ? 1 : a <= 6 ? 0 : a <= 9 ? 1 : 2, apps: {} }; };
+const padrao = (nasc: string | null): EduRegras => { const a = anos(nasc); return { uso: 30, aula: 5, limite: 120, dias: [0, 1, 2, 3, 4, 5, 6], inicio: "07:00", fim: "20:30", temas: [...TEMAS], turma: 1, faixa: a === null ? 1 : a <= 6 ? 0 : a <= 9 ? 1 : 2, apps: {} }; };
 
 type Eu = { id: number; raiz: number; cuida: boolean };
 async function eu(req: Request, res: Response): Promise<Eu | null> {
@@ -40,6 +40,10 @@ async function filho(req: Request, res: Response, muda = false) {
 }
 async function perfil(c: { id: number; birthDate: string | null }) {
   const [p] = await db.select().from(eduPerfisTable).where(eq(eduPerfisTable.childId, c.id));
+  if (p && !p.regras.turma) {
+    const regras: EduRegras = { ...p.regras, temas: [...new Set([...p.regras.temas, ...DA_TURMA])], turma: 1 };
+    await db.update(eduPerfisTable).set({ regras }).where(eq(eduPerfisTable.childId, c.id)); return { ...p, regras };
+  }
   if (p) return p;
   await db.insert(eduPerfisTable).values({ childId: c.id, regras: padrao(c.birthDate) }).onConflictDoNothing();
   return (await db.select().from(eduPerfisTable).where(eq(eduPerfisTable.childId, c.id)))[0];

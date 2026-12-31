@@ -34,7 +34,7 @@ export function EducacaoApp() {
 }
 
 const JA = 'elo.edu.conta', guardou = () => { try { return !!localStorage.getItem(JA); } catch { return false; } };
-const MOLDE = { selo: 'Educação', foto: '/edu/elozinho/oi.webp', frase: '' }, BT = 'w-full !rounded-[14px] !py-4 !text-[17px]';
+const MOLDE = { selo: 'Educação', foto: '/edu/turma/grupo.webp', frase: '' }, BT = 'w-full !rounded-[14px] !py-4 !text-[17px]';
 function Entrar({ depois }: { depois: () => void }) {
   const [tela, setTela] = useState<'pergunta' | 'entrar' | 'criar' | 'senha'>(() => (guardou() ? 'entrar' : 'pergunta')), [f, setF] = useState({ email: '', password: '', name: '', phone: '' }), [aceito, setAceito] = useState(false), [erro, setErro] = useState(''), entra = useLogin(), cria = useRegister();
   const muda = (t: typeof tela) => { setErro(''); setTela(t); window.scrollTo(0, 0); }, st = (e: unknown) => (e as { status?: number }).status;

@@ -56,3 +56,9 @@
 
   porta(function () { /* a página já está pronta */ });
 })();
+
+/* A turma dos Elos: cada personagem se apresenta com a própria voz. */
+(() => {
+  let som = null, quem = null; const para = () => { if (som) som.pause(); if (quem) quem.classList.remove('fala'); som = quem = null; };
+  document.querySelectorAll('[data-voz]').forEach(b => b.addEventListener('click', () => { const mesmo = quem === b; para(); if (mesmo) return; quem = b; b.classList.add('fala'); som = new Audio(`/edu/som/${b.dataset.voz}.m4a`); som.onended = som.onerror = para; som.play().catch(para); }));
+})();

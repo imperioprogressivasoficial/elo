@@ -12,8 +12,8 @@ android {
         applicationId = "br.com.imperioprogressivas.elo.educacao"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         manifestPlaceholders["limpo"] = providers.gradleProperty("site").getOrElse("https").startsWith("http://").toString()
         val casa = providers.gradleProperty("site").getOrElse("https://elo.imperioacademyoficial.com"); manifestPlaceholders["site"] = casa
         resValue("string", "asset_statements", """[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"$casa\"}}]""")

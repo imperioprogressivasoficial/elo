@@ -17,7 +17,7 @@ h1 { font-size: 32px; font-weight: 750; line-height: 1.1; letter-spacing: -.035e
 .bt2 { display: block; width: 100%; min-height: 50px; margin-top: 6px; font-size: 17px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .fim { margin-top: auto; padding-top: 16px; }
 
-/* Capa: pausa, limite, horário... O Elozinho recebe a criança. */
+/* Capa: pausa, limite, horário... Um amigo da turma recebe a criança. */
 .capa { text-align: center; } .capa h1 { margin-top: 20px; font-size: 36px; } .capa .p { max-width: 21em; margin-left: auto; margin-right: auto; }
 .elz { display: grid; flex: 1 1 0; min-height: 150px; max-height: 360px; place-items: end center; }
 .elz img { display: block; max-width: min(76vw, 330px); height: auto; max-height: 100%; min-height: 0; object-fit: contain; transform-origin: 50% 100%; animation: pula .7s cubic-bezier(.3, 1.5, .5, 1) both, respira 3.2s .7s ease-in-out infinite; } @keyframes pula { from { opacity: 0; transform: translateY(26px) scale(.86, .94); } } @keyframes respira { 50% { transform: scale(1.018, .982); } }
@@ -45,6 +45,18 @@ h1 { font-size: 32px; font-weight: 750; line-height: 1.1; letter-spacing: -.035e
 .op.certa { background: #dff8f5; box-shadow: inset 0 0 0 2.5px #04a9a4; } .op.errada { background: #ffecf1; box-shadow: inset 0 0 0 2.5px var(--rosa-f); } .op.apaga { opacity: .42; }
 .porque { margin-top: 18px; font-size: 18px; line-height: 1.45; animation: entra .3s both; } .porque img { float: right; width: 92px; height: auto; margin: -4px 0 0 10px; } .porque b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .folha .bt { margin-top: 16px; }
+
+/* Histórias: quem fala aparece embaixo do balão */
+.balao { position: relative; margin-top: 18px; border-radius: 26px; background: var(--c); padding: 18px 20px; font-size: 23px; font-weight: 550; line-height: 1.36; letter-spacing: -.015em; text-wrap: pretty; animation: entra .3s both; } .balao b { display: block; margin-bottom: 3px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.balao::after { content: ''; position: absolute; bottom: -13px; left: 50%; width: 30px; height: 15px; margin-left: -15px; background: var(--c); clip-path: polygon(0 0, 100% 0, 50% 100%); } .f0 .balao { font-size: 26px; font-weight: 600; } .balao[hidden] { display: none; }
+.ator { display: grid; flex: 1 1 120px; min-height: 120px; max-height: 300px; place-items: end center; margin-top: 18px; } .ator img { display: block; height: 100%; max-width: 80%; min-height: 0; object-fit: contain; transform-origin: 50% 100%; animation: pula .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+.falando .ator img, .falando .elo .elz img { animation: conversa .34s ease-in-out infinite alternate; } @keyframes conversa { from { transform: scale(1) rotate(-1.2deg); } to { transform: scale(1.03, .975) rotate(1.2deg); } }
+.balao.conta::after { display: none; } .balao.longo { font-size: 20px; } .f0 .balao.longo { font-size: 23px; }
+@media (max-height: 700px) { .ator.depois, .ini .elz { display: none; } .balao { font-size: 20px; padding: 14px 18px; } .f0 .balao { font-size: 23px; } .balao.longo, .f0 .balao.longo { font-size: 18px; } }
+.corpo > .texto:has(+ .ator) { margin: 0; } .op.foi { box-shadow: inset 0 0 0 2.5px var(--tinta); } .op.some { display: none; }
+.elo { text-align: center; } .elo h1 { margin-top: 14px; font-size: 38px; } .elo .quem { margin-top: 4px; } .elo .balao::after { top: -13px; bottom: auto; transform: scaleY(-1); } .elo .bt svg { width: 22px; height: 22px; flex: none; margin-left: 10px; } .elo .elz { max-height: 330px; }
+.turma { margin: 18px -22px 0; } .turma p { padding: 0 22px; font-size: 17px; font-weight: 700; letter-spacing: -.015em; } .turma > div { display: flex; overflow-x: auto; padding: 6px 14px 2px; scrollbar-width: none; } .turma > div::-webkit-scrollbar { display: none; }
+.turma button { width: 82px; flex: none; padding: 4px 4px 6px; font-size: 15px; font-weight: 600; text-align: center; transition: transform .14s; } .turma button:active { transform: scale(.94); } .turma img { display: block; height: 78px; width: 100%; margin-bottom: 4px; object-fit: contain; object-position: 50% 100%; }
 
 /* Início */
 .ini h1 { margin-top: 4px; } .resta { margin-top: 14px; } .ini .elz { margin-top: 10px; min-height: 0; } .resta strong { display: block; font-size: 88px; font-weight: 750; line-height: .95; letter-spacing: -.06em; font-variant-numeric: tabular-nums; } .resta strong small { font-size: 30px; letter-spacing: -.03em; margin-left: 6px; } .resta .lapis { margin-top: 20px; }

@@ -2,7 +2,11 @@
 (function () {
   const $ = document.getElementById('t'), q = new URLSearchParams(location.search), demo = !window.Elo;
   const h = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const NOMES = { biblia: 'Bíblia', familia: 'Família', valores: 'Valores', emocoes: 'Emoções', dinheiro: 'Dinheiro', matematica: 'Matemática', portugues: 'Português', ciencias: 'Ciências', ingles: 'Inglês', logica: 'Raciocínio lógico', digital: 'Segurança digital', crescer: 'Crescer bem' };
+  const NOMES = { biblia: 'Bíblia', familia: 'Família', valores: 'Valores', emocoes: 'Emoções', dinheiro: 'Dinheiro', matematica: 'Matemática', portugues: 'Português', ciencias: 'Ciências', ingles: 'Inglês', logica: 'Raciocínio lógico', digital: 'Segurança digital', crescer: 'Crescer bem', conversa: 'Conversar', protecao: 'Proteção' };
+  /* A turma: nome, objeto, jeito, o que a criança descobre com cada um e a cor do balão. */
+  const ELOS = { leo: ['Léo', 'lápis', 'Criativo e comunicativo', 'Eba! Vamos pôr para fora o que a gente sente?', '#fff0b8'], malu: ['Malu', 'mochila', 'Carinhosa e protetora', 'Vem cá! Aqui sempre cabe mais um.', '#d3f6f3'], beto: ['Beto', 'livro', 'Curioso e perguntador', 'Por quê? Essa é a minha pergunta preferida!', '#dce9ff'], duda: ['Duda', 'borracha', 'Segura e determinada', 'Errei? Conserto. Não gostei? Digo não.', '#e6edf5'], cica: ['Ciça', 'laboratório', 'Inventiva e corajosa', 'E se a gente testar?', '#f0e0ff'], rafa: ['Rafa', 'maçã', 'Alegre e gentil', 'Tô com você!', '#ffe0e1'], dani: ['Dani', 'giz de cera', 'Corajosa e persistente', 'Mais uma vez!', '#ffe6cc'], lia: ['Lia', 'capelo', 'Sonhadora e inspiradora', 'Imagina só até onde você vai!', '#eadfff'], theo: ['Theo', 'calculadora', 'Organizado e responsável', 'Vamos contar antes de decidir?', '#e2f5d3'], gabi: ['Gabi', 'globo', 'Exploradora e inclusiva', 'Bom dia, mundo! Qual é o seu jeito?', '#d9efff'] };
+  /* Quem comemora com a criança em cada matéria. */
+  const DONO = { matematica: 'theo', logica: 'theo', dinheiro: 'theo', portugues: 'beto', ciencias: 'cica', ingles: 'gabi', digital: 'duda', familia: 'malu', valores: 'rafa', emocoes: 'leo', crescer: 'dani', conversa: 'leo', protecao: 'malu' };
   const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const SOM = ic('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'), OK = ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), X = ic('<path d="M6 6l12 12M18 6 6 18"/>'), OLHO = ic('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'), REL = ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>'), CAD = ic('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>');
 
@@ -20,7 +24,25 @@
   }
   const E = window.Elo, estado = () => JSON.parse(E.estado());
   let tela = '', aulas = [], lendo = false;
-  const poe = (nome, html, entra = true) => { tela = nome; E.calar(); $.innerHTML = `<div class="t ${entra ? 'entra' : ''} ${nome}">${html}</div>`; };
+  /* ---------- Vozes ----------
+     Cada personagem tem a sua, gravada em som/. O código do arquivo sai da voz e do texto (o mesmo de store/tools/aulas/grava.py). Sem gravação, quem lê é a voz do celular. */
+  const cod = t => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16); };
+  let vez = 0, som = null; const cala = () => { vez++; if (som) som.pause(); som = null; document.body.classList.remove('falando'); E.calar(); };
+  const diz = async l => {
+    cala(); const eu = vez;
+    for (let i = 0; i < l.length; i++) {
+      let foi = false;
+      try {
+        const r = await fetch(`som/${cod(l[i].join('|'))}.m4a`); if (eu !== vez) return;
+        if (r.ok && /audio/.test(r.headers.get('content-type') || '')) { const u = URL.createObjectURL(await r.blob()); if (eu !== vez) return; const a = som = new Audio(u); document.body.classList.toggle('falando', l[i][0] !== 'narra'); await new Promise((ok, no) => { a.onended = ok; a.onerror = no; a.play().catch(no); }); URL.revokeObjectURL(u); foi = true; }
+      } catch { /* sem gravação: segue com a voz do celular */ }
+      if (eu !== vez) return; document.body.classList.remove('falando');
+      if (!foi) { E.falar(l.slice(i).map(x => x[1]).join(' ')); return; }
+    }
+  };
+  window.eloCala = cala; document.addEventListener('visibilitychange', () => { if (document.hidden) cala(); });
+
+  const poe = (nome, html, entra = true) => { tela = nome; cala(); $.innerHTML = `<div class="t ${entra ? 'entra' : ''} ${nome}">${html}</div>`; };
   const ao = (sel, f) => $.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => f(b)));
   const min = s => Math.max(1, Math.ceil(s / 60)), minutos = m => (m < 60 ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
   const tempo = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
@@ -30,13 +52,13 @@
   // O mesmo aplicativo da loja serve para os dois lados.
   let daCrianca = false, depoisLiga = false;
   function quem() {
-    poe('dono', `<h1>De quem é este celular?</h1><p class="p">O ELO Educação fica nos dois: no seu e no da criança.</p>${elozinho('oi')}<div class="fim"><button class="bt" data-a="pais">É meu, sou o responsável</button><button class="bt claro" data-a="filho">É da criança</button></div>`);
+    poe('dono', `<h1>De quem é este celular?</h1><p class="p">O ELO Educação fica nos dois: no seu e no da criança.</p>${amigo('grupo')}<div class="fim"><button class="bt" data-a="pais">É meu, sou o responsável</button><button class="bt claro" data-a="filho">É da criança</button></div>`);
     ao('[data-a=pais]', () => E.pais()); ao('[data-a=filho]', () => { daCrianca = true; ligar(estado()); });
   }
   /* ---------- Ligar o aparelho ---------- */
   function ligar(e) {
     poe('ligar', `<h1>Ligar este celular</h1><p class="p">No celular dos pais, abra o ELO Educação e toque em Ligar o celular. Escreva aqui o código que aparecer.</p>
-      <input class="cod" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de 6 letras e números" value="${h(e.codigo || '')}"><p class="erro" role="alert"></p>${elozinho('oi')}<div class="fim"><p class="p" style="margin:0 0 14px;font-size:15.5px">Ao ligar, os nomes dos aplicativos deste celular e o tempo de uso de cada um vão para a conta dos pais, para eles escolherem as regras.</p><button class="bt" disabled>Ligar</button></div>`);
+      <input class="cod" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de 6 letras e números" value="${h(e.codigo || '')}"><p class="erro" role="alert"></p>${amigo('grupo')}<div class="fim"><p class="p" style="margin:0 0 14px;font-size:15.5px">Ao ligar, os nomes dos aplicativos deste celular e o tempo de uso de cada um vão para a conta dos pais, para eles escolherem as regras.</p><button class="bt" disabled>Ligar</button></div>`);
     const c = $.querySelector('.cod'), b = $.querySelector('.bt'), v = () => c.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const vai = () => { b.disabled = true; b.textContent = 'Ligando...'; $.querySelector('.erro').textContent = ''; E.parear(v()); };
     c.addEventListener('input', () => { b.disabled = v().length !== 6; }); c.addEventListener('keydown', k => { if (k.key === 'Enter' && v().length === 6) vai(); }); ao('.bt', vai);
@@ -60,20 +82,31 @@
   function inicio(e, entra) {
     const r = e.regras, s = e.situacao, f = min(e.falta), fr = { aula: 'Hora de uma aula', limite: 'Por hoje, o tempo acabou', horario: `Os aplicativos abrem às ${r.inicio}`, pais: 'Seus pais pausaram o celular' }[s];
     poe('ini', `<h1>Oi${e.crianca ? `, ${h(e.crianca)}` : ''}</h1><p class="p">${s ? fr : 'Você pode usar os aplicativos por mais'}</p>
-      ${elozinho(s === 'aula' ? 'corre' : s ? 'coracao' : 'pisca')}<div class="resta">${s ? '' : `<strong>${f >= 100 ? tempo(e.falta) : f}${f >= 100 ? '' : '<small>min</small>'}</strong>${lapis(e.falta / (r.uso * 60))}`}<p class="hoje"><span>Uso hoje <b>${tempo(e.hoje)}</b></span>${r.limite ? `<span>Limite <b>${tempo(r.limite * 60)}</b></span>` : ''}</p></div>
+      ${amigo(s === 'aula' ? 'leo' : { limite: 'theo', horario: 'malu', pais: 'duda' }[s] || doDia())}<div class="resta">${s ? '' : `<strong>${f >= 100 ? tempo(e.falta) : f}${f >= 100 ? '' : '<small>min</small>'}</strong>${lapis(e.falta / (r.uso * 60))}`}<p class="hoje"><span>Uso hoje <b>${tempo(e.hoje)}</b></span>${r.limite ? `<span>Limite <b>${tempo(r.limite * 60)}</b></span>` : ''}</p></div>
       ${e.protecao ? '' : '<div class="aviso"><b>O bloqueio está desligado</b>Peça para um adulto ligar de novo.<br><button>Ligar</button></div>'}
+      ${doElo(e).length ? `<div class="turma"><p>A turma dos Elos</p><div>${Object.keys(ELOS).filter(k => doElo(e, k).length).map(k => `<button data-k="${k}"><img src="turma/${k}.webp" alt="">${ELOS[k][0]}</button>`).join('')}</div></div>` : ''}
       <div class="fim"><button class="bt">${s === 'aula' ? 'Começar a aula' : 'Fazer uma aula'}</button></div>`, entra);
+    ao('.turma button', b => umElo(b.dataset.k));
     ao('.aviso button', () => { depoisLiga = false; proteger(e); }); ao('.bt', () => comeca());
   }
 
-  /* O Elozinho faz uma cara para cada momento. */
-  const elozinho = q => `<div class="elz"><img src="elozinho/${q}.webp" alt=""></div>`;
+  /** As histórias da turma para a idade, só nas matérias que os pais deixaram ligadas. */
+  const doElo = (e, k) => aulas.filter(a => a.k && (!k || a.k === k) && a.f === e.regras.faixa && (!e.regras.temas.length || e.regras.temas.includes(a.t)));
+  function umElo(k) {
+    const e = estado(), [nome, , jeito, fala] = ELOS[k], vistas = new Set(e.feitas.map(x => x.aula)), l = doElo(e, k);
+    poe('elo', `<div class="elz"><img src="turma/${k}.webp" alt=""></div><h1>${nome}</h1><p class="quem">${jeito}</p><p class="balao" style="--c:${ELOS[k][4]}">${fala}</p><div class="fim">${l.map((a, i) => `<button class="bt ${i ? 'claro' : ''}" data-i="${i}">${h(a.n)}${vistas.has(a.id) ? OK : ''}</button>`).join('')}<button class="bt2">Voltar</button></div>`);
+    diz([[k, `Oi! Eu sou ${/^(leo|beto|theo)$/.test(k) ? 'o' : 'a'} ${nome}. ${fala}`]]);
+    ao('[data-i]', b => { comeca(l[Number(b.dataset.i)]); }); ao('.bt2', () => { tela = ''; roteia(true); });
+  }
+
+  /* Cada momento tem um amigo da turma. No início, um por dia. */
+  const amigo = k => `<div class="elz"><img src="turma/${k}.webp" alt=""></div>`, doDia = () => Object.keys(ELOS)[Math.floor((Date.now() - 108e5) / 864e5) % 10];
 
   /* ---------- Fechado ---------- */
   function capa(e) {
     const r = e.regras, falta = Math.max(1, Math.ceil((r.aula * 60 - e.aula) / 60)), app = e.app ? h(e.app) : 'O aplicativo';
     const [t, p] = { aula: ['Hora de aprender', e.aula ? `Você já começou. Faltam ${minutos(falta)} de aula para o celular voltar.` : `Foram ${minutos(r.uso)} de uso. Agora é uma aula de ${minutos(r.aula)}, e o celular volta por mais ${minutos(r.uso)}.`], limite: ['Por hoje, chega de tela', 'O tempo de uso acabou. Amanhã tem mais.'], horario: ['Agora não é hora de tela', `Os aplicativos funcionam das ${r.inicio} às ${r.fim}.`], pais: ['Seus pais pausaram o celular', 'Quando eles liberarem, abre sozinho.'], fechado: [`${app} está fechado`, 'Seus pais escolheram deixar este aplicativo fechado.'] }[e.motivo];
-    poe('capa', `${elozinho(e.motivo === 'aula' ? (e.aula ? 'corre' : 'oi') : { limite: 'coracao', horario: 'amor', pais: 'oculos' }[e.motivo] || 'pensa')}<h1>${t}</h1><p class="p">${p}</p><div class="fim"><button class="bt">${e.motivo === 'aula' ? (e.aula ? 'Continuar' : 'Começar') : 'Fazer uma aula'}</button><button class="bt2">Ir para o início do celular</button></div>`);
+    poe('capa', `${amigo(e.motivo === 'aula' ? (e.aula ? 'dani' : 'leo') : { limite: 'theo', horario: 'malu', pais: 'duda' }[e.motivo] || 'duda')}<h1>${t}</h1><p class="p">${p}</p><div class="fim"><button class="bt">${e.motivo === 'aula' ? (e.aula ? 'Continuar' : 'Começar') : 'Fazer uma aula'}</button><button class="bt2">Ir para o início do celular</button></div>`);
     ao('.bt', () => comeca()); ao('.bt2', () => E.sair());
   }
   function pin() {
@@ -102,8 +135,8 @@
   }
 
   /* ---------- Aula ---------- */
-  function comeca() {
-    const e = estado(), a = escolhe(e), f = e.regras.faixa, pausa = e.situacao === 'aula', meta = e.regras.aula * 60, ja = pausa ? e.aula : 0;
+  function comeca(qual) {
+    const e = estado(), a = qual || escolhe(e), f = e.regras.faixa, pausa = e.situacao === 'aula', meta = e.regras.aula * 60, ja = pausa ? e.aula : 0;
     let seg = 0, marco = Date.now(), perguntas = [], fila = [], acertos = 0, total = 0, erros = [];
     // Parada na mesma tela conta no máximo 45 segundos: deixar o celular de lado não vale como aula.
     const soma = () => { seg += Math.min(45, Math.round((Date.now() - marco) / 1000)); marco = Date.now(); };
@@ -111,35 +144,48 @@
     const barra = () => (pausa ? Math.min(.97, (ja + seg) / meta) : feito / passos);
     const falaBt = () => `<button class="redondo ${lendo ? 'on' : ''}" aria-label="Ouvir">${SOM}</button>`;
     const quadro = (nome, corpo) => { poe('aula', `<div class="cab">${lapis(barra())}${falaBt()}</div><section class="folha f${f}"><div class="corpo">${corpo}</div><button class="bt" disabled>Continuar</button></section>`, false); $.firstChild.dataset.p = nome; marco = Date.now(); };
-    const voz = t => { const b = $.querySelector('.redondo'); b.addEventListener('click', () => { lendo = !lendo; b.classList.toggle('on', lendo); if (lendo) E.falar(t); else E.calar(); }); if (lendo) E.falar(t); };
-    // Quem ainda não lê ouve desde o começo.
-    if (f === 0) lendo = true;
+    const D = a.k || DONO[a.t] || 'narra', voz = l => { const b = $.querySelector('.redondo'); b.addEventListener('click', () => { lendo = !lendo; b.classList.toggle('on', lendo); if (lendo) diz(l); else cala(); }); if (lendo) diz(l); };
 
+    // História sempre começa com as vozes da turma, e quem ainda não lê ouve tudo desde o começo. Um toque no som desliga.
+    if (f === 0 || a.k) lendo = true;
+
+    /** Cena da história: narração, fala de um Elo ou uma escolha. A escolha não vale ponto: a criança vê o que acontece. */
+    function cena(i) {
+      const x = a.c[i], quem = x.k || a.k, segue = () => { soma(); feito++; if (i + 1 < a.c.length) cartao(i + 1); else pergunta(); }, foto = k => `<div class="ator"><img src="turma/${k}.webp" alt=""></div>`, topo = i ? '' : `<p class="tema">${NOMES[a.t]}</p><h2>${h(a.n)}</h2>`;
+      if (x.e) {
+        const ops = EX.mistura(x.o); quadro('escolha', `<h2 class="perg" style="margin:0">${h(x.e)}</h2><div class="ops">${ops.map((o, n) => `<button class="op" data-n="${n}">${h(o[0])}</button>`).join('')}</div><p class="balao conta" style="--c:${ELOS[a.k][4]}" hidden></p>${foto(a.k)}`); voz([x.e, ...ops.map(o => `${o[0]}.`)].map(y => ['narra', y])); const b = $.querySelector('.bt');
+        ao('.op', o => { if (!b.disabled || $.querySelector('.op.foi')) return; soma(); const r = ops[Number(o.dataset.n)]; $.querySelectorAll('.op').forEach(k => k.classList.add(k === o ? 'foi' : 'some')); const p = $.querySelector('.balao'); p.hidden = false; p.textContent = r[1]; if (r[1].length > 130) p.classList.add('longo'); $.querySelector('.ator').classList.add('depois'); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); if (lendo) diz([['narra', r[1]]]); setTimeout(() => { b.disabled = false; }, demo && q.get('rapido') ? 50 : Math.min(7000, 1000 + r[1].length * 34)); });
+        b.addEventListener('click', segue); return;
+      }
+      const t = x.k ? x.f : x; quadro('cena', x.k ? `${topo}<p class="balao" style="--c:${ELOS[quem][4]}"><b>${ELOS[quem][0]}</b>${h(t)}</p>${foto(quem)}` : `${topo}<p class="texto ${t.length > 110 ? 'longo' : ''}">${h(t)}</p>${foto(quem)}`); voz([...(i ? [] : [['narra', `${a.n}.`]]), [x.k || 'narra', t]]);
+      const b = $.querySelector('.bt'); setTimeout(() => { b.disabled = false; }, demo && q.get('rapido') ? 50 : Math.min(8000, 900 + t.length * 36)); b.addEventListener('click', segue);
+    }
     function cartao(i) {
-      const t = a.c[i]; quadro('cartao', `<p class="tema">${NOMES[a.t]}</p><h2>${h(a.n)}</h2><p class="texto ${t.length > 150 ? 'longo' : ''}">${h(t)}</p>`); voz(i ? t : `${a.n}. ${t}`);
+      if (a.k) { cena(i); return; }
+      const t = a.c[i]; quadro('cartao', `<p class="tema">${NOMES[a.t]}</p><h2>${h(a.n)}</h2><p class="texto ${t.length > 150 ? 'longo' : ''}">${h(t)}</p>`); voz([...(i ? [] : [[D, `${a.n}.`]]), [D, t]]);
       const b = $.querySelector('.bt'), aqui = b; setTimeout(() => { aqui.disabled = false; }, demo && q.get('rapido') ? 50 : Math.min(9000, 1200 + t.length * 38));
       b.addEventListener('click', () => { soma(); feito++; if (i + 1 < a.c.length) cartao(i + 1); else pergunta(); });
     }
     function pergunta() {
       const x = fila[0], certa = x.r[0], ops = EX.mistura(x.r); quadro('pergunta', `<h2 class="perg" style="margin:0">${h(x.p)}</h2><div class="ops">${ops.map(o => `<button class="op">${h(o)}</button>`).join('')}</div><div class="porque" hidden></div>`);
-      voz(`${x.p} ${ops.join('. ')}.`); const b = $.querySelector('.bt');
+      voz([[D, x.p], ...ops.map(o => [D, `${o}.`])]); const b = $.querySelector('.bt');
       ao('.op', o => {
         if (!b.disabled) return; const ok = o.textContent === certa; soma();
         $.querySelectorAll('.op').forEach(k => { if (k.textContent === certa) { k.classList.add('certa'); k.insertAdjacentHTML('beforeend', OK); } else if (k === o) { k.classList.add('errada'); k.insertAdjacentHTML('beforeend', X); } else k.classList.add('apaga'); });
         fila.shift(); if (!x.volta) { total++; if (ok) acertos++; else erros.push({ p: x.p, m: o.textContent, c: certa }); } if (ok) feito++; else fila.push({ ...x, volta: true });
-        const p = $.querySelector('.porque'), t = ok ? 'Isso mesmo!' : 'Ainda não.'; p.hidden = false; p.innerHTML = `<img src="elozinho/${ok ? 'oculos' : 'pensa'}.webp" alt=""><b>${t}</b>${h(x.e)}${ok ? '' : ' Essa pergunta volta no final.'}`; p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        if (lendo) E.falar(`${t} ${x.e}`); setTimeout(() => { b.disabled = false; }, ok ? 500 : demo && q.get('rapido') ? 50 : 2600);
+        const p = $.querySelector('.porque'), t = ok ? 'Isso mesmo!' : 'Ainda não.'; p.hidden = false; p.innerHTML = `<img src="turma/${ok ? a.k || DONO[a.t] || 'rafa' : 'beto'}.webp" alt=""><b>${t}</b>${h(x.e)}${ok ? '' : ' Essa pergunta volta no final.'}`; p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (lendo) diz([[D, t], [D, x.e], ...(ok ? [] : [[D, 'Essa pergunta volta no final.']])]); setTimeout(() => { b.disabled = false; }, ok ? 500 : demo && q.get('rapido') ? 50 : 2600);
       });
       b.addEventListener('click', () => { soma(); if (fila.length) pergunta(); else fecha(); });
     }
     function fecha() {
       // Menos da metade de primeira: a aula recomeça, com calma. Isso evita passar só clicando.
-      if (a.c.length && acertos / total < .5 && !a.revista) { a.revista = true; feito = 0; acertos = 0; total = 0; erros = []; fila = a.q.slice(); poe('capa', `${elozinho('pensa')}<h1>Vamos ver de novo?</h1><p class="p">Esta aula é mais difícil. Leia com calma e tente outra vez.</p><div class="fim"><button class="bt">Ver de novo</button></div>`); ao('.bt', () => cartao(0)); return; }
+      if (a.c.length && acertos / total < .5 && !a.revista) { a.revista = true; feito = 0; acertos = 0; total = 0; erros = []; fila = a.q.slice(); poe('capa', `${amigo('beto')}<h1>Vamos ver de novo?</h1><p class="p">Esta aula é mais difícil. Leia com calma e tente outra vez.</p><div class="fim"><button class="bt">Ver de novo</button></div>`); ao('.bt', () => cartao(0)); return; }
       const livre = E.terminou(JSON.stringify({ chave: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, aula: a.id, titulo: a.n, tema: a.t, acertos, total, erros, segundos: Math.max(1, seg) }));
       const d = estado(), resto = Math.max(1, Math.ceil((meta - d.aula) / 60)), ponto = `Você acertou ${acertos} de ${total} de primeira.`;
       const [t, p, b1, b2] = livre ? ['Celular liberado', `${ponto} Você tem mais ${minutos(min(d.falta))}.`, d.app ? `Voltar para ${h(d.app)}` : 'Voltar', 'Fazer outra aula'] : pausa ? ['Aula concluída', `${ponto} ${resto === 1 ? 'Falta 1 minuto' : `Faltam ${minutos(resto)}`} de aula para o celular voltar.`, 'Próxima aula', ''] : ['Aula concluída', ponto, 'Fazer outra aula', 'Ir para o início'];
-      poe('capa', `${elozinho(livre ? 'pisca' : 'senta')}<h1>${t}</h1><p class="p">${p}</p>${pausa ? `<div style="margin-top:22px">${lapis(livre ? 1 : d.aula / meta)}</div>` : ''}<div class="fim"><button class="bt">${b1}</button>${b2 ? `<button class="bt2">${b2}</button>` : ''}</div>`);
-      $.firstChild.dataset.p = 'fim'; $.firstChild.dataset.m = d.motivo || ''; if (lendo) E.falar(`${t}. ${ponto}`);
+      poe('capa', `${amigo(a.k || DONO[a.t] || 'rafa')}<h1>${t}</h1><p class="p">${p}</p>${pausa ? `<div style="margin-top:22px">${lapis(livre ? 1 : d.aula / meta)}</div>` : ''}<div class="fim"><button class="bt">${b1}</button>${b2 ? `<button class="bt2">${b2}</button>` : ''}</div>`);
+      $.firstChild.dataset.p = 'fim'; $.firstChild.dataset.m = d.motivo || ''; if (lendo) diz([['narra', `${t}.`], ['narra', ponto]]);
       ao('.bt', () => (livre ? E.voltar() : comeca())); ao('.bt2', () => (livre ? comeca() : (tela = '', roteia(true))));
     }
     perguntas = a.q; fila = EX.mistura(perguntas); if (a.c.length) cartao(0); else pergunta();
@@ -155,6 +201,7 @@
     if (e.motivo) { if (tela !== 'capa' || entra || p === 'fim' || $.dataset.m !== e.motivo) capa(e); $.dataset.m = e.motivo; return; }
     if (e.cobriu && tela === 'capa' && !entra) { E.voltar(); return; }
     if (!e.protecao && !(depoisLiga && !entra)) { if (tela !== 'proteger' && tela !== 'cinza') proteger(e); return; }
+    if (tela === 'elo' && !entra) return;
     inicio(e, entra || tela !== 'ini');
   }
   window.eloMudou = () => roteia(false);

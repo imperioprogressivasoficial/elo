@@ -19,7 +19,7 @@ Os aplicativos pausam, a criança faz uma aula curta e o celular volta.
 **Descrição completa:**
 
 ```
-O ELO Educação transforma tempo de tela em aprendizado. Você escolhe quanto tempo a criança usa os aplicativos. Quando o tempo acaba, eles pausam e o Elozinho chama para uma aula curta. Aula feita, o celular volta.
+O ELO Educação transforma tempo de tela em aprendizado. Você escolhe quanto tempo a criança usa os aplicativos. Quando o tempo acaba, eles pausam e a turma dos Elos chama para uma aula curta. Aula feita, o celular volta.
 
 PARA OS PAIS
 • Escolha o tempo de uso, o tempo de aula, o limite do dia e o horário.
@@ -31,7 +31,8 @@ PARA OS PAIS
 PARA A CRIANÇA
 • Aulas de português, matemática, inglês, ciências, lógica, valores, emoções, dinheiro e segurança digital.
 • Três níveis: 4 a 6, 7 a 9 e 10 a 13 anos.
-• Voz que lê a aula para quem ainda não lê.
+• A turma dos Elos: dez amigos, cada um com a sua voz, em histórias sobre respeito, conversa, amizade e proteção.
+• Aulas lidas em voz alta para quem ainda não lê.
 
 SEMPRE ABERTOS
 Telefone, mensagens, câmera e os aplicativos que você marcar não pausam.
@@ -83,7 +84,7 @@ controle dos pais,tempo de tela,filhos,aulas,português,matemática,inglês,valo
 **Texto promocional (máx. 170):**
 
 ```
-Os aplicativos pausam, a criança aprende com o Elozinho e o celular volta. Você acompanha cada matéria, com o que ela acertou e o que errou.
+Os aplicativos pausam, a criança aprende com a turma dos Elos e o celular volta. Você acompanha cada matéria, com o que ela acertou e o que errou.
 ```
 
 - Ícone: `ios/educacao/app-icon-1024.png`. Categoria: Educação.

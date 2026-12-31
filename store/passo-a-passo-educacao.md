@@ -1,6 +1,6 @@
 # ELO Educação na Play Store: passo a passo
 
-Arquivo para enviar: `elo-educacao.aab` (versão 0.2.0, código 2). Textos em `ficha-educacao.md`, imagens em `imagens-educacao/`.
+Arquivo para enviar: `elo-educacao.aab` (versão 0.3.0, código 3). Textos em `ficha-educacao.md`, imagens em `imagens-educacao/`.
 
 ## Dia 1: teste interno
 

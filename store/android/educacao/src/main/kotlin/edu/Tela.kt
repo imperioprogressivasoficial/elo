@@ -37,12 +37,12 @@ class Tela : Activity() {
         @Suppress("DEPRECATION") window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         val w = WebView(this); this.w = w; w.setBackgroundColor(Color.parseColor("#FFF0BD")); setContentView(w)
-        w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.textZoom = 100
+        w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.textZoom = 100; w.settings.mediaPlaybackRequiresUserGesture = false
         w.webViewClient = object : WebViewClient() {
             // Nada vem da internet: só os arquivos de dentro do app.
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse {
                 val n = r.url.path.orEmpty().removePrefix("/").ifEmpty { "index.html" }
-                val tipo = when (n.substringAfterLast('.')) { "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "webp" -> "image/webp"; "svg" -> "image/svg+xml"; "woff2" -> "font/woff2"; else -> "application/octet-stream" }
+                val tipo = when (n.substringAfterLast('.')) { "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "webp" -> "image/webp"; "svg" -> "image/svg+xml"; "woff2" -> "font/woff2"; "m4a" -> "audio/mp4"; else -> "application/octet-stream" }
                 val f = if (r.url.host == HOST && !n.contains("..")) runCatching { assets.open(n) }.getOrNull() else null
                 return if (f != null) WebResourceResponse(tipo, "utf-8", f) else WebResourceResponse("text/plain", "utf-8", 404, "Nao encontrado", emptyMap(), "".byteInputStream())
             }
@@ -56,7 +56,7 @@ class Tela : Activity() {
     private fun abrePais() { startActivity(Intent(this, Pais::class.java)); finish() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); val antes = motivo; setIntent(i); le(i); if (antes != motivo || codigo != null) muda() }
     override fun onResume() { super.onResume(); aberta = true; muda(); Rede.sincroniza(this) { runOnUiThread { muda() } }; if (motivo != null) silencia(); pedeAviso() }
-    override fun onPause() { super.onPause(); aberta = false; voz?.stop() }
+    override fun onPause() { super.onPause(); aberta = false; voz?.stop(); w?.evaluateJavascript("window.eloCala&&eloCala()", null) }
     override fun onDestroy() { voz?.shutdown(); foco?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; w?.destroy(); super.onDestroy() }
     /** Vídeo em janelinha ou música por baixo: pede o som para si, e o outro aplicativo pausa. */
     private fun silencia() {

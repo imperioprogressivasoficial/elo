@@ -832,6 +832,8 @@ export type EduRegras = {
   /** Dias (0 = domingo) e horas em que a diversão pode. */
   dias: number[]; inicio: string; fim: string;
   temas: string[];
+  /** 1: já recebeu os temas da turma dos Elos (conversa e proteção). Perfil mais antigo ganha os dois uma vez. */
+  turma?: number;
   /** 0: 4 a 6 anos, 1: 7 a 9, 2: 10 a 13. */
   faixa: number;
   /** Religião: histórias da Bíblia, só as aulas que a família escreveu, ou nenhuma. */

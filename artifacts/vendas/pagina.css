@@ -88,3 +88,10 @@ footer{padding:32px 0 104px;border-top:1px solid var(--linha);font-size:.95rem}f
   .lado{grid-template-columns:1fr 1.5fr;gap:72px}.fixo{display:none}footer{padding-bottom:36px}footer .w{grid-template-columns:auto 1fr auto;align-items:center;gap:40px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* ELO Educação: a turma dos Elos, em fila que arrasta para o lado */
+.turma{overflow:hidden}.turma .w>p{max-width:34em;margin-top:14px}
+.turma ul{display:flex;gap:18px;margin:34px 0 0;padding:0 max(22px,calc((100vw - 1120px)/2)) 10px;overflow-x:auto;list-style:none;scroll-snap-type:x proximity;scroll-padding-left:max(22px,calc((100vw - 1120px)/2));scrollbar-width:none}.turma ul::-webkit-scrollbar{display:none}
+.turma li{width:172px;flex:none;scroll-snap-align:start;text-align:center}.turma li img{display:block;width:100%;height:210px;margin-bottom:12px;object-fit:contain;object-position:50% 100%}.turma li b{display:block;font-size:21px;font-weight:700;letter-spacing:-.02em}.turma li span{display:block;margin-top:2px;font-size:16px;line-height:1.35;text-wrap:balance}
+@media (min-width:900px){.turma ul{display:grid;grid-template-columns:repeat(5,1fr);gap:44px 20px;width:min(1200px,100% - 48px);margin-inline:auto;padding:0;overflow:visible}.turma li{width:auto}.turma li img{height:230px}}
+.turma button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}.turma button.fala img{animation:turma-fala .34s ease-in-out infinite alternate}@keyframes turma-fala{from{transform:rotate(-1.2deg)}to{transform:scale(1.03,.975) rotate(1.2deg)}}@media (prefers-reduced-motion:reduce){.turma button.fala img{animation:none}}

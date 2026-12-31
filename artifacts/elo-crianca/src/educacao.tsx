@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, AppWindow, BookOpen, CalendarDays, ChevronRight, CircleAlert, Clock3, Eye, Hourglass, KeyRound, LockKeyhole, ListChecks, LockOpen, PenLine, Plus, Search, Smartphone, Sparkles, SunMedium } from 'lucide-react';
+import { BellRing, AppWindow, BookOpen, CalendarDays, ChevronRight, CircleAlert, Clock3, Eye, Hourglass, KeyRound, LockKeyhole, ListChecks, LockOpen, PenLine, Plus, Search, Smartphone, Smile, Sparkles, SunMedium } from 'lucide-react';
 import { ouveApp } from '@/app-loja';
 import { estadoAvisos, ligarAvisos, type EstadoAvisos } from '@/avisos';
 import { Folha, FolhaEscolha } from '@/folha';
@@ -7,6 +7,7 @@ import { api, Face } from '@/trajeto';
 import { tocar } from '@/som';
 import { vivoFamilia } from '@/vivo';
 import { Carregando } from '@/casca';
+import { Turma } from '@/educacao-turma';
 import { combinado, Comeco, Evolucao, FAIXA_TEMPO, FAIXAS, Minhas, nomeTema, Quanto, temasDe, TEMAS, type Regras, type Salva } from '@/educacao-aprender';
 import '@/educacao.css';
 
@@ -57,7 +58,7 @@ export default function EducacaoPage() {
     <div className="ed-t"><h1>{dados.filhos.length > 1 ? 'Seus filhos' : f.nome}</h1>{pais && <button type="button" onClick={() => { tocar('toque'); setFolha('crianca'); }} aria-label="Adicionar criança" data-testid="ed-mais-um"><Plus size={20} /></button>}</div>
     {dados.filhos.length > 1 && <div className="ed-f" role="tablist">{dados.filhos.map(k => <button key={k.id} type="button" role="tab" aria-selected={k.id === f.id} onClick={() => { tocar('toque'); setRel(null); setQual(k.id); }}><Face kid={{ id: k.id, name: k.nome, photoUrl: k.foto } as never} size={30} />{k.nome}</button>)}</div>}
 
-    {sem ? <section className="ed-cap" data-testid="ed-comeco"><img src="/edu/elozinho/oi.webp" alt="" width={754} height={680} />
+    {sem ? <section className="ed-cap" data-testid="ed-comeco"><img src="/edu/turma/grupo.webp" alt="" width={1000} height={394} />
       <h2>Tempo de tela que vira aula</h2><p>{f.nome} usa o celular, os aplicativos pausam na hora que você escolher e voltam depois de uma aula curta.</p>
       {pais && <button type="button" className="ed-bt" onClick={() => { tocar('botao'); setFolha(!r.pronto ? 'perguntas' : f.temPin ? 'ligar' : 'pin-ligar'); }} data-testid="ed-ligar">{r.pronto ? `Ligar o celular de ${f.nome}` : 'Começar'}</button>}
       <a className="ed-bt2" href={`/edu/index.html?faixa=${r.faixa}&aula=1&nome=${encodeURIComponent(f.nome)}`}>Ver como {f.nome} vai ver</a></section>
@@ -80,6 +81,7 @@ export default function EducacaoPage() {
     </div>
     <h3>Aulas</h3>
     <div className="ed-c">
+      {linha(Smile, 'A turma dos Elos', '10 amigos', 'turma', 'ed-turma')}
       {linha(Sparkles, 'Idade das aulas', FAIXAS[r.faixa][1], 'faixa', 'ed-faixa')}
       {linha(BookOpen, 'Temas', temasDe(r).every(([k]) => r.temas.includes(k)) ? 'Todos' : `${temasDe(r).filter(([k]) => r.temas.includes(k)).length} de ${temasDe(r).length}`, 'temas', 'ed-temas')}
       {linha(PenLine, 'Aulas da família', '', 'minhas', 'ed-minhas')}
@@ -104,6 +106,7 @@ export default function EducacaoPage() {
     {folha === 'uso' && <FolhaTempo titulo="Tempo de uso" texto={`Quanto tempo ${f.nome} usa os aplicativos antes de estudar. Você escolhe quais contam em Aplicativos.`} valor={r.uso} k="uso" rapidas={[15, 30, 45, 60, 90]} conta={v => combinado(f.nome, v, r.aula, r.limite)} onAplicar={v => void regra({ uso: v })} onClose={() => setFolha('')} />}
     {folha === 'aula' && <FolhaTempo titulo="Tempo de estudo" texto={`Quanto tempo ${f.nome} estuda para os aplicativos voltarem.`} valor={r.aula} k="aula" rapidas={[5, 10, 15, 30, 60]} conta={v => combinado(f.nome, r.uso, v, r.limite)} onAplicar={v => void regra({ aula: v })} onClose={() => setFolha('')} />}
     {folha === 'limite' && <FolhaTempo titulo="Limite do dia" texto="O máximo de uso no dia, somando todos os aparelhos." valor={r.limite} k="limite" rapidas={[60, 120, 180, 240, 0]} conta={v => combinado(f.nome, r.uso, r.aula, v)} onAplicar={v => void regra({ limite: v })} onClose={() => setFolha('')} />}
+    {folha === 'turma' && <Turma r={r} nome={f.nome} onClose={() => setFolha('')} />}
     {folha === 'faixa' && <FolhaEscolha titulo="Idade das aulas" valor={String(r.faixa)} opcoes={FAIXAS.map(([k, t]) => [k, t] as [string, string])} onAplicar={v => void regra({ faixa: Number(v) })} onClose={() => setFolha('')} test="f-faixa" />}
     {folha === 'mais' && <FolhaTempo titulo="Dar tempo sem estudo" texto="Os aplicativos abrem agora por este tempo. Depois, as regras voltam sozinhas." valor={30} k="mais" rapidas={[15, 30, 60, 120]} onAplicar={v => void agora('liberar', v)} onClose={() => setFolha('')} />}
     {folha === 'horario' && <Horario r={r} salva={regra} onClose={() => setFolha('')} />}
@@ -191,7 +194,7 @@ function NovaCrianca({ primeira, cuida, depois, sair }: { primeira: boolean; cui
   const [n, setN] = useState(''), [d, setD] = useState(''), [e, setE] = useState(''), [ok, setOk] = useState(false), hoje = new Date().toISOString().slice(0, 10);
   if (cuida) return <div className="ed"><h1>Nenhuma criança ainda</h1><p className="ed-p">Quando os pais adicionarem, ela aparece aqui.</p></div>;
   const vai = async (x: React.FormEvent) => { x.preventDefault(); if (n.trim().length < 2) { setE('Escreva o nome da criança.'); return; } if (!d || d > hoje || d < '2005-01-01') { setE('Confira a data de nascimento.'); return; } setOk(true); try { await api('/children', { method: 'POST', body: JSON.stringify({ name: n.trim(), birthDate: d }) }); tocar('sucesso'); depois(); } catch (y) { setE((y as Error).message); setOk(false); } };
-  return <form className="ed ec" onSubmit={x => void vai(x)} noValidate data-testid="ed-crianca"><div className="ec-q"><img className="ec-img" src="/edu/elozinho/oi.webp" alt="" width={754} height={680} /><h1>{primeira ? 'Quem vai aprender com o Elozinho?' : 'Adicionar criança'}</h1><p className="ed-p">A idade escolhe as aulas certas para começar.</p>
+  return <form className="ed ec" onSubmit={x => void vai(x)} noValidate data-testid="ed-crianca"><div className="ec-q"><img className="ec-img" src="/edu/turma/grupo.webp" alt="" width={1000} height={394} /><h1>{primeira ? 'Quem vai aprender com a turma?' : 'Adicionar criança'}</h1><p className="ed-p">A idade escolhe as aulas certas para começar.</p>
     <div className="edw"><label>Nome<input className="campo" autoComplete="off" value={n} maxLength={80} onChange={x => { setE(''); setN(x.target.value); }} data-testid="nc-nome" /></label><label>Nascimento<input className="campo" type="date" max={hoje} value={d} onChange={x => { setE(''); setD(x.target.value); }} data-testid="nc-data" /></label></div>{e && <p className="ed-e" role="alert">{e}</p>}</div>
     <button type="submit" className="ed-bt" disabled={ok} data-testid="nc-salva">Continuar</button>{!primeira && <button type="button" className="ed-bt2" onClick={sair}>Cancelar</button>}</form>;
 }
