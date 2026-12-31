@@ -28,11 +28,26 @@ def frases(t):
     return o
 def limpa(a,sr):
     n=np.where(np.abs(a)>.003)[0]; return a[max(0,n[0]-300):n[-1]+int(.1*sr)] if len(n) else a
+# Palavra solta sai com ruído no começo. Ela é dita depois de uma frase de apoio, e o corte fica no silêncio entre as duas.
+APOIO=['Agora, escute com atenção. ','Olha só o que eu vou dizer. ','Pense com calma, e responda. ','Então a resposta é esta... ','Vamos ver, uma vez mais! ','Eu acho que é assim: ']; FIM={}
+def picos(a): return np.array([np.abs(a[i:i+240]).max() for i in range(0,len(a)-240,240)])
+def curta(q,f,e,sp):
+    k=motor(); M=[]
+    for ap in APOIO:
+        if (q,ap) not in FIM: x,_=k.create(ap.strip(),voice=e,speed=sp,lang='pt-br',trim=False); FIM[q,ap]=np.where(picos(x)>.02)[0][-1]
+        a,sr=k.create(ap+f,voice=e,speed=sp,lang='pt-br',trim=False); p=picos(a); on=np.where(p>.02)[0]; m=FIM[q,ap]
+        G=[(y-x,y) for x,y in zip(on[:-1],on[1:]) if y-x>=5 and .84*m<x<1.2*m and on[-1]-y>=12+1.5*len(f)]
+        if G:
+            g,y=max(G); M.append((g,a,y))
+            if g>=9: break
+    if not M: print('sem corte',q,f,flush=True); a,sr=k.create(f,voice=e,speed=sp,lang='pt-br'); return limpa(a,sr),sr
+    _,a,y=max(M,key=lambda z:z[0]); a=a[max(0,y*240-360):].copy(); a[:120]*=np.linspace(0,1,120); return limpa(a,sr),sr
 def fala(q,t,arq):
     k=motor(); m,tom,vel=V[q]; e=sum(k.get_voice_style(n)*p for n,p in m).astype(np.float32); P=[]
     for f in frases(t):
         for j,x in enumerate(EN.split(f)):
             if not re.search(r'\w',x): continue
+            if len(t)<24 and '___' not in x and j%2==0 and len(EN.split(f))==1: a,sr=curta(q,x,e,max(.5,vel/tom)); P+=[a,np.zeros(int(sr*tom*.05),np.float32)]; continue
             a,sr=k.create(x.replace('___','...').strip(' ,') if j%2 else x,voice=e,speed=max(.5,vel/tom*(.9 if j%2 else 1)),lang='en-us' if j%2 else 'pt-br')
             P+=[limpa(a,sr),np.zeros(int(sr*tom*.05),np.float32)]
         P[-1]=np.zeros(int(sr*tom*(.26 if f[-1] in '.!?' else .16)),np.float32)

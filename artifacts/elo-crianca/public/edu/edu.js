@@ -34,7 +34,7 @@
       let foi = false;
       try {
         const r = await fetch(`som/${cod(l[i].join('|'))}.m4a`); if (eu !== vez) return;
-        if (r.ok && /audio/.test(r.headers.get('content-type') || '')) { const u = URL.createObjectURL(await r.blob()); if (eu !== vez) return; const a = som = new Audio(u); document.body.classList.toggle('falando', l[i][0] !== 'narra'); await new Promise((ok, no) => { a.onended = ok; a.onerror = no; a.play().catch(no); }); URL.revokeObjectURL(u); foi = true; }
+        if (r.ok && !/text|html/.test(r.headers.get('content-type') || '')) { const u = URL.createObjectURL(await r.blob()); if (eu !== vez) return; const a = som = new Audio(u); document.body.classList.toggle('falando', l[i][0] !== 'narra'); await new Promise((ok, no) => { a.onended = ok; a.onerror = no; a.play().catch(no); }); URL.revokeObjectURL(u); foi = true; }
       } catch { /* sem gravação: segue com a voz do celular */ }
       if (eu !== vez) return; document.body.classList.remove('falando');
       if (!foi) { E.falar(l.slice(i).map(x => x[1]).join(' ')); return; }
