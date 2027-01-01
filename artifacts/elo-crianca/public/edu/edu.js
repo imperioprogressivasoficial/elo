@@ -26,7 +26,8 @@
   let tela = '', aulas = [], lendo = false;
   /* ---------- Vozes ----------
      Cada personagem tem a sua, gravada em som/. O código do arquivo sai da voz e do texto (o mesmo de store/tools/aulas/grava.py). Sem gravação, quem lê é a voz do celular. */
-  const cod = t => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16); };
+  /* Só números que cabem em 32 bits com sinal: no navegador embutido de alguns Androids, Math.imul erra com número maior, e a gravação não era achada. */
+  const cod = t => { let a = -559038737, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, -1640531535); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), -2048144789) ^ Math.imul(b ^ (b >>> 13), -1028477387); b = Math.imul(b ^ (b >>> 16), -2048144789) ^ Math.imul(a ^ (a >>> 13), -1028477387); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16); };
   let vez = 0, som = null; const cala = () => { vez++; if (som) som.pause(); som = null; document.body.classList.remove('falando'); E.calar(); };
   const diz = async l => {
     cala(); const eu = vez;
@@ -105,7 +106,7 @@
   /* ---------- Fechado ---------- */
   function capa(e) {
     const r = e.regras, falta = Math.max(1, Math.ceil((r.aula * 60 - e.aula) / 60)), app = e.app ? h(e.app) : 'O aplicativo';
-    const [t, p] = { aula: ['Hora de aprender', e.aula ? `Você já começou. Faltam ${minutos(falta)} de aula para o celular voltar.` : `Foram ${minutos(r.uso)} de uso. Agora é uma aula de ${minutos(r.aula)}, e o celular volta por mais ${minutos(r.uso)}.`], limite: ['Por hoje, chega de tela', 'O tempo de uso acabou. Amanhã tem mais.'], horario: ['Agora não é hora de tela', `Os aplicativos funcionam das ${r.inicio} às ${r.fim}.`], pais: ['Seus pais pausaram o celular', 'Quando eles liberarem, abre sozinho.'], fechado: [`${app} está fechado`, 'Seus pais escolheram deixar este aplicativo fechado.'] }[e.motivo];
+    const [t, p] = { aula: ['Hora de aprender', e.aula ? `Você já começou. ${falta === 1 ? 'Falta' : 'Faltam'} ${minutos(falta)} de aula para o celular voltar.` : `${r.uso === 1 ? 'Foi' : 'Foram'} ${minutos(r.uso)} de uso. Agora é uma aula de ${minutos(r.aula)}, e o celular volta por mais ${minutos(r.uso)}.`], limite: ['Por hoje, chega de tela', 'O tempo de uso acabou. Amanhã tem mais.'], horario: ['Agora não é hora de tela', `Os aplicativos funcionam das ${r.inicio} às ${r.fim}.`], pais: ['Seus pais pausaram o celular', 'Quando eles liberarem, abre sozinho.'], fechado: [`${app} está fechado`, 'Seus pais escolheram deixar este aplicativo fechado.'] }[e.motivo];
     poe('capa', `${amigo(e.motivo === 'aula' ? (e.aula ? 'dani' : 'leo') : { limite: 'theo', horario: 'malu', pais: 'duda' }[e.motivo] || 'duda')}<h1>${t}</h1><p class="p">${p}</p><div class="fim"><button class="bt">${e.motivo === 'aula' ? (e.aula ? 'Continuar' : 'Começar') : 'Fazer uma aula'}</button><button class="bt2">Ir para o início do celular</button></div>`);
     ao('.bt', () => comeca()); ao('.bt2', () => E.sair());
   }
