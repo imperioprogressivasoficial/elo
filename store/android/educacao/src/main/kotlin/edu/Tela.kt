@@ -21,6 +21,12 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
+import android.os.SystemClock
+import android.view.Gravity
+import android.webkit.RenderProcessGoneDetail
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import java.util.Locale
 
 /** Uma tela só: ligar o aparelho, início, aula e avisos. O desenho é o de /edu, que vem dentro do app. */
@@ -36,7 +42,13 @@ class Tela : Activity() {
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
         @Suppress("DEPRECATION") window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
-        val w = WebView(this); this.w = w; w.setBackgroundColor(Color.parseColor("#FFF0BD")); setContentView(w)
+        abreTela()
+        voz = TextToSpeech(this) { s -> if (s == TextToSpeech.SUCCESS) { vozPronta = (voz?.setLanguage(Locale.forLanguageTag("pt-BR")) ?: -1) >= 0; voz?.setSpeechRate(.92f) } }
+    }
+    private val quedas = ArrayDeque<Long>()
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun abreTela() {
+        val w = runCatching { WebView(this) }.getOrElse { semTela(); return }; this.w = w; w.setBackgroundColor(Color.parseColor("#FFF0BD")); setContentView(w)
         w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.textZoom = 100; w.settings.mediaPlaybackRequiresUserGesture = false
         w.webViewClient = object : WebViewClient() {
             // Nada vem da internet: só os arquivos de dentro do app.
@@ -47,9 +59,22 @@ class Tela : Activity() {
                 return if (f != null) WebResourceResponse(tipo, "utf-8", f) else WebResourceResponse("text/plain", "utf-8", 404, "Nao encontrado", emptyMap(), "".byteInputStream())
             }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != HOST
+            /** O desenho da tela caiu (celular com pouca memória). Sem isto o Android fecha o app inteiro, e o bloqueio cai junto. */
+            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
+                if (v !== this@Tela.w) { v.destroy(); return true }
+                this@Tela.w = null; semTela(); v.destroy(); val t = SystemClock.elapsedRealtime(); quedas.addLast(t); while (quedas.isNotEmpty() && t - quedas.first() > 60_000) quedas.removeFirst()
+                if (quedas.size < 4) window.decorView.postDelayed({ if (this@Tela.w == null && !isDestroyed) abreTela() }, 600L * quedas.size)
+                return true
+            }
         }
         w.addJavascriptInterface(Ponte(), "Elo"); w.loadUrl("https://$HOST/index.html")
-        voz = TextToSpeech(this) { s -> if (s == TextToSpeech.SUCCESS) { vozPronta = (voz?.setLanguage(Locale.forLanguageTag("pt-BR")) ?: -1) >= 0; voz?.setSpeechRate(.92f) } }
+    }
+    /** Cobre o aplicativo pausado enquanto a tela de verdade volta. */
+    private fun semTela() {
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#FFF0BD")); setPadding(64, 64, 64, 64) }
+        c.addView(TextView(this).apply { text = "ELO Educação"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#03282B")) })
+        c.addView(Button(this).apply { text = "Abrir de novo"; setOnClickListener { if (this@Tela.w == null) { quedas.clear(); abreTela() } } }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 48 })
+        setContentView(c)
     }
     private fun le(i: Intent) { motivo = i.getStringExtra("motivo"); coberto = i.getStringExtra("app"); i.data?.getQueryParameter("c")?.let { codigo = it } }
     private var codigo: String? = null

@@ -7,7 +7,6 @@ import android.os.BatteryManager
 import android.os.Process
 import android.os.SystemClock
 import android.provider.AlarmClock
-import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.provider.Telephony
@@ -86,7 +85,7 @@ class Dados private constructor(private val c: Context) {
         casas = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }.filter { it !in PROTEGIDOS }.toSet()
         essenciais = setOfNotNull(
             runCatching { c.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull(), runCatching { Telephony.Sms.getDefaultSmsPackage(c) }.getOrNull(),
-            quem(Intent(Intent.ACTION_DIAL)), quem(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)), quem(Intent(AlarmClock.ACTION_SHOW_ALARMS)), quem(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
+            quem(Intent(Intent.ACTION_DIAL)), quem(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)), quem(Intent(AlarmClock.ACTION_SHOW_ALARMS)), quem(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
             quem(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)), quem(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)),
             "com.whatsapp", "br.com.imperioprogressivas.elo",
         ) - "android"

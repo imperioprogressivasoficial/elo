@@ -27,7 +27,7 @@ class Guarda : AccessibilityService() {
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private var app: String? = null; private var juntos: List<String> = emptyList(); private var dividida = false; private var ultimo = 0L; private var gravou = 0L; private var buscou = 0L; private var avisado = -1; private var cobriu = 0L
 
-    override fun onServiceConnected() { eu = this; d.leApps(); Ronda.marca(this); ultimo = SystemClock.elapsedRealtime(); Rede.sincroniza(this, true); fio.post(passo)
+    override fun onServiceConnected() { eu = this; d.leApps(); runCatching { Ronda.marca(this) }; ultimo = SystemClock.elapsedRealtime(); Rede.sincroniza(this, true); fio.post(passo)
         if (Tela.pedindo) { Tela.pedindo = false; startActivity(Intent(this, Tela::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         // O serviço acabou de subir e não sabe o que já estava aberto. Voltar ao início faz o próximo aplicativo ser visto desde o começo.
         else if (d.ligado && !Tela.aberta) { val p = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull(); if (p != null && p in d.lancaveis && p !in Dados.PROTEGIDOS) app = p else if (p == null || p !in d.casas) performGlobalAction(GLOBAL_ACTION_HOME) }
